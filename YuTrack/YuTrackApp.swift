@@ -36,9 +36,16 @@ enum YuTrackModelContainer {
             ShoppingCategory.self,
             ShoppingListItem.self,
             ShoppingCategoryRule.self,
-            WeightLog.self
+            WeightLog.self,
+            UserSettings.self
         ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+        let modelConfiguration = ModelConfiguration(
+            schema: schema,
+            isStoredInMemoryOnly: false
+            // Um iCloud/CloudKit spaeter zu aktivieren:
+            // 1. iCloud Capability in Xcode hinzufügen
+            // 2. cloudKitDatabase: .private("iCloud.Paul-Simon.YuTrack") hier wieder einfuegen
+        )
 
         do {
             return try ModelContainer(for: schema, configurations: [modelConfiguration])

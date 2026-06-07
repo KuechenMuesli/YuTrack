@@ -94,38 +94,20 @@ struct YuTrackWidgetsLiveActivity: Widget {
 }
 
 private struct ShoppingLiveActivityLockScreenView: View {
-    @Environment(\.colorScheme) private var colorScheme
-
     let context: ActivityViewContext<ShoppingLiveActivityAttributes>
 
-    private var primaryTextColor: Color {
-        colorScheme == .light ? .black : .white
-    }
-
-    private var secondaryTextColor: Color {
-        colorScheme == .light ? .black.opacity(0.65) : .white.opacity(0.7)
-    }
+    private let primaryTextColor: Color = .primary
+    private let secondaryTextColor: Color = .secondary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if !context.state.nextItems.isEmpty || context.state.completedCount > 0 {
-                HStack(spacing: 12) {
-                    Spacer()
-                    
-                    if !context.state.nextItems.isEmpty {
-                        Label("\(context.state.activeCount)", systemImage: "cart")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(primaryTextColor)
-                            .accessibilityLabel("\(context.state.activeCount) offen")
-                    }
-                    
-                    if context.state.completedCount > 0 {
-                        Label("\(context.state.completedCount)", systemImage: "checkmark.circle.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.green)
-                            .accessibilityLabel("\(context.state.completedCount) abgehakt")
-                    }
-                }
+        VStack(alignment: .leading, spacing: 8) {
+            if context.state.activeCount > 0 || context.state.completedCount > 0 {
+                ShoppingLiveActivityProgressView(
+                    activeCount: context.state.activeCount,
+                    completedCount: context.state.completedCount,
+                    primaryTextColor: primaryTextColor,
+                    secondaryTextColor: secondaryTextColor
+                )
             }
 
             if context.state.nextItems.isEmpty {
@@ -143,6 +125,63 @@ private struct ShoppingLiveActivityLockScreenView: View {
 
         }
         .padding(16)
+    }
+}
+
+private struct ShoppingLiveActivityProgressView: View {
+    let activeCount: Int
+    let completedCount: Int
+    let primaryTextColor: Color
+    let secondaryTextColor: Color
+
+    private var totalCount: Int {
+        activeCount + completedCount
+    }
+
+    private var progress: Double {
+        guard totalCount > 0 else { return 0 }
+        return Double(completedCount) / Double(totalCount)
+    }
+
+    private var progressPercent: Int {
+        Int((progress * 100).rounded())
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(activeCount == 0 ? "Alles erledigt" : "\(activeCount) offen")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(primaryTextColor)
+                    .lineLimit(1)
+
+                Text("\(completedCount)/\(totalCount) erledigt")
+                    .font(.caption2)
+                    .foregroundStyle(secondaryTextColor)
+                    .lineLimit(1)
+
+                Spacer(minLength: 6)
+
+                Text("\(progressPercent) %")
+                    .font(.caption2.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.green)
+                    .lineLimit(1)
+            }
+
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(secondaryTextColor.opacity(0.18))
+                    Capsule()
+                        .fill(.green)
+                        .frame(width: proxy.size.width * progress)
+                }
+            }
+            .frame(height: 3)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(completedCount) von \(totalCount) Artikeln erledigt, \(activeCount) offen")
     }
 }
 

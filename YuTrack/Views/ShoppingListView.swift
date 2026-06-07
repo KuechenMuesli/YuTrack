@@ -501,6 +501,7 @@ struct ShoppingCategoryToast: View {
 }
 
 private struct ShoppingInputBar: View {
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     @Binding var itemName: String
     @Binding var quantity: Double?
     @Binding var selectedUnit: String
@@ -508,88 +509,90 @@ private struct ShoppingInputBar: View {
     let canAdd: Bool
     let onAdd: () -> Void
 
-    @State private var focusedField: ShoppingInputField?
+    @FocusState private var focusedField: ShoppingInputField?
 
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                SelectAllShoppingTextField(
-                    placeholder: "Artikel",
-                    text: $itemName,
-                    focusedField: $focusedField,
-                    field: .name,
-                    returnKeyType: .done,
-                    onSubmit: {
-                        if canAdd {
-                            onAdd()
-                            focusedField = .name
+        VStack(spacing: 0) {
+            Divider()
+            
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 8) {
+                    TextField("Artikel hinzufügen", text: $itemName)
+                        .focused($focusedField, equals: .name)
+                        .font(.body.weight(.medium))
+                        .submitLabel(.done)
+                        .onSubmit {
+                            if canAdd {
+                                onAdd()
+                                focusedField = .name
+                            }
                         }
-                    }
-                )
-                .frame(height: 38)
-
-                SelectAllShoppingDecimalField(
-                    placeholder: "Menge",
-                    value: $quantity,
-                    focusedField: $focusedField,
-                    field: .quantity,
-                    onSubmit: {
-                        if canAdd {
-                            onAdd()
-                            focusedField = .name
+                    
+                    HStack(spacing: 8) {
+                        SelectAllShoppingDecimalField(
+                            placeholder: "Menge",
+                            value: $quantity,
+                            focusedField: Binding(get: { focusedField }, set: { focusedField = $0 }),
+                            field: .quantity,
+                            onSubmit: {
+                                if canAdd {
+                                    onAdd()
+                                    focusedField = .name
+                                }
+                            }
+                        )
+                        .frame(width: 44, height: 28)
+                        .padding(.horizontal, 8)
+                        .background(.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                        
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(ShoppingUnit.quickUnits, id: \.self) { unit in
+                                    Button(unit) {
+                                        withAnimation(nil) {
+                                            selectedUnit = unit
+                                        }
+                                    }
+                                    .font(.caption2.weight(.semibold))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(
+                                        selectedUnit == unit ? (settings.first?.theme.primaryAccent ?? Color.blue) : Color.secondary.opacity(0.1),
+                                        in: Capsule()
+                                    )
+                                    .foregroundStyle(selectedUnit == unit ? .white : .primary)
+                                    .transaction { transaction in
+                                        transaction.animation = nil
+                                        transaction.disablesAnimations = true
+                                    }
+                                }
+                            }
                         }
+                        .frame(height: 28)
                     }
-                )
-                .frame(width: 86, height: 38)
-
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                
                 Button {
                     if canAdd {
                         onAdd()
                         focusedField = .name
                     }
                 } label: {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.title2)
+                    Image(systemName: "plus.circle.fill")
+                        .font(.system(size: 32))
+                        .foregroundStyle(canAdd ? (settings.first?.theme.primaryAccent ?? .blue) : .secondary.opacity(0.3))
+                        .symbolEffect(.bounce, value: itemName)
                 }
                 .disabled(!canAdd)
             }
+            .padding(12)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .shadow(color: .black.opacity(0.05), radius: 10, y: 4)
             .padding(.horizontal)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(ShoppingUnit.quickUnits, id: \.self) { unit in
-                        Button(unit) {
-                            selectedUnit = unit
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .tint(selectedUnit == unit ? .blue : .secondary)
-                    }
-
-                }
-                .padding(.horizontal)
-            }
+            .padding(.vertical, 12)
         }
-        .padding(.vertical, 10)
-        .background(.regularMaterial)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Button("Schließen") {
-                    focusedField = nil
-                }
-                Spacer()
-                Button {
-                    if canAdd {
-                        onAdd()
-                        focusedField = .name
-                    } else {
-                        focusedField = nil
-                    }
-                } label: {
-                    Image(systemName: canAdd ? "checkmark" : "keyboard.chevron.compact.down")
-                }
-            }
-        }
+        .background(Color(uiColor: .systemGroupedBackground))
     }
 }
 
@@ -735,27 +738,37 @@ private struct SelectAllShoppingDecimalField: UIViewRepresentable {
     func makeUIView(context: Context) -> UITextField {
         let textField = UITextField()
         textField.placeholder = placeholder
-        textField.borderStyle = .roundedRect
+        textField.borderStyle = .none // Modern: No old-school borders
+        textField.backgroundColor = .clear
         textField.keyboardType = .decimalPad
         textField.returnKeyType = .done
-        textField.textAlignment = .right
+        textField.textAlignment = .left
         textField.font = UIFont.preferredFont(forTextStyle: .body)
         textField.adjustsFontForContentSizeCategory = true
         textField.delegate = context.coordinator
         textField.addTarget(context.coordinator, action: #selector(Coordinator.textDidChange(_:)), for: .editingChanged)
+        
+        // Ensure it doesn't take more space than needed
+        textField.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        textField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        
         return textField
     }
 
     func updateUIView(_ uiView: UITextField, context: Context) {
         context.coordinator.parent = self
         let formattedValue = value.map { $0.formattedForShopping } ?? ""
+        
+        // Only update text if it's different and user is NOT typing
         if uiView.text != formattedValue, !uiView.isFirstResponder {
             uiView.text = formattedValue
         }
 
-        if focusedField == field, !uiView.isFirstResponder {
-            uiView.becomeFirstResponder()
-        } else if focusedField != field, uiView.isFirstResponder {
+        if focusedField == field {
+            if !uiView.isFirstResponder {
+                uiView.becomeFirstResponder()
+            }
+        } else if focusedField != nil, uiView.isFirstResponder {
             uiView.resignFirstResponder()
         }
     }
@@ -805,6 +818,7 @@ private struct ShoppingCategoryEditor: View {
     let categories: [ShoppingCategory]
     @State private var newCategoryName = ""
     @State private var editingCategory: ShoppingCategory?
+    @FocusState private var isTextFieldFocused: Bool
 
     private var sortedCategories: [ShoppingCategory] {
         categories.sorted { $0.sortOrder < $1.sortOrder }
@@ -820,6 +834,8 @@ private struct ShoppingCategoryEditor: View {
                 Section("Neue Kategorie") {
                     HStack {
                         TextField("Name", text: $newCategoryName)
+                            .focused($isTextFieldFocused)
+                            .onSubmit { addCategory() }
                         Button("Hinzufügen") { addCategory() }
                             .disabled(trimmedName.isEmpty)
                     }
@@ -847,14 +863,12 @@ private struct ShoppingCategoryEditor: View {
             .navigationTitle("Kategorien")
             .navigationBarTitleDisplayMode(.inline)
             .environment(\.editMode, .constant(.active))
+            .onAppear {
+                isTextFieldFocused = true
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") { dismiss() }
-                }
-
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Schließen") { dismissShoppingKeyboard() }
                 }
             }
             .sheet(item: $editingCategory) { category in
@@ -873,6 +887,7 @@ private struct ShoppingCategoryEditor: View {
         let nextOrder = (categories.map(\.sortOrder).max() ?? -1) + 1
         modelContext.insert(ShoppingCategory(name: trimmedName, sortOrder: nextOrder))
         newCategoryName = ""
+        isTextFieldFocused = true
     }
 
     private func moveCategories(from source: IndexSet, to destination: Int) {
@@ -1239,7 +1254,7 @@ enum FoundationShoppingCategoryClassifier {
 
 enum ShoppingUnit {
     static let defaultUnit = "Stück"
-    static let quickUnits = ["Stück", "g", "kg", "ml", "l", "Packung", "Dose"]
+    static let quickUnits = ["Stück", "Packung", "g", "kg", "ml", "l"]
 }
 
 private extension Double {
@@ -1260,6 +1275,9 @@ private struct SwipeToDeleteView<Content: View>: View {
     let content: Content
 
     @State private var offset: CGFloat = 0
+    @State private var didTriggerDeleteFeedback = false
+
+    private let deleteThreshold: CGFloat = 80
 
     init(isEnabled: Bool = true, action: @escaping () -> Void, @ViewBuilder content: () -> Content) {
         self.isEnabled = isEnabled
@@ -1281,10 +1299,17 @@ private struct SwipeToDeleteView<Content: View>: View {
                         .onChanged { value in
                             if value.translation.width < 0 {
                                 offset = value.translation.width
+
+                                if offset <= -deleteThreshold, !didTriggerDeleteFeedback {
+                                    UISelectionFeedbackGenerator().selectionChanged()
+                                    didTriggerDeleteFeedback = true
+                                }
                             }
                         }
                         .onEnded { value in
-                            if value.translation.width < -80 {
+                            didTriggerDeleteFeedback = false
+
+                            if value.translation.width < -deleteThreshold {
                                 withAnimation(.easeOut(duration: 0.2)) {
                                     offset = -UIScreen.main.bounds.width
                                 }

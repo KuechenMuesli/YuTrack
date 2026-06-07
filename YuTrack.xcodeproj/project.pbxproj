@@ -54,6 +54,7 @@
 
 /* Begin PBXFileReference section */
 		DA20B0192FD4335000228489 /* HealthDataSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthDataSync.swift; sourceTree = "<group>"; };
+		DA2497522FD599DB004E1392 /* YuTrackWidgetsExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = YuTrackWidgetsExtension.entitlements; sourceTree = "<group>"; };
 		DA46BB812FD4888100E51BC1 /* YuTrackWidgetsExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = YuTrackWidgetsExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		DA46BB832FD4888100E51BC1 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		DA46BB852FD4888100E51BC1 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
@@ -155,6 +156,7 @@
 		DAC77A972FD31330006D6696 = {
 			isa = PBXGroup;
 			children = (
+				DA2497522FD599DB004E1392 /* YuTrackWidgetsExtension.entitlements */,
 				DAC77AA22FD31330006D6696 /* YuTrack */,
 				DAC77AB22FD31337006D6696 /* YuTrackTests */,
 				DAC77ABC2FD31337006D6696 /* YuTrackUITests */,
@@ -408,6 +410,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_ENTITLEMENTS = YuTrackWidgetsExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = A3Y48CQ7A3;
@@ -438,6 +441,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_ENTITLEMENTS = YuTrackWidgetsExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = A3Y48CQ7A3;

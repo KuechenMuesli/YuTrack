@@ -161,26 +161,40 @@ struct NutritionTargetCalculator {
     }
 
     private func weightTrend(from weights: [WeightLog], now: Date) -> (currentWeight: Double?, weeklyChange: Double?) {
-        guard let latest = weights.last else { return (nil, nil) }
+        guard !weights.isEmpty else { return (nil, nil) }
+        
         let calendar = Calendar.current
-        let start = calendar.date(byAdding: .day, value: -28, to: now) ?? now
+        let start = calendar.date(byAdding: .day, value: -60, to: now) ?? now
         let recent = weights.filter { $0.date >= start && $0.date <= now }
-        guard recent.count >= 2 else { return (latest.weightKilograms, nil) }
+        guard !recent.isEmpty else { return (weights.last?.weightKilograms, nil) }
 
-        let origin = recent[0].date.timeIntervalSinceReferenceDate
-        let points = recent.map { log in
-            ((log.date.timeIntervalSinceReferenceDate - origin) / 86_400, log.weightKilograms)
+        // Group by day to get one value per day
+        let dailyWeights = Dictionary(grouping: recent) { calendar.startOfDay(for: $0.date) }
+            .compactMapValues { logs in logs.last?.weightKilograms }
+            .sorted { $0.key < $1.key }
+        
+        guard let firstDate = dailyWeights.first?.key else { return (nil, nil) }
+        
+        // EWMA Trend Calculation
+        // Factor 0.1 is standard for weight tracking (e.g. Hacker's Diet)
+        let alpha = 0.1
+        var currentTrend = dailyWeights.first!.value
+        var previousTrend = currentTrend
+        
+        let daysCount = calendar.dateComponents([.day], from: firstDate, to: now).day ?? 0
+        
+        for i in 0...daysCount {
+            if let date = calendar.date(byAdding: .day, value: i, to: firstDate),
+               let dailyWeight = dailyWeights.first(where: { calendar.isDate($0.key, inSameDayAs: date) })?.value {
+                previousTrend = currentTrend
+                currentTrend = currentTrend + alpha * (dailyWeight - currentTrend)
+            }
         }
-        let meanX = points.reduce(0) { $0 + $1.0 } / Double(points.count)
-        let meanY = points.reduce(0) { $0 + $1.1 } / Double(points.count)
-        let numerator = points.reduce(0) { $0 + (($1.0 - meanX) * ($1.1 - meanY)) }
-        let denominator = points.reduce(0) { $0 + pow($1.0 - meanX, 2) }
-        guard denominator > 0 else { return (latest.weightKilograms, nil) }
-
-        let dailySlope = numerator / denominator
-        let latestX = (latest.date.timeIntervalSinceReferenceDate - origin) / 86_400
-        let trendWeight = meanY + dailySlope * (latestX - meanX)
-        return (trendWeight, dailySlope * 7)
+        
+        // Estimated weekly change based on the last few days of the trend
+        let weeklyChange = (currentTrend - previousTrend) * 7
+        
+        return (currentTrend, weeklyChange)
     }
 
     private func explanation(direction: WeightGoalDirection, trend: Double?, averageCalories: Double?) -> String {

@@ -10,12 +10,8 @@ struct CalorieView: View {
     @Query(sort: \FoodLog.date, order: .reverse) private var logs: [FoodLog]
     @Query(sort: \WeightLog.date, order: .reverse) private var weightLogs: [WeightLog]
     @Query(sort: \CustomFoodRecipe.createdAt, order: .reverse) private var recipes: [CustomFoodRecipe]
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     @Environment(\.modelContext) private var modelContext
-    @AppStorage("targetWeightKilograms") private var targetWeightKilograms: Double = 0
-    @AppStorage("heightCentimeters") private var heightCentimeters: Double = 0
-    @AppStorage("ageYears") private var ageYears: Int = 0
-    @AppStorage("profileSex") private var profileSex: String = ProfileSex.other.rawValue
-    @AppStorage("activityFactor") private var activityFactor: Double = 1.35
 
     @State private var searchText = ""
     @State private var remoteProducts: [ScannedFoodProduct] = []
@@ -34,13 +30,17 @@ struct CalorieView: View {
     private let productLookupService = FoodProductLookupService()
     private let targetCalculator = NutritionTargetCalculator()
 
+    private var userSettings: UserSettings? {
+        settings.first
+    }
+
     private var goalProfile: NutritionGoalProfile {
         NutritionGoalProfile(
-            targetWeightKilograms: targetWeightKilograms,
-            heightCentimeters: heightCentimeters,
-            ageYears: ageYears,
-            sex: ProfileSex(rawValue: profileSex) ?? .other,
-            activityFactor: activityFactor
+            targetWeightKilograms: userSettings?.targetWeightKilograms ?? 0,
+            heightCentimeters: userSettings?.heightCentimeters ?? 0,
+            ageYears: userSettings?.ageYears ?? 0,
+            sex: ProfileSex(rawValue: userSettings?.profileSex ?? "") ?? .other,
+            activityFactor: userSettings?.activityFactor ?? 1.35
         )
     }
 
@@ -215,7 +215,7 @@ struct CalorieView: View {
                 }
 
                 Section("Gewicht") {
-                    WeightTrendChart(weightLogs: weightLogs, targetWeight: targetWeightKilograms)
+                    WeightTrendChart(weightLogs: weightLogs, targetWeight: userSettings?.targetWeightKilograms ?? 0)
                 }
 
                 Section {
@@ -742,6 +742,7 @@ private struct WeightTrendChart: View {
 }
 
 private struct WeightTrendChartContent: View {
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let chartData: WeightChartData
     @Binding var selectedRange: WeightChartRange
 
@@ -787,7 +788,7 @@ private struct WeightTrendChartContent: View {
                             .foregroundStyle(.secondary)
                         Text("\(selectedPoint.weight, specifier: "%.1f") kg")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.blue)
+                            .foregroundStyle(settings.first?.theme.primaryAccent ?? .blue)
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
@@ -796,7 +797,7 @@ private struct WeightTrendChartContent: View {
                             .foregroundStyle(.secondary)
                         Text(selectedPoint.trendWeight.map { String(format: "%.1f kg", $0) } ?? "-")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(settings.first?.theme.proteinColor ?? .orange)
                     }
                 }
             }
@@ -828,6 +829,7 @@ private struct WeightTrendChartContent: View {
                     )
                     .foregroundStyle(by: .value("Reihe", "Trendgewicht"))
                     .lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 4]))
+                    .opacity(settings.first?.theme == .monochrome ? 0.5 : 1.0)
                 }
 
                 if let selectedPoint {
@@ -839,7 +841,7 @@ private struct WeightTrendChartContent: View {
                         x: .value("Datum", selectedPoint.date),
                         y: .value("Gewicht", selectedPoint.weight)
                     )
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(settings.first?.theme.primaryAccent ?? .blue)
                     .symbolSize(70)
 
                     if let trendWeight = selectedPoint.trendWeight {
@@ -847,7 +849,7 @@ private struct WeightTrendChartContent: View {
                             x: .value("Datum", selectedPoint.date),
                             y: .value("Trendgewicht", trendWeight)
                         )
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(settings.first?.theme.proteinColor ?? .orange)
                         .symbolSize(70)
                     }
                 }
@@ -855,8 +857,8 @@ private struct WeightTrendChartContent: View {
             .frame(height: 210)
             .chartYScale(domain: chartData.yDomain)
             .chartForegroundStyleScale([
-                "Gewicht": .blue,
-                "Trendgewicht": .orange
+                "Gewicht": settings.first?.theme.primaryAccent ?? .blue,
+                "Trendgewicht": settings.first?.theme.proteinColor ?? .orange
             ])
             .chartXSelection(value: $selectedDate)
             .chartXAxis {
@@ -908,11 +910,12 @@ private struct WeightChartData {
         }
 
         let computedTrendPoints = WeightTrendLine.points(from: visiblePoints)
-        let computedSelectionPoints = visiblePoints.enumerated().map { index, point in
-            WeightChartSelectionPoint(
+        let computedSelectionPoints = visiblePoints.map { point in
+            let trendAtDate = computedTrendPoints.first(where: { calendar.isDate($0.date, inSameDayAs: point.date) })?.weight
+            return WeightChartSelectionPoint(
                 date: point.date,
                 weight: point.weight,
-                trendWeight: computedTrendPoints.indices.contains(index) ? computedTrendPoints[index].weight : nil
+                trendWeight: trendAtDate
             )
         }
 
@@ -1038,24 +1041,28 @@ private extension Array where Element == WeightChartSelectionPoint {
 
 private struct WeightTrendLine {
     static func points(from measuredPoints: [WeightChartPoint]) -> [WeightChartPoint] {
-        guard measuredPoints.count >= 2 else { return [] }
+        guard !measuredPoints.isEmpty else { return [] }
 
-        let origin = measuredPoints[0].date.timeIntervalSinceReferenceDate
-        let values = measuredPoints.map { point in
-            ((point.date.timeIntervalSinceReferenceDate - origin) / 86_400, point.weight)
+        let alpha = 0.1
+        var currentTrend = measuredPoints[0].weight
+        var trendPoints: [WeightChartPoint] = []
+        
+        let calendar = Calendar.current
+        guard let firstDate = measuredPoints.first?.date,
+              let lastDate = measuredPoints.last?.date else { return [] }
+        
+        let daysCount = calendar.dateComponents([.day], from: firstDate, to: lastDate).day ?? 0
+        
+        for i in 0...daysCount {
+            if let date = calendar.date(byAdding: .day, value: i, to: firstDate) {
+                if let measurement = measuredPoints.first(where: { calendar.isDate($0.date, inSameDayAs: date) }) {
+                    currentTrend = currentTrend + alpha * (measurement.weight - currentTrend)
+                }
+                trendPoints.append(WeightChartPoint(date: date, weight: currentTrend))
+            }
         }
-        let meanX = values.reduce(0) { $0 + $1.0 } / Double(values.count)
-        let meanY = values.reduce(0) { $0 + $1.1 } / Double(values.count)
-        let numerator = values.reduce(0) { $0 + (($1.0 - meanX) * ($1.1 - meanY)) }
-        let denominator = values.reduce(0) { $0 + pow($1.0 - meanX, 2) }
-        guard denominator > 0 else { return [] }
-
-        let slope = numerator / denominator
-        return measuredPoints.map { point in
-            let x = (point.date.timeIntervalSinceReferenceDate - origin) / 86_400
-            let trendWeight = meanY + slope * (x - meanX)
-            return WeightChartPoint(date: point.date, weight: trendWeight)
-        }
+        
+        return trendPoints
     }
 }
 
@@ -1072,17 +1079,6 @@ private enum MacroKind {
             return "Fett"
         case .carbohydrates:
             return "Carbs"
-        }
-    }
-
-    var color: Color {
-        switch self {
-        case .protein:
-            return .blue
-        case .fat:
-            return .pink
-        case .carbohydrates:
-            return .green
         }
     }
 }
@@ -1228,11 +1224,16 @@ private enum CalorieSummaryMode: String, CaseIterable, Identifiable {
 }
 
 private struct CalorieGoalRing: View {
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let calories: Int
     let remainingCalories: Int
     let calorieGoal: Int
     let consumedProgress: Double
     let mode: CalorieSummaryMode
+
+    private var theme: AppTheme {
+        settings.first?.theme ?? .standard
+    }
 
     private var displayedValue: Int {
         switch mode {
@@ -1265,9 +1266,9 @@ private struct CalorieGoalRing: View {
     private var ringColor: Color {
         switch mode {
         case .consumed:
-            return .orange
+            return theme.primaryAccent
         case .remaining:
-            return .blue
+            return theme.proteinColor
         }
     }
 
@@ -1404,10 +1405,23 @@ private enum RingDirection {
 }
 
 private struct MacroSummaryPill: View {
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let kind: MacroKind
     let value: Double
     let goal: Double
     let mode: CalorieSummaryMode
+
+    private var theme: AppTheme {
+        settings.first?.theme ?? .standard
+    }
+
+    private var macroColor: Color {
+        switch kind {
+        case .protein: return theme.proteinColor
+        case .fat: return theme.fatColor
+        case .carbohydrates: return theme.carbColor
+        }
+    }
 
     private var displayedValue: Double {
         switch mode {
@@ -1431,23 +1445,23 @@ private struct MacroSummaryPill: View {
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     Rectangle()
-                        .fill(kind.color.opacity(0.18))
+                        .fill(macroColor.opacity(0.18))
                     Rectangle()
-                        .fill(kind.color)
+                        .fill(macroColor)
                         .frame(width: proxy.size.width * progress)
                 }
             }
             .frame(height: 4)
             Text("\(displayedValue, specifier: "%.1f") / \(goal, specifier: "%.0f") g")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(kind.color)
+                .foregroundStyle(macroColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(kind.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+        .background(macroColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 
@@ -1573,81 +1587,108 @@ private struct ProductSuggestionRow: View {
 }
 
 private struct FoodSearchBar: View {
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     @Binding var searchText: String
     @Binding var isSearchFocused: Bool
     let isSearching: Bool
     let onScan: () -> Void
+    
+    @FocusState private var focusedField: Bool
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
-                .frame(width: 18)
-
-            SelectAllSearchField(
-                placeholder: "Lebensmittel suchen",
-                text: $searchText,
-                isFocused: $isSearchFocused,
-                onSubmit: {
-                    isSearchFocused = false
-                    dismissKeyboard()
+        HStack(spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.secondary)
+                
+                TextField("Lebensmittel suchen", text: $searchText)
+                    .focused($focusedField)
+                    .textInputAutocapitalization(.none)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .onSubmit {
+                        isSearchFocused = false
+                    }
+                
+                if isSearching {
+                    ProgressView()
+                        .controlSize(.small)
+                } else if !searchText.isEmpty {
+                    Button {
+                        searchText = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
                 }
-            )
-            .frame(maxWidth: .infinity, minHeight: 24)
-            .layoutPriority(0)
-
-            if isSearching {
-                ProgressView()
-                    .controlSize(.small)
-                    .frame(width: 22)
             }
-
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+            .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
+            
             Button {
                 isSearchFocused = false
-                dismissKeyboard()
                 onScan()
             } label: {
                 Image(systemName: "barcode.viewfinder")
-                    .font(.body.weight(.semibold))
-                    .frame(width: 34, height: 34)
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(
+                        LinearGradient(
+                            colors: [
+                                settings.first?.theme.primaryAccent ?? .orange,
+                                (settings.first?.theme.primaryAccent ?? .orange).opacity(0.8)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        in: Circle()
+                    )
+                    .shadow(color: (settings.first?.theme.primaryAccent ?? .orange).opacity(0.3), radius: 8, y: 4)
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(.white)
-            .background(.orange, in: Circle())
-            .accessibilityLabel("Barcode scannen")
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 6)
-        .frame(maxWidth: .infinity)
-        .frame(height: 46)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
         .padding(.horizontal)
-        .padding(.top, 8)
-        .padding(.bottom, 10)
-        .background(.bar)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Fertig") {
-                    isSearchFocused = false
-                    dismissKeyboard()
+        .padding(.vertical, 12)
+        .background {
+            Color(uiColor: .systemGroupedBackground)
+                .ignoresSafeArea()
+                .overlay(alignment: .top) {
+                    Divider()
                 }
-            }
+        }
+        .onChange(of: isSearchFocused) { _, newValue in
+            focusedField = newValue
+        }
+        .onChange(of: focusedField) { _, newValue in
+            isSearchFocused = newValue
         }
     }
 }
 
 private struct MacroValueChip: View {
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let kind: MacroKind
     let value: Double?
+
+    private var macroColor: Color {
+        let theme = settings.first?.theme ?? .standard
+        switch kind {
+        case .protein: return theme.proteinColor
+        case .fat: return theme.fatColor
+        case .carbohydrates: return theme.carbColor
+        }
+    }
 
     var body: some View {
         Text("\(kind.title) \(MacroDisplay.grams(value))")
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(kind.color)
+            .foregroundStyle(macroColor)
             .padding(.horizontal, 6)
             .padding(.vertical, 3)
-            .background(kind.color.opacity(0.10), in: RoundedRectangle(cornerRadius: 6))
+            .background(macroColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 6))
     }
 }
 
@@ -1720,13 +1761,23 @@ private struct SelectAllSearchField: UIViewRepresentable {
 }
 
 private struct MacroInputRow: View {
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let kind: MacroKind
     @Binding var value: Double?
+
+    private var macroColor: Color {
+        let theme = settings.first?.theme ?? .standard
+        switch kind {
+        case .protein: return theme.proteinColor
+        case .fat: return theme.fatColor
+        case .carbohydrates: return theme.carbColor
+        }
+    }
 
     var body: some View {
         HStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 2)
-                .fill(kind.color)
+                .fill(macroColor)
                 .frame(width: 4, height: 30)
 
             Text(kind.title)
@@ -1739,7 +1790,7 @@ private struct MacroInputRow: View {
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.trailing)
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(kind.color)
+                    .foregroundStyle(macroColor)
                     .frame(width: 72)
 
                 Text("g")
@@ -1835,11 +1886,6 @@ private struct LogBatchActionView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Schließen") { dismiss() }
-                }
-
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Fertig") { dismissKeyboard() }
                 }
             }
         }
@@ -2003,12 +2049,6 @@ private struct FoodLogRow: View {
                     MacroValueChip(kind: .protein, value: log.proteinGrams)
                     MacroValueChip(kind: .fat, value: log.fatGrams)
                     MacroValueChip(kind: .carbohydrates, value: log.carbohydrateGrams)
-                }
-
-                if let barcode = log.barcode, !barcode.isEmpty {
-                    Label(barcode, systemImage: "barcode.viewfinder")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -2194,10 +2234,6 @@ private struct FoodMacroDetailView: View {
                         LabeledContent("Marke", value: brand)
                     }
 
-                    if let barcode = product.barcode, !barcode.isEmpty {
-                        LabeledContent("Barcode", value: barcode)
-                    }
-
                     LabeledContent("Quelle", value: product.source.rawValue)
 
                     Button {
@@ -2251,13 +2287,6 @@ private struct FoodMacroDetailView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(editingLog == nil ? "Tracken" : "Speichern") { save() }
                         .disabled(!canSave)
-                }
-
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Fertig") {
-                        dismissKeyboard()
-                    }
                 }
             }
             .overlay(alignment: .bottom) {

@@ -6,10 +6,6 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \WeightLog.date, order: .reverse) private var weightLogs: [WeightLog]
 
-    @AppStorage("heightCentimeters") private var heightCentimeters: Double = 0
-    @AppStorage("ageYears") private var ageYears: Int = 0
-    @AppStorage("profileSex") private var profileSex: String = ProfileSex.other.rawValue
-
     @State private var selectedTab: AppTab = .calories
     @State private var shoppingScrollTargetItemID: UUID?
     @State private var isSyncingHealth = false
@@ -17,39 +13,42 @@ struct ContentView: View {
     private let healthProfileService = HealthProfileService()
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            CalorieView { itemID in
-                openShoppingList(scrollingTo: itemID)
-            }
-            .tabItem {
-                Label("Kalorien", systemImage: "flame.fill")
-            }
-            .tag(AppTab.calories)
-
-            ShoppingListView(scrollTargetItemID: $shoppingScrollTargetItemID)
-                .tabItem {
-                    Label("Einkauf", systemImage: "cart.fill")
+        SettingsProvider { settings in
+            TabView(selection: $selectedTab) {
+                CalorieView { itemID in
+                    openShoppingList(scrollingTo: itemID)
                 }
-                .tag(AppTab.shopping)
-
-            SettingsView()
                 .tabItem {
-                    Label("Einstellungen", systemImage: "gear")
+                    Label("Kalorien", systemImage: "flame.fill")
                 }
-                .tag(AppTab.settings)
-        }
-        .task {
-            await syncHealthDataIfPossible()
-        }
-        .onChange(of: scenePhase) { _, newPhase in
-            guard newPhase == .active else { return }
-            Task {
-                await syncHealthDataIfPossible()
+                .tag(AppTab.calories)
+
+                ShoppingListView(scrollTargetItemID: $shoppingScrollTargetItemID)
+                    .tabItem {
+                        Label("Einkauf", systemImage: "cart.fill")
+                    }
+                    .tag(AppTab.shopping)
+
+                SettingsView()
+                    .tabItem {
+                        Label("Einstellungen", systemImage: "gear")
+                    }
+                    .tag(AppTab.settings)
             }
-        }
-        .onOpenURL { url in
-            guard url.scheme == "yutrack", url.host == "shopping" else { return }
-            selectedTab = .shopping
+            .preferredColorScheme(settings.appearance.colorScheme)
+            .task {
+                await syncHealthDataIfPossible(settings: settings)
+            }
+            .onChange(of: scenePhase) { _, newPhase in
+                guard newPhase == .active else { return }
+                Task {
+                    await syncHealthDataIfPossible(settings: settings)
+                }
+            }
+            .onOpenURL { url in
+                guard url.scheme == "yutrack", url.host == "shopping" else { return }
+                selectedTab = .shopping
+            }
         }
     }
 
@@ -58,21 +57,21 @@ struct ContentView: View {
         selectedTab = .shopping
     }
 
-    private func syncHealthDataIfPossible() async {
+    private func syncHealthDataIfPossible(settings: UserSettings) async {
         guard !isSyncingHealth else { return }
         isSyncingHealth = true
         defer { isSyncingHealth = false }
 
         do {
             let imported = try await healthProfileService.importProfile()
-            apply(imported)
+            apply(imported, to: settings)
         } catch {
             // Auto-Sync bleibt still, damit fehlende HealthKit-Rechte die App nicht beim Start stoeren.
         }
     }
 
     @MainActor
-    private func apply(_ imported: ImportedHealthProfile) {
+    private func apply(_ imported: ImportedHealthProfile, to settings: UserSettings) {
         _ = HealthDataSync.mergeWeightSamples(
             imported.weightSamples,
             into: modelContext,
@@ -80,13 +79,13 @@ struct ContentView: View {
         )
 
         if let height = imported.heightCentimeters {
-            heightCentimeters = height
+            settings.heightCentimeters = height
         }
         if let age = imported.ageYears {
-            ageYears = age
+            settings.ageYears = age
         }
         if let sex = imported.sex {
-            profileSex = sex.rawValue
+            settings.profileSex = sex.rawValue
         }
     }
 }

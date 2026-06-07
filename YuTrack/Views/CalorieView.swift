@@ -1,0 +1,2483 @@
+import AVFoundation
+import Charts
+import SwiftUI
+import SwiftData
+import UIKit
+
+struct CalorieView: View {
+    let onOpenShoppingItem: (UUID) -> Void
+
+    @Query(sort: \FoodLog.date, order: .reverse) private var logs: [FoodLog]
+    @Query(sort: \WeightLog.date, order: .reverse) private var weightLogs: [WeightLog]
+    @Query(sort: \CustomFoodRecipe.createdAt, order: .reverse) private var recipes: [CustomFoodRecipe]
+    @Environment(\.modelContext) private var modelContext
+    @AppStorage("targetWeightKilograms") private var targetWeightKilograms: Double = 0
+    @AppStorage("heightCentimeters") private var heightCentimeters: Double = 0
+    @AppStorage("ageYears") private var ageYears: Int = 0
+    @AppStorage("profileSex") private var profileSex: String = ProfileSex.other.rawValue
+    @AppStorage("activityFactor") private var activityFactor: Double = 1.35
+
+    @State private var searchText = ""
+    @State private var remoteProducts: [ScannedFoodProduct] = []
+    @State private var selectedProduct: ScannedFoodProduct?
+    @State private var editingLog: FoodLog?
+    @State private var showingScanner = false
+    @State private var isSearching = false
+    @State private var isSearchFocused = false
+    @State private var alertMessage: String?
+    @State private var searchTask: Task<Void, Never>?
+    @State private var isSelectingLogs = false
+    @State private var selectedLogIDs = Set<UUID>()
+    @State private var showingLogActions = false
+    @State private var selectedLogDate = Date()
+
+    private let productLookupService = FoodProductLookupService()
+    private let targetCalculator = NutritionTargetCalculator()
+
+    private var goalProfile: NutritionGoalProfile {
+        NutritionGoalProfile(
+            targetWeightKilograms: targetWeightKilograms,
+            heightCentimeters: heightCentimeters,
+            ageYears: ageYears,
+            sex: ProfileSex(rawValue: profileSex) ?? .other,
+            activityFactor: activityFactor
+        )
+    }
+
+    private var nutritionTargets: NutritionTargets {
+        targetCalculator.targets(profile: goalProfile, weightLogs: weightLogs, foodLogs: logs)
+    }
+
+    private var selectedDayLogs: [FoodLog] {
+        logs
+            .filter { Calendar.current.isDate($0.date, inSameDayAs: selectedLogDate) }
+            .sorted { $0.date > $1.date }
+    }
+
+    private var selectedDayCalories: Int {
+        selectedDayLogs.reduce(0) { $0 + $1.calories }
+    }
+
+    private var selectedDayProtein: Double {
+        selectedDayLogs.reduce(0) { $0 + ($1.proteinGrams ?? 0) }
+    }
+
+    private var selectedDayFat: Double {
+        selectedDayLogs.reduce(0) { $0 + ($1.fatGrams ?? 0) }
+    }
+
+    private var selectedDayCarbohydrates: Double {
+        selectedDayLogs.reduce(0) { $0 + ($1.carbohydrateGrams ?? 0) }
+    }
+
+    private var remainingCalories: Int {
+        max(nutritionTargets.calories - selectedDayCalories, 0)
+    }
+
+    private var calorieProgress: Double {
+        guard nutritionTargets.calories > 0 else { return 0 }
+        return min(Double(selectedDayCalories) / Double(nutritionTargets.calories), 1)
+    }
+
+    private var trimmedSearchText: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var shouldShowSearchResults: Bool {
+        isSearchFocused && !trimmedSearchText.isEmpty
+    }
+
+    private var selectedLogs: [FoodLog] {
+        logs
+            .filter { selectedLogIDs.contains($0.id) }
+            .sorted { $0.date < $1.date }
+    }
+
+    private var defaultNewLogDate: Date {
+        let calendar = Calendar.current
+        let nowComponents = calendar.dateComponents([.hour, .minute, .second], from: Date())
+        return calendar.date(
+            bySettingHour: nowComponents.hour ?? 0,
+            minute: nowComponents.minute ?? 0,
+            second: nowComponents.second ?? 0,
+            of: selectedLogDate
+        ) ?? selectedLogDate
+    }
+
+    private static let manualServingOptions: [FoodServingOption] = [
+        FoodServingOption(
+            id: "portion",
+            title: "Portion",
+            defaultQuantity: 1,
+            unit: "Portion",
+            gramEquivalent: nil,
+            nutritionPerUnit: nil
+        ),
+        FoodServingOption(
+            id: "100g",
+            title: "g",
+            defaultQuantity: 100,
+            unit: "g",
+            gramEquivalent: 1,
+            nutritionPerUnit: nil
+        ),
+        FoodServingOption(
+            id: "ml",
+            title: "ml",
+            defaultQuantity: 100,
+            unit: "ml",
+            gramEquivalent: 1,
+            nutritionPerUnit: nil
+        )
+    ]
+
+    private var localSuggestions: [ScannedFoodProduct] {
+        let query = trimmedSearchText.localizedLowercase
+        guard !query.isEmpty else { return [] }
+
+        var seenKeys = Set<String>()
+        var products: [ScannedFoodProduct] = []
+
+        for recipe in recipes {
+            let nameMatches = recipe.name.localizedLowercase.contains(query)
+            guard nameMatches else { continue }
+
+            products.append(product(from: recipe))
+        }
+
+        for log in logs {
+            let barcode = log.barcode?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let nameMatches = log.name.localizedLowercase.contains(query)
+            let barcodeMatches = barcode?.contains(query) == true
+            guard nameMatches || barcodeMatches else { continue }
+
+            let key = barcode?.isEmpty == false ? "barcode:\(barcode ?? "")" : "name:\(log.name.localizedLowercase)"
+            guard seenKeys.insert(key).inserted else { continue }
+
+            products.append(
+                ScannedFoodProduct(
+                    name: log.name,
+                    barcode: barcode,
+                    brand: nil,
+                    calories: log.calories,
+                    servingDescription: log.servingDescription ?? "1 Portion",
+                    proteinGrams: log.proteinGrams,
+                    fatGrams: log.fatGrams,
+                    carbohydrateGrams: log.carbohydrateGrams,
+                    source: .history,
+                    nutritionPer100g: FoodNutrition(
+                        calories: Double(log.calories),
+                        proteinGrams: log.proteinGrams,
+                        fatGrams: log.fatGrams,
+                        carbohydrateGrams: log.carbohydrateGrams
+                    ),
+                    servingOptions: [
+                        FoodServingOption(
+                            id: "history",
+                            title: log.servingDescription ?? "Portion",
+                            defaultQuantity: 1,
+                            unit: log.servingDescription ?? "Portion",
+                            gramEquivalent: nil,
+                            nutritionPerUnit: FoodNutrition(
+                                calories: Double(log.calories),
+                                proteinGrams: log.proteinGrams,
+                                fatGrams: log.fatGrams,
+                                carbohydrateGrams: log.carbohydrateGrams
+                            )
+                        )
+                    ]
+                )
+            )
+        }
+
+        return Array(products.prefix(8))
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    DailyNutritionSummary(
+                        date: selectedLogDate,
+                        calories: selectedDayCalories,
+                        remainingCalories: remainingCalories,
+                        calorieGoal: nutritionTargets.calories,
+                        calorieProgress: calorieProgress,
+                        protein: selectedDayProtein,
+                        fat: selectedDayFat,
+                        carbohydrates: selectedDayCarbohydrates,
+                        proteinGoal: nutritionTargets.proteinGrams,
+                        fatGoal: nutritionTargets.fatGrams,
+                        carbohydrateGoal: nutritionTargets.carbohydrateGrams,
+                        trendWeight: nutritionTargets.currentTrendWeight,
+                        explanation: nutritionTargets.explanation
+                    )
+                }
+
+                Section("Gewicht") {
+                    WeightTrendChart(weightLogs: weightLogs, targetWeight: targetWeightKilograms)
+                }
+
+                Section {
+                    FoodLogDateNavigator(
+                        selectedDate: $selectedLogDate,
+                        onPreviousDay: { changeSelectedLogDate(by: -1) },
+                        onNextDay: { changeSelectedLogDate(by: 1) }
+                    )
+                }
+
+                Section("Food Log") {
+                    if selectedDayLogs.isEmpty {
+                        ContentUnavailableView(
+                            "Noch keine Einträge",
+                            systemImage: "fork.knife",
+                            description: Text("Suche unten nach einem Produkt oder scanne einen Barcode.")
+                        )
+                    } else {
+                        ForEach(selectedDayLogs) { log in
+                            selectableLogRow(log)
+                        }
+                        .onDelete(perform: deleteSelectedDayLog)
+                    }
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("Kalorien & Makros")
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if isSelectingLogs {
+                        Button("Aktionen") {
+                            showingLogActions = true
+                        }
+                        .disabled(selectedLogIDs.isEmpty)
+
+                        Button("Fertig") {
+                            isSelectingLogs = false
+                            selectedLogIDs.removeAll()
+                        }
+                    } else {
+                        Button("Auswählen") {
+                            isSelectingLogs = true
+                        }
+                        .disabled(selectedDayLogs.isEmpty)
+                    }
+
+                    Button {
+                        openManualProduct()
+                    } label: {
+                        Image(systemName: "square.and.pencil")
+                    }
+                    .accessibilityLabel("Manuell hinzufügen")
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                FoodSearchBar(
+                    searchText: $searchText,
+                    isSearchFocused: $isSearchFocused,
+                    isSearching: isSearching,
+                    onScan: requestScannerAccess
+                )
+            }
+            .overlay(alignment: .bottom) {
+                if shouldShowSearchResults {
+                    ProductSearchResultsPanel(
+                        localProducts: localSuggestions,
+                        remoteProducts: remoteProducts,
+                        isSearching: isSearching,
+                        onClose: {
+                            isSearchFocused = false
+                            dismissKeyboard()
+                        },
+                        onSelect: { product in
+                            selectedProduct = product
+                            isSearchFocused = false
+                            dismissKeyboard()
+                        }
+                    )
+                    .padding(.horizontal)
+                    .padding(.bottom, 78)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.easeInOut(duration: 0.18), value: shouldShowSearchResults)
+            .onChange(of: searchText) { _, _ in
+                scheduleRemoteSearch()
+            }
+            .onChange(of: selectedLogDate) { _, _ in
+                selectedLogIDs.removeAll()
+            }
+            .sheet(item: $selectedProduct) { product in
+                FoodMacroDetailView(
+                    product: product,
+                    initialDate: defaultNewLogDate,
+                    onOpenShoppingItem: onOpenShoppingItem
+                )
+            }
+            .sheet(item: $editingLog) { log in
+                FoodMacroDetailView(
+                    product: product(from: log),
+                    editingLog: log,
+                    onOpenShoppingItem: onOpenShoppingItem
+                )
+            }
+            .sheet(isPresented: $showingLogActions) {
+                LogBatchActionView(
+                    logs: selectedLogs,
+                    onCopy: copySelectedLogs,
+                    onMove: moveSelectedLogs,
+                    onDelete: deleteSelectedLogs,
+                    onCreateRecipe: createRecipe
+                )
+            }
+            .sheet(isPresented: $showingScanner) {
+                NavigationStack {
+                    BarcodeScannerView { code in
+                        showingScanner = false
+                        lookupScannedProduct(for: code)
+                    } onError: { message in
+                        showingScanner = false
+                        alertMessage = message
+                    }
+                    .ignoresSafeArea()
+                    .navigationTitle("Barcode scannen")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Schließen") {
+                                showingScanner = false
+                            }
+                        }
+                    }
+                }
+            }
+            .alert("Produkt", isPresented: alertBinding) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text(alertMessage ?? "")
+            }
+        }
+    }
+
+    private var alertBinding: Binding<Bool> {
+        Binding(
+            get: { alertMessage != nil },
+            set: { isPresented in
+                if !isPresented {
+                    alertMessage = nil
+                }
+            }
+        )
+    }
+
+    @ViewBuilder
+    private func selectableLogRow(_ log: FoodLog) -> some View {
+        if isSelectingLogs {
+            Button {
+                toggleLogSelection(log)
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: selectedLogIDs.contains(log.id) ? "checkmark.circle.fill" : "circle")
+                        .font(.title3)
+                        .foregroundStyle(selectedLogIDs.contains(log.id) ? .blue : .secondary)
+                        .frame(width: 28)
+
+                    FoodLogRow(log: log)
+                }
+            }
+            .buttonStyle(.plain)
+        } else {
+            Button {
+                editingLog = log
+            } label: {
+                FoodLogRow(log: log)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func deleteSelectedDayLog(offsets: IndexSet) {
+        for index in offsets {
+            modelContext.delete(selectedDayLogs[index])
+        }
+    }
+
+    private func changeSelectedLogDate(by dayDelta: Int) {
+        selectedLogDate = Calendar.current.date(byAdding: .day, value: dayDelta, to: selectedLogDate) ?? selectedLogDate
+        selectedLogIDs.removeAll()
+    }
+
+    private func toggleLogSelection(_ log: FoodLog) {
+        if selectedLogIDs.contains(log.id) {
+            selectedLogIDs.remove(log.id)
+        } else {
+            selectedLogIDs.insert(log.id)
+        }
+    }
+
+    private func copySelectedLogs(to date: Date) {
+        for log in selectedLogs {
+            modelContext.insert(log.copy(at: date))
+        }
+        finishLogSelection(message: "\(selectedLogs.count) Einträge kopiert.")
+    }
+
+    private func moveSelectedLogs(to date: Date) {
+        for log in selectedLogs {
+            log.date = date
+        }
+        finishLogSelection(message: "\(selectedLogs.count) Einträge verschoben.")
+    }
+
+    private func deleteSelectedLogs() {
+        let count = selectedLogs.count
+        for log in selectedLogs {
+            modelContext.delete(log)
+        }
+        finishLogSelection(message: "\(count) Einträge gelöscht.")
+    }
+
+    private func createRecipe(name: String, unitName: String) {
+        let recipeLogs = selectedLogs
+        guard !recipeLogs.isEmpty else { return }
+
+        modelContext.insert(
+            CustomFoodRecipe(
+                name: name,
+                unitName: unitName,
+                calories: recipeLogs.reduce(0) { $0 + $1.calories },
+                proteinGrams: recipeLogs.sumOptional(\.proteinGrams),
+                fatGrams: recipeLogs.sumOptional(\.fatGrams),
+                carbohydrateGrams: recipeLogs.sumOptional(\.carbohydrateGrams),
+                ingredients: recipeLogs.map { FoodRecipeIngredient(log: $0) }
+            )
+        )
+        finishLogSelection(message: "Rezept gespeichert.")
+    }
+
+    private func finishLogSelection(message: String) {
+        showingLogActions = false
+        isSelectingLogs = false
+        selectedLogIDs.removeAll()
+        alertMessage = message
+    }
+
+    private func product(from log: FoodLog) -> ScannedFoodProduct {
+        let parsedServing = LoggedServingDescription(log.servingDescription)
+        let totalNutrition = FoodNutrition(
+            calories: Double(log.calories),
+            proteinGrams: log.proteinGrams,
+            fatGrams: log.fatGrams,
+            carbohydrateGrams: log.carbohydrateGrams
+        )
+        let perUnitNutrition = totalNutrition.scaled(by: 1 / parsedServing.quantity)
+        let nutritionPer100g = parsedServing.gramEquivalent.map {
+            perUnitNutrition.scaled(by: 100 / $0)
+        } ?? totalNutrition
+
+        let servingOption = FoodServingOption(
+            id: "entry-\(parsedServing.unit)",
+            title: parsedServing.unit,
+            defaultQuantity: parsedServing.quantity,
+            unit: parsedServing.unit,
+            gramEquivalent: parsedServing.gramEquivalent,
+            nutritionPerUnit: perUnitNutrition
+        )
+
+        var servingOptions = [servingOption]
+        if parsedServing.gramEquivalent != nil {
+            servingOptions.append(
+                FoodServingOption(
+                    id: "100g",
+                    title: "g",
+                    defaultQuantity: 100,
+                    unit: "g",
+                    gramEquivalent: 1,
+                    nutritionPerUnit: nil
+                )
+            )
+        }
+
+        return ScannedFoodProduct(
+            name: log.name,
+            barcode: log.barcode,
+            brand: nil,
+            calories: log.calories,
+            servingDescription: log.servingDescription ?? "1 Portion",
+            proteinGrams: log.proteinGrams,
+            fatGrams: log.fatGrams,
+            carbohydrateGrams: log.carbohydrateGrams,
+            source: .history,
+            nutritionPer100g: nutritionPer100g,
+            servingOptions: servingOptions
+        )
+    }
+
+    private func product(from recipe: CustomFoodRecipe) -> ScannedFoodProduct {
+        let nutritionPerUnit = FoodNutrition(
+            calories: Double(recipe.calories),
+            proteinGrams: recipe.proteinGrams,
+            fatGrams: recipe.fatGrams,
+            carbohydrateGrams: recipe.carbohydrateGrams
+        )
+        let unit = recipe.unitName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Portion" : recipe.unitName
+
+        return ScannedFoodProduct(
+            name: recipe.name,
+            barcode: nil,
+            brand: nil,
+            calories: recipe.calories,
+            servingDescription: "1 \(unit)",
+            proteinGrams: recipe.proteinGrams,
+            fatGrams: recipe.fatGrams,
+            carbohydrateGrams: recipe.carbohydrateGrams,
+            source: .recipe,
+            nutritionPer100g: nutritionPerUnit,
+            servingOptions: [
+                FoodServingOption(
+                    id: "recipe-\(recipe.id.uuidString)",
+                    title: unit,
+                    defaultQuantity: 1,
+                    unit: unit,
+                    gramEquivalent: nil,
+                    nutritionPerUnit: nutritionPerUnit
+                )
+            ],
+            recipeIngredients: recipe.ingredients
+        )
+    }
+
+    private func openManualProduct() {
+        selectedProduct = ScannedFoodProduct(
+            name: "",
+            barcode: nil,
+            brand: nil,
+            calories: 0,
+            servingDescription: "1 Portion",
+            proteinGrams: nil,
+            fatGrams: nil,
+            carbohydrateGrams: nil,
+            source: .manual,
+            nutritionPer100g: FoodNutrition(calories: nil, proteinGrams: nil, fatGrams: nil, carbohydrateGrams: nil),
+            servingOptions: Self.manualServingOptions
+        )
+    }
+
+    private func scheduleRemoteSearch() {
+        searchTask?.cancel()
+        remoteProducts = []
+
+        let query = trimmedSearchText
+        guard query.count >= 2 else {
+            isSearching = false
+            return
+        }
+
+        isSearching = true
+        searchTask = Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            guard !Task.isCancelled else { return }
+
+            do {
+                let products = try await productLookupService.searchProducts(matching: query)
+                await MainActor.run {
+                    guard trimmedSearchText == query else { return }
+                    remoteProducts = products
+                    isSearching = false
+                }
+            } catch {
+                await MainActor.run {
+                    guard trimmedSearchText == query else { return }
+                    remoteProducts = []
+                    isSearching = false
+                }
+            }
+        }
+    }
+
+    private func requestScannerAccess() {
+        guard Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") != nil else {
+            alertMessage = "Der Kamera-Hinweis fehlt in den Target-Einstellungen. Füge NSCameraUsageDescription hinzu, bevor der Scanner auf einem echten Gerät gestartet wird."
+            return
+        }
+
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            showingScanner = true
+        case .notDetermined:
+            Task {
+                let granted = await AVCaptureDevice.requestAccess(for: .video)
+                await MainActor.run {
+                    if granted {
+                        showingScanner = true
+                    } else {
+                        alertMessage = "YuTrack darf die Kamera nicht verwenden. Erlaube den Zugriff in den iOS-Einstellungen, um Barcodes zu scannen."
+                    }
+                }
+            }
+        case .denied, .restricted:
+            alertMessage = "YuTrack darf die Kamera nicht verwenden. Erlaube den Zugriff in den iOS-Einstellungen, um Barcodes zu scannen."
+        @unknown default:
+            alertMessage = "Der Kamerazugriff ist auf diesem Gerät nicht verfügbar."
+        }
+    }
+
+    private func lookupScannedProduct(for code: String) {
+        Task {
+            do {
+                let product = try await productLookupService.product(for: code)
+                await MainActor.run {
+                    selectedProduct = product
+                }
+            } catch {
+                await MainActor.run {
+                    selectedProduct = ScannedFoodProduct(
+                        name: "Unbekanntes Produkt",
+                        barcode: code,
+                        brand: nil,
+                        calories: 0,
+                        servingDescription: "1 Portion",
+                        proteinGrams: nil,
+                        fatGrams: nil,
+                        carbohydrateGrams: nil,
+                        source: .manual,
+                        nutritionPer100g: FoodNutrition(calories: nil, proteinGrams: nil, fatGrams: nil, carbohydrateGrams: nil),
+                        servingOptions: Self.manualServingOptions
+                    )
+                    alertMessage = "Produkt nicht gefunden. Du kannst die Makros manuell eintragen."
+                }
+            }
+        }
+    }
+}
+
+private struct LoggedServingDescription {
+    let quantity: Double
+    let unit: String
+    let gramEquivalent: Double?
+
+    init(_ description: String?) {
+        let fallback = (quantity: 1.0, unit: "Portion", gramEquivalent: Optional<Double>.none)
+        guard let description else {
+            quantity = fallback.quantity
+            unit = fallback.unit
+            gramEquivalent = fallback.gramEquivalent
+            return
+        }
+
+        let cleaned = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = #"^\s*([0-9]+(?:[\.,][0-9]+)?)\s+(.+?)(?:\s*\(([0-9]+(?:[\.,][0-9]+)?)\s*g\))?\s*$"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: cleaned, range: NSRange(cleaned.startIndex..<cleaned.endIndex, in: cleaned)),
+              match.numberOfRanges == 4,
+              let quantityRange = Range(match.range(at: 1), in: cleaned),
+              let unitRange = Range(match.range(at: 2), in: cleaned),
+              let parsedQuantity = Double(cleaned[quantityRange].replacingOccurrences(of: ",", with: ".")) else {
+            quantity = fallback.quantity
+            unit = cleaned.isEmpty ? fallback.unit : cleaned
+            gramEquivalent = fallback.gramEquivalent
+            return
+        }
+
+        quantity = max(parsedQuantity, 0.1)
+        unit = Self.cleanedUnit(String(cleaned[unitRange]))
+
+        if match.range(at: 3).location != NSNotFound,
+           let gramsRange = Range(match.range(at: 3), in: cleaned),
+           let grams = Double(cleaned[gramsRange].replacingOccurrences(of: ",", with: ".")) {
+            gramEquivalent = grams
+        } else {
+            gramEquivalent = Self.gramEquivalent(forDirectUnit: unit)
+        }
+    }
+
+    private static func cleanedUnit(_ rawUnit: String) -> String {
+        var value = rawUnit.trimmingCharacters(in: .whitespacesAndNewlines)
+        if value.localizedCaseInsensitiveContains(" x ") {
+            value = value.components(separatedBy: " x ").last ?? value
+        }
+        return value.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:"))
+    }
+
+    private static func gramEquivalent(forDirectUnit unit: String) -> Double? {
+        switch unit.lowercased() {
+        case "g", "ml":
+            return 1
+        case "kg", "l":
+            return 1000
+        case "mg":
+            return 0.001
+        default:
+            return nil
+        }
+    }
+}
+
+private struct WeightTrendChart: View {
+    let weightLogs: [WeightLog]
+    let targetWeight: Double
+
+    @State private var selectedRange: WeightChartRange = .month
+
+    private var chartData: WeightChartData {
+        WeightChartData(weightLogs: weightLogs, range: selectedRange)
+    }
+
+    var body: some View {
+        let chartData = chartData
+
+        if chartData.measuredPoints.isEmpty {
+            ContentUnavailableView(
+                "Noch keine Gewichtsdaten",
+                systemImage: "chart.line.uptrend.xyaxis",
+                description: Text("Speichere dein Gewicht in den Einstellungen oder importiere es aus Health.")
+            )
+            .frame(minHeight: 180)
+        } else {
+            WeightTrendChartContent(
+                chartData: chartData,
+                selectedRange: $selectedRange
+            )
+        }
+    }
+}
+
+private struct WeightTrendChartContent: View {
+    let chartData: WeightChartData
+    @Binding var selectedRange: WeightChartRange
+
+    @State private var selectedDate: Date?
+
+    private var selectedPoint: WeightChartSelectionPoint? {
+        guard !chartData.selectionPoints.isEmpty else { return nil }
+        guard let selectedDate else { return chartData.selectionPoints.last }
+
+        return chartData.selectionPoints.nearest(to: selectedDate)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Gewichtsverlauf")
+                            .font(.headline)
+                        if let selectedPoint {
+                            Text(selectedPoint.date, format: .dateTime.day().month().year())
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Spacer()
+                }
+
+                Picker("Zeitraum", selection: $selectedRange) {
+                    ForEach(WeightChartRange.allCases) { range in
+                        Text(range.title).tag(range)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            if let selectedPoint {
+                HStack(spacing: 16) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Gewicht")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Text("\(selectedPoint.weight, specifier: "%.1f") kg")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.blue)
+                    }
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Trendgewicht")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Text(selectedPoint.trendWeight.map { String(format: "%.1f kg", $0) } ?? "-")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.orange)
+                    }
+                }
+            }
+
+            Chart {
+                ForEach(chartData.measuredPoints) { point in
+                    LineMark(
+                        x: .value("Datum", point.date),
+                        y: .value("Gewicht", point.weight)
+                    )
+                    .foregroundStyle(by: .value("Reihe", "Gewicht"))
+                    .interpolationMethod(.catmullRom)
+                }
+
+                if selectedRange.showsMeasuredPointMarks {
+                    ForEach(chartData.measuredPoints) { point in
+                        PointMark(
+                            x: .value("Datum", point.date),
+                            y: .value("Gewicht", point.weight)
+                        )
+                        .foregroundStyle(by: .value("Reihe", "Gewicht"))
+                    }
+                }
+
+                ForEach(chartData.trendPoints) { point in
+                    LineMark(
+                        x: .value("Datum", point.date),
+                        y: .value("Trendgewicht", point.weight)
+                    )
+                    .foregroundStyle(by: .value("Reihe", "Trendgewicht"))
+                    .lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 4]))
+                }
+
+                if let selectedPoint {
+                    RuleMark(x: .value("Auswahl", selectedPoint.date))
+                        .foregroundStyle(.secondary.opacity(0.6))
+                        .lineStyle(StrokeStyle(lineWidth: 1))
+
+                    PointMark(
+                        x: .value("Datum", selectedPoint.date),
+                        y: .value("Gewicht", selectedPoint.weight)
+                    )
+                    .foregroundStyle(.blue)
+                    .symbolSize(70)
+
+                    if let trendWeight = selectedPoint.trendWeight {
+                        PointMark(
+                            x: .value("Datum", selectedPoint.date),
+                            y: .value("Trendgewicht", trendWeight)
+                        )
+                        .foregroundStyle(.orange)
+                        .symbolSize(70)
+                    }
+                }
+            }
+            .frame(height: 210)
+            .chartYScale(domain: chartData.yDomain)
+            .chartForegroundStyleScale([
+                "Gewicht": .blue,
+                "Trendgewicht": .orange
+            ])
+            .chartXSelection(value: $selectedDate)
+            .chartXAxis {
+                AxisMarks(values: .automatic(desiredCount: 4)) { value in
+                    AxisGridLine()
+                    AxisTick()
+                    AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading)
+            }
+        }
+        .padding(.vertical, 4)
+        .onChange(of: selectedRange) { _, _ in
+            selectedDate = nil
+        }
+    }
+}
+
+private struct WeightChartData {
+    let measuredPoints: [WeightChartPoint]
+    let trendPoints: [WeightChartPoint]
+    let selectionPoints: [WeightChartSelectionPoint]
+    let yDomain: ClosedRange<Double>
+
+    init(weightLogs: [WeightLog], range: WeightChartRange) {
+        let calendar = Calendar.current
+        let now = Date()
+        let latestLogByDay = Dictionary(grouping: weightLogs) { log in
+            calendar.startOfDay(for: log.date)
+        }
+        .compactMapValues { logs in
+            logs.max { $0.date < $1.date }
+        }
+
+        let allPoints = latestLogByDay
+            .map { day, log in
+                WeightChartPoint(date: day, weight: log.weightKilograms)
+            }
+            .sorted { $0.date < $1.date }
+
+        let visiblePoints: [WeightChartPoint]
+        if let dayCount = range.dayCount,
+           let startDate = calendar.date(byAdding: .day, value: -dayCount, to: now) {
+            visiblePoints = allPoints.filter { $0.date >= startDate && $0.date <= now }
+        } else {
+            visiblePoints = allPoints
+        }
+
+        let computedTrendPoints = WeightTrendLine.points(from: visiblePoints)
+        let computedSelectionPoints = visiblePoints.enumerated().map { index, point in
+            WeightChartSelectionPoint(
+                date: point.date,
+                weight: point.weight,
+                trendWeight: computedTrendPoints.indices.contains(index) ? computedTrendPoints[index].weight : nil
+            )
+        }
+
+        let values = visiblePoints.map(\.weight) + computedTrendPoints.map(\.weight)
+
+        if let minimum = values.min(), let maximum = values.max() {
+            let padding = max((maximum - minimum) * 0.15, 0.5)
+            yDomain = (minimum - padding)...(maximum + padding)
+        } else {
+            yDomain = 0...100
+        }
+
+        measuredPoints = visiblePoints
+        trendPoints = computedTrendPoints
+        selectionPoints = computedSelectionPoints
+    }
+}
+
+private struct ChartLegendItem: View {
+    let title: String
+    let color: Color
+
+    var body: some View {
+        Label {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } icon: {
+            Circle()
+                .fill(color)
+                .frame(width: 8, height: 8)
+        }
+    }
+}
+
+private struct WeightChartPoint: Identifiable {
+    let date: Date
+    let weight: Double
+
+    var id: TimeInterval {
+        date.timeIntervalSinceReferenceDate
+    }
+}
+
+private struct WeightChartSelectionPoint {
+    let date: Date
+    let weight: Double
+    let trendWeight: Double?
+}
+
+private enum WeightChartRange: String, CaseIterable, Identifiable {
+    case week
+    case month
+    case threeMonths
+    case year
+    case max
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .week:
+            return "1W"
+        case .month:
+            return "1M"
+        case .threeMonths:
+            return "3M"
+        case .year:
+            return "1J"
+        case .max:
+            return "Max"
+        }
+    }
+
+    var dayCount: Int? {
+        switch self {
+        case .week:
+            return 7
+        case .month:
+            return 30
+        case .threeMonths:
+            return 90
+        case .year:
+            return 365
+        case .max:
+            return nil
+        }
+    }
+
+    var showsMeasuredPointMarks: Bool {
+        switch self {
+        case .week, .month:
+            return true
+        case .threeMonths, .year, .max:
+            return false
+        }
+    }
+}
+
+private extension Array where Element == WeightChartSelectionPoint {
+    func nearest(to date: Date) -> WeightChartSelectionPoint? {
+        guard !isEmpty else { return nil }
+
+        var lowerBound = 0
+        var upperBound = count - 1
+
+        while lowerBound < upperBound {
+            let middle = (lowerBound + upperBound) / 2
+            if self[middle].date < date {
+                lowerBound = middle + 1
+            } else {
+                upperBound = middle
+            }
+        }
+
+        let next = self[lowerBound]
+        guard lowerBound > 0 else { return next }
+
+        let previous = self[lowerBound - 1]
+        return abs(previous.date.timeIntervalSince(date)) <= abs(next.date.timeIntervalSince(date)) ? previous : next
+    }
+}
+
+private struct WeightTrendLine {
+    static func points(from measuredPoints: [WeightChartPoint]) -> [WeightChartPoint] {
+        guard measuredPoints.count >= 2 else { return [] }
+
+        let origin = measuredPoints[0].date.timeIntervalSinceReferenceDate
+        let values = measuredPoints.map { point in
+            ((point.date.timeIntervalSinceReferenceDate - origin) / 86_400, point.weight)
+        }
+        let meanX = values.reduce(0) { $0 + $1.0 } / Double(values.count)
+        let meanY = values.reduce(0) { $0 + $1.1 } / Double(values.count)
+        let numerator = values.reduce(0) { $0 + (($1.0 - meanX) * ($1.1 - meanY)) }
+        let denominator = values.reduce(0) { $0 + pow($1.0 - meanX, 2) }
+        guard denominator > 0 else { return [] }
+
+        let slope = numerator / denominator
+        return measuredPoints.map { point in
+            let x = (point.date.timeIntervalSinceReferenceDate - origin) / 86_400
+            let trendWeight = meanY + slope * (x - meanX)
+            return WeightChartPoint(date: point.date, weight: trendWeight)
+        }
+    }
+}
+
+private enum MacroKind {
+    case protein
+    case fat
+    case carbohydrates
+
+    var title: String {
+        switch self {
+        case .protein:
+            return "Protein"
+        case .fat:
+            return "Fett"
+        case .carbohydrates:
+            return "Carbs"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .protein:
+            return .blue
+        case .fat:
+            return .pink
+        case .carbohydrates:
+            return .green
+        }
+    }
+}
+
+private struct MacroDisplay {
+    static func grams(_ value: Double?) -> String {
+        guard let value else { return "-" }
+        return String(format: "%.1fg", value)
+    }
+}
+
+private struct FoodLogDateNavigator: View {
+    @Binding var selectedDate: Date
+    let onPreviousDay: () -> Void
+    let onNextDay: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: onPreviousDay) {
+                Image(systemName: "chevron.left")
+                    .frame(width: 32, height: 32)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Vorheriger Tag")
+
+            DatePicker(
+                "Datum",
+                selection: $selectedDate,
+                displayedComponents: [.date]
+            )
+            .labelsHidden()
+            .datePickerStyle(.compact)
+            .frame(maxWidth: .infinity)
+
+            Button(action: onNextDay) {
+                Image(systemName: "chevron.right")
+                    .frame(width: 32, height: 32)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Nächster Tag")
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private struct DailyNutritionSummary: View {
+    @State private var summaryMode: CalorieSummaryMode = .consumed
+
+    let date: Date
+    let calories: Int
+    let remainingCalories: Int
+    let calorieGoal: Int
+    let calorieProgress: Double
+    let protein: Double
+    let fat: Double
+    let carbohydrates: Double
+    let proteinGoal: Double
+    let fatGoal: Double
+    let carbohydrateGoal: Double
+    let trendWeight: Double?
+    let explanation: String
+
+    private var dateTitle: String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) {
+            return "Heute"
+        }
+        if calendar.isDateInYesterday(date) {
+            return "Gestern"
+        }
+        if calendar.isDateInTomorrow(date) {
+            return "Morgen"
+        }
+        return date.formatted(
+            .dateTime
+                .day()
+                .month(.wide)
+                .year()
+                .locale(Locale(identifier: "de_DE"))
+        )
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(dateTitle)
+                    .font(.headline)
+            }
+            .padding(.leading, 8)
+
+            CalorieGoalRing(
+                calories: calories,
+                remainingCalories: remainingCalories,
+                calorieGoal: calorieGoal,
+                consumedProgress: calorieProgress,
+                mode: summaryMode
+            )
+            .frame(maxWidth: .infinity)
+
+            HStack(spacing: 8) {
+                MacroSummaryPill(kind: .protein, value: protein, goal: proteinGoal, mode: summaryMode)
+                MacroSummaryPill(kind: .fat, value: fat, goal: fatGoal, mode: summaryMode)
+                MacroSummaryPill(kind: .carbohydrates, value: carbohydrates, goal: carbohydrateGoal, mode: summaryMode)
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                if let trendWeight {
+                    Text("Trendgewicht: \(trendWeight, specifier: "%.1f") kg")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Text(explanation)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            Picker("Kalorienansicht", selection: $summaryMode) {
+                ForEach(CalorieSummaryMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+private enum CalorieSummaryMode: String, CaseIterable, Identifiable {
+    case consumed
+    case remaining
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .consumed:
+            return "Verbraucht"
+        case .remaining:
+            return "Übrig"
+        }
+    }
+}
+
+private struct CalorieGoalRing: View {
+    let calories: Int
+    let remainingCalories: Int
+    let calorieGoal: Int
+    let consumedProgress: Double
+    let mode: CalorieSummaryMode
+
+    private var displayedValue: Int {
+        switch mode {
+        case .consumed:
+            return calories
+        case .remaining:
+            return remainingCalories
+        }
+    }
+
+    private var displayedLabel: String {
+        switch mode {
+        case .consumed:
+            return "verbraucht"
+        case .remaining:
+            return "übrig"
+        }
+    }
+
+    private var ringProgress: Double {
+        switch mode {
+        case .consumed:
+            return consumedProgress
+        case .remaining:
+            guard calorieGoal > 0 else { return 0 }
+            return min(Double(remainingCalories) / Double(calorieGoal), 1)
+        }
+    }
+
+    private var ringColor: Color {
+        switch mode {
+        case .consumed:
+            return .orange
+        case .remaining:
+            return .blue
+        }
+    }
+
+    private var ringDirection: RingDirection {
+        switch mode {
+        case .consumed:
+            return .forward
+        case .remaining:
+            return .backward
+        }
+    }
+
+    private var leadingMetricValue: Int {
+        switch mode {
+        case .consumed:
+            return remainingCalories
+        case .remaining:
+            return calories
+        }
+    }
+
+    private var leadingMetricTitle: String {
+        switch mode {
+        case .consumed:
+            return "Übrig"
+        case .remaining:
+            return "Verbraucht"
+        }
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let sideWidth = min(max(proxy.size.width * 0.18, 54), 66)
+            let ringWidth = max(proxy.size.width - sideWidth * 2 - 12, 168)
+
+            HStack(alignment: .center, spacing: 6) {
+                CalorieSideMetric(value: leadingMetricValue, title: leadingMetricTitle, width: sideWidth)
+
+                ZStack {
+                    ThreeQuarterRing(progress: 1, direction: .forward)
+                        .stroke(.secondary.opacity(0.18), style: StrokeStyle(lineWidth: 16, lineCap: .round))
+
+                    ThreeQuarterRing(progress: ringProgress, direction: ringDirection)
+                        .stroke(ringColor, style: StrokeStyle(lineWidth: 16, lineCap: .round))
+
+                    VStack(spacing: 3) {
+                        Text("\(displayedValue)")
+                            .font(.system(size: 38, weight: .bold, design: .rounded))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.58)
+                            .monospacedDigit()
+                            .frame(maxWidth: min(ringWidth * 0.62, 138))
+                        Text(displayedLabel)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(width: ringWidth, height: 184)
+
+                CalorieSideMetric(value: calorieGoal, title: "Ziel", width: sideWidth)
+            }
+            .frame(width: proxy.size.width, height: 184)
+        }
+        .frame(height: 184)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Kalorien")
+        .accessibilityValue("\(displayedValue) Kilokalorien \(displayedLabel), Ziel \(calorieGoal) Kilokalorien")
+    }
+}
+
+private struct CalorieSideMetric: View {
+    let value: Int
+    let title: String
+    let width: CGFloat
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text("\(value)")
+                .font(.title3.weight(.bold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.62)
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.78)
+        }
+        .frame(width: width)
+    }
+}
+
+private struct ThreeQuarterRing: Shape {
+    var progress: Double
+    var direction: RingDirection
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let clampedProgress = min(max(progress, 0), 1)
+        let arcDegrees = 270 * clampedProgress
+        let radius = min(rect.width, rect.height) * 0.40
+        let center = CGPoint(x: rect.midX, y: rect.minY + radius + 8)
+        let startAngle: Angle
+        let endAngle: Angle
+        let clockwise: Bool
+
+        switch direction {
+        case .forward:
+            startAngle = .degrees(135)
+            endAngle = .degrees(135 + arcDegrees)
+            clockwise = false
+        case .backward:
+            startAngle = .degrees(45)
+            endAngle = .degrees(45 - arcDegrees)
+            clockwise = true
+        }
+
+        path.addArc(
+            center: center,
+            radius: radius,
+            startAngle: startAngle,
+            endAngle: endAngle,
+            clockwise: clockwise
+        )
+        return path
+    }
+}
+
+private enum RingDirection {
+    case forward
+    case backward
+}
+
+private struct MacroSummaryPill: View {
+    let kind: MacroKind
+    let value: Double
+    let goal: Double
+    let mode: CalorieSummaryMode
+
+    private var displayedValue: Double {
+        switch mode {
+        case .consumed:
+            return value
+        case .remaining:
+            return max(goal - value, 0)
+        }
+    }
+
+    private var progress: Double {
+        guard goal > 0 else { return 0 }
+        return min(max(displayedValue / goal, 0), 1)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(kind.title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Rectangle()
+                        .fill(kind.color.opacity(0.18))
+                    Rectangle()
+                        .fill(kind.color)
+                        .frame(width: proxy.size.width * progress)
+                }
+            }
+            .frame(height: 4)
+            Text("\(displayedValue, specifier: "%.1f") / \(goal, specifier: "%.0f") g")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(kind.color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(kind.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+private struct ProductSearchResultsPanel: View {
+    let localProducts: [ScannedFoodProduct]
+    let remoteProducts: [ScannedFoodProduct]
+    let isSearching: Bool
+    let onClose: () -> Void
+    let onSelect: (ScannedFoodProduct) -> Void
+
+    private var hasResults: Bool {
+        !localProducts.isEmpty || !remoteProducts.isEmpty
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Vorschläge")
+                    .font(.headline)
+
+                Spacer()
+
+                Button(action: onClose) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Suche schließen")
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+
+            Divider()
+
+            if hasResults {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(localProducts) { product in
+                            ProductSuggestionRow(product: product, onSelect: onSelect)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
+                            Divider()
+                                .padding(.leading, 14)
+                        }
+
+                        ForEach(remoteProducts) { product in
+                            ProductSuggestionRow(product: product, onSelect: onSelect)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
+                            Divider()
+                                .padding(.leading, 14)
+                        }
+                    }
+                }
+                .frame(maxHeight: 340)
+            } else {
+                HStack(spacing: 10) {
+                    if isSearching {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("Suche Produkte...")
+                    } else {
+                        Image(systemName: "magnifyingglass")
+                        Text("Keine Treffer im Verlauf oder in Open Food Facts.")
+                    }
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 78)
+                .padding(.horizontal, 16)
+            }
+        }
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(.separator.opacity(0.35), lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.16), radius: 18, y: 8)
+    }
+}
+
+private struct ProductSuggestionRow: View {
+    let product: ScannedFoodProduct
+    let onSelect: (ScannedFoodProduct) -> Void
+
+    var body: some View {
+        Button {
+            onSelect(product)
+        } label: {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(product.name)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                    if let brand = product.brand, !brand.isEmpty {
+                        Text(brand)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Text("\(product.servingDescription) • \(product.source.rawValue)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text("\(product.calories) kcal")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.orange)
+                    HStack(spacing: 4) {
+                        MacroValueChip(kind: .protein, value: product.proteinGrams)
+                        MacroValueChip(kind: .fat, value: product.fatGrams)
+                        MacroValueChip(kind: .carbohydrates, value: product.carbohydrateGrams)
+                    }
+                }
+            }
+        }
+    }
+
+}
+
+private struct FoodSearchBar: View {
+    @Binding var searchText: String
+    @Binding var isSearchFocused: Bool
+    let isSearching: Bool
+    let onScan: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+                .frame(width: 18)
+
+            SelectAllSearchField(
+                placeholder: "Lebensmittel suchen",
+                text: $searchText,
+                isFocused: $isSearchFocused,
+                onSubmit: {
+                    isSearchFocused = false
+                    dismissKeyboard()
+                }
+            )
+            .frame(maxWidth: .infinity, minHeight: 24)
+            .layoutPriority(0)
+
+            if isSearching {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(width: 22)
+            }
+
+            Button {
+                isSearchFocused = false
+                dismissKeyboard()
+                onScan()
+            } label: {
+                Image(systemName: "barcode.viewfinder")
+                    .font(.body.weight(.semibold))
+                    .frame(width: 34, height: 34)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.white)
+            .background(.orange, in: Circle())
+            .accessibilityLabel("Barcode scannen")
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 6)
+        .frame(maxWidth: .infinity)
+        .frame(height: 46)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
+        .background(.bar)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Fertig") {
+                    isSearchFocused = false
+                    dismissKeyboard()
+                }
+            }
+        }
+    }
+}
+
+private struct MacroValueChip: View {
+    let kind: MacroKind
+    let value: Double?
+
+    var body: some View {
+        Text("\(kind.title) \(MacroDisplay.grams(value))")
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(kind.color)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(kind.color.opacity(0.10), in: RoundedRectangle(cornerRadius: 6))
+    }
+}
+
+private struct SelectAllSearchField: UIViewRepresentable {
+    let placeholder: String
+    @Binding var text: String
+    @Binding var isFocused: Bool
+    let onSubmit: () -> Void
+
+    func makeUIView(context: Context) -> UITextField {
+        let textField = UITextField()
+        textField.placeholder = placeholder
+        textField.autocapitalizationType = .none
+        textField.autocorrectionType = .no
+        textField.returnKeyType = .search
+        textField.clearButtonMode = .whileEditing
+        textField.font = UIFont.preferredFont(forTextStyle: .body)
+        textField.adjustsFontForContentSizeCategory = true
+        textField.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        textField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        textField.delegate = context.coordinator
+        textField.addTarget(context.coordinator, action: #selector(Coordinator.textDidChange(_:)), for: .editingChanged)
+        return textField
+    }
+
+    func updateUIView(_ uiView: UITextField, context: Context) {
+        context.coordinator.parent = self
+        if uiView.text != text {
+            uiView.text = text
+        }
+
+        if isFocused && !uiView.isFirstResponder {
+            uiView.becomeFirstResponder()
+        } else if !isFocused && uiView.isFirstResponder {
+            uiView.resignFirstResponder()
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(parent: self)
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: SelectAllSearchField
+
+        init(parent: SelectAllSearchField) {
+            self.parent = parent
+        }
+
+        func textFieldDidBeginEditing(_ textField: UITextField) {
+            parent.isFocused = true
+            DispatchQueue.main.async {
+                textField.selectAll(nil)
+            }
+        }
+
+        func textFieldDidEndEditing(_ textField: UITextField) {
+            parent.isFocused = false
+        }
+
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            parent.onSubmit()
+            return true
+        }
+
+        @objc func textDidChange(_ textField: UITextField) {
+            parent.text = textField.text ?? ""
+        }
+    }
+}
+
+private struct MacroInputRow: View {
+    let kind: MacroKind
+    @Binding var value: Double?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 2)
+                .fill(kind.color)
+                .frame(width: 4, height: 30)
+
+            Text(kind.title)
+                .foregroundStyle(.primary)
+
+            Spacer()
+
+            HStack(spacing: 4) {
+                TextField("0,0", value: $value, format: .number.precision(.fractionLength(0...1)))
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(kind.color)
+                    .frame(width: 72)
+
+                Text("g")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+private struct LogBatchActionView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let logs: [FoodLog]
+    let onCopy: (Date) -> Void
+    let onMove: (Date) -> Void
+    let onDelete: () -> Void
+    let onCreateRecipe: (String, String) -> Void
+
+    @State private var targetDate = Date()
+    @State private var recipeName = ""
+    @State private var recipeUnit = "Portion"
+
+    private var totalCalories: Int {
+        logs.reduce(0) { $0 + $1.calories }
+    }
+
+    private var trimmedRecipeName: String {
+        recipeName.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var trimmedRecipeUnit: String {
+        recipeUnit.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canCreateRecipe: Bool {
+        !logs.isEmpty && !trimmedRecipeName.isEmpty && !trimmedRecipeUnit.isEmpty
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Auswahl") {
+                    LabeledContent("Einträge", value: "\(logs.count)")
+                    LabeledContent("Kalorien", value: "\(totalCalories) kcal")
+                }
+
+                Section("Zeitpunkt") {
+                    DatePicker(
+                        "Datum & Uhrzeit",
+                        selection: $targetDate,
+                        displayedComponents: [.date, .hourAndMinute]
+                    )
+
+                    Button {
+                        onCopy(targetDate)
+                    } label: {
+                        Label("Zu Zeitpunkt kopieren", systemImage: "doc.on.doc")
+                    }
+                    .disabled(logs.isEmpty)
+
+                    Button {
+                        onMove(targetDate)
+                    } label: {
+                        Label("Zu Zeitpunkt verschieben", systemImage: "arrow.right")
+                    }
+                    .disabled(logs.isEmpty)
+                }
+
+                Section("Rezept") {
+                    TextField("Name", text: $recipeName)
+                    TextField("Einheit", text: $recipeUnit)
+
+                    Button {
+                        onCreateRecipe(trimmedRecipeName, trimmedRecipeUnit)
+                    } label: {
+                        Label("Aus Auswahl Rezept erstellen", systemImage: "book.closed")
+                    }
+                    .disabled(!canCreateRecipe)
+                }
+
+                Section {
+                    Button(role: .destructive) {
+                        onDelete()
+                    } label: {
+                        Label("Ausgewählte Einträge löschen", systemImage: "trash")
+                    }
+                    .disabled(logs.isEmpty)
+                }
+            }
+            .navigationTitle("Einträge")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Schließen") { dismiss() }
+                }
+
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Fertig") { dismissKeyboard() }
+                }
+            }
+        }
+    }
+}
+
+private struct RecipeIngredientInput: Identifiable {
+    let id: UUID
+    let name: String
+    let baseQuantity: Double
+    var quantity: Double?
+    let unit: String
+    let calories: Int
+    let proteinGrams: Double?
+    let fatGrams: Double?
+    let carbohydrateGrams: Double?
+
+    nonisolated init(ingredient: FoodRecipeIngredient) {
+        id = ingredient.id
+        name = ingredient.name
+        baseQuantity = ingredient.quantity
+        quantity = ingredient.quantity
+        unit = ingredient.unit
+        calories = ingredient.calories
+        proteinGrams = ingredient.proteinGrams
+        fatGrams = ingredient.fatGrams
+        carbohydrateGrams = ingredient.carbohydrateGrams
+    }
+
+    nonisolated static func rows(from ingredients: [FoodRecipeIngredient]) -> [RecipeIngredientInput] {
+        ingredients.map { RecipeIngredientInput(ingredient: $0) }
+    }
+
+    var scaleFactor: Double {
+        guard baseQuantity > 0 else { return 0 }
+        return max(quantity ?? 0, 0) / baseQuantity
+    }
+
+    var scaledCalories: Double {
+        Double(calories) * scaleFactor
+    }
+
+    var scaledProteinGrams: Double? {
+        proteinGrams.map { $0 * scaleFactor }
+    }
+
+    var scaledFatGrams: Double? {
+        fatGrams.map { $0 * scaleFactor }
+    }
+
+    var scaledCarbohydrateGrams: Double? {
+        carbohydrateGrams.map { $0 * scaleFactor }
+    }
+}
+
+private struct RecipeIngredientInputRow: View {
+    @Binding var ingredient: RecipeIngredientInput
+    let onChange: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(ingredient.name)
+                    .font(.subheadline.weight(.medium))
+                Text("\(ingredient.scaledCalories.roundedIntForInput) kcal")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            HStack(spacing: 4) {
+                SelectAllDecimalField(
+                    placeholder: "0",
+                    value: $ingredient.quantity,
+                    onValueChange: onChange
+                )
+                .frame(width: 72, height: 34)
+
+                Text(ingredient.unit)
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 42, alignment: .leading)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+private struct SelectAllDecimalField: UIViewRepresentable {
+    let placeholder: String
+    @Binding var value: Double?
+    let onValueChange: () -> Void
+
+    func makeUIView(context: Context) -> UITextField {
+        let textField = UITextField()
+        textField.placeholder = placeholder
+        textField.keyboardType = .decimalPad
+        textField.textAlignment = .right
+        textField.font = UIFont.preferredFont(forTextStyle: .body)
+        textField.adjustsFontForContentSizeCategory = true
+        textField.delegate = context.coordinator
+        textField.addTarget(context.coordinator, action: #selector(Coordinator.textDidChange(_:)), for: .editingChanged)
+        return textField
+    }
+
+    func updateUIView(_ uiView: UITextField, context: Context) {
+        let formattedValue = value.map { $0.formattedForServingInput } ?? ""
+        if uiView.text != formattedValue, !uiView.isFirstResponder {
+            uiView.text = formattedValue
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(value: $value, onValueChange: onValueChange)
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        @Binding private var value: Double?
+        private let onValueChange: () -> Void
+
+        init(value: Binding<Double?>, onValueChange: @escaping () -> Void) {
+            _value = value
+            self.onValueChange = onValueChange
+        }
+
+        func textFieldDidBeginEditing(_ textField: UITextField) {
+            DispatchQueue.main.async {
+                textField.selectAll(nil)
+            }
+        }
+
+        @objc func textDidChange(_ textField: UITextField) {
+            let normalizedText = (textField.text ?? "").replacingOccurrences(of: ",", with: ".")
+            value = Double(normalizedText)
+            onValueChange()
+        }
+    }
+}
+
+private struct FoodLogRow: View {
+    let log: FoodLog
+
+    var body: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(log.name)
+                    .font(.headline)
+
+                HStack(spacing: 6) {
+                    Text(log.date, format: .dateTime.hour().minute())
+
+                    if let servingDescription = log.servingDescription, !servingDescription.isEmpty {
+                        Text("•")
+                        Text(servingDescription)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+                HStack(spacing: 4) {
+                    MacroValueChip(kind: .protein, value: log.proteinGrams)
+                    MacroValueChip(kind: .fat, value: log.fatGrams)
+                    MacroValueChip(kind: .carbohydrates, value: log.carbohydrateGrams)
+                }
+
+                if let barcode = log.barcode, !barcode.isEmpty {
+                    Label(barcode, systemImage: "barcode.viewfinder")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Spacer()
+
+            Text("\(log.calories) kcal")
+                .font(.body.weight(.semibold))
+        }
+        .padding(.vertical, 2)
+    }
+
+}
+
+private extension FoodLog {
+    func copy(at date: Date) -> FoodLog {
+        FoodLog(
+            name: name,
+            calories: calories,
+            date: date,
+            barcode: barcode,
+            servingDescription: servingDescription,
+            proteinGrams: proteinGrams,
+            fatGrams: fatGrams,
+            carbohydrateGrams: carbohydrateGrams
+        )
+    }
+}
+
+private extension FoodRecipeIngredient {
+    init(log: FoodLog) {
+        let serving = LoggedServingDescription(log.servingDescription)
+        self.init(
+            name: log.name,
+            quantity: serving.quantity,
+            unit: serving.unit,
+            calories: log.calories,
+            proteinGrams: log.proteinGrams,
+            fatGrams: log.fatGrams,
+            carbohydrateGrams: log.carbohydrateGrams
+        )
+    }
+}
+
+private extension Array where Element == FoodLog {
+    func sumOptional(_ keyPath: KeyPath<FoodLog, Double?>) -> Double? {
+        let values = compactMap { $0[keyPath: keyPath] }
+        guard !values.isEmpty else { return nil }
+        return values.reduce(0, +).roundedForInput
+    }
+}
+
+private extension Array where Element == RecipeIngredientInput {
+    func sumOptional(_ keyPath: KeyPath<RecipeIngredientInput, Double?>) -> Double? {
+        let values = compactMap { $0[keyPath: keyPath] }
+        guard !values.isEmpty else { return nil }
+        return values.reduce(0, +).roundedForInput
+    }
+}
+
+private struct FoodMacroDetailView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: \ShoppingCategory.sortOrder) private var shoppingCategories: [ShoppingCategory]
+    @Query(sort: \ShoppingListItem.createdAt, order: .reverse) private var shoppingItems: [ShoppingListItem]
+    @Query(sort: \ShoppingCategoryRule.updatedAt, order: .reverse) private var shoppingCategoryRules: [ShoppingCategoryRule]
+
+    let product: ScannedFoodProduct
+    let editingLog: FoodLog?
+    let initialDate: Date
+    let onOpenShoppingItem: (UUID) -> Void
+
+    @State private var name: String
+    @State private var calories: Int?
+    @State private var servingQuantity: Double?
+    @State private var selectedServingOptionID: String
+    @State private var logDate: Date
+    @State private var proteinGrams: Double?
+    @State private var fatGrams: Double?
+    @State private var carbohydrateGrams: Double?
+    @State private var recipeIngredientRows: [RecipeIngredientInput]
+    @State private var addedToShoppingList = false
+    @State private var addedShoppingItemID: UUID?
+    @State private var isResolvingShoppingCategory = false
+    @State private var shoppingCategoryToastMessage: String?
+    @State private var shoppingCategoryToastID = UUID()
+
+    init(
+        product: ScannedFoodProduct,
+        editingLog: FoodLog? = nil,
+        initialDate: Date = Date(),
+        onOpenShoppingItem: @escaping (UUID) -> Void = { _ in }
+    ) {
+        self.product = product
+        self.editingLog = editingLog
+        self.initialDate = initialDate
+        self.onOpenShoppingItem = onOpenShoppingItem
+        let firstServing = product.servingOptions.first ?? FoodServingOption(
+            id: "portion",
+            title: "Portion",
+            defaultQuantity: 1,
+            unit: "Portion",
+            gramEquivalent: nil,
+            nutritionPerUnit: nil
+        )
+
+        _name = State(initialValue: product.name)
+        _calories = State(initialValue: product.calories > 0 ? product.calories : nil)
+        _servingQuantity = State(initialValue: firstServing.defaultQuantity)
+        _selectedServingOptionID = State(initialValue: firstServing.id)
+        _logDate = State(initialValue: editingLog?.date ?? initialDate)
+        _proteinGrams = State(initialValue: product.proteinGrams)
+        _fatGrams = State(initialValue: product.fatGrams)
+        _carbohydrateGrams = State(initialValue: product.carbohydrateGrams)
+        _recipeIngredientRows = State(initialValue: RecipeIngredientInput.rows(from: product.recipeIngredients))
+    }
+
+    private var servingOptions: [FoodServingOption] {
+        product.servingOptions.isEmpty ? [
+            FoodServingOption(
+                id: "portion",
+                title: "Portion",
+                defaultQuantity: 1,
+                unit: "Portion",
+                gramEquivalent: nil,
+                nutritionPerUnit: nil
+            )
+        ] : product.servingOptions
+    }
+
+    private var selectedServingOption: FoodServingOption {
+        servingOptions.first { $0.id == selectedServingOptionID } ?? servingOptions[0]
+    }
+
+    private var quantity: Double {
+        servingQuantity ?? selectedServingOption.defaultQuantity
+    }
+
+    private var servingDescription: String {
+        "\(quantity.formattedForServingInput) \(selectedServingOption.displayTitle)"
+    }
+
+    private var trimmedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canSave: Bool {
+        !trimmedName.isEmpty && quantity > 0 && (calories ?? 0) > 0
+    }
+
+    private var isRecipeProduct: Bool {
+        product.source == .recipe && !recipeIngredientRows.isEmpty && editingLog == nil
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Produkt") {
+                    TextField("Name", text: $name)
+                        .submitLabel(.done)
+
+                    HStack(spacing: 12) {
+                        SelectAllDecimalField(
+                            placeholder: "Menge",
+                            value: $servingQuantity,
+                            onValueChange: updateNutritionFromServing
+                        )
+                        .frame(width: 86, height: 34)
+
+                        Picker("", selection: $selectedServingOptionID) {
+                            ForEach(servingOptions) { option in
+                                Text(option.displayTitle).tag(option.id)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .onChange(of: selectedServingOptionID) { _, _ in
+                            servingQuantity = selectedServingOption.defaultQuantity
+                            updateNutritionFromServing()
+                        }
+                    }
+
+                    if let brand = product.brand, !brand.isEmpty {
+                        LabeledContent("Marke", value: brand)
+                    }
+
+                    if let barcode = product.barcode, !barcode.isEmpty {
+                        LabeledContent("Barcode", value: barcode)
+                    }
+
+                    LabeledContent("Quelle", value: product.source.rawValue)
+
+                    Button {
+                        Task {
+                            await addToShoppingList()
+                        }
+                    } label: {
+                        Label(
+                            addedToShoppingList ? "Auf Einkaufsliste" : "Auf Einkaufsliste setzen",
+                            systemImage: addedToShoppingList ? "checkmark.circle.fill" : "cart.badge.plus"
+                        )
+                    }
+                    .disabled(addedToShoppingList || isResolvingShoppingCategory)
+                }
+
+                Section("Zeitpunkt") {
+                    DatePicker(
+                        "Datum & Uhrzeit",
+                        selection: $logDate,
+                        displayedComponents: [.date, .hourAndMinute]
+                    )
+                }
+
+                if isRecipeProduct {
+                    Section("Zutaten") {
+                        ForEach($recipeIngredientRows) { $ingredient in
+                            RecipeIngredientInputRow(ingredient: $ingredient) {
+                                updateNutritionFromRecipeIngredients()
+                            }
+                        }
+                    }
+                }
+
+                Section("Makros") {
+                    TextField("Kalorien", value: $calories, format: .number)
+                        .keyboardType(.numberPad)
+
+                    MacroInputRow(kind: .protein, value: $proteinGrams)
+                    MacroInputRow(kind: .fat, value: $fatGrams)
+                    MacroInputRow(kind: .carbohydrates, value: $carbohydrateGrams)
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(editingLog == nil ? "Makros" : "Eintrag bearbeiten")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { dismiss() }
+                }
+
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(editingLog == nil ? "Tracken" : "Speichern") { save() }
+                        .disabled(!canSave)
+                }
+
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Fertig") {
+                        dismissKeyboard()
+                    }
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if let shoppingCategoryToastMessage {
+                    ShoppingCategoryToast(message: shoppingCategoryToastMessage) {
+                        openAddedShoppingItem()
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 16)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+        }
+    }
+
+    private func updateNutritionFromServing() {
+        if isRecipeProduct {
+            updateNutritionFromRecipeIngredients()
+            return
+        }
+
+        guard quantity > 0 else { return }
+        let nutrition = selectedServingOption.nutrition(
+            for: quantity,
+            nutritionPer100g: product.nutritionPer100g
+        )
+
+        if let calculatedCalories = nutrition.calories?.roundedIntForInput {
+            calories = calculatedCalories
+        }
+
+        if let protein = nutrition.proteinGrams?.roundedForInput {
+            proteinGrams = protein
+        }
+
+        if let fat = nutrition.fatGrams?.roundedForInput {
+            fatGrams = fat
+        }
+
+        if let carbohydrates = nutrition.carbohydrateGrams?.roundedForInput {
+            carbohydrateGrams = carbohydrates
+        }
+    }
+
+    private func updateNutritionFromRecipeIngredients() {
+        guard isRecipeProduct else { return }
+
+        let scaledCalories = recipeIngredientRows.reduce(0) { $0 + $1.scaledCalories }
+        calories = scaledCalories.roundedIntForInput
+        proteinGrams = recipeIngredientRows.sumOptional(\.scaledProteinGrams)
+        fatGrams = recipeIngredientRows.sumOptional(\.scaledFatGrams)
+        carbohydrateGrams = recipeIngredientRows.sumOptional(\.scaledCarbohydrateGrams)
+    }
+
+    private func save() {
+        guard let calories, calories > 0 else { return }
+
+        if let editingLog {
+            editingLog.name = trimmedName
+            editingLog.calories = calories
+            editingLog.date = logDate
+            editingLog.barcode = product.barcode
+            editingLog.servingDescription = servingDescription
+            editingLog.proteinGrams = proteinGrams
+            editingLog.fatGrams = fatGrams
+            editingLog.carbohydrateGrams = carbohydrateGrams
+        } else {
+            let newLog = FoodLog(
+                name: trimmedName,
+                calories: calories,
+                date: logDate,
+                barcode: product.barcode,
+                servingDescription: servingDescription,
+                proteinGrams: proteinGrams,
+                fatGrams: fatGrams,
+                carbohydrateGrams: carbohydrateGrams
+            )
+
+            modelContext.insert(newLog)
+        }
+
+        dismiss()
+    }
+
+    @MainActor
+    private func addToShoppingList() async {
+        guard !addedToShoppingList, !isResolvingShoppingCategory else { return }
+        isResolvingShoppingCategory = true
+        defer { isResolvingShoppingCategory = false }
+
+        seedShoppingCategoriesIfNeeded()
+        let shoppingName = trimmedName.isEmpty ? product.name : trimmedName
+        let unit = shoppingUnitName(from: selectedServingOption)
+        let categoryResolution = await shoppingCategoryResolution(for: shoppingName)
+        let newItem = ShoppingListItem(
+            name: shoppingName,
+            quantity: max(quantity, 0.1),
+            unit: unit,
+            categoryName: categoryResolution.categoryName
+        )
+        modelContext.insert(newItem)
+        if categoryResolution.shouldRemember {
+            rememberShoppingCategory(categoryResolution.categoryName, for: shoppingName)
+        }
+        addedToShoppingList = true
+        addedShoppingItemID = newItem.id
+        showShoppingCategoryToast(for: categoryResolution.categoryName)
+    }
+
+    private func openAddedShoppingItem() {
+        guard let addedShoppingItemID else { return }
+        onOpenShoppingItem(addedShoppingItemID)
+        dismiss()
+    }
+
+    private func showShoppingCategoryToast(for categoryName: String) {
+        let toastID = UUID()
+        shoppingCategoryToastID = toastID
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+            shoppingCategoryToastMessage = "Zu \(categoryName) hinzugefügt"
+        }
+
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.8))
+            guard shoppingCategoryToastID == toastID else { return }
+            withAnimation(.easeOut(duration: 0.2)) {
+                shoppingCategoryToastMessage = nil
+            }
+        }
+    }
+
+    private func shoppingUnitName(from option: FoodServingOption) -> String {
+        let unit = option.unit.trimmingCharacters(in: .whitespacesAndNewlines)
+        if unit.isEmpty || unit.localizedCaseInsensitiveContains("portion") {
+            return ShoppingUnit.defaultUnit
+        }
+        return unit
+    }
+
+    private func shoppingCategoryResolution(for itemName: String) async -> ShoppingCategoryResolution {
+        let categoryNames = shoppingCategoryNames
+        let normalizedName = ShoppingCategoryDefaults.normalized(itemName)
+        if let learnedCategory = shoppingCategoryRules.first(where: { $0.normalizedItemName == normalizedName })?.categoryName,
+           categoryNames.contains(learnedCategory) {
+            return ShoppingCategoryResolution(categoryName: learnedCategory, shouldRemember: false)
+        }
+
+        return await ShoppingCategoryResolver.resolve(
+            itemName: itemName,
+            categoryNames: categoryNames,
+            existingItems: shoppingItems,
+            categoryRules: shoppingCategoryRules
+        )
+    }
+
+    private func rememberShoppingCategory(_ categoryName: String, for itemName: String) {
+        let normalizedName = ShoppingCategoryDefaults.normalized(itemName)
+        guard !normalizedName.isEmpty else { return }
+
+        if let existingRule = shoppingCategoryRules.first(where: { $0.normalizedItemName == normalizedName }) {
+            existingRule.categoryName = categoryName
+            existingRule.updatedAt = Date()
+        } else {
+            modelContext.insert(
+                ShoppingCategoryRule(
+                    normalizedItemName: normalizedName,
+                    categoryName: categoryName
+                )
+            )
+        }
+    }
+
+    private var shoppingCategoryNames: [String] {
+        if shoppingCategories.isEmpty {
+            return ShoppingCategoryDefaults.names
+        }
+        let names = shoppingCategories
+            .sorted { $0.sortOrder < $1.sortOrder }
+            .map(\.name)
+        if names.contains(ShoppingCategoryDefaults.fallbackName) {
+            return names
+        }
+        return names + [ShoppingCategoryDefaults.fallbackName]
+    }
+
+    private func seedShoppingCategoriesIfNeeded() {
+        if shoppingCategories.isEmpty {
+            for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
+                modelContext.insert(ShoppingCategory(name: name, sortOrder: index))
+            }
+        } else if !shoppingCategories.contains(where: { $0.name == ShoppingCategoryDefaults.fallbackName }) {
+            let nextSortOrder = (shoppingCategories.map(\.sortOrder).max() ?? 0) + 1
+            modelContext.insert(
+                ShoppingCategory(
+                    name: ShoppingCategoryDefaults.fallbackName,
+                    sortOrder: nextSortOrder
+                )
+            )
+        }
+    }
+}
+
+private func dismissKeyboard() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+}
+
+private extension Double {
+    var roundedForInput: Double {
+        (self * 10).rounded() / 10
+    }
+
+    var roundedIntForInput: Int {
+        Int(rounded())
+    }
+
+    var formattedForServingInput: String {
+        if rounded() == self {
+            return String(format: "%.0f", self)
+        }
+
+        return String(format: "%.1f", self)
+    }
+}

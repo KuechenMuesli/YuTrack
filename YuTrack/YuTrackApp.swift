@@ -7,12 +7,36 @@
 
 import SwiftUI
 import SwiftData
+import AppIntents
 
 @main
 struct YuTrackApp: App {
-    var sharedModelContainer: ModelContainer = {
+    var sharedModelContainer: ModelContainer = YuTrackModelContainer.shared
+
+    init() {
+        if #available(iOS 17.0, *) {
+            YuTrackAppShortcuts.updateAppShortcutParameters()
+        }
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+        }
+        .modelContainer(sharedModelContainer)
+    }
+}
+
+enum YuTrackModelContainer {
+    static let shared: ModelContainer = {
         let schema = Schema([
-            Item.self,
+            Transaction.self,
+            FoodLog.self,
+            CustomFoodRecipe.self,
+            ShoppingCategory.self,
+            ShoppingListItem.self,
+            ShoppingCategoryRule.self,
+            WeightLog.self
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 
@@ -22,11 +46,4 @@ struct YuTrackApp: App {
             fatalError("Could not create ModelContainer: \(error)")
         }
     }()
-
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
-        }
-        .modelContainer(sharedModelContainer)
-    }
 }

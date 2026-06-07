@@ -1,61 +1,98 @@
-//
-//  ContentView.swift
-//  YuTrack
-//
-//  Created by Paul Simon on 05.06.26.
-//
-
-import SwiftUI
 import SwiftData
+import SwiftUI
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query private var items: [Item]
+    @Environment(\.scenePhase) private var scenePhase
+    @Query(sort: \WeightLog.date, order: .reverse) private var weightLogs: [WeightLog]
+
+    @AppStorage("heightCentimeters") private var heightCentimeters: Double = 0
+    @AppStorage("ageYears") private var ageYears: Int = 0
+    @AppStorage("profileSex") private var profileSex: String = ProfileSex.other.rawValue
+
+    @State private var selectedTab: AppTab = .calories
+    @State private var shoppingScrollTargetItemID: UUID?
+    @State private var isSyncingHealth = false
+
+    private let healthProfileService = HealthProfileService()
 
     var body: some View {
-        NavigationSplitView {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))")
-                    } label: {
-                        Text(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))
-                    }
-                }
-                .onDelete(perform: deleteItems)
+        TabView(selection: $selectedTab) {
+            CalorieView { itemID in
+                openShoppingList(scrollingTo: itemID)
             }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
-                }
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
-                    }
-                }
+            .tabItem {
+                Label("Kalorien", systemImage: "flame.fill")
             }
-        } detail: {
-            Text("Select an item")
+            .tag(AppTab.calories)
+
+            ShoppingListView(scrollTargetItemID: $shoppingScrollTargetItemID)
+                .tabItem {
+                    Label("Einkauf", systemImage: "cart.fill")
+                }
+                .tag(AppTab.shopping)
+
+            SettingsView()
+                .tabItem {
+                    Label("Einstellungen", systemImage: "gear")
+                }
+                .tag(AppTab.settings)
+        }
+        .task {
+            await syncHealthDataIfPossible()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            guard newPhase == .active else { return }
+            Task {
+                await syncHealthDataIfPossible()
+            }
+        }
+        .onOpenURL { url in
+            guard url.scheme == "yutrack", url.host == "shopping" else { return }
+            selectedTab = .shopping
         }
     }
 
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(timestamp: Date())
-            modelContext.insert(newItem)
+    private func openShoppingList(scrollingTo itemID: UUID) {
+        shoppingScrollTargetItemID = itemID
+        selectedTab = .shopping
+    }
+
+    private func syncHealthDataIfPossible() async {
+        guard !isSyncingHealth else { return }
+        isSyncingHealth = true
+        defer { isSyncingHealth = false }
+
+        do {
+            let imported = try await healthProfileService.importProfile()
+            apply(imported)
+        } catch {
+            // Auto-Sync bleibt still, damit fehlende HealthKit-Rechte die App nicht beim Start stoeren.
         }
     }
 
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(items[index])
-            }
+    @MainActor
+    private func apply(_ imported: ImportedHealthProfile) {
+        _ = HealthDataSync.mergeWeightSamples(
+            imported.weightSamples,
+            into: modelContext,
+            existingLogs: weightLogs
+        )
+
+        if let height = imported.heightCentimeters {
+            heightCentimeters = height
+        }
+        if let age = imported.ageYears {
+            ageYears = age
+        }
+        if let sex = imported.sex {
+            profileSex = sex.rawValue
         }
     }
 }
 
-#Preview {
-    ContentView()
-        .modelContainer(for: Item.self, inMemory: true)
+private enum AppTab: Hashable {
+    case calories
+    case shopping
+    case settings
 }

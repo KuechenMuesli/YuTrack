@@ -1,0 +1,121 @@
+import AppIntents
+import SwiftData
+import SwiftUI
+
+@available(iOS 17.0, *)
+struct AddShoppingListItemIntent: AppIntent {
+    static var title: LocalizedStringResource = "Auf Einkaufsliste setzen"
+    static var description: IntentDescription = "Fügt einen neuen Artikel zur Einkaufsliste hinzu."
+    static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "Artikel", requestValueDialog: "Was möchtest du auf die Einkaufsliste setzen?")
+    var itemName: String
+
+    @Parameter(title: "Menge", default: 1.0)
+    var quantity: Double
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let trimmedName = itemName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty else {
+            throw IntentError.emptyName
+        }
+
+        let context = YuTrackModelContainer.shared.mainContext
+
+        var categories = (try? context.fetch(
+            FetchDescriptor<ShoppingCategory>(sortBy: [SortDescriptor(\.sortOrder)])
+        )) ?? []
+        if categories.isEmpty {
+            for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
+                let category = ShoppingCategory(name: name, sortOrder: index)
+                context.insert(category)
+                categories.append(category)
+            }
+        } else if !categories.contains(where: { $0.name == ShoppingCategoryDefaults.fallbackName }) {
+            let nextSortOrder = (categories.map(\.sortOrder).max() ?? 0) + 1
+            let fallbackCategory = ShoppingCategory(
+                name: ShoppingCategoryDefaults.fallbackName,
+                sortOrder: nextSortOrder
+            )
+            context.insert(fallbackCategory)
+            categories.append(fallbackCategory)
+        }
+
+        let existingItems = (try? context.fetch(
+            FetchDescriptor<ShoppingListItem>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+        )) ?? []
+        let categoryRules = (try? context.fetch(
+            FetchDescriptor<ShoppingCategoryRule>(sortBy: [SortDescriptor(\.updatedAt, order: .reverse)])
+        )) ?? []
+        let categoryResolution = await ShoppingCategoryResolver.resolve(
+            itemName: trimmedName,
+            categoryNames: categories.map(\.name),
+            existingItems: existingItems,
+            categoryRules: categoryRules
+        )
+
+        let newItem = ShoppingListItem(
+            name: trimmedName,
+            quantity: max(quantity, 0.1),
+            unit: ShoppingUnit.defaultUnit,
+            categoryName: categoryResolution.categoryName
+        )
+
+        context.insert(newItem)
+        if categoryResolution.shouldRemember {
+            let normalizedName = ShoppingCategoryDefaults.normalized(trimmedName)
+            if let existingRule = categoryRules.first(where: { $0.normalizedItemName == normalizedName }) {
+                existingRule.categoryName = categoryResolution.categoryName
+                existingRule.updatedAt = Date()
+            } else {
+                context.insert(
+                    ShoppingCategoryRule(
+                        normalizedItemName: normalizedName,
+                        categoryName: categoryResolution.categoryName
+                    )
+                )
+            }
+        }
+        try? context.save()
+
+        // Update Live Activity if it is currently running
+        let updatedItems = try? context.fetch(
+            FetchDescriptor<ShoppingListItem>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+        )
+
+        if let items = updatedItems {
+            let categoryOrder = categories.map(\.name)
+            await ShoppingLiveActivityController.update(items: items, categoryOrder: categoryOrder)
+        }
+
+        return .result(dialog: IntentDialog("\(trimmedName) ist auf der Einkaufsliste."))
+    }
+
+    enum IntentError: Swift.Error, CustomLocalizedStringResourceConvertible {
+        case emptyName
+
+        var localizedStringResource: LocalizedStringResource {
+            switch self {
+            case .emptyName: return "Der Name des Artikels darf nicht leer sein."
+            }
+        }
+    }
+}
+
+@available(iOS 17.0, *)
+struct YuTrackAppShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: AddShoppingListItemIntent(),
+            phrases: [
+                "Setze etwas auf meine Einkaufsliste in \(.applicationName)",
+                "Füge einen Artikel zur Einkaufsliste in \(.applicationName) hinzu",
+                "Einkaufsliste in \(.applicationName)",
+                "Neuer Artikel in \(.applicationName)"
+            ],
+            shortTitle: "Auf Einkaufsliste setzen",
+            systemImageName: "cart.badge.plus"
+        )
+    }
+}

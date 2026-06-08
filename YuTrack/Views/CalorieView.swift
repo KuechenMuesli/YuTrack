@@ -2730,6 +2730,7 @@ private struct FoodMacroDetailView: View {
     @State private var calories: Int?
     @State private var servingQuantity: Double?
     @State private var selectedServingOptionID: String
+    @State private var hasEditedServingQuantity = false
     @State private var logDate: Date
     @State private var proteinGrams: Double?
     @State private var fatGrams: Double?
@@ -2819,7 +2820,10 @@ private struct FoodMacroDetailView: View {
                         SelectAllDecimalField(
                             placeholder: "Menge",
                             value: $servingQuantity,
-                            onValueChange: updateNutritionFromServing
+                            onValueChange: {
+                                hasEditedServingQuantity = true
+                                updateNutritionFromServing()
+                            }
                         )
                         .frame(width: 86, height: 34)
 
@@ -2831,7 +2835,9 @@ private struct FoodMacroDetailView: View {
                         .labelsHidden()
                         .pickerStyle(.menu)
                         .onChange(of: selectedServingOptionID) { _, _ in
-                            servingQuantity = selectedServingOption.defaultQuantity
+                            if !hasEditedServingQuantity || servingQuantity == nil {
+                                servingQuantity = selectedServingOption.defaultQuantity
+                            }
                             updateNutritionFromServing()
                         }
                     }

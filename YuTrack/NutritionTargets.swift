@@ -34,10 +34,42 @@ struct NutritionGoalProfile {
     let heightCentimeters: Double
     let ageYears: Int
     let sex: ProfileSex
-    let activityFactor: Double
 
     var isComplete: Bool {
         targetWeightKilograms > 0 && heightCentimeters > 0 && ageYears > 0
+    }
+}
+
+@Model
+class DailyCalorieTargetLog {
+    @Attribute(.unique) var dayKey: Int64
+    var id: UUID = UUID()
+    var date: Date
+    var calories: Int
+    var createdAt: Date
+    var updatedAt: Date
+
+    init(date: Date, calories: Int, calendar: Calendar = .current) {
+        let day = calendar.startOfDay(for: date)
+        self.dayKey = Self.dayKey(for: day)
+        self.date = day
+        self.calories = calories
+        self.createdAt = Date()
+        self.updatedAt = Date()
+    }
+
+    static func dayKey(for date: Date, calendar: Calendar = .current) -> Int64 {
+        Int64(calendar.startOfDay(for: date).timeIntervalSince1970)
+    }
+}
+
+struct EnergyExpenditurePoint: Identifiable, Hashable {
+    let date: Date
+    let calories: Double
+    let averageCalories: Double?
+
+    var id: TimeInterval {
+        date.timeIntervalSinceReferenceDate
     }
 }
 
@@ -64,7 +96,13 @@ struct NutritionTargets {
 }
 
 struct NutritionTargetCalculator {
-    func targets(profile: NutritionGoalProfile, weightLogs: [WeightLog], foodLogs: [FoodLog], now: Date = Date()) -> NutritionTargets {
+    func targets(
+        profile: NutritionGoalProfile,
+        weightLogs: [WeightLog],
+        foodLogs: [FoodLog],
+        dayStatuses: [FoodLogDayStatus] = [],
+        now: Date = Date()
+    ) -> NutritionTargets {
         guard profile.isComplete else {
             return .fallback
         }
@@ -74,28 +112,81 @@ struct NutritionTargetCalculator {
         let currentWeight = trend.currentWeight ?? sortedWeights.last?.weightKilograms ?? profile.targetWeightKilograms
         let direction = goalDirection(currentWeight: currentWeight, targetWeight: profile.targetWeightKilograms)
         let bmr = basalMetabolicRate(profile: profile, currentWeight: currentWeight)
-        let estimatedMaintenance = bmr * profile.activityFactor
-        let averageCalories = recentAverageCalories(from: foodLogs, now: now)
+        let calorieHistory = loggedCalorieHistory(from: foodLogs, dayStatuses: dayStatuses, now: now)
+        let inferredMaintenance = inferredMaintenanceCalories(
+            averageLoggedCalories: calorieHistory.averageCalories,
+            weeklyWeightTrend: trend.weeklyChange
+        )
 
-        let baseCalories = averageCalories ?? estimatedMaintenance
+        let baseCalories = inferredMaintenance
+            ?? calorieHistory.averageCalories
+            ?? bmr
         let plannedAdjustment = plannedCalorieAdjustment(direction: direction, currentWeight: currentWeight, targetWeight: profile.targetWeightKilograms)
         let trendAdjustment = trendBasedAdjustment(direction: direction, weeklyTrend: trend.weeklyChange)
         let targetCalories = clamp(baseCalories + plannedAdjustment + trendAdjustment, min: 1300, max: 4500)
 
-        let protein = max(1.6 * currentWeight, 90)
-        let fat = max((targetCalories * 0.25) / 9, 40)
-        let carbs = max((targetCalories - protein * 4 - fat * 9) / 4, 80)
+        let roundedCalories = Int((targetCalories / 10).rounded() * 10)
+        let macros = macroTargets(for: Double(roundedCalories))
 
         return NutritionTargets(
-            calories: Int((targetCalories / 10).rounded() * 10),
-            proteinGrams: protein.roundedForTarget,
-            fatGrams: fat.roundedForTarget,
-            carbohydrateGrams: carbs.roundedForTarget,
+            calories: roundedCalories,
+            proteinGrams: macros.proteinGrams,
+            fatGrams: macros.fatGrams,
+            carbohydrateGrams: macros.carbohydrateGrams,
             currentTrendWeight: trend.currentWeight,
             weeklyWeightTrend: trend.weeklyChange,
             direction: direction,
-            explanation: explanation(direction: direction, trend: trend.weeklyChange, averageCalories: averageCalories)
+            explanation: explanation(
+                direction: direction,
+                trend: trend.weeklyChange,
+                calorieHistory: calorieHistory,
+                inferredMaintenance: inferredMaintenance
+            )
         )
+    }
+
+    func energyExpenditureHistory(
+        weightLogs: [WeightLog],
+        foodLogs: [FoodLog],
+        dayStatuses: [FoodLogDayStatus] = [],
+        now: Date = Date()
+    ) -> [EnergyExpenditurePoint] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        let calorieDays = completeLoggedCalorieDays(from: foodLogs, dayStatuses: dayStatuses, now: now, historyDays: 365)
+            .filter { $0.date < today }
+        let trendWeightPoints = trendWeightPoints(from: weightLogs, now: now, historyDays: 365)
+            .filter { $0.date < today }
+        guard calorieDays.count >= 2, trendWeightPoints.count >= 2 else { return [] }
+
+        let trendWeightsByDay = Dictionary(uniqueKeysWithValues: trendWeightPoints.map { ($0.date, $0.weightKilograms) })
+        let rawPoints = calorieDays.compactMap { day -> EnergyExpenditurePoint? in
+            guard let trendWeight = trendWeightsByDay[day.date],
+                  let previousDay = calendar.date(byAdding: .day, value: -1, to: day.date),
+                  let previousTrendWeight = trendWeightsByDay[calendar.startOfDay(for: previousDay)] else {
+                return nil
+            }
+
+            let dailyTrendChange = trendWeight - previousTrendWeight
+            let estimatedBurn = day.calories - dailyTrendChange * 7700
+            guard estimatedBurn.isFinite else { return nil }
+
+            return EnergyExpenditurePoint(
+                date: day.date,
+                calories: clamp(estimatedBurn, min: 900, max: 6000),
+                averageCalories: nil
+            )
+        }
+        .sorted { $0.date < $1.date }
+
+        return rawPoints
+    }
+
+    private func macroTargets(for calories: Double) -> (proteinGrams: Double, fatGrams: Double, carbohydrateGrams: Double) {
+        let protein = (calories * 0.26 / 4).roundedForTarget
+        let fat = (calories * 0.24 / 9).roundedForTarget
+        let carbs = ((calories - protein * 4 - fat * 9) / 4).roundedForTarget
+        return (protein, fat, max(carbs, 0))
     }
 
     private func basalMetabolicRate(profile: NutritionGoalProfile, currentWeight: Double) -> Double {
@@ -150,14 +241,101 @@ struct NutritionTargetCalculator {
         }
     }
 
-    private func recentAverageCalories(from foodLogs: [FoodLog], now: Date) -> Double? {
+    private func completeLoggedCalorieDays(
+        from foodLogs: [FoodLog],
+        dayStatuses: [FoodLogDayStatus],
+        now: Date,
+        historyDays: Int
+    ) -> [LoggedCalorieDay] {
         let calendar = Calendar.current
-        let start = calendar.date(byAdding: .day, value: -14, to: now) ?? now
+        let incompleteDays = Set(
+            dayStatuses
+                .filter { !$0.isComplete }
+                .map { calendar.startOfDay(for: $0.date) }
+        )
+        let start = calendar.date(byAdding: .day, value: -historyDays, to: now) ?? now
         let recentLogs = foodLogs.filter { $0.date >= start && $0.date <= now }
         let grouped = Dictionary(grouping: recentLogs) { calendar.startOfDay(for: $0.date) }
-        let dailyTotals = grouped.values.map { logs in logs.reduce(0) { $0 + $1.calories } }.filter { $0 > 0 }
-        guard dailyTotals.count >= 3 else { return nil }
-        return Double(dailyTotals.reduce(0, +)) / Double(dailyTotals.count)
+
+        return grouped.compactMap { day, logs -> LoggedCalorieDay? in
+            guard !incompleteDays.contains(day) else { return nil }
+            let calories = logs.reduce(0) { $0 + $1.calories }
+            guard calories > 0 else { return nil }
+            return LoggedCalorieDay(date: day, calories: Double(calories))
+        }
+        .sorted { $0.date < $1.date }
+    }
+
+    private func trendWeightPoints(from weights: [WeightLog], now: Date, historyDays: Int) -> [TrendWeightPoint] {
+        let calendar = Calendar.current
+        let start = calendar.date(byAdding: .day, value: -historyDays, to: now) ?? now
+        let dailyWeights = Dictionary(grouping: weights.filter { $0.date >= start && $0.date <= now }) { log in
+            calendar.startOfDay(for: log.date)
+        }
+        .compactMapValues { logs in
+            logs.max { $0.date < $1.date }?.weightKilograms
+        }
+        .sorted { $0.key < $1.key }
+
+        guard let firstDate = dailyWeights.first?.key,
+              let lastDate = dailyWeights.last?.key,
+              let firstWeight = dailyWeights.first?.value else {
+            return []
+        }
+
+        let alpha = 0.1
+        var currentTrend = firstWeight
+        var points: [TrendWeightPoint] = []
+        let daysCount = calendar.dateComponents([.day], from: firstDate, to: lastDate).day ?? 0
+
+        for dayOffset in 0...daysCount {
+            guard let date = calendar.date(byAdding: .day, value: dayOffset, to: firstDate) else { continue }
+            if let measuredWeight = dailyWeights.first(where: { calendar.isDate($0.key, inSameDayAs: date) })?.value {
+                currentTrend = currentTrend + alpha * (measuredWeight - currentTrend)
+            }
+            points.append(TrendWeightPoint(date: date, weightKilograms: currentTrend))
+        }
+
+        return points
+    }
+
+    private func loggedCalorieHistory(from foodLogs: [FoodLog], dayStatuses: [FoodLogDayStatus], now: Date) -> LoggedCalorieHistory {
+        let calendar = Calendar.current
+        let dailyTotals = completeLoggedCalorieDays(from: foodLogs, dayStatuses: dayStatuses, now: now, historyDays: 120)
+
+        let windows: [(days: Int, minimumDays: Int, weight: Double)] = [
+            (14, 3, 0.5),
+            (42, 7, 0.3),
+            (120, 14, 0.2)
+        ]
+
+        var weightedAverage = 0.0
+        var totalWeight = 0.0
+        var usedWindowDescriptions: [String] = []
+
+        for window in windows {
+            let windowStart = calendar.date(byAdding: .day, value: -window.days, to: now) ?? now
+            let days = dailyTotals.filter { $0.date >= windowStart }
+            guard days.count >= window.minimumDays else { continue }
+
+            let average = days.reduce(0) { $0 + $1.calories } / Double(days.count)
+            weightedAverage += average * window.weight
+            totalWeight += window.weight
+            usedWindowDescriptions.append("\(window.days) Tage")
+        }
+
+        let average = totalWeight > 0 ? weightedAverage / totalWeight : nil
+        return LoggedCalorieHistory(
+            averageCalories: average,
+            loggedDayCount: dailyTotals.count,
+            usedWindowDescriptions: usedWindowDescriptions
+        )
+    }
+
+    private func inferredMaintenanceCalories(averageLoggedCalories: Double?, weeklyWeightTrend: Double?) -> Double? {
+        guard let averageLoggedCalories, let weeklyWeightTrend else { return nil }
+        let dailyEnergyBalance = weeklyWeightTrend * 7700 / 7
+        return averageLoggedCalories - dailyEnergyBalance
     }
 
     private func weightTrend(from weights: [WeightLog], now: Date) -> (currentWeight: Double?, weeklyChange: Double?) {
@@ -197,8 +375,23 @@ struct NutritionTargetCalculator {
         return (currentTrend, weeklyChange)
     }
 
-    private func explanation(direction: WeightGoalDirection, trend: Double?, averageCalories: Double?) -> String {
-        let base = averageCalories == nil ? "Berechnet aus Profil und Aktivitaet." : "Berechnet aus deinem Tracking der letzten 14 Tage."
+    private func explanation(
+        direction: WeightGoalDirection,
+        trend: Double?,
+        calorieHistory: LoggedCalorieHistory,
+        inferredMaintenance: Double?
+    ) -> String {
+        let base: String
+        if let inferredMaintenance {
+            let windows = calorieHistory.usedWindowDescriptions.joined(separator: ", ")
+            base = "Geschätzter Verbrauch: \(Int(inferredMaintenance.rounded())) kcal aus vollständigen Logging-Tagen (\(windows)) und Gewichtsverlauf."
+        } else if calorieHistory.averageCalories != nil {
+            let windows = calorieHistory.usedWindowDescriptions.joined(separator: ", ")
+            base = "Berechnet aus vollständigen Logging-Tagen (\(windows)); 0-kcal- und unvollständige Tage werden ignoriert."
+        } else {
+            base = "Berechnet aus Profil-Grundumsatz; noch zu wenige vollständige Logging-Tage und Gewichtsdaten."
+        }
+
         guard let trend else { return base }
 
         switch direction {
@@ -216,6 +409,22 @@ struct NutritionTargetCalculator {
     private func clamp(_ value: Double, min minimum: Double, max maximum: Double) -> Double {
         Swift.max(minimum, Swift.min(maximum, value))
     }
+}
+
+private struct LoggedCalorieHistory {
+    let averageCalories: Double?
+    let loggedDayCount: Int
+    let usedWindowDescriptions: [String]
+}
+
+private struct LoggedCalorieDay {
+    let date: Date
+    let calories: Double
+}
+
+private struct TrendWeightPoint {
+    let date: Date
+    let weightKilograms: Double
 }
 
 private extension Double {

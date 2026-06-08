@@ -12,6 +12,7 @@
 		DA46BB862FD4888100E51BC1 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DA46BB852FD4888100E51BC1 /* SwiftUI.framework */; };
 		DA46BB972FD4888300E51BC1 /* YuTrackWidgetsExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = DA46BB812FD4888100E51BC1 /* YuTrackWidgetsExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		DA46BBA22FD4B76D00E51BC1 /* AddShoppingListItemIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA46BBA12FD4B76D00E51BC1 /* AddShoppingListItemIntent.swift */; };
+		DAB354F32FD6A69A00B4A2A9 /* FinanceShortcutIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAB354F22FD6A69A00B4A2A9 /* FinanceShortcutIntents.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -59,6 +60,7 @@
 		DA46BB832FD4888100E51BC1 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		DA46BB852FD4888100E51BC1 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		DA46BBA12FD4B76D00E51BC1 /* AddShoppingListItemIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddShoppingListItemIntent.swift; sourceTree = "<group>"; };
+		DAB354F22FD6A69A00B4A2A9 /* FinanceShortcutIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceShortcutIntents.swift; sourceTree = "<group>"; };
 		DAC77AA02FD31330006D6696 /* YuTrack.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = YuTrack.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DAC77AAF2FD31337006D6696 /* YuTrackTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YuTrackTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		DAC77AB92FD31337006D6696 /* YuTrackUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YuTrackUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -165,6 +167,7 @@
 				DAC77AA12FD31330006D6696 /* Products */,
 				DA20B0192FD4335000228489 /* HealthDataSync.swift */,
 				DA46BBA12FD4B76D00E51BC1 /* AddShoppingListItemIntent.swift */,
+				DAB354F22FD6A69A00B4A2A9 /* FinanceShortcutIntents.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -365,6 +368,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				DAB354F32FD6A69A00B4A2A9 /* FinanceShortcutIntents.swift in Sources */,
 				DA20B01A2FD4335000228489 /* HealthDataSync.swift in Sources */,
 				DA46BBA22FD4B76D00E51BC1 /* AddShoppingListItemIntent.swift in Sources */,
 			);

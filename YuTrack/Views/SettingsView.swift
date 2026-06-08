@@ -1,15 +1,31 @@
 import SwiftData
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \WeightLog.date, order: .reverse) private var weightLogs: [WeightLog]
+    @Query(sort: \FoodLog.date, order: .reverse) private var foodLogs: [FoodLog]
+    @Query(sort: \FoodLogDayStatus.date, order: .reverse) private var foodLogDayStatuses: [FoodLogDayStatus]
+    @Query(sort: \Transaction.date, order: .reverse) private var transactions: [Transaction]
+    @Query(sort: \TransactionCategory.sortOrder) private var transactionCategories: [TransactionCategory]
+    @Query(sort: \RecurringTransaction.createdAt, order: .reverse) private var recurringTransactions: [RecurringTransaction]
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
 
     @State private var currentWeightInput: Double?
     @State private var alertMessage: String?
     @State private var isImportingHealth = false
+    @State private var isImportingNutrition = false
+    @State private var isImportingFinance = false
+    @State private var showingNutritionFileImporter = false
+    @State private var showingFinanceFileImporter = false
+    @State private var showingAddTransactionCategory = false
+    @State private var editingTransactionCategory: TransactionCategory?
+    @State private var selectedFinanceDeletionPeriod: FinanceDeletionPeriod = .last30Days
+    @State private var showingDeleteFinanceTransactionsConfirmation = false
+    @State private var selectedNutritionImportSource: NutritionImportSource = .macroFactor
+    @State private var selectedFinanceImportSource: FinanceImportSource = .monee
 
     private let healthProfileService = HealthProfileService()
     private let targetCalculator = NutritionTargetCalculator()
@@ -30,17 +46,28 @@ struct SettingsView: View {
             targetWeightKilograms: userSettings?.targetWeightKilograms ?? 0,
             heightCentimeters: userSettings?.heightCentimeters ?? 0,
             ageYears: userSettings?.ageYears ?? 0,
-            sex: ProfileSex(rawValue: userSettings?.profileSex ?? "") ?? .other,
-            activityFactor: userSettings?.activityFactor ?? 1.35
+            sex: ProfileSex(rawValue: userSettings?.profileSex ?? "") ?? .other
         )
     }
 
     private var previewTargets: NutritionTargets {
-        targetCalculator.targets(profile: profile, weightLogs: weightLogs, foodLogs: [])
+        targetCalculator.targets(
+            profile: profile,
+            weightLogs: weightLogs,
+            foodLogs: foodLogs,
+            dayStatuses: foodLogDayStatuses
+        )
     }
 
     private var latestWeight: WeightLog? {
         weightLogs.first
+    }
+
+    private var financeTransactionsToDelete: [Transaction] {
+        guard let interval = selectedFinanceDeletionPeriod.dateInterval else {
+            return transactions
+        }
+        return transactions.filter { interval.contains($0.date) }
     }
 
     var body: some View {
@@ -48,117 +75,268 @@ struct SettingsView: View {
             if let userSettings {
                 @Bindable var bindableSettings = userSettings
                 Form {
-                    Section("Ziel") {
-                        LabeledContent("Aktuelles Gewicht") {
-                            Text(latestWeight.map { String(format: "%.1f kg", $0.weightKilograms) } ?? "Nicht gesetzt")
-                                .foregroundStyle(.secondary)
-                        }
+                    Section {
+                        NavigationLink {
+                            Form {
+                                Section("Ziel") {
+                                    LabeledContent("Aktuelles Gewicht") {
+                                        Text(latestWeight.map { String(format: "%.1f kg", $0.weightKilograms) } ?? "Nicht gesetzt")
+                                            .foregroundStyle(.secondary)
+                                    }
 
-                        HStack {
-                            TextField("Neues Gewicht", value: $currentWeightInput, format: .number.precision(.fractionLength(0...1)))
-                                .keyboardType(.decimalPad)
-                            Text("kg")
-                                .foregroundStyle(.secondary)
-                        }
+                                    HStack {
+                                        SelectAllDecimalField(
+                                            placeholder: "Neues Gewicht",
+                                            value: $currentWeightInput,
+                                            textAlignment: .left,
+                                            onValueChange: {}
+                                        )
+                                        .frame(height: 34)
+                                        Text("kg")
+                                            .foregroundStyle(.secondary)
+                                    }
 
-                        Button("Gewicht speichern") {
-                            saveCurrentWeight()
-                        }
-                        .disabled((currentWeightInput ?? 0) <= 0)
+                                    Button("Gewicht speichern") {
+                                        saveCurrentWeight()
+                                    }
+                                    .disabled((currentWeightInput ?? 0) <= 0)
 
-                        HStack {
-                            TextField("Zielgewicht", value: $bindableSettings.targetWeightKilograms, format: .number.precision(.fractionLength(0...1)))
-                                .keyboardType(.decimalPad)
-                            Text("kg")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+                                    LabeledContent("Zielgewicht") {
+                                        HStack {
+                                            SelectAllDecimalField(
+                                                placeholder: "Zielwert",
+                                                value: Binding<Double?>(
+                                                    get: { bindableSettings.targetWeightKilograms },
+                                                    set: { bindableSettings.targetWeightKilograms = max($0 ?? 0, 0) }
+                                                ),
+                                                onValueChange: {}
+                                            )
+                                            .frame(width: 86, height: 34)
+                                            Text("kg Ziel")
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                }
 
-                    Section("Profil") {
-                        HStack {
-                            TextField("Koerpergroesse", value: $bindableSettings.heightCentimeters, format: .number.precision(.fractionLength(0...1)))
-                                .keyboardType(.decimalPad)
-                            Text("cm")
-                                .foregroundStyle(.secondary)
-                        }
+                                Section("Profil") {
+                                    HStack {
+                                        TextField("Koerpergroesse", value: $bindableSettings.heightCentimeters, format: .number.precision(.fractionLength(0...1)))
+                                            .keyboardType(.decimalPad)
+                                        Text("cm")
+                                            .foregroundStyle(.secondary)
+                                    }
 
-                        Stepper(value: $bindableSettings.ageYears, in: 0...120) {
-                            LabeledContent("Alter", value: bindableSettings.ageYears > 0 ? "\(bindableSettings.ageYears) Jahre" : "Nicht gesetzt")
-                        }
+                                    Stepper(value: $bindableSettings.ageYears, in: 0...120) {
+                                        LabeledContent("Alter", value: bindableSettings.ageYears > 0 ? "\(bindableSettings.ageYears) Jahre" : "Nicht gesetzt")
+                                    }
 
-                        Picker("Geschlecht", selection: selectedSex) {
-                            ForEach(ProfileSex.allCases) { sex in
-                                Text(sex.rawValue).tag(sex)
+                                    Picker("Geschlecht", selection: selectedSex) {
+                                        ForEach(ProfileSex.allCases) { sex in
+                                            Text(sex.rawValue).tag(sex)
+                                        }
+                                    }
+                                }
+
+                                Section {
+                                    NavigationLink {
+                                        Form {
+                                            Section("Health App") {
+                                                Button {
+                                                    importHealthProfile(userSettings: userSettings)
+                                                } label: {
+                                                    if isImportingHealth {
+                                                        ProgressView()
+                                                    } else {
+                                                        Label("Daten aus Health importieren", systemImage: "heart.text.square")
+                                                    }
+                                                }
+                                                .disabled(isImportingHealth)
+
+                                                Text("Liest Gewicht, Koerpergroesse, Alter und Geschlecht, wenn HealthKit im Target aktiviert ist und du den Zugriff erlaubst.")
+                                                    .font(.caption)
+                                                    .foregroundStyle(.secondary)
+                                            }
+
+                                            Section("Datenimport") {
+                                                Picker("Quelle", selection: $selectedNutritionImportSource) {
+                                                    ForEach(NutritionImportSource.allCases) { source in
+                                                        Text(source.rawValue).tag(source)
+                                                    }
+                                                }
+
+                                                Button {
+                                                    showingNutritionFileImporter = true
+                                                } label: {
+                                                    if isImportingNutrition {
+                                                        ProgressView()
+                                                    } else {
+                                                        Label("Makro-Daten importieren", systemImage: "square.and.arrow.down")
+                                                    }
+                                                }
+                                                .disabled(isImportingNutrition)
+
+                                                Text("Importierte Tage werden durch einen Eintrag \"Import von \(selectedNutritionImportSource.rawValue)\" mit den Tagesnaehrwerten ersetzt.")
+                                                    .font(.caption)
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                        }
+                                        .navigationTitle("Datenimport")
+                                    } label: {
+                                        Label("Datenimport", systemImage: "square.and.arrow.down")
+                                    }
+                                }
+
+                                Section("Dynamische Zielwerte") {
+                                    LabeledContent("Kalorien", value: "\(previewTargets.calories) kcal")
+                                    LabeledContent("Protein", value: String(format: "%.1f g", previewTargets.proteinGrams))
+                                    LabeledContent("Fett", value: String(format: "%.1f g", previewTargets.fatGrams))
+                                    LabeledContent("Carbs", value: String(format: "%.1f g", previewTargets.carbohydrateGrams))
+
+                                    if let trendWeight = previewTargets.currentTrendWeight {
+                                        LabeledContent("Trendgewicht", value: String(format: "%.1f kg", trendWeight))
+                                    }
+
+                                    if let weeklyTrend = previewTargets.weeklyWeightTrend {
+                                        LabeledContent("Trend", value: String(format: "%+.2f kg/Woche", weeklyTrend))
+                                    }
+
+                                    Text(previewTargets.explanation)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
-                        }
-                    }
-
-                    Section("Aktivitaet") {
-                        Picker("Aktivitaet", selection: $bindableSettings.activityFactor) {
-                            Text("Niedrig").tag(1.2)
-                            Text("Leicht").tag(1.35)
-                            Text("Moderat").tag(1.55)
-                            Text("Hoch").tag(1.75)
-                        }
-                    }
-
-                    Section("Design") {
-                        Picker("Erscheinungsbild", selection: $bindableSettings.appearance) {
-                            ForEach(AppAppearance.allCases) { appearance in
-                                Text(appearance.rawValue).tag(appearance)
-                            }
-                        }
-
-                        Picker("Farb-Schema", selection: $bindableSettings.theme) {
-                            ForEach(AppTheme.allCases) { theme in
-                                Text(theme.rawValue).tag(theme)
-                            }
-                        }
-                    }
-
-                    Section("Health App") {
-                        Button {
-                            importHealthProfile(userSettings: userSettings)
+                            .scrollDismissesKeyboard(.interactively)
+                            .navigationTitle("Ernährung & Ziele")
                         } label: {
-                            if isImportingHealth {
-                                ProgressView()
-                            } else {
-                                Label("Daten aus Health importieren", systemImage: "heart.text.square")
+                            Label("Ernährung & Ziele", systemImage: "flame")
+                        }
+
+                        NavigationLink {
+                            Form {
+                                Section("Datenimport") {
+                                    Picker("Anbieter", selection: $selectedFinanceImportSource) {
+                                        ForEach(FinanceImportSource.allCases) { source in
+                                            Text(source.rawValue).tag(source)
+                                        }
+                                    }
+
+                                    Button {
+                                        showingFinanceFileImporter = true
+                                    } label: {
+                                        if isImportingFinance {
+                                            ProgressView()
+                                        } else {
+                                            Label("Buchungen importieren", systemImage: "square.and.arrow.down")
+                                        }
+                                    }
+                                    .disabled(isImportingFinance)
+
+                                    Text(selectedFinanceImportSource.supportedFileDescription)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+
+                                Section("Verwaltung") {
+                                    NavigationLink {
+                                        FinanceCategorySettingsView(
+                                            categories: transactionCategories,
+                                            showingAddCategory: $showingAddTransactionCategory,
+                                            editingCategory: $editingTransactionCategory
+                                        )
+                                    } label: {
+                                        Label("Kategorien", systemImage: "square.grid.2x2")
+                                    }
+                                    
+                                    NavigationLink {
+                                        RecurringTransactionSettingsView(
+                                            recurringTransactions: recurringTransactions,
+                                            modelContext: modelContext
+                                        )
+                                    } label: {
+                                        Label("Wiederkehrende Buchungen", systemImage: "arrow.triangle.2.circlepath")
+                                    }
+                                }
+
+                                Section("Buchungen löschen") {
+                                    Picker("Zeitraum", selection: $selectedFinanceDeletionPeriod) {
+                                        ForEach(FinanceDeletionPeriod.allCases) { period in
+                                            Text(period.title).tag(period)
+                                        }
+                                    }
+
+                                    Button(role: .destructive) {
+                                        showingDeleteFinanceTransactionsConfirmation = true
+                                    } label: {
+                                        Label("\(financeTransactionsToDelete.count) Buchungen löschen", systemImage: "trash")
+                                            .foregroundStyle(.red)
+                                    }
+                                    .disabled(financeTransactionsToDelete.isEmpty)
+                                }
                             }
-                        }
-                        .disabled(isImportingHealth)
-
-                        Text("Liest Gewicht, Koerpergroesse, Alter und Geschlecht, wenn HealthKit im Target aktiviert ist und du den Zugriff erlaubst.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    Section("Dynamische Zielwerte") {
-                        LabeledContent("Kalorien", value: "\(previewTargets.calories) kcal")
-                        LabeledContent("Protein", value: String(format: "%.1f g", previewTargets.proteinGrams))
-                        LabeledContent("Fett", value: String(format: "%.1f g", previewTargets.fatGrams))
-                        LabeledContent("Carbs", value: String(format: "%.1f g", previewTargets.carbohydrateGrams))
-
-                        if let trendWeight = previewTargets.currentTrendWeight {
-                            LabeledContent("Trendgewicht", value: String(format: "%.1f kg", trendWeight))
-                        }
-
-                        if let weeklyTrend = previewTargets.weeklyWeightTrend {
-                            LabeledContent("Trend", value: String(format: "%+.2f kg/Woche", weeklyTrend))
+                            .navigationTitle("Finanzen")
+                            .confirmationDialog(
+                                "Buchungen löschen?",
+                                isPresented: $showingDeleteFinanceTransactionsConfirmation,
+                                titleVisibility: .visible
+                            ) {
+                                Button("\(financeTransactionsToDelete.count) Buchungen endgültig löschen", role: .destructive) {
+                                    deleteFinanceTransactionsInSelectedPeriod()
+                                }
+                                Button("Abbrechen", role: .cancel) { }
+                            } message: {
+                                Text("Diese Aktion kann nicht rückgängig gemacht werden.")
+                            }
+                        } label: {
+                            Label("Finanzen", systemImage: "chart.pie")
                         }
 
-                        Text(previewTargets.explanation)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                        NavigationLink {
+                            Form {
+                                Section("Design") {
+                                    Picker("Erscheinungsbild", selection: $bindableSettings.appearance) {
+                                        ForEach(AppAppearance.allCases) { appearance in
+                                            Text(appearance.rawValue).tag(appearance)
+                                        }
+                                    }
 
-                    Section("Über YuTrack") {
-                        LabeledContent("Version", value: "0.1.0 (MVP)")
-                        LabeledContent("Entwickler", value: "Paul Simon")
+                                    Picker("Farb-Schema", selection: $bindableSettings.theme) {
+                                        ForEach(AppTheme.allCases) { theme in
+                                            Text(theme.rawValue).tag(theme)
+                                        }
+                                    }
+                                }
+
+                                Section("Über YuTrack") {
+                                    LabeledContent("Version", value: "0.1.0 (MVP)")
+                                    LabeledContent("Entwickler", value: "Paul Simon")
+                                }
+                            }
+                            .navigationTitle("App")
+                        } label: {
+                            Label("App", systemImage: "app")
+                        }
                     }
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .navigationTitle("Einstellungen")
+                .fileImporter(
+                    isPresented: $showingNutritionFileImporter,
+                    allowedContentTypes: [.macroFactorWorkbook],
+                    allowsMultipleSelection: false,
+                    onCompletion: handleNutritionImportSelection
+                )
+                .fileImporter(
+                    isPresented: $showingFinanceFileImporter,
+                    allowedContentTypes: UTType.financeImportFile,
+                    allowsMultipleSelection: false,
+                    onCompletion: handleFinanceImportSelection
+                )
+                .sheet(isPresented: $showingAddTransactionCategory) {
+                    AddTransactionCategoryView()
+                }
+                .sheet(item: $editingTransactionCategory) { category in
+                    AddTransactionCategoryView(category: category)
+                }
                 .alert("Profil", isPresented: alertBinding) {
                     Button("OK", role: .cancel) { }
                 } message: {
@@ -225,6 +403,446 @@ struct SettingsView: View {
             }
         }
     }
+
+    private func handleNutritionImportSelection(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            importNutrition(from: url, source: selectedNutritionImportSource)
+        case .failure(let error):
+            alertMessage = error.localizedDescription
+        }
+    }
+
+    private func importNutrition(from url: URL, source: NutritionImportSource) {
+        isImportingNutrition = true
+        Task {
+            do {
+                let didAccess = url.startAccessingSecurityScopedResource()
+                defer {
+                    if didAccess {
+                        url.stopAccessingSecurityScopedResource()
+                    }
+                }
+
+                let importedDays = try NutritionImportService().importDays(from: url, source: source)
+                apply(importedDays, source: source)
+                isImportingNutrition = false
+                alertMessage = "\(importedDays.count) Tage aus \(source.rawValue) importiert."
+            } catch {
+                await MainActor.run {
+                    isImportingNutrition = false
+                    alertMessage = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func apply(_ importedDays: [ImportedNutritionDay], source: NutritionImportSource) {
+        let calendar = Calendar.current
+        let importedDates = Set(importedDays.map { calendar.startOfDay(for: $0.date) })
+
+        for log in foodLogs where importedDates.contains(calendar.startOfDay(for: log.date)) {
+            modelContext.delete(log)
+        }
+
+        for status in foodLogDayStatuses where importedDates.contains(calendar.startOfDay(for: status.date)) {
+            modelContext.delete(status)
+        }
+
+        for importedDay in importedDays {
+            modelContext.insert(
+                FoodLog(
+                    name: "Import von \(source.rawValue)",
+                    calories: importedDay.calories,
+                    date: calendar.startOfDay(for: importedDay.date),
+                    servingDescription: "Tagesimport",
+                    proteinGrams: importedDay.proteinGrams,
+                    fatGrams: importedDay.fatGrams,
+                    carbohydrateGrams: importedDay.carbohydrateGrams
+                )
+            )
+        }
+    }
+
+    private func handleFinanceImportSelection(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            importFinance(from: url, source: selectedFinanceImportSource)
+        case .failure(let error):
+            alertMessage = error.localizedDescription
+        }
+    }
+
+    private func importFinance(from url: URL, source: FinanceImportSource) {
+        isImportingFinance = true
+        Task {
+            do {
+                let didAccess = url.startAccessingSecurityScopedResource()
+                defer {
+                    if didAccess {
+                        url.stopAccessingSecurityScopedResource()
+                    }
+                }
+
+                let result = try FinanceImportService().importTransactions(from: url, source: source)
+                let summary = await apply(result.transactions)
+                isImportingFinance = false
+                alertMessage = "\(summary.insertedCount) Buchungen aus \(source.rawValue) importiert. \(summary.skippedDuplicateCount) Duplikate uebersprungen."
+            } catch {
+                await MainActor.run {
+                    isImportingFinance = false
+                    alertMessage = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func apply(_ importedTransactions: [ImportedFinanceTransaction]) async -> FinanceImportSummary {
+        ensureDefaultTransactionCategoriesIfNeeded()
+        let categoryNames = activeTransactionCategoryNames
+        var existingKeys = Set(transactions.map(transactionKey))
+        var insertedCount = 0
+        var skippedDuplicateCount = 0
+
+        for importedTransaction in importedTransactions {
+            let resolution = await FinanceCategoryResolver.resolve(
+                sourceCategory: importedTransaction.sourceCategory,
+                title: importedTransaction.title,
+                categoryNames: categoryNames,
+                existingTransactions: transactions
+            )
+            let transaction = Transaction(
+                title: importedTransaction.title,
+                amount: importedTransaction.amount,
+                date: importedTransaction.date,
+                category: resolution.categoryName
+            )
+            let key = transactionKey(transaction)
+
+            guard !existingKeys.contains(key) else {
+                skippedDuplicateCount += 1
+                continue
+            }
+
+            modelContext.insert(transaction)
+            existingKeys.insert(key)
+            insertedCount += 1
+        }
+
+        return FinanceImportSummary(insertedCount: insertedCount, skippedDuplicateCount: skippedDuplicateCount)
+    }
+
+    private var activeTransactionCategoryNames: [String] {
+        if transactionCategories.isEmpty {
+            return defaultTransactionCategories.map(\.name)
+        }
+        return transactionCategories.map(\.name)
+    }
+
+    private var defaultTransactionCategories: [TransactionCategory] {
+        [
+            TransactionCategory(name: "Lebensmittel", emoji: "🛒", sortOrder: 0),
+            TransactionCategory(name: "Miete", emoji: "🏠", sortOrder: 1),
+            TransactionCategory(name: "Freizeit", emoji: "🎭", sortOrder: 2),
+            TransactionCategory(name: "Gehalt", emoji: "💰", sortOrder: 3),
+            TransactionCategory(name: "Transport", emoji: "🚗", sortOrder: 4),
+            TransactionCategory(name: "Sonstiges", emoji: "📦", sortOrder: 5)
+        ]
+    }
+
+    private func deleteFinanceTransactionsInSelectedPeriod() {
+        let deleteCount = financeTransactionsToDelete.count
+        for transaction in financeTransactionsToDelete {
+            modelContext.delete(transaction)
+        }
+        alertMessage = "\(deleteCount) Buchungen gelöscht."
+    }
+
+    private func ensureDefaultTransactionCategoriesIfNeeded() {
+        guard transactionCategories.isEmpty else { return }
+        for category in defaultTransactionCategories {
+            modelContext.insert(category)
+        }
+    }
+
+    private func transactionKey(_ transaction: Transaction) -> String {
+        let day = Calendar.current.startOfDay(for: transaction.date).timeIntervalSince1970
+        let cents = Int((transaction.amount * 100).rounded())
+        let title = FinanceCategoryResolver.normalized(transaction.title)
+        let category = FinanceCategoryResolver.normalized(transaction.category)
+        return "\(Int(day))|\(cents)|\(title)|\(category)"
+    }
+}
+
+private struct FinanceImportSummary {
+    let insertedCount: Int
+    let skippedDuplicateCount: Int
+}
+
+private struct FinanceCategorySettingsView: View {
+    let categories: [TransactionCategory]
+    @Binding var showingAddCategory: Bool
+    @Binding var editingCategory: TransactionCategory?
+    
+    var body: some View {
+        Form {
+            Section {
+                if categories.isEmpty {
+                    Text("Keine Kategorien vorhanden.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(categories) { category in
+                        Button {
+                            editingCategory = category
+                        } label: {
+                            HStack(spacing: 12) {
+                                Text(category.emoji)
+                                    .font(.title2)
+                                    .frame(width: 36, height: 36)
+                                    .background(Color.secondary.opacity(0.1), in: Circle())
+                                Text(category.name)
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            
+            Section {
+                Button {
+                    showingAddCategory = true
+                } label: {
+                    Label("Kategorie hinzufügen", systemImage: "plus.circle")
+                }
+            }
+        }
+        .navigationTitle("Kategorien")
+    }
+}
+
+private struct RecurringTransactionSettingsView: View {
+    let recurringTransactions: [RecurringTransaction]
+    let modelContext: ModelContext
+    
+    @State private var editingRecurringTransaction: RecurringTransaction?
+    
+    var body: some View {
+        Form {
+            Section {
+                if recurringTransactions.isEmpty {
+                    ContentUnavailableView(
+                        "Keine wiederkehrenden Buchungen",
+                        systemImage: "arrow.triangle.2.circlepath",
+                        description: Text("Neue Regeln erstellst du beim Anlegen einer Buchung.")
+                    )
+                    .frame(minHeight: 180)
+                } else {
+                    ForEach(recurringTransactions) { recurringTransaction in
+                        RecurringTransactionSettingsRow(
+                            recurringTransaction: recurringTransaction,
+                            edit: {
+                                editingRecurringTransaction = recurringTransaction
+                            }
+                        )
+                    }
+                    .onDelete(perform: deleteRecurringTransactions)
+                }
+            }
+        }
+        .navigationTitle("Wiederkehrend")
+        .sheet(item: $editingRecurringTransaction) { recurringTransaction in
+            EditRecurringTransactionView(recurringTransaction: recurringTransaction)
+        }
+    }
+    
+    private func deleteRecurringTransactions(offsets: IndexSet) {
+        for index in offsets {
+            modelContext.delete(recurringTransactions[index])
+        }
+    }
+}
+
+private struct RecurringTransactionSettingsRow: View {
+    @Bindable var recurringTransaction: RecurringTransaction
+    let edit: () -> Void
+    
+    var body: some View {
+        Button(action: edit) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(recurringTransaction.title)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                    Text(recurringTransaction.recurrenceDescription)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(recurringTransaction.startDate, format: .dateTime.day().month().year())
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+                
+                Spacer()
+                
+                VStack(alignment: .trailing, spacing: 8) {
+                    Text(recurringTransaction.amount, format: .currency(code: "EUR"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(recurringTransaction.amount >= 0 ? .green : .primary)
+                    Toggle("", isOn: $recurringTransaction.isActive)
+                        .labelsHidden()
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct EditRecurringTransactionView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
+    
+    @Bindable var recurringTransaction: RecurringTransaction
+    @State private var cents: Int
+    @State private var transactionType: RecurringTransactionType
+    
+    init(recurringTransaction: RecurringTransaction) {
+        self.recurringTransaction = recurringTransaction
+        _cents = State(initialValue: Int((abs(recurringTransaction.amount) * 100).rounded()))
+        _transactionType = State(initialValue: recurringTransaction.amount >= 0 ? .income : .expense)
+    }
+    
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Buchungsart", selection: $transactionType) {
+                        ForEach(RecurringTransactionType.allCases) { type in
+                            Text(type.title).tag(type)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    
+                    CentAmountInput(cents: $cents)
+                    
+                    TextField("Beschreibung", text: $recurringTransaction.title)
+                    DatePicker("Startdatum", selection: $recurringTransaction.startDate, displayedComponents: .date)
+                    Picker("Kategorie", selection: $recurringTransaction.category) {
+                        ForEach(categories) { category in
+                            Text("\(category.emoji) \(category.name)").tag(category.name)
+                        }
+                    }
+                }
+                
+                Section("Wiederholung") {
+                    Stepper(value: $recurringTransaction.intervalValue, in: 1...999) {
+                        LabeledContent("Alle", value: "\(recurringTransaction.intervalValue)")
+                    }
+                    
+                    Picker("Einheit", selection: recurringIntervalUnitBinding) {
+                        ForEach(RecurringTransactionIntervalUnit.allCases) { unit in
+                            Text(unit.title).tag(unit)
+                        }
+                    }
+                    
+                    Toggle("Aktiv", isOn: $recurringTransaction.isActive)
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("Wiederkehrend")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Schließen") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Speichern") {
+                        recurringTransaction.amount = transactionType == .income ? Double(cents) / 100 : -Double(cents) / 100
+                        dismiss()
+                    }
+                    .disabled(cents == 0 || recurringTransaction.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+    }
+    
+    private var recurringIntervalUnitBinding: Binding<RecurringTransactionIntervalUnit> {
+        Binding(
+            get: { recurringTransaction.intervalUnit },
+            set: { recurringTransaction.intervalUnit = $0 }
+        )
+    }
+}
+
+private enum RecurringTransactionType: CaseIterable, Identifiable {
+    case expense
+    case income
+    
+    var id: Self { self }
+    
+    var title: String {
+        switch self {
+        case .expense: "Ausgabe"
+        case .income: "Einnahme"
+        }
+    }
+}
+
+private enum FinanceDeletionPeriod: String, CaseIterable, Identifiable {
+    case last7Days
+    case last30Days
+    case currentMonth
+    case currentYear
+    case all
+    
+    var id: Self { self }
+    
+    var title: String {
+        switch self {
+        case .last7Days: "Letzte 7 Tage"
+        case .last30Days: "Letzte 30 Tage"
+        case .currentMonth: "Laufender Monat"
+        case .currentYear: "Laufendes Jahr"
+        case .all: "Alle Buchungen"
+        }
+    }
+    
+    var dateInterval: DateInterval? {
+        let calendar = Calendar.current
+        let now = Date()
+        let today = calendar.startOfDay(for: now)
+        let end = calendar.date(byAdding: .day, value: 1, to: today) ?? now
+        
+        switch self {
+        case .last7Days:
+            let start = calendar.date(byAdding: .day, value: -6, to: today) ?? today
+            return DateInterval(start: start, end: end)
+        case .last30Days:
+            let start = calendar.date(byAdding: .day, value: -29, to: today) ?? today
+            return DateInterval(start: start, end: end)
+        case .currentMonth:
+            let start = calendar.dateInterval(of: .month, for: now)?.start ?? today
+            return DateInterval(start: start, end: end)
+        case .currentYear:
+            let start = calendar.dateInterval(of: .year, for: now)?.start ?? today
+            return DateInterval(start: start, end: end)
+        case .all:
+            return nil
+        }
+    }
+}
+
+private extension UTType {
+    static let macroFactorWorkbook = UTType(filenameExtension: "xlsx") ?? UTType(importedAs: "org.openxmlformats.spreadsheetml.sheet")
+    static let financeImportFile: [UTType] = [
+        UTType(filenameExtension: "xlsx") ?? UTType(importedAs: "org.openxmlformats.spreadsheetml.sheet"),
+        UTType(filenameExtension: "csv") ?? .commaSeparatedText
+    ]
 }
 
 private func dismissSettingsKeyboard() {

@@ -1,0 +1,500 @@
+import SwiftUI
+import SwiftData
+import UIKit
+
+struct AddTransactionView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
+    @Query private var transactions: [Transaction]
+    @Query private var recurringTransactions: [RecurringTransaction]
+    
+    @State private var cents: Int
+    @State private var title: String
+    @State private var date: Date
+    @State private var selectedCategory: TransactionCategory?
+    @State private var transactionType: TransactionType
+    @State private var showingAddCategory = false
+    @State private var editingCategory: TransactionCategory?
+    @State private var isRecurring: Bool
+    @State private var recurrencePreset: RecurrencePreset = .monthly
+    @State private var customRecurrenceValue = 1
+    @State private var customRecurrenceUnit: RecurringTransactionIntervalUnit = .month
+    @FocusState private var focusedField: Field?
+    
+    private let transaction: Transaction?
+    
+    init(transaction: Transaction? = nil) {
+        self.transaction = transaction
+        _cents = State(initialValue: Int((abs(transaction?.amount ?? 0) * 100).rounded()))
+        _title = State(initialValue: transaction?.title ?? "")
+        _date = State(initialValue: transaction?.date ?? Date())
+        _transactionType = State(initialValue: (transaction?.amount ?? -1) >= 0 ? .income : .expense)
+        _isRecurring = State(initialValue: false)
+    }
+    
+    private var amount: Double {
+        let val = Double(cents) / 100.0
+        return transactionType == .income ? val : -val
+    }
+    
+    private var navigationTitle: String {
+        transaction == nil ? "Neue Buchung" : "Buchung bearbeiten"
+    }
+    
+    private var categoryColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: 86, maximum: 96), spacing: 12)]
+    }
+    
+    private var sortedCategories: [TransactionCategory] {
+        let usageCounts = Dictionary(grouping: transactions, by: \.category)
+            .mapValues(\.count)
+        
+        return categories.sorted { lhs, rhs in
+            let lhsCount = usageCounts[lhs.name, default: 0]
+            let rhsCount = usageCounts[rhs.name, default: 0]
+            
+            if lhsCount != rhsCount {
+                return lhsCount > rhsCount
+            }
+            
+            if lhs.sortOrder != rhs.sortOrder {
+                return lhs.sortOrder < rhs.sortOrder
+            }
+            
+            return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+        }
+    }
+    
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                VStack(spacing: 16) {
+                    TransactionTypePicker(selection: $transactionType)
+                    
+                    CentAmountInput(cents: $cents)
+                        .foregroundStyle(transactionType == .income ? .green : .primary)
+                }
+                .padding(.vertical, 32)
+                .padding(.horizontal)
+                .frame(maxWidth: .infinity)
+                .background(Color(uiColor: .systemGroupedBackground))
+                
+                Form {
+                    Section {
+                        TextField("Beschreibung", text: $title)
+                            .focused($focusedField, equals: .description)
+                            .submitLabel(.done)
+                        
+                        DatePicker("Datum", selection: $date, displayedComponents: .date)
+                    }
+                    
+                    if transaction == nil {
+                        Section {
+                            Toggle("Wiederkehrende Buchung", isOn: $isRecurring.animation())
+                            
+                            if isRecurring {
+                                RecurrenceEditor(
+                                    preset: $recurrencePreset,
+                                    customValue: $customRecurrenceValue,
+                                    customUnit: $customRecurrenceUnit
+                                )
+                            }
+                        }
+                    }
+                    
+                    Section("Kategorie") {
+                        if categories.isEmpty {
+                            Text("Keine Kategorien vorhanden.")
+                                .foregroundStyle(.secondary)
+                        }
+                        
+                        LazyVGrid(columns: categoryColumns, alignment: .leading, spacing: 12) {
+                            ForEach(sortedCategories) { category in
+                                CategoryTile(
+                                    title: category.name,
+                                    symbol: category.emoji,
+                                    isSelected: selectedCategory?.id == category.id,
+                                    onLongPress: {
+                                        editingCategory = category
+                                    }
+                                ) {
+                                    selectedCategory = category
+                                }
+                            }
+                            
+                            AddCategoryTile {
+                                showingAddCategory = true
+                            }
+                        }
+                        .padding(.vertical, 8)
+                        .listRowBackground(Color.clear)
+                    }
+                }
+                .scrollDismissesKeyboard(.interactively)
+            }
+            .navigationTitle(navigationTitle)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Speichern") {
+                        saveTransaction()
+                    }
+                    .disabled(cents == 0 || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .sheet(isPresented: $showingAddCategory) {
+                AddTransactionCategoryView()
+            }
+            .sheet(item: $editingCategory) { category in
+                AddTransactionCategoryView(category: category)
+            }
+            .onAppear {
+                if selectedCategory == nil {
+                    selectedCategory = sortedCategories.first { $0.name == transaction?.category } ?? sortedCategories.first
+                }
+            }
+        }
+    }
+    
+    private func saveTransaction() {
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        
+        if let transaction {
+            transaction.title = trimmedTitle
+            transaction.amount = amount
+            transaction.date = date
+            transaction.category = selectedCategory?.name ?? "Sonstiges"
+        } else {
+            let recurrenceID = isRecurring ? UUID() : nil
+            let transaction = Transaction(
+                title: trimmedTitle,
+                amount: amount,
+                date: date,
+                category: selectedCategory?.name ?? "Sonstiges",
+                recurrenceID: recurrenceID
+            )
+            modelContext.insert(transaction)
+            
+            if isRecurring, let recurrenceID {
+                let recurrence = recurrenceSettings
+                let recurringTransaction = RecurringTransaction(
+                    title: trimmedTitle,
+                    amount: amount,
+                    category: selectedCategory?.name ?? "Sonstiges",
+                    startDate: date,
+                    intervalValue: recurrence.value,
+                    intervalUnit: recurrence.unit
+                )
+                recurringTransaction.id = recurrenceID
+                modelContext.insert(recurringTransaction)
+            }
+        }
+        
+        dismiss()
+    }
+    
+    private var recurrenceSettings: (value: Int, unit: RecurringTransactionIntervalUnit) {
+        switch recurrencePreset {
+        case .daily:
+            return (1, .day)
+        case .weekly:
+            return (1, .week)
+        case .monthly:
+            return (1, .month)
+        case .yearly:
+            return (1, .year)
+        case .custom:
+            return (max(1, customRecurrenceValue), customRecurrenceUnit)
+        }
+    }
+}
+
+private enum Field: Hashable {
+    case description
+}
+
+private enum TransactionType: String, CaseIterable, Identifiable {
+    case expense = "Ausgabe"
+    case income = "Einnahme"
+    
+    var id: Self { self }
+}
+
+private enum RecurrencePreset: String, CaseIterable, Identifiable {
+    case daily = "Täglich"
+    case weekly = "Wöchentlich"
+    case monthly = "Monatlich"
+    case yearly = "Jährlich"
+    case custom = "Eigene Regel"
+    
+    var id: Self { self }
+}
+
+private struct TransactionTypePicker: View {
+    @Binding var selection: TransactionType
+    
+    var body: some View {
+        Picker("Buchungsart", selection: $selection) {
+            ForEach(TransactionType.allCases) { type in
+                Label(type.rawValue, systemImage: type == .income ? "arrow.down.circle" : "arrow.up.circle")
+                    .tag(type)
+            }
+        }
+        .pickerStyle(.segmented)
+        .frame(maxWidth: 320)
+    }
+}
+
+private struct RecurrenceEditor: View {
+    @Binding var preset: RecurrencePreset
+    @Binding var customValue: Int
+    @Binding var customUnit: RecurringTransactionIntervalUnit
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Picker("Wiederholung", selection: $preset) {
+                ForEach(RecurrencePreset.allCases) { preset in
+                    Text(preset.rawValue).tag(preset)
+                }
+            }
+            .pickerStyle(.menu)
+            
+            if preset == .custom {
+                HStack(spacing: 12) {
+                    Text("Alle")
+                        .foregroundStyle(.secondary)
+                    
+                    Stepper(value: $customValue, in: 1...999) {
+                        Text("\(customValue)")
+                            .font(.body.monospacedDigit())
+                            .frame(minWidth: 32, alignment: .trailing)
+                    }
+                    
+                    Picker("", selection: $customUnit) {
+                        ForEach(RecurringTransactionIntervalUnit.allCases) { unit in
+                            Text(unit.title).tag(unit)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .frame(maxWidth: 120)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+private struct CategoryTile: View {
+    let title: String
+    let symbol: String
+    let isSelected: Bool
+    let onLongPress: () -> Void
+    let action: () -> Void
+    
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Text(symbol)
+                    .font(.title2)
+                Text(title)
+                    .font(.caption.weight(.medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .frame(width: 86, height: 82)
+            .background(isSelected ? Color.blue.opacity(0.15) : Color(uiColor: .secondarySystemGroupedBackground))
+            .overlay {
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(isSelected ? Color.blue : Color.clear, lineWidth: 2)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .foregroundStyle(isSelected ? .blue : .primary)
+        }
+        .buttonStyle(.plain)
+        .onLongPressGesture(perform: onLongPress)
+    }
+}
+
+private struct AddCategoryTile: View {
+    let action: () -> Void
+    
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Image(systemName: "plus.circle.fill")
+                    .font(.title2)
+                Text("Hinzufügen")
+                    .font(.caption.weight(.medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .frame(width: 86, height: 82)
+            .background(Color(uiColor: .secondarySystemGroupedBackground))
+            .overlay {
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(Color.secondary.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [5]))
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .foregroundStyle(.blue)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct AddTransactionCategoryView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @Query private var transactions: [Transaction]
+    
+    @State private var name: String
+    @State private var emoji: String
+    
+    private let category: TransactionCategory?
+    private let originalName: String?
+    
+    init(category: TransactionCategory? = nil) {
+        self.category = category
+        self.originalName = category?.name
+        _name = State(initialValue: category?.name ?? "")
+        _emoji = State(initialValue: category?.emoji ?? "💰")
+    }
+    
+    private var navigationTitle: String {
+        category == nil ? "Kategorie erstellen" : "Kategorie bearbeiten"
+    }
+    
+    private var saveTitle: String {
+        category == nil ? "Hinzufügen" : "Speichern"
+    }
+    
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Kategorie") {
+                    HStack(spacing: 12) {
+                        EmojiKeyboardButton(emoji: $emoji)
+                        
+                        TextField("Name", text: $name)
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(navigationTitle)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(saveTitle) {
+                        saveCategory()
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || emoji.isEmpty)
+                }
+            }
+        }
+    }
+    
+    private func saveCategory() {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        
+        if let category {
+            if let originalName, originalName != trimmedName {
+                for transaction in transactions where transaction.category == originalName {
+                    transaction.category = trimmedName
+                }
+            }
+            category.name = trimmedName
+            category.emoji = emoji
+        } else {
+            let newCat = TransactionCategory(name: trimmedName, emoji: emoji)
+            modelContext.insert(newCat)
+        }
+        
+        dismiss()
+    }
+}
+
+private struct EmojiKeyboardButton: View {
+    @Binding var emoji: String
+    @State private var isKeyboardActive = false
+    
+    var body: some View {
+        Button {
+            isKeyboardActive = true
+        } label: {
+            Text(emoji)
+                .font(.title2)
+                .frame(width: 48, height: 48)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: Circle())
+                .overlay {
+                    Circle()
+                        .stroke(Color.secondary.opacity(0.2), lineWidth: 1)
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Emoji auswählen")
+        .background {
+            EmojiKeyboardTextField(emoji: $emoji, isFirstResponder: $isKeyboardActive)
+                .frame(width: 0, height: 0)
+        }
+    }
+}
+
+private struct EmojiKeyboardTextField: UIViewRepresentable {
+    @Binding var emoji: String
+    @Binding var isFirstResponder: Bool
+    
+    func makeUIView(context: Context) -> UITextField {
+        let textField = UITextField(frame: .zero)
+        textField.keyboardType = .emoji
+        textField.textColor = .clear
+        textField.tintColor = .clear
+        textField.autocorrectionType = .no
+        textField.delegate = context.coordinator
+        textField.addTarget(context.coordinator, action: #selector(Coordinator.textDidChange(_:)), for: .editingChanged)
+        return textField
+    }
+    
+    func updateUIView(_ uiView: UITextField, context: Context) {
+        context.coordinator.parent = self
+        
+        if isFirstResponder && !uiView.isFirstResponder {
+            uiView.becomeFirstResponder()
+        } else if !isFirstResponder && uiView.isFirstResponder {
+            uiView.resignFirstResponder()
+        }
+    }
+    
+    func makeCoordinator() -> Coordinator {
+        Coordinator(parent: self)
+    }
+    
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: EmojiKeyboardTextField
+        
+        init(parent: EmojiKeyboardTextField) {
+            self.parent = parent
+        }
+        
+        @objc func textDidChange(_ textField: UITextField) {
+            guard let text = textField.text, let selectedEmoji = text.last else { return }
+            parent.emoji = String(selectedEmoji)
+            textField.text = ""
+        }
+        
+        func textFieldDidEndEditing(_ textField: UITextField) {
+            parent.isFirstResponder = false
+        }
+    }
+}
+
+private extension UIKeyboardType {
+    static let emoji = UIKeyboardType(rawValue: 124) ?? .default
+}

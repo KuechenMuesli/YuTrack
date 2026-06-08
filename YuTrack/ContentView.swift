@@ -29,6 +29,12 @@ struct ContentView: View {
                     }
                     .tag(AppTab.shopping)
 
+                FinanceView()
+                    .tabItem {
+                        Label("Finanzen", systemImage: "eurosign.circle.fill")
+                    }
+                    .tag(AppTab.finance)
+
                 SettingsView()
                     .tabItem {
                         Label("Einstellungen", systemImage: "gear")
@@ -93,5 +99,6 @@ struct ContentView: View {
 private enum AppTab: Hashable {
     case calories
     case shopping
+    case finance
     case settings
 }

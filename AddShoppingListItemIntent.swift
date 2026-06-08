@@ -117,5 +117,27 @@ struct YuTrackAppShortcuts: AppShortcutsProvider {
             shortTitle: "Auf Einkaufsliste setzen",
             systemImageName: "cart.badge.plus"
         )
+        
+        AppShortcut(
+            intent: AddFinanceTransactionIntent(),
+            phrases: [
+                "Erstelle eine Finanzbuchung in \(.applicationName)",
+                "Neue Buchung in \(.applicationName)",
+                "Finanzbuchung in \(.applicationName)"
+            ],
+            shortTitle: "Finanzbuchung",
+            systemImageName: "eurosign.circle"
+        )
+        
+        AppShortcut(
+            intent: GetFinanceCategoriesIntent(),
+            phrases: [
+                "Hole Finanzkategorien aus \(.applicationName)",
+                "Finanzkategorien in \(.applicationName)",
+                "Kategorien aus \(.applicationName)"
+            ],
+            shortTitle: "Finanzkategorien",
+            systemImageName: "tag"
+        )
     }
 }

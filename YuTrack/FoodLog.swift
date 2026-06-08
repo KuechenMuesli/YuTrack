@@ -35,6 +35,18 @@ class FoodLog {
 }
 
 @Model
+class FoodLogDayStatus {
+    var id: UUID = UUID()
+    var date: Date
+    var isComplete: Bool
+
+    init(date: Date, isComplete: Bool = true) {
+        self.date = Calendar.current.startOfDay(for: date)
+        self.isComplete = isComplete
+    }
+}
+
+@Model
 class CustomFoodRecipe {
     var id: UUID = UUID()
     var name: String

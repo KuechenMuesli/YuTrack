@@ -23,6 +23,8 @@ final class BarcodeScannerViewController: UIViewController, AVCaptureMetadataOut
     private let captureSession = AVCaptureSession()
     private let sessionQueue = DispatchQueue(label: "YuTrack.BarcodeScanner.session")
     private var previewLayer: AVCaptureVideoPreviewLayer?
+    private var rotationCoordinator: Any?
+    private var rotationObservation: NSKeyValueObservation?
     private var didScanCode = false
 
     override func viewDidLoad() {
@@ -43,7 +45,16 @@ final class BarcodeScannerViewController: UIViewController, AVCaptureMetadataOut
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        previewLayer?.frame = view.bounds
+        updatePreviewLayoutAndOrientation()
+    }
+
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        coordinator.animate(alongsideTransition: { [weak self] _ in
+            self?.updatePreviewLayoutAndOrientation()
+        }, completion: { [weak self] _ in
+            self?.updatePreviewLayoutAndOrientation()
+        })
     }
 
     private func configureSession() {
@@ -84,6 +95,7 @@ final class BarcodeScannerViewController: UIViewController, AVCaptureMetadataOut
                 layer.frame = self.view.bounds
                 self.view.layer.insertSublayer(layer, at: 0)
                 self.previewLayer = layer
+                self.configurePreviewRotation(for: device, previewLayer: layer)
                 self.addOverlay()
             }
         }
@@ -103,6 +115,40 @@ final class BarcodeScannerViewController: UIViewController, AVCaptureMetadataOut
             self.captureSession.stopRunning()
         }
     }
+
+    private func configurePreviewRotation(for device: AVCaptureDevice, previewLayer: AVCaptureVideoPreviewLayer) {
+        guard #available(iOS 17.0, *) else { return }
+
+        let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: previewLayer)
+        rotationCoordinator = coordinator
+        rotationObservation = coordinator.observe(
+            \.videoRotationAngleForHorizonLevelPreview,
+            options: [.initial, .new]
+        ) { [weak self] coordinator, _ in
+            DispatchQueue.main.async {
+                self?.applyPreviewRotationAngle(coordinator.videoRotationAngleForHorizonLevelPreview)
+            }
+        }
+    }
+
+    private func updatePreviewLayoutAndOrientation() {
+        previewLayer?.frame = view.bounds
+
+        if #available(iOS 17.0, *),
+           let coordinator = rotationCoordinator as? AVCaptureDevice.RotationCoordinator {
+            applyPreviewRotationAngle(coordinator.videoRotationAngleForHorizonLevelPreview)
+        }
+    }
+
+    @available(iOS 17.0, *)
+    private func applyPreviewRotationAngle(_ angle: CGFloat) {
+        guard let connection = previewLayer?.connection,
+              connection.isVideoRotationAngleSupported(angle) else {
+            return
+        }
+        connection.videoRotationAngle = angle
+    }
+
 
     nonisolated func metadataOutput(
         _ output: AVCaptureMetadataOutput,

@@ -31,13 +31,17 @@ enum YuTrackModelContainer {
     static let shared: ModelContainer = {
         let schema = Schema([
             Transaction.self,
+            RecurringTransaction.self,
             FoodLog.self,
+            FoodLogDayStatus.self,
+            DailyCalorieTargetLog.self,
             CustomFoodRecipe.self,
             ShoppingCategory.self,
             ShoppingListItem.self,
             ShoppingCategoryRule.self,
             WeightLog.self,
-            UserSettings.self
+            UserSettings.self,
+            TransactionCategory.self
         ])
         let modelConfiguration = ModelConfiguration(
             schema: schema,

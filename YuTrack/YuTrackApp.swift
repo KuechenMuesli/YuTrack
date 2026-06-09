@@ -42,7 +42,8 @@ enum YuTrackModelContainer {
             ShoppingCategoryRule.self,
             WeightLog.self,
             UserSettings.self,
-            TransactionCategory.self
+            TransactionCategory.self,
+            FoodServingRule.self
         ])
         let modelConfiguration = ModelConfiguration(
             schema: schema,

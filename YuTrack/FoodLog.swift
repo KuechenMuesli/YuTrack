@@ -134,3 +134,31 @@ class CustomFoodRecipe {
         return json
     }
 }
+
+@Model
+class FoodServingRule {
+    var id: UUID = UUID()
+    var key: String
+    var title: String
+    var defaultQuantity: Double
+    var unit: String
+    var gramEquivalent: Double?
+    var updatedAt: Date
+
+    init(
+        key: String,
+        title: String,
+        defaultQuantity: Double = 1.0,
+        unit: String,
+        gramEquivalent: Double? = nil,
+        updatedAt: Date = Date()
+    ) {
+        self.key = key
+        self.title = title
+        self.defaultQuantity = defaultQuantity
+        self.unit = unit
+        self.gramEquivalent = gramEquivalent
+        self.updatedAt = updatedAt
+    }
+}
+

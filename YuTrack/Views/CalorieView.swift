@@ -3146,6 +3146,7 @@ private struct FoodMacroDetailView: View {
     @Query(sort: \ShoppingListItem.createdAt, order: .reverse) private var shoppingItems: [ShoppingListItem]
     @Query(sort: \ShoppingCategoryRule.updatedAt, order: .reverse) private var shoppingCategoryRules: [ShoppingCategoryRule]
     @Query(sort: \FoodIconRule.updatedAt, order: .reverse) private var foodIconRules: [FoodIconRule]
+    @Query(sort: \FoodServingRule.updatedAt, order: .reverse) private var foodServingRules: [FoodServingRule]
 
     let product: ScannedFoodProduct
     let editingLog: FoodLog?
@@ -3169,6 +3170,8 @@ private struct FoodMacroDetailView: View {
     @State private var shoppingCategoryToastMessage: String?
     @State private var shoppingCategoryToastID = UUID()
     @State private var lastResolvedName: String = ""
+    @State private var newPortionTitle: String = ""
+    @State private var newPortionGrams: Double? = nil
 
     init(
         product: ScannedFoodProduct,
@@ -3203,16 +3206,44 @@ private struct FoodMacroDetailView: View {
     }
 
     private var servingOptions: [FoodServingOption] {
-        product.servingOptions.isEmpty ? [
-            FoodServingOption(
+        var options = product.servingOptions
+        if options.isEmpty {
+            options.append(FoodServingOption(
                 id: "portion",
                 title: "Portion",
-                defaultQuantity: 1,
+                defaultQuantity: 1.0,
                 unit: "Portion",
                 gramEquivalent: nil,
                 nutritionPerUnit: nil
-            )
-        ] : product.servingOptions
+            ))
+        }
+
+        let key = FoodIconRule.key(barcode: product.barcode, name: name)
+        let customOptions = foodServingRules
+            .filter { $0.key == key }
+            .map { rule in
+                FoodServingOption(
+                    id: "custom-\(rule.id.uuidString)",
+                    title: rule.title,
+                    defaultQuantity: rule.defaultQuantity,
+                    unit: rule.unit,
+                    gramEquivalent: rule.gramEquivalent,
+                    nutritionPerUnit: nil
+                )
+            }
+
+        options.append(contentsOf: customOptions)
+
+        options.append(FoodServingOption(
+            id: "new_custom",
+            title: "+ Neue Portion...",
+            defaultQuantity: 1.0,
+            unit: "Portion",
+            gramEquivalent: nil,
+            nutritionPerUnit: nil
+        ))
+
+        return options
     }
 
     private var selectedServingOption: FoodServingOption {
@@ -3237,6 +3268,10 @@ private struct FoodMacroDetailView: View {
 
     private var isRecipeProduct: Bool {
         product.source == .recipe && !recipeIngredientRows.isEmpty && editingLog == nil
+    }
+
+    private var canSaveNewPortion: Bool {
+        !newPortionTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (newPortionGrams ?? 0) > 0
     }
 
     var body: some View {
@@ -3277,11 +3312,64 @@ private struct FoodMacroDetailView: View {
                         .labelsHidden()
                         .pickerStyle(.menu)
                         .onChange(of: selectedServingOptionID) { _, _ in
-                            if !hasEditedServingQuantity || servingQuantity == nil {
-                                servingQuantity = selectedServingOption.defaultQuantity
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                if selectedServingOptionID == "new_custom" {
+                                    newPortionTitle = ""
+                                    newPortionGrams = nil
+                                } else {
+                                    if !hasEditedServingQuantity || servingQuantity == nil {
+                                        servingQuantity = selectedServingOption.defaultQuantity
+                                    }
+                                    updateNutritionFromServing()
+                                }
                             }
-                            updateNutritionFromServing()
                         }
+
+                        if selectedServingOptionID.hasPrefix("custom-") {
+                            Button(role: .destructive) {
+                                if let ruleToDelete = foodServingRules.first(where: { "custom-\($0.id.uuidString)" == selectedServingOptionID }) {
+                                    deleteCustomServing(ruleToDelete)
+                                }
+                            } label: {
+                                Image(systemName: "trash")
+                                    .foregroundStyle(.red)
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+
+                    if selectedServingOptionID == "new_custom" {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Eigene Portion hinzufügen")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.secondary)
+
+                            HStack(spacing: 12) {
+                                TextField("Name (z.B. Stück)", text: $newPortionTitle)
+                                    .textFieldStyle(.roundedBorder)
+
+                                HStack(spacing: 4) {
+                                    TextField("Gewicht", value: $newPortionGrams, format: .number)
+                                        .keyboardType(.decimalPad)
+                                        .textFieldStyle(.roundedBorder)
+                                        .frame(width: 76)
+                                    Text("g")
+                                        .foregroundStyle(.secondary)
+                                }
+
+                                Button {
+                                    saveNewCustomPortion()
+                                } label: {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.title2)
+                                        .foregroundColor(canSaveNewPortion ? .green : .gray)
+                                }
+                                .disabled(!canSaveNewPortion)
+                                .buttonStyle(.borderless)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                        .transition(.move(edge: .top).combined(with: .opacity))
                     }
 
                     if let brand = product.brand, !brand.isEmpty {
@@ -3357,6 +3445,35 @@ private struct FoodMacroDetailView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
+        }
+    }
+
+    private func saveNewCustomPortion() {
+        guard let newPortionGrams, !newPortionTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let title = newPortionTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let key = FoodIconRule.key(barcode: product.barcode, name: trimmedName)
+        let newRule = FoodServingRule(key: key, title: title, defaultQuantity: 1.0, unit: title, gramEquivalent: newPortionGrams)
+        modelContext.insert(newRule)
+        try? modelContext.save()
+
+        withAnimation(.easeInOut(duration: 0.2)) {
+            selectedServingOptionID = "custom-\(newRule.id.uuidString)"
+            servingQuantity = 1.0
+            updateNutritionFromServing()
+        }
+    }
+
+    private func deleteCustomServing(_ rule: FoodServingRule) {
+        let customID = "custom-\(rule.id.uuidString)"
+        if selectedServingOptionID == customID {
+            selectedServingOptionID = servingOptions.first?.id ?? "portion"
+        }
+        modelContext.delete(rule)
+        try? modelContext.save()
+
+        // Trigger nutrition update
+        DispatchQueue.main.async {
+            updateNutritionFromServing()
         }
     }
 
@@ -3610,3 +3727,5 @@ private extension Double {
         return String(format: "%.1f", self)
     }
 }
+
+// AddFoodServingRuleView removed to implement polished inline flow.

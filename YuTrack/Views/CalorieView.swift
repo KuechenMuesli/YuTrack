@@ -32,6 +32,7 @@ struct CalorieView: View {
     @State private var selectedLogIDs = Set<UUID>()
     @State private var showingLogActions = false
     @State private var selectedLogDate = Date()
+    @State private var isJournalActive = false
 
     private let productLookupService = FoodProductLookupService()
     private let targetCalculator = NutritionTargetCalculator()
@@ -216,7 +217,15 @@ struct CalorieView: View {
                             isSelectingLogs: $isSelectingLogs,
                             showingLogActions: $showingLogActions,
                             onEditLog: { editingLog = $0 },
-                            onDeleteLogs: deleteLogs
+                            onDeleteLogs: deleteLogs,
+                            searchText: $searchText,
+                            isSearchFocused: $isSearchFocused,
+                            isSearching: isSearching,
+                            localSuggestions: localSuggestions,
+                            remoteProducts: remoteProducts,
+                            onScan: requestScannerAccess,
+                            onSelectProduct: { selectProduct($0) },
+                            isJournalActive: $isJournalActive
                         )
                     } label: {
                         Label("Ernährungsprotokoll", systemImage: "fork.knife")
@@ -241,6 +250,14 @@ struct CalorieView: View {
 
             }
             .scrollDismissesKeyboard(.interactively)
+            .simultaneousGesture(
+                DragGesture().onChanged { _ in
+                    if isSearchFocused {
+                        isSearchFocused = false
+                        dismissKeyboard()
+                    }
+                }
+            )
             .navigationTitle("Kalorien & Makros")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -253,12 +270,14 @@ struct CalorieView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                FoodSearchBar(
-                    searchText: $searchText,
-                    isSearchFocused: $isSearchFocused,
-                    isSearching: isSearching,
-                    onScan: requestScannerAccess
-                )
+                if !isJournalActive {
+                    FoodSearchBar(
+                        searchText: $searchText,
+                        isSearchFocused: $isSearchFocused,
+                        isSearching: isSearching,
+                        onScan: requestScannerAccess
+                    )
+                }
             }
             .overlay(alignment: .bottom) {
                 if shouldShowSearchResults {
@@ -1745,6 +1764,15 @@ private struct MealJournalView: View {
     let onEditLog: (FoodLog) -> Void
     let onDeleteLogs: ([FoodLog]) -> Void
 
+    @Binding var searchText: String
+    @Binding var isSearchFocused: Bool
+    let isSearching: Bool
+    let localSuggestions: [ScannedFoodProduct]
+    let remoteProducts: [ScannedFoodProduct]
+    let onScan: () -> Void
+    let onSelectProduct: (ScannedFoodProduct) -> Void
+    @Binding var isJournalActive: Bool
+
     private var dayLogs: [FoodLog] {
         logs
             .filter { Calendar.current.isDate($0.date, inSameDayAs: selectedDate) }
@@ -1776,6 +1804,10 @@ private struct MealJournalView: View {
 
     private var carbohydrates: Double {
         dayLogs.reduce(0) { $0 + ($1.carbohydrateGrams ?? 0) }
+    }
+
+    private var shouldShowSearchResults: Bool {
+        isSearchFocused && !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
@@ -1826,6 +1858,14 @@ private struct MealJournalView: View {
                 }
             }
         }
+        .simultaneousGesture(
+            DragGesture().onChanged { _ in
+                if isSearchFocused {
+                    isSearchFocused = false
+                    dismissKeyboard()
+                }
+            }
+        )
         .navigationTitle("Ernährungsprotokoll")
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -1850,12 +1890,47 @@ private struct MealJournalView: View {
         .onChange(of: selectedDate) { _, _ in
             selectedLogIDs.removeAll()
         }
+        .onAppear {
+            isJournalActive = true
+        }
         .onDisappear {
+            isJournalActive = false
+            isSearchFocused = false
+            searchText = ""
+            dismissKeyboard()
             if isSelectingLogs {
                 isSelectingLogs = false
                 selectedLogIDs.removeAll()
             }
         }
+        .safeAreaInset(edge: .bottom) {
+            FoodSearchBar(
+                searchText: $searchText,
+                isSearchFocused: $isSearchFocused,
+                isSearching: isSearching,
+                onScan: onScan
+            )
+        }
+        .overlay(alignment: .bottom) {
+            if shouldShowSearchResults {
+                ProductSearchResultsPanel(
+                    localProducts: localSuggestions,
+                    remoteProducts: remoteProducts,
+                    isSearching: isSearching,
+                    onClose: {
+                        isSearchFocused = false
+                        dismissKeyboard()
+                    },
+                    onSelect: { product in
+                        onSelectProduct(product)
+                    }
+                )
+                .padding(.horizontal)
+                .padding(.bottom, 78)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.easeInOut(duration: 0.18), value: shouldShowSearchResults)
     }
 
     @ViewBuilder
@@ -2572,7 +2647,9 @@ struct SelectAllSearchField: UIViewRepresentable {
         }
 
         if isFocused && !uiView.isFirstResponder {
-            uiView.becomeFirstResponder()
+            if uiView.window != nil {
+                uiView.becomeFirstResponder()
+            }
         } else if !isFocused && uiView.isFirstResponder {
             uiView.resignFirstResponder()
         }
@@ -2590,14 +2667,16 @@ struct SelectAllSearchField: UIViewRepresentable {
         }
 
         func textFieldDidBeginEditing(_ textField: UITextField) {
-            parent.isFocused = true
             DispatchQueue.main.async {
+                self.parent.isFocused = true
                 textField.selectAll(nil)
             }
         }
 
         func textFieldDidEndEditing(_ textField: UITextField) {
-            parent.isFocused = false
+            DispatchQueue.main.async {
+                self.parent.isFocused = false
+            }
         }
 
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {

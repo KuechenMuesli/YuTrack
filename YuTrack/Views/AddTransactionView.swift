@@ -421,7 +421,7 @@ struct AddTransactionCategoryView: View {
     }
 }
 
-private struct EmojiKeyboardButton: View {
+struct EmojiKeyboardButton: View {
     @Binding var emoji: String
     @State private var isKeyboardActive = false
     

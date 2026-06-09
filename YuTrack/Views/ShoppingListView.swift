@@ -1199,7 +1199,7 @@ private struct ShoppingCategoryCandidate {
 enum FoundationShoppingCategoryClassifier {
     static func classify(itemName: String, categoryNames: [String], fallbackName: String) async -> String? {
         #if canImport(FoundationModels)
-        if #available(iOS 26.0, *) {
+        if #available(iOS 18.0, *) {
             return await classifyWithFoundationModels(
                 itemName: itemName,
                 categoryNames: categoryNames,
@@ -1212,7 +1212,7 @@ enum FoundationShoppingCategoryClassifier {
     }
 
     #if canImport(FoundationModels)
-    @available(iOS 26.0, *)
+    @available(iOS 18.0, *)
     private static func classifyWithFoundationModels(
         itemName: String,
         categoryNames: [String],

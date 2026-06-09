@@ -3,6 +3,9 @@ import Charts
 import SwiftUI
 import SwiftData
 import UIKit
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
 
 struct CalorieView: View {
     let onOpenShoppingItem: (UUID) -> Void
@@ -12,6 +15,7 @@ struct CalorieView: View {
     @Query(sort: \DailyCalorieTargetLog.date, order: .reverse) private var dailyCalorieTargets: [DailyCalorieTargetLog]
     @Query(sort: \WeightLog.date, order: .reverse) private var weightLogs: [WeightLog]
     @Query(sort: \CustomFoodRecipe.createdAt, order: .reverse) private var recipes: [CustomFoodRecipe]
+    @Query(sort: \FoodIconRule.updatedAt, order: .reverse) private var foodIconRules: [FoodIconRule]
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     @Environment(\.modelContext) private var modelContext
 
@@ -500,7 +504,8 @@ struct CalorieView: View {
             carbohydrateGrams: log.carbohydrateGrams,
             source: .history,
             nutritionPer100g: nutritionPer100g,
-            servingOptions: servingOptions
+            servingOptions: servingOptions,
+            icon: FoodIconResolver.icon(for: log.name, barcode: log.barcode, explicitIcon: log.icon, rules: foodIconRules)
         )
     }
 
@@ -534,7 +539,8 @@ struct CalorieView: View {
                     nutritionPerUnit: nutritionPerUnit
                 )
             ],
-            recipeIngredients: recipe.ingredients
+            recipeIngredients: recipe.ingredients,
+            icon: FoodIconResolver.icon(for: recipe.name, rules: foodIconRules)
         )
     }
 
@@ -614,6 +620,11 @@ struct CalorieView: View {
     }
 
     private func lookupScannedProduct(for code: String) {
+        if let localLog = logs.first(where: { $0.barcode?.trimmingCharacters(in: .whitespacesAndNewlines) == code }) {
+            selectedProduct = product(from: localLog)
+            return
+        }
+
         Task {
             do {
                 let product = try await productLookupService.product(for: code)
@@ -663,7 +674,8 @@ private extension ScannedFoodProduct {
             source: source,
             nutritionPer100g: enrichedProduct.nutritionPer100g,
             servingOptions: mergedServingOptions,
-            recipeIngredients: recipeIngredients
+            recipeIngredients: recipeIngredients,
+            icon: icon ?? enrichedProduct.icon
         )
     }
 }
@@ -1721,6 +1733,8 @@ private struct MacroDisplay {
 }
 
 private struct MealJournalView: View {
+    @Query(sort: \FoodIconRule.updatedAt, order: .reverse) private var foodIconRules: [FoodIconRule]
+
     @Binding var selectedDate: Date
     let logs: [FoodLog]
     let calorieGoal: Int
@@ -1856,7 +1870,7 @@ private struct MealJournalView: View {
                         .foregroundStyle(selectedLogIDs.contains(log.id) ? .blue : .secondary)
                         .frame(width: 28)
 
-                    FoodLogRow(log: log)
+                    FoodLogRow(log: log, iconRules: foodIconRules)
                 }
             }
             .buttonStyle(.plain)
@@ -1864,7 +1878,7 @@ private struct MealJournalView: View {
             Button {
                 onEditLog(log)
             } label: {
-                FoodLogRow(log: log)
+                FoodLogRow(log: log, iconRules: foodIconRules)
             }
             .buttonStyle(.plain)
         }
@@ -2881,9 +2895,12 @@ struct SelectAllDecimalField: UIViewRepresentable {
 
 private struct FoodLogRow: View {
     let log: FoodLog
+    let iconRules: [FoodIconRule]
 
     var body: some View {
-        HStack(alignment: .top) {
+        HStack(alignment: .top, spacing: 12) {
+            FoodIconView(icon: FoodIconResolver.icon(for: log.name, barcode: log.barcode, explicitIcon: log.icon, rules: iconRules))
+
             VStack(alignment: .leading, spacing: 4) {
                 Text(log.name)
                     .font(.headline)
@@ -2916,6 +2933,86 @@ private struct FoodLogRow: View {
 
 }
 
+private struct FoodIconView: View {
+    let icon: String
+
+    var body: some View {
+        Text(icon)
+            .font(.title3)
+            .frame(width: 34, height: 34)
+            .background(.thinMaterial, in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+private enum FoodIconResolver {
+    static let fallbackIcon = "🍽️"
+
+    static func icon(for name: String, barcode: String? = nil, explicitIcon: String? = nil, rules storedRules: [FoodIconRule] = []) -> String {
+        if let explicitIcon, !explicitIcon.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return explicitIcon
+        }
+
+        let key = FoodIconRule.key(barcode: barcode, name: name)
+        if let storedIcon = storedRules.first(where: { $0.key == key })?.icon,
+           !storedIcon.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return storedIcon
+        }
+
+        return fallbackIcon
+    }
+}
+
+private enum FoodIconClassifier {
+    static func classify(productName: String, brand: String?) async -> String? {
+        #if canImport(FoundationModels)
+        if #available(iOS 18.0, *) {
+            return await classifyWithFoundationModels(productName: productName, brand: brand)
+        }
+        #endif
+
+        return nil
+    }
+
+    #if canImport(FoundationModels)
+    @available(iOS 18.0, *)
+    private static func classifyWithFoundationModels(productName: String, brand: String?) async -> String? {
+        let model = SystemLanguageModel.default
+        guard model.isAvailable else { return nil }
+
+        let instructions = """
+        Du waehlst fuer ein Lebensmittel genau ein passendes Emoji aus.
+        Antworte ausschliesslich mit einem einzelnen Emoji, ohne Text, ohne Erklaerung.
+        Wenn es kein exaktes Produkt-Emoji gibt, waehle ein thematisch verwandtes Emoji.
+        """
+        let prompt = """
+        Lebensmittel: \(productName)
+        Marke: \(brand?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ? brand! : "-")
+        """
+
+        do {
+            let session = LanguageModelSession(instructions: instructions)
+            let response = try await session.respond(to: prompt)
+            return sanitizedEmoji(response.content)
+        } catch {
+            return nil
+        }
+    }
+    #endif
+
+    private static func sanitizedEmoji(_ value: String) -> String? {
+        let trimmedValue = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let firstCharacter = trimmedValue.first else { return nil }
+        let emoji = String(firstCharacter)
+        guard emoji != FoodIconResolver.fallbackIcon,
+              emoji.rangeOfCharacter(from: .letters) == nil,
+              emoji.rangeOfCharacter(from: .decimalDigits) == nil else {
+            return nil
+        }
+        return emoji
+    }
+}
+
 private extension FoodLog {
     func copy(at date: Date) -> FoodLog {
         FoodLog(
@@ -2926,7 +3023,8 @@ private extension FoodLog {
             servingDescription: servingDescription,
             proteinGrams: proteinGrams,
             fatGrams: fatGrams,
-            carbohydrateGrams: carbohydrateGrams
+            carbohydrateGrams: carbohydrateGrams,
+            icon: icon
         )
     }
 }
@@ -2968,6 +3066,7 @@ private struct FoodMacroDetailView: View {
     @Query(sort: \ShoppingCategory.sortOrder) private var shoppingCategories: [ShoppingCategory]
     @Query(sort: \ShoppingListItem.createdAt, order: .reverse) private var shoppingItems: [ShoppingListItem]
     @Query(sort: \ShoppingCategoryRule.updatedAt, order: .reverse) private var shoppingCategoryRules: [ShoppingCategoryRule]
+    @Query(sort: \FoodIconRule.updatedAt, order: .reverse) private var foodIconRules: [FoodIconRule]
 
     let product: ScannedFoodProduct
     let editingLog: FoodLog?
@@ -2983,12 +3082,14 @@ private struct FoodMacroDetailView: View {
     @State private var proteinGrams: Double?
     @State private var fatGrams: Double?
     @State private var carbohydrateGrams: Double?
+    @State private var icon: String
     @State private var recipeIngredientRows: [RecipeIngredientInput]
     @State private var addedToShoppingList = false
     @State private var addedShoppingItemID: UUID?
     @State private var isResolvingShoppingCategory = false
     @State private var shoppingCategoryToastMessage: String?
     @State private var shoppingCategoryToastID = UUID()
+    @State private var lastResolvedName: String = ""
 
     init(
         product: ScannedFoodProduct,
@@ -3017,7 +3118,9 @@ private struct FoodMacroDetailView: View {
         _proteinGrams = State(initialValue: product.proteinGrams)
         _fatGrams = State(initialValue: product.fatGrams)
         _carbohydrateGrams = State(initialValue: product.carbohydrateGrams)
+        _icon = State(initialValue: editingLog?.icon ?? product.icon ?? FoodIconResolver.fallbackIcon)
         _recipeIngredientRows = State(initialValue: RecipeIngredientInput.rows(from: product.recipeIngredients))
+        _lastResolvedName = State(initialValue: product.name)
     }
 
     private var servingOptions: [FoodServingOption] {
@@ -3061,8 +3164,20 @@ private struct FoodMacroDetailView: View {
         NavigationStack {
             Form {
                 Section("Produkt") {
-                    TextField("Name", text: $name)
-                        .submitLabel(.done)
+                    HStack(spacing: 12) {
+                        EmojiKeyboardButton(emoji: $icon)
+
+                        TextField("Name", text: $name)
+                            .submitLabel(.done)
+                            .onSubmit {
+                                let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                                guard !trimmed.isEmpty, trimmed != lastResolvedName else { return }
+                                Task {
+                                    await resolveIcon(ignoreExplicit: true)
+                                    lastResolvedName = trimmed
+                                }
+                            }
+                    }
 
                     HStack(spacing: 12) {
                         SelectAllDecimalField(
@@ -3149,6 +3264,10 @@ private struct FoodMacroDetailView: View {
                         .disabled(!canSave)
                 }
             }
+            .task {
+                await resolveIcon(ignoreExplicit: false)
+                lastResolvedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
             .overlay(alignment: .bottom) {
                 if let shoppingCategoryToastMessage {
                     ShoppingCategoryToast(message: shoppingCategoryToastMessage) {
@@ -3201,6 +3320,23 @@ private struct FoodMacroDetailView: View {
         carbohydrateGrams = recipeIngredientRows.sumOptional(\.scaledCarbohydrateGrams)
     }
 
+    @MainActor
+    private func resolveIcon(ignoreExplicit: Bool = false) async {
+        let resolvedIcon = FoodIconResolver.icon(
+            for: name,
+            barcode: product.barcode,
+            explicitIcon: ignoreExplicit ? nil : (editingLog?.icon ?? product.icon),
+            rules: foodIconRules
+        )
+        if resolvedIcon != FoodIconResolver.fallbackIcon {
+            icon = resolvedIcon
+            return
+        }
+
+        guard let modelIcon = await FoodIconClassifier.classify(productName: name, brand: product.brand) else { return }
+        icon = modelIcon
+    }
+
     private func save() {
         guard let calories, calories > 0 else { return }
 
@@ -3213,6 +3349,7 @@ private struct FoodMacroDetailView: View {
             editingLog.proteinGrams = proteinGrams
             editingLog.fatGrams = fatGrams
             editingLog.carbohydrateGrams = carbohydrateGrams
+            editingLog.icon = icon
         } else {
             let newLog = FoodLog(
                 name: trimmedName,
@@ -3222,13 +3359,37 @@ private struct FoodMacroDetailView: View {
                 servingDescription: servingDescription,
                 proteinGrams: proteinGrams,
                 fatGrams: fatGrams,
-                carbohydrateGrams: carbohydrateGrams
+                carbohydrateGrams: carbohydrateGrams,
+                icon: icon
             )
 
             modelContext.insert(newLog)
         }
 
+        rememberFoodIcon()
         dismiss()
+    }
+
+    private func rememberFoodIcon() {
+        let trimmedIcon = icon.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedIcon.isEmpty else { return }
+
+        let key = FoodIconRule.key(barcode: product.barcode, name: trimmedName)
+        if let existingRule = foodIconRules.first(where: { $0.key == key }) {
+            existingRule.icon = trimmedIcon
+            existingRule.productName = trimmedName
+            existingRule.barcode = product.barcode
+            existingRule.updatedAt = Date()
+        } else {
+            modelContext.insert(
+                FoodIconRule(
+                    key: key,
+                    icon: trimmedIcon,
+                    productName: trimmedName,
+                    barcode: product.barcode
+                )
+            )
+        }
     }
 
     @MainActor

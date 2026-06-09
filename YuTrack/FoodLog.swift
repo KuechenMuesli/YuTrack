@@ -12,6 +12,7 @@ class FoodLog {
     var proteinGrams: Double?
     var fatGrams: Double?
     var carbohydrateGrams: Double?
+    var icon: String?
 
     init(
         name: String,
@@ -21,7 +22,8 @@ class FoodLog {
         servingDescription: String? = nil,
         proteinGrams: Double? = nil,
         fatGrams: Double? = nil,
-        carbohydrateGrams: Double? = nil
+        carbohydrateGrams: Double? = nil,
+        icon: String? = nil
     ) {
         self.name = name
         self.calories = calories
@@ -31,6 +33,39 @@ class FoodLog {
         self.proteinGrams = proteinGrams
         self.fatGrams = fatGrams
         self.carbohydrateGrams = carbohydrateGrams
+        self.icon = icon
+    }
+}
+
+@Model
+class FoodIconRule {
+    var id: UUID = UUID()
+    var key: String
+    var icon: String
+    var productName: String
+    var barcode: String?
+    var updatedAt: Date
+
+    init(
+        key: String,
+        icon: String,
+        productName: String,
+        barcode: String? = nil,
+        updatedAt: Date = Date()
+    ) {
+        self.key = key
+        self.icon = icon
+        self.productName = productName
+        self.barcode = barcode
+        self.updatedAt = updatedAt
+    }
+
+    static func key(barcode: String?, name: String) -> String {
+        let trimmedBarcode = barcode?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let trimmedBarcode, !trimmedBarcode.isEmpty {
+            return "barcode:\(trimmedBarcode)"
+        }
+        return "name:\(name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "de_DE")).replacingOccurrences(of: "ß", with: "ss").trimmingCharacters(in: .whitespacesAndNewlines).localizedLowercase)"
     }
 }
 

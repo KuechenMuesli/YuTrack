@@ -196,7 +196,7 @@ enum FinanceCategoryResolver {
 enum FoundationFinanceCategoryClassifier {
     static func classify(text: String, categoryNames: [String], fallbackName: String) async -> String? {
         #if canImport(FoundationModels)
-        if #available(iOS 26.0, *) {
+        if #available(iOS 18.0, *) {
             return await classifyWithFoundationModels(
                 text: text,
                 categoryNames: categoryNames,
@@ -209,7 +209,7 @@ enum FoundationFinanceCategoryClassifier {
     }
 
     #if canImport(FoundationModels)
-    @available(iOS 26.0, *)
+    @available(iOS 18.0, *)
     private static func classifyWithFoundationModels(text: String, categoryNames: [String], fallbackName: String) async -> String? {
         let model = SystemLanguageModel.default
         guard model.isAvailable else { return nil }

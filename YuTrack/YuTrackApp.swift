@@ -33,6 +33,7 @@ enum YuTrackModelContainer {
             Transaction.self,
             RecurringTransaction.self,
             FoodLog.self,
+            FoodIconRule.self,
             FoodLogDayStatus.self,
             DailyCalorieTargetLog.self,
             CustomFoodRecipe.self,

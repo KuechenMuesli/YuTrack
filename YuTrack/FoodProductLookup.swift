@@ -63,6 +63,7 @@ struct ScannedFoodProduct: Identifiable, Hashable {
     let nutritionPer100g: FoodNutrition
     let servingOptions: [FoodServingOption]
     let recipeIngredients: [FoodRecipeIngredient]
+    let icon: String?
 
     init(
         id: UUID = UUID(),
@@ -77,7 +78,8 @@ struct ScannedFoodProduct: Identifiable, Hashable {
         source: FoodProductSource,
         nutritionPer100g: FoodNutrition,
         servingOptions: [FoodServingOption],
-        recipeIngredients: [FoodRecipeIngredient] = []
+        recipeIngredients: [FoodRecipeIngredient] = [],
+        icon: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -92,6 +94,7 @@ struct ScannedFoodProduct: Identifiable, Hashable {
         self.nutritionPer100g = nutritionPer100g
         self.servingOptions = servingOptions
         self.recipeIngredients = recipeIngredients
+        self.icon = icon
     }
 }
 

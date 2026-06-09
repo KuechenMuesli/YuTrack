@@ -204,7 +204,8 @@ struct CalorieView: View {
                         fatGoal: nutritionTargets.fatGrams,
                         carbohydrateGoal: nutritionTargets.carbohydrateGrams,
                         trendWeight: nutritionTargets.currentTrendWeight,
-                        explanation: nutritionTargets.explanation
+                        explanation: nutritionTargets.explanation,
+                        logs: logs
                     )
 
                     NavigationLink {
@@ -699,7 +700,7 @@ private extension ScannedFoodProduct {
     }
 }
 
-private struct LoggedServingDescription {
+struct LoggedServingDescription {
     let quantity: Double
     let unit: String
     let gramEquivalent: Double?
@@ -1727,10 +1728,12 @@ private struct WeightTrendLine {
     }
 }
 
-private enum MacroKind {
+private enum MacroKind: Hashable, Identifiable {
     case protein
     case fat
     case carbohydrates
+
+    var id: Self { self }
 
     var title: String {
         switch self {
@@ -1740,6 +1743,22 @@ private enum MacroKind {
             return "Fett"
         case .carbohydrates:
             return "Carbs"
+        }
+    }
+
+    func grams(from log: FoodLog) -> Double {
+        switch self {
+        case .protein: return log.proteinGrams ?? 0
+        case .fat: return log.fatGrams ?? 0
+        case .carbohydrates: return log.carbohydrateGrams ?? 0
+        }
+    }
+
+    func color(for theme: AppTheme) -> Color {
+        switch self {
+        case .protein: return theme.proteinColor
+        case .fat: return theme.fatColor
+        case .carbohydrates: return theme.carbColor
         }
     }
 }
@@ -2058,6 +2077,7 @@ private struct FoodLogDateNavigator: View {
 
 private struct DailyNutritionSummary: View {
     @State private var summaryMode: CalorieSummaryMode = .consumed
+    @State private var selectedMacro: MacroKind?
 
     let date: Date
     let calories: Int
@@ -2072,6 +2092,7 @@ private struct DailyNutritionSummary: View {
     let carbohydrateGoal: Double
     let trendWeight: Double?
     let explanation: String
+    let logs: [FoodLog]
 
     private var dateTitle: String {
         let calendar = Calendar.current
@@ -2112,8 +2133,11 @@ private struct DailyNutritionSummary: View {
 
             HStack(spacing: 8) {
                 MacroSummaryPill(kind: .protein, value: protein, goal: proteinGoal, mode: summaryMode)
+                    .onTapGesture { selectedMacro = .protein }
                 MacroSummaryPill(kind: .fat, value: fat, goal: fatGoal, mode: summaryMode)
+                    .onTapGesture { selectedMacro = .fat }
                 MacroSummaryPill(kind: .carbohydrates, value: carbohydrates, goal: carbohydrateGoal, mode: summaryMode)
+                    .onTapGesture { selectedMacro = .carbohydrates }
             }
 
             VStack(alignment: .leading, spacing: 2) {
@@ -2136,6 +2160,9 @@ private struct DailyNutritionSummary: View {
             .pickerStyle(.segmented)
         }
         .padding(.vertical, 4)
+        .sheet(item: $selectedMacro) { macro in
+            MacroDetailSheet(macro: macro, initialDate: date, logs: logs)
+        }
     }
 }
 
@@ -2394,6 +2421,263 @@ private struct MacroSummaryPill: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .background(macroColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+private struct MacroDetailSheet: View {
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Query(sort: \FoodIconRule.updatedAt, order: .reverse) private var foodIconRules: [FoodIconRule]
+    @Environment(\.dismiss) private var dismiss
+
+    let macro: MacroKind
+    let initialDate: Date
+    let logs: [FoodLog]
+
+    @State private var selectedDate: Date
+
+    init(macro: MacroKind, initialDate: Date, logs: [FoodLog]) {
+        self.macro = macro
+        self.initialDate = initialDate
+        self.logs = logs
+        self._selectedDate = State(initialValue: initialDate)
+    }
+
+    private var theme: AppTheme {
+        settings.first?.theme ?? .standard
+    }
+
+    private var macroColor: Color {
+        macro.color(for: theme)
+    }
+
+    private var chartDays: [MacroChartDay] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: initialDate)
+        return (-13...0).map { offset in
+            let day = calendar.date(byAdding: .day, value: offset, to: today)!
+            let dayStart = calendar.startOfDay(for: day)
+            let dayLogs = logs.filter { calendar.isDate($0.date, inSameDayAs: dayStart) }
+            let total = dayLogs.reduce(0.0) { $0 + macro.grams(from: $1) }
+            return MacroChartDay(date: dayStart, grams: total)
+        }
+    }
+
+    private var selectedDayLogs: [MacroFoodEntry] {
+        let calendar = Calendar.current
+        return logs
+            .filter { calendar.isDate($0.date, inSameDayAs: selectedDate) }
+            .map { log in
+                MacroFoodEntry(
+                    id: log.id,
+                    name: log.name,
+                    grams: macro.grams(from: log),
+                    calories: log.calories,
+                    icon: FoodIconResolver.icon(for: log.name, barcode: log.barcode, explicitIcon: log.icon, rules: foodIconRules)
+                )
+            }
+            .sorted { $0.grams > $1.grams }
+    }
+
+    private var selectedDayTotal: Double {
+        selectedDayLogs.reduce(0) { $0 + $1.grams }
+    }
+
+    private var maxGrams: Double {
+        chartDays.map(\.grams).max() ?? 1
+    }
+
+    private var selectedDayTitle: String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(selectedDate) {
+            return "Heute"
+        }
+        if calendar.isDateInYesterday(selectedDate) {
+            return "Gestern"
+        }
+        return selectedDate.formatted(
+            .dateTime.weekday(.abbreviated).day().month(.abbreviated)
+                .locale(Locale(identifier: "de_DE"))
+        )
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 20) {
+                    // Header with total
+                    VStack(spacing: 4) {
+                        Text(selectedDayTitle)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Text("\(selectedDayTotal, specifier: "%.1f") g")
+                            .font(.system(size: 34, weight: .bold, design: .rounded))
+                            .foregroundStyle(macroColor)
+                            .contentTransition(.numericText())
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 8)
+
+                    // Bar chart
+                    MacroBarChart(
+                        days: chartDays,
+                        selectedDate: $selectedDate,
+                        macroColor: macroColor,
+                        maxGrams: maxGrams
+                    )
+                    .frame(height: 160)
+                    .padding(.horizontal)
+
+                    // Food list
+                    if selectedDayLogs.isEmpty {
+                        ContentUnavailableView(
+                            "Keine Einträge",
+                            systemImage: "fork.knife",
+                            description: Text("An diesem Tag wurden keine Lebensmittel erfasst.")
+                        )
+                        .padding(.top, 20)
+                    } else {
+                        LazyVStack(spacing: 0) {
+                            ForEach(selectedDayLogs) { entry in
+                                MacroFoodRow(entry: entry, macroColor: macroColor, macroTitle: macro.title)
+
+                                if entry.id != selectedDayLogs.last?.id {
+                                    Divider()
+                                        .padding(.leading, 60)
+                                }
+                            }
+                        }
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                        .padding(.horizontal)
+                    }
+                }
+                .padding(.bottom, 20)
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationTitle(macro.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+}
+
+private struct MacroChartDay: Identifiable {
+    let id = UUID()
+    let date: Date
+    let grams: Double
+}
+
+private struct MacroFoodEntry: Identifiable {
+    let id: UUID
+    let name: String
+    let grams: Double
+    let calories: Int
+    let icon: String
+}
+
+private struct MacroBarChart: View {
+    let days: [MacroChartDay]
+    @Binding var selectedDate: Date
+    let macroColor: Color
+    let maxGrams: Double
+
+
+    private func dayIndex(for location: CGPoint, in width: CGFloat) -> Int? {
+        let barSpacing: CGFloat = 4
+        let totalSpacing = barSpacing * CGFloat(days.count - 1)
+        let barWidth = (width - totalSpacing) / CGFloat(days.count)
+        let index = Int(location.x / (barWidth + barSpacing))
+        guard index >= 0, index < days.count else { return nil }
+        return index
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let barSpacing: CGFloat = 4
+            let totalSpacing = barSpacing * CGFloat(days.count - 1)
+            let barWidth = max((proxy.size.width - totalSpacing) / CGFloat(days.count), 4)
+            let chartHeight = proxy.size.height - 20 // Reserve space for labels
+
+            HStack(alignment: .bottom, spacing: barSpacing) {
+                ForEach(days) { day in
+                    let isSelected = Calendar.current.isDate(day.date, inSameDayAs: selectedDate)
+                    let barHeight = maxGrams > 0
+                        ? max(CGFloat(day.grams / maxGrams) * chartHeight, day.grams > 0 ? 4 : 0)
+                        : 0
+
+                    VStack(spacing: 3) {
+                        Spacer(minLength: 0)
+
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(isSelected ? macroColor : macroColor.opacity(0.35))
+                            .frame(width: barWidth, height: barHeight)
+
+                        Text(day.date.formatted(.dateTime.day()))
+                            .font(.system(size: 8, weight: isSelected ? .bold : .regular))
+                            .foregroundStyle(isSelected ? .primary : .secondary)
+                            .frame(height: 14)
+                    }
+                    .frame(width: barWidth)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            selectedDate = day.date
+                        }
+                    }
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottom)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        if let index = dayIndex(for: value.location, in: proxy.size.width) {
+                            let newDate = days[index].date
+                            if !Calendar.current.isDate(newDate, inSameDayAs: selectedDate) {
+                                withAnimation(.easeInOut(duration: 0.12)) {
+                                    selectedDate = newDate
+                                }
+                                UISelectionFeedbackGenerator().selectionChanged()
+                            }
+                        }
+                    }
+            )
+        }
+    }
+}
+
+private struct MacroFoodRow: View {
+    let entry: MacroFoodEntry
+    let macroColor: Color
+    let macroTitle: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            FoodIconView(icon: entry.icon)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.name)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+
+                Text("\(entry.calories) kcal")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            Text("\(entry.grams, specifier: "%.1f") g")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(macroColor)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 }
 
@@ -2822,16 +3106,16 @@ private struct LogBatchActionView: View {
     }
 }
 
-private struct RecipeIngredientInput: Identifiable {
+struct RecipeIngredientInput: Identifiable {
     let id: UUID
     let name: String
-    let baseQuantity: Double
+    var baseQuantity: Double
     var quantity: Double?
-    let unit: String
-    let calories: Int
-    let proteinGrams: Double?
-    let fatGrams: Double?
-    let carbohydrateGrams: Double?
+    var unit: String
+    var calories: Int
+    var proteinGrams: Double?
+    var fatGrams: Double?
+    var carbohydrateGrams: Double?
 
     nonisolated init(ingredient: FoodRecipeIngredient) {
         id = ingredient.id
@@ -2875,8 +3159,12 @@ private struct RecipeIngredientInputRow: View {
     @Binding var ingredient: RecipeIngredientInput
     let onChange: () -> Void
 
+    @Query(sort: \FoodIconRule.updatedAt, order: .reverse) private var foodIconRules: [FoodIconRule]
+
     var body: some View {
         HStack(spacing: 12) {
+            FoodIconView(icon: FoodIconResolver.icon(for: ingredient.name, rules: foodIconRules))
+
             VStack(alignment: .leading, spacing: 3) {
                 Text(ingredient.name)
                     .font(.subheadline.weight(.medium))
@@ -3012,7 +3300,7 @@ private struct FoodLogRow: View {
 
 }
 
-private struct FoodIconView: View {
+struct FoodIconView: View {
     let icon: String
 
     var body: some View {
@@ -3024,7 +3312,7 @@ private struct FoodIconView: View {
     }
 }
 
-private enum FoodIconResolver {
+enum FoodIconResolver {
     static let fallbackIcon = "🍽️"
 
     static func icon(for name: String, barcode: String? = nil, explicitIcon: String? = nil, rules storedRules: [FoodIconRule] = []) -> String {
@@ -3710,7 +3998,7 @@ private func dismissKeyboard() {
     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
 
-private extension Double {
+extension Double {
     var roundedForInput: Double {
         (self * 10).rounded() / 10
     }

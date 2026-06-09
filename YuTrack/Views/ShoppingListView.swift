@@ -410,11 +410,11 @@ private struct ShoppingCategorySection: View {
 
             VStack(spacing: 0) {
                 if items.isEmpty {
-                    Text("Hier ablegen")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding()
+                    // Minimal drop zone – compact dashed border, no text
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 3]))
+                        .foregroundStyle(.quaternary)
+                        .frame(height: 28)
                         .contentShape(Rectangle())
                         .dropDestination(for: URL.self) { urls, _ in
                             let ids = urls.compactMap(extractID)
@@ -454,7 +454,7 @@ private struct ShoppingCategorySection: View {
                     }
                 }
             }
-            .background(Color(uiColor: .secondarySystemGroupedBackground))
+            .background(items.isEmpty ? Color.clear : Color(uiColor: .secondarySystemGroupedBackground))
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .dropDestination(for: URL.self) { urls, _ in
                 let ids = urls.compactMap(extractID)
@@ -614,15 +614,15 @@ private struct ShoppingItemRow: View {
                 .buttonStyle(.plain)
             }
 
-            VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(item.name)
                     .font(.headline)
                     .strikethrough(item.isCompleted)
                     .foregroundStyle(item.isCompleted ? .secondary : .primary)
 
                 Text("\(item.quantity.formattedForShopping) \(item.unit)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
 
             Spacer()
@@ -1279,6 +1279,13 @@ private struct SwipeToDeleteView<Content: View>: View {
 
     private let deleteThreshold: CGFloat = 80
 
+    private var screenWidth: CGFloat {
+        if let windowScene = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene {
+            return windowScene.screen.bounds.width
+        }
+        return 500 // fallback
+    }
+
     init(isEnabled: Bool = true, action: @escaping () -> Void, @ViewBuilder content: () -> Content) {
         self.isEnabled = isEnabled
         self.action = action
@@ -1311,7 +1318,7 @@ private struct SwipeToDeleteView<Content: View>: View {
 
                             if value.translation.width < -deleteThreshold {
                                 withAnimation(.easeOut(duration: 0.2)) {
-                                    offset = -UIScreen.main.bounds.width
+                                    offset = -screenWidth
                                 }
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
                                     action()

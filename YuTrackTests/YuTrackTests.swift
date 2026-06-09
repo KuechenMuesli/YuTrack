@@ -1,19 +1,29 @@
-//
-//  YuTrackTests.swift
-//  YuTrackTests
-//
-//  Created by Paul Simon on 05.06.26.
-//
-
 import Testing
 @testable import YuTrack
+import SwiftData
+import Foundation
 
 struct YuTrackTests {
 
-    @Test func example() async throws {
-        // Write your test here and use APIs like `#expect(...)` to check expected conditions.
-        // Swift Testing Documentation
-        // https://developer.apple.com/documentation/testing
+    @MainActor
+    @Test func dumpDatabase() async throws {
+        let container = YuTrackModelContainer.shared
+        let context = container.mainContext
+        
+        let descriptorRules = FetchDescriptor<FoodServingRule>()
+        let rules = try context.fetch(descriptorRules)
+        print("--- RULES ---")
+        for rule in rules {
+            print("RULEKEY:\(rule.key) | TITLE:\(rule.title) | UNIT:\(rule.unit) | GRAMEQ:\(rule.gramEquivalent ?? -1)")
+        }
+        
+        let descriptorLogs = FetchDescriptor<FoodLog>()
+        let logs = try context.fetch(descriptorLogs)
+        print("--- LOGS ---")
+        for log in logs {
+            print("LOGNAME:\(log.name) | BARCODE:\(log.barcode ?? "") | SERVINGDESC:\(log.servingDescription ?? "") | CALORIES:\(log.calories)")
+        }
+        print("--- END ---")
     }
 
 }

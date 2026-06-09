@@ -204,6 +204,14 @@ struct SettingsView: View {
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
+
+                                Section("Rezepte") {
+                                    NavigationLink {
+                                        RecipeManagerView()
+                                    } label: {
+                                        Label("Rezepte verwalten", systemImage: "book.closed")
+                                    }
+                                }
                             }
                             .scrollDismissesKeyboard(.interactively)
                             .navigationTitle("Ernährung & Ziele")

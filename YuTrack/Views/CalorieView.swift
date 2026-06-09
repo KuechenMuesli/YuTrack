@@ -201,6 +201,22 @@ struct CalorieView: View {
                         trendWeight: nutritionTargets.currentTrendWeight,
                         explanation: nutritionTargets.explanation
                     )
+
+                    NavigationLink {
+                        MealJournalView(
+                            selectedDate: $selectedLogDate,
+                            logs: logs,
+                            calorieGoal: nutritionTargets.calories,
+                            isDayComplete: selectedDayCompleteBinding,
+                            selectedLogIDs: $selectedLogIDs,
+                            isSelectingLogs: $isSelectingLogs,
+                            showingLogActions: $showingLogActions,
+                            onEditLog: { editingLog = $0 },
+                            onDeleteLogs: deleteLogs
+                        )
+                    } label: {
+                        Label("Ernährungsprotokoll", systemImage: "fork.knife")
+                    }
                 }
 
                 Section("Gewicht") {
@@ -219,58 +235,11 @@ struct CalorieView: View {
 					}
                 }
 
-                Section {
-                    FoodLogDateNavigator(
-                        selectedDate: $selectedLogDate,
-                        onPreviousDay: { changeSelectedLogDate(by: -1) },
-                        onNextDay: { changeSelectedLogDate(by: 1) }
-                    )
-
-                    Toggle("Tag vollständig geloggt", isOn: selectedDayCompleteBinding)
-
-                    if !isSelectedDayComplete {
-                        Text("Dieser Tag wird nicht für dynamische Zielwerte verwendet.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                Section("Food Log") {
-                    if selectedDayLogs.isEmpty {
-                        ContentUnavailableView(
-                            "Noch keine Einträge",
-                            systemImage: "fork.knife",
-                            description: Text("Suche unten nach einem Produkt oder scanne einen Barcode.")
-                        )
-                    } else {
-                        ForEach(selectedDayLogs) { log in
-                            selectableLogRow(log)
-                        }
-                        .onDelete(perform: deleteSelectedDayLog)
-                    }
-                }
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Kalorien & Makros")
             .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    if isSelectingLogs {
-                        Button("Aktionen") {
-                            showingLogActions = true
-                        }
-                        .disabled(selectedLogIDs.isEmpty)
-
-                        Button("Fertig") {
-                            isSelectingLogs = false
-                            selectedLogIDs.removeAll()
-                        }
-                    } else {
-                        Button("Auswählen") {
-                            isSelectingLogs = true
-                        }
-                        .disabled(selectedDayLogs.isEmpty)
-                    }
-
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         openManualProduct()
                     } label: {
@@ -382,32 +351,6 @@ struct CalorieView: View {
         )
     }
 
-    @ViewBuilder
-    private func selectableLogRow(_ log: FoodLog) -> some View {
-        if isSelectingLogs {
-            Button {
-                toggleLogSelection(log)
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: selectedLogIDs.contains(log.id) ? "checkmark.circle.fill" : "circle")
-                        .font(.title3)
-                        .foregroundStyle(selectedLogIDs.contains(log.id) ? .blue : .secondary)
-                        .frame(width: 28)
-
-                    FoodLogRow(log: log)
-                }
-            }
-            .buttonStyle(.plain)
-        } else {
-            Button {
-                editingLog = log
-            } label: {
-                FoodLogRow(log: log)
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
     private func saveTodayCalorieTargetSnapshot() {
         let todayKey = DailyCalorieTargetLog.dayKey(for: Date())
         let targetCalories = nutritionTargets.calories
@@ -421,15 +364,10 @@ struct CalorieView: View {
         }
     }
 
-    private func deleteSelectedDayLog(offsets: IndexSet) {
-        for index in offsets {
-            modelContext.delete(selectedDayLogs[index])
+    private func deleteLogs(_ logsToDelete: [FoodLog]) {
+        for log in logsToDelete {
+            modelContext.delete(log)
         }
-    }
-
-    private func changeSelectedLogDate(by dayDelta: Int) {
-        selectedLogDate = Calendar.current.date(byAdding: .day, value: dayDelta, to: selectedLogDate) ?? selectedLogDate
-        selectedLogIDs.removeAll()
     }
 
     private func setSelectedDayComplete(_ isComplete: Bool) {
@@ -441,14 +379,6 @@ struct CalorieView: View {
             }
         } else if !isComplete {
             modelContext.insert(FoodLogDayStatus(date: selectedLogDate, isComplete: false))
-        }
-    }
-
-    private func toggleLogSelection(_ log: FoodLog) {
-        if selectedLogIDs.contains(log.id) {
-            selectedLogIDs.remove(log.id)
-        } else {
-            selectedLogIDs.insert(log.id)
         }
     }
 
@@ -1291,7 +1221,7 @@ private struct CalorieIntakeChart: View {
             ContentUnavailableView(
                 "Noch keine Kaloriendaten",
                 systemImage: "chart.bar.xaxis",
-                description: Text("Logge Mahlzeiten, um deine Kalorienaufnahme mit den historischen Zielwerten zu vergleichen.")
+                description: Text("Führe dein Ernährungsprotokoll, um deine Kalorienaufnahme mit den historischen Zielwerten zu vergleichen.")
             )
             .frame(minHeight: 180)
         } else {
@@ -1321,7 +1251,7 @@ private struct CalorieIntakeChartContent: View {
                         Text("Kalorienaufnahme")
                             .font(.headline)
                         if let selectedPoint {
-                            Text(selectedPoint.date, format: .dateTime.day().month().year())
+                            Text(selectedPoint.title)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -1341,7 +1271,7 @@ private struct CalorieIntakeChartContent: View {
             if let selectedPoint {
                 HStack(spacing: 16) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Gegessen")
+                        Text(chartData.isAggregated ? "Ø gegessen" : "Gegessen")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                         Text("\(selectedPoint.calories) kcal")
@@ -1362,9 +1292,11 @@ private struct CalorieIntakeChartContent: View {
 
             Chart {
                 ForEach(chartData.points) { point in
-                    BarMark(
-                        x: .value("Datum", point.date),
-                        y: .value("Gegessen", point.calories)
+                    RectangleMark(
+                        xStart: .value("Start", point.barStartDate),
+                        xEnd: .value("Ende", point.barEndDate),
+                        yStart: .value("Basis", 0),
+                        yEnd: .value("Gegessen", point.calories)
                     )
                     .foregroundStyle(settings.first?.theme.primaryAccent ?? .orange)
                     .opacity(0.75)
@@ -1373,7 +1305,7 @@ private struct CalorieIntakeChartContent: View {
                 ForEach(chartData.points) { point in
                     if let targetCalories = point.targetCalories {
                         LineMark(
-                            x: .value("Datum", point.date),
+                            x: .value("Datum", point.midDate),
                             y: .value("Ziel", targetCalories)
                         )
                         .foregroundStyle(settings.first?.theme.proteinColor ?? .blue)
@@ -1383,13 +1315,13 @@ private struct CalorieIntakeChartContent: View {
                 }
 
                 if let selectedPoint {
-                    RuleMark(x: .value("Auswahl", selectedPoint.date))
+                    RuleMark(x: .value("Auswahl", selectedPoint.midDate))
                         .foregroundStyle(.secondary.opacity(0.6))
                         .lineStyle(StrokeStyle(lineWidth: 1))
 
                     if let targetCalories = selectedPoint.targetCalories {
                         PointMark(
-                            x: .value("Datum", selectedPoint.date),
+                            x: .value("Datum", selectedPoint.midDate),
                             y: .value("Ziel", targetCalories)
                         )
                         .foregroundStyle(settings.first?.theme.proteinColor ?? .blue)
@@ -1427,6 +1359,7 @@ private struct CalorieIntakeChartContent: View {
 private struct CalorieIntakeChartData {
     let points: [CalorieIntakePoint]
     let yDomain: ClosedRange<Int>
+    let isAggregated: Bool
 
     init(
         foodLogs: [FoodLog],
@@ -1446,13 +1379,16 @@ private struct CalorieIntakeChartData {
             (calendar.startOfDay(for: target.date), target.calories)
         })
 
-        points = visibleDates.map { date in
+        let dailyPoints = visibleDates.map { date in
             CalorieIntakePoint(
                 date: date,
                 calories: caloriesByDay[date] ?? 0,
                 targetCalories: targetsByDay[date]
             )
         }
+        let granularity = CalorieIntakeGranularity(range: range)
+        isAggregated = granularity != .day
+        points = Self.aggregate(dailyPoints, granularity: granularity, calendar: calendar)
 
         let values = points.flatMap { point -> [Int] in
             var values = [point.calories]
@@ -1466,6 +1402,28 @@ private struct CalorieIntakeChartData {
             yDomain = 0...paddedMaximum
         } else {
             yDomain = 0...3000
+        }
+    }
+
+    private static func aggregate(_ points: [CalorieIntakePoint], granularity: CalorieIntakeGranularity, calendar: Calendar) -> [CalorieIntakePoint] {
+        guard granularity != .day else { return points }
+
+        let grouped = Dictionary(grouping: points) { point in
+            granularity.bucketStart(for: point.date, calendar: calendar)
+        }
+
+        return grouped.keys.sorted().map { start in
+            let bucketPoints = grouped[start, default: []]
+            let targetValues = bucketPoints.compactMap(\.targetCalories)
+            let averagedTarget = targetValues.isEmpty ? nil : Int((Double(targetValues.reduce(0, +)) / Double(targetValues.count)).rounded())
+            let averagedCalories = bucketPoints.isEmpty ? 0 : Int((Double(bucketPoints.reduce(0) { $0 + $1.calories }) / Double(bucketPoints.count)).rounded())
+            return CalorieIntakePoint(
+                date: start,
+                endDate: granularity.bucketEnd(for: start, calendar: calendar),
+                displayEndDate: bucketPoints.map(\.date).max() ?? start,
+                calories: averagedCalories,
+                targetCalories: averagedTarget
+            )
         }
     }
 
@@ -1494,13 +1452,90 @@ private struct CalorieIntakeChartData {
     }
 }
 
+private enum CalorieIntakeGranularity: Equatable {
+    case day
+    case week
+    case month
+
+    init(range: WeightChartRange) {
+        switch range {
+        case .week, .month:
+            self = .day
+        case .threeMonths:
+            self = .week
+        case .year, .max:
+            self = .month
+        }
+    }
+
+    func bucketStart(for date: Date, calendar: Calendar) -> Date {
+        switch self {
+        case .day:
+            return calendar.startOfDay(for: date)
+        case .week:
+            let components = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
+            return calendar.date(from: components).map { calendar.startOfDay(for: $0) } ?? calendar.startOfDay(for: date)
+        case .month:
+            let components = calendar.dateComponents([.year, .month], from: date)
+            return calendar.date(from: components).map { calendar.startOfDay(for: $0) } ?? calendar.startOfDay(for: date)
+        }
+    }
+
+    func bucketEnd(for start: Date, calendar: Calendar) -> Date {
+        switch self {
+        case .day:
+            return calendar.date(byAdding: .day, value: 1, to: start) ?? start
+        case .week:
+            return calendar.date(byAdding: .day, value: 7, to: start) ?? start
+        case .month:
+            return calendar.date(byAdding: .month, value: 1, to: start) ?? start
+        }
+    }
+}
+
 private struct CalorieIntakePoint: Identifiable {
     let date: Date
+    let endDate: Date
+    let displayEndDate: Date
     let calories: Int
     let targetCalories: Int?
 
+    init(date: Date, endDate: Date? = nil, displayEndDate: Date? = nil, calories: Int, targetCalories: Int?) {
+        self.date = date
+        self.endDate = endDate ?? Calendar.current.date(byAdding: .day, value: 1, to: date) ?? date
+        self.displayEndDate = displayEndDate ?? date
+        self.calories = calories
+        self.targetCalories = targetCalories
+    }
+
     var id: TimeInterval {
         date.timeIntervalSinceReferenceDate
+    }
+
+    var midDate: Date {
+        date.addingTimeInterval(endDate.timeIntervalSince(date) / 2)
+    }
+
+    var barStartDate: Date {
+        insetDate(fromStart: true)
+    }
+
+    var barEndDate: Date {
+        insetDate(fromStart: false)
+    }
+
+    private func insetDate(fromStart: Bool) -> Date {
+        let interval = endDate.timeIntervalSince(date)
+        guard interval > 0 else { return date }
+        let inset = interval * 0.08
+        return fromStart ? date.addingTimeInterval(inset) : endDate.addingTimeInterval(-inset)
+    }
+
+    var title: String {
+        if Calendar.current.isDate(date, inSameDayAs: displayEndDate) {
+            return date.formatted(.dateTime.day().month().year().locale(Locale(identifier: "de_DE")))
+        }
+        return "\(date.formatted(.dateTime.day().month().year().locale(Locale(identifier: "de_DE")))) bis \(displayEndDate.formatted(.dateTime.day().month().year().locale(Locale(identifier: "de_DE"))))"
     }
 }
 
@@ -1513,7 +1548,7 @@ private extension Array where Element == CalorieIntakePoint {
 
         while lowerBound < upperBound {
             let middle = (lowerBound + upperBound) / 2
-            if self[middle].date < date {
+            if self[middle].midDate < date {
                 lowerBound = middle + 1
             } else {
                 upperBound = middle
@@ -1524,7 +1559,7 @@ private extension Array where Element == CalorieIntakePoint {
         guard lowerBound > 0 else { return next }
 
         let previous = self[lowerBound - 1]
-        return abs(previous.date.timeIntervalSince(date)) <= abs(next.date.timeIntervalSince(date)) ? previous : next
+        return abs(previous.midDate.timeIntervalSince(date)) <= abs(next.midDate.timeIntervalSince(date)) ? previous : next
     }
 }
 
@@ -1682,6 +1717,219 @@ private struct MacroDisplay {
     static func grams(_ value: Double?) -> String {
         guard let value else { return "-" }
         return String(format: "%.1fg", value)
+    }
+}
+
+private struct MealJournalView: View {
+    @Binding var selectedDate: Date
+    let logs: [FoodLog]
+    let calorieGoal: Int
+    @Binding var isDayComplete: Bool
+    @Binding var selectedLogIDs: Set<UUID>
+    @Binding var isSelectingLogs: Bool
+    @Binding var showingLogActions: Bool
+    let onEditLog: (FoodLog) -> Void
+    let onDeleteLogs: ([FoodLog]) -> Void
+
+    private var dayLogs: [FoodLog] {
+        logs
+            .filter { Calendar.current.isDate($0.date, inSameDayAs: selectedDate) }
+            .sorted { $0.date < $1.date }
+    }
+
+    private var hourGroups: [MealJournalHourGroup] {
+        let calendar = Calendar.current
+        let grouped = Dictionary(grouping: dayLogs) { log in
+            calendar.component(.hour, from: log.date)
+        }
+
+        return grouped.keys.sorted().map { hour in
+            MealJournalHourGroup(hour: hour, logs: grouped[hour, default: []].sorted { $0.date < $1.date })
+        }
+    }
+
+    private var calories: Int {
+        dayLogs.reduce(0) { $0 + $1.calories }
+    }
+
+    private var protein: Double {
+        dayLogs.reduce(0) { $0 + ($1.proteinGrams ?? 0) }
+    }
+
+    private var fat: Double {
+        dayLogs.reduce(0) { $0 + ($1.fatGrams ?? 0) }
+    }
+
+    private var carbohydrates: Double {
+        dayLogs.reduce(0) { $0 + ($1.carbohydrateGrams ?? 0) }
+    }
+
+    var body: some View {
+        List {
+            Section {
+                FoodLogDateNavigator(
+                    selectedDate: $selectedDate,
+                    onPreviousDay: { changeSelectedDate(by: -1) },
+                    onNextDay: { changeSelectedDate(by: 1) }
+                )
+
+                MealJournalSummaryCard(
+                    calories: calories,
+                    calorieGoal: calorieGoal,
+                    protein: protein,
+                    fat: fat,
+                    carbohydrates: carbohydrates
+                )
+
+                Toggle("Tag vollständig geloggt", isOn: $isDayComplete)
+
+                if !isDayComplete {
+                    Text("Dieser Tag wird nicht für dynamische Zielwerte verwendet.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if dayLogs.isEmpty {
+                Section {
+                    ContentUnavailableView(
+                        "Kein Protokoll",
+                        systemImage: "fork.knife",
+                        description: Text("Für diesen Tag wurden noch keine Lebensmittel geloggt.")
+                    )
+                    .frame(minHeight: 180)
+                }
+            } else {
+                ForEach(hourGroups) { group in
+                    Section(group.title) {
+                        ForEach(group.logs) { log in
+                            mealRow(log)
+                        }
+                        .onDelete { offsets in
+                            deleteLogs(at: offsets, in: group)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Ernährungsprotokoll")
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if isSelectingLogs {
+                    Button("Aktionen") {
+                        showingLogActions = true
+                    }
+                    .disabled(selectedLogIDs.isEmpty)
+
+                    Button("Fertig") {
+                        isSelectingLogs = false
+                        selectedLogIDs.removeAll()
+                    }
+                } else {
+                    Button("Auswählen") {
+                        isSelectingLogs = true
+                    }
+                    .disabled(dayLogs.isEmpty)
+                }
+            }
+        }
+        .onChange(of: selectedDate) { _, _ in
+            selectedLogIDs.removeAll()
+        }
+        .onDisappear {
+            if isSelectingLogs {
+                isSelectingLogs = false
+                selectedLogIDs.removeAll()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func mealRow(_ log: FoodLog) -> some View {
+        if isSelectingLogs {
+            Button {
+                toggleSelection(log)
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: selectedLogIDs.contains(log.id) ? "checkmark.circle.fill" : "circle")
+                        .font(.title3)
+                        .foregroundStyle(selectedLogIDs.contains(log.id) ? .blue : .secondary)
+                        .frame(width: 28)
+
+                    FoodLogRow(log: log)
+                }
+            }
+            .buttonStyle(.plain)
+        } else {
+            Button {
+                onEditLog(log)
+            } label: {
+                FoodLogRow(log: log)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func changeSelectedDate(by dayDelta: Int) {
+        selectedDate = Calendar.current.date(byAdding: .day, value: dayDelta, to: selectedDate) ?? selectedDate
+    }
+
+    private func toggleSelection(_ log: FoodLog) {
+        if selectedLogIDs.contains(log.id) {
+            selectedLogIDs.remove(log.id)
+        } else {
+            selectedLogIDs.insert(log.id)
+        }
+    }
+
+    private func deleteLogs(at offsets: IndexSet, in group: MealJournalHourGroup) {
+        let logsToDelete = offsets.map { group.logs[$0] }
+        selectedLogIDs.subtract(logsToDelete.map(\.id))
+        onDeleteLogs(logsToDelete)
+    }
+}
+
+private struct MealJournalHourGroup: Identifiable {
+    let hour: Int
+    let logs: [FoodLog]
+
+    var id: Int { hour }
+
+    var title: String {
+        String(format: "%02d Uhr", hour)
+    }
+}
+
+private struct MealJournalSummaryCard: View {
+    let calories: Int
+    let calorieGoal: Int
+    let protein: Double
+    let fat: Double
+    let carbohydrates: Double
+
+    private var calorieText: String {
+        guard calorieGoal > 0 else { return "\(calories) kcal" }
+        return "\(calories) / \(calorieGoal) kcal"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(calorieText)
+                    .font(.headline)
+                Spacer()
+                Text("Gesamt")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            HStack(spacing: 6) {
+                MacroValueChip(kind: .protein, value: protein)
+                MacroValueChip(kind: .fat, value: fat)
+                MacroValueChip(kind: .carbohydrates, value: carbohydrates)
+            }
+        }
+        .padding(.vertical, 4)
     }
 }
 

@@ -17,8 +17,22 @@ struct FinanceView: View {
     @State private var showingAdvancedFilters = false
     @State private var filterState = FinanceFilterState()
     
+    private var selectedPeriodInterval: DateInterval {
+        guard selectedPeriod == .max,
+              let firstTransactionDate = transactions.map(\.date).min()
+        else {
+            return selectedPeriod.dateInterval
+        }
+        
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: firstTransactionDate)
+        let today = calendar.startOfDay(for: Date())
+        let end = calendar.date(byAdding: .day, value: 1, to: today) ?? Date()
+        return DateInterval(start: start, end: end)
+    }
+    
     private var activeInterval: DateInterval {
-        filterState.customDateInterval ?? selectedPeriod.dateInterval
+        filterState.customDateInterval ?? selectedPeriodInterval
     }
     
     private var periodDays: [Date] {
@@ -152,25 +166,33 @@ struct FinanceView: View {
                 }
             }
             .navigationTitle("Finanzen")
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+            .safeAreaInset(edge: .bottom) {
+                HStack(spacing: 10) {
                     Button {
                         showingAdvancedFilters = true
                     } label: {
-                        Image(systemName: filterState.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                            .font(.title2)
+                        Label("Filtern", systemImage: filterState.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                            .font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity)
                     }
-                    .tint(filterState.isActive ? .blue : nil)
-                }
-                
-                ToolbarItem(placement: .topBarTrailing) {
+                    .buttonStyle(.bordered)
+                    .tint(filterState.isActive ? .blue : .secondary)
+                    
                     Button {
                         showingAddSheet = true
                     } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.title2)
+                        Label("Hinzufügen", systemImage: "plus")
+                            .font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.bordered)
+                    .tint(.secondary)
                 }
+                .controlSize(.regular)
+                .padding(.horizontal, 16)
+                .padding(.top, 6)
+                .padding(.bottom, 6)
+                .background(.thinMaterial)
             }
             .sheet(isPresented: $showingAddSheet) {
                 AddTransactionView()
@@ -182,7 +204,7 @@ struct FinanceView: View {
                 FinanceAdvancedFilterView(
                     filterState: $filterState,
                     categories: categories,
-                    defaultInterval: selectedPeriod.dateInterval
+                    defaultInterval: selectedPeriodInterval
                 )
             }
             .onAppear {
@@ -247,6 +269,45 @@ private struct FinanceOverviewHeader: View {
     let totalExpenses: Double
     let balance: Double
     
+    @State private var selectedTrendDate: Date?
+    
+    private var cumulativePoints: [FinanceCumulativePoint] {
+        var runningIncome = 0.0
+        var runningExpenses = 0.0
+        return dailyPoints.map { point in
+            runningIncome += point.income
+            runningExpenses += point.expenses
+            return FinanceCumulativePoint(date: point.date, income: runningIncome, expenses: runningExpenses)
+        }
+    }
+    
+    private func nearestTrendPoint(to date: Date) -> FinanceCumulativePoint? {
+        cumulativePoints.min { lhs, rhs in
+            abs(lhs.date.timeIntervalSince(date)) < abs(rhs.date.timeIntervalSince(date))
+        }
+    }
+    
+    private var selectedTrendPoint: FinanceCumulativePoint? {
+        guard selectedChart == .trend, let selectedTrendDate else { return nil }
+        return nearestTrendPoint(to: selectedTrendDate)
+    }
+    
+    private var activeTrendPoint: FinanceCumulativePoint? {
+        selectedTrendPoint ?? cumulativePoints.last
+    }
+    
+    private var displayedIncome: Double {
+        selectedTrendPoint?.income ?? totalIncome
+    }
+    
+    private var displayedExpenses: Double {
+        selectedTrendPoint?.expenses ?? totalExpenses
+    }
+    
+    private var displayedBalance: Double {
+        displayedIncome - displayedExpenses
+    }
+    
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Picker("Zeitraum", selection: $selectedPeriod) {
@@ -257,31 +318,37 @@ private struct FinanceOverviewHeader: View {
             .pickerStyle(.segmented)
             
             HStack(spacing: 12) {
-                FinanceMetric(title: "Einnahmen", amount: totalIncome, color: .green)
-                FinanceMetric(title: "Ausgaben", amount: totalExpenses, color: .red)
-                FinanceMetric(title: "Saldo", amount: balance, color: balance >= 0 ? .green : .red)
+                FinanceMetric(title: "Einnahmen", amount: displayedIncome, color: .green)
+                FinanceMetric(title: "Ausgaben", amount: displayedExpenses, color: .red)
+                FinanceMetric(title: "Saldo", amount: displayedBalance, color: displayedBalance >= 0 ? .green : .red)
             }
             
-            TabView(selection: $selectedChart) {
-                FinanceCategoryPieChart(
-                    slices: expenseSlices,
-                    selectedCategory: $selectedCategory,
-                    selectedPieValue: $selectedPieValue
-                )
-                .tag(FinanceChartKind.categories)
-                
-                FinanceIncomeExpenseLineChart(points: dailyPoints)
-                    .tag(FinanceChartKind.trend)
-                
-                FinanceDailyBalanceChart(points: dailyPoints)
-                    .tag(FinanceChartKind.balance)
+            Picker("Diagramm", selection: $selectedChart) {
+                ForEach(FinanceChartKind.allCases) { chart in
+                    Text(chart.shortTitle).tag(chart)
+                }
+            }
+            .pickerStyle(.segmented)
+            
+            Group {
+                switch selectedChart {
+                case .categories:
+                    FinanceCategoryPieChart(
+                        slices: expenseSlices,
+                        selectedCategory: $selectedCategory,
+                        selectedPieValue: $selectedPieValue
+                    )
+                case .trend:
+                    FinanceIncomeExpenseLineChart(
+                        points: dailyPoints,
+                        activePoint: activeTrendPoint,
+                        selectedDate: $selectedTrendDate
+                    )
+                case .spending:
+                    FinanceDailySpendingChart(points: dailyPoints)
+                }
             }
             .frame(height: 340)
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            
-            FinanceChartPageIndicator(selectedChart: $selectedChart)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .padding(.top, -4)
             
             HStack {
                 Image(systemName: selectedChart.systemImage)
@@ -295,26 +362,14 @@ private struct FinanceOverviewHeader: View {
                     .foregroundStyle(.secondary)
             }
         }
-    }
-}
-
-private struct FinanceChartPageIndicator: View {
-    @Binding var selectedChart: FinanceChartKind
-    
-    var body: some View {
-        HStack(spacing: 8) {
-            ForEach(FinanceChartKind.allCases) { chart in
-                Circle()
-                    .fill(chart == selectedChart ? Color.primary : Color.secondary.opacity(0.45))
-                    .frame(width: chart == selectedChart ? 8 : 7, height: chart == selectedChart ? 8 : 7)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        selectedChart = chart
-                    }
+        .onChange(of: selectedChart) { _, newValue in
+            if newValue != .trend {
+                selectedTrendDate = nil
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Diagramm \(selectedChart.title)")
+        .onChange(of: selectedPeriod) { _, _ in
+            selectedTrendDate = nil
+        }
     }
 }
 
@@ -567,6 +622,8 @@ private struct FinanceCategoryPieChart: View {
 
 private struct FinanceIncomeExpenseLineChart: View {
     let points: [FinanceDailyPoint]
+    let activePoint: FinanceCumulativePoint?
+    @Binding var selectedDate: Date?
     
     private var cumulativePoints: [FinanceCumulativePoint] {
         var runningIncome = 0.0
@@ -582,7 +639,10 @@ private struct FinanceIncomeExpenseLineChart: View {
         let cumulativePoints = cumulativePoints
         
         VStack(alignment: .leading, spacing: 12) {
-            ChartTitle(title: "Einnahmen & Ausgaben", subtitle: "Kumuliert im gewählten Zeitraum")
+            ChartTitle(
+                title: "Einnahmen & Ausgaben",
+                subtitle: activePoint?.date.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "de_DE"))) ?? "Kumuliert im gewählten Zeitraum"
+            )
             
             if cumulativePoints.allSatisfy({ $0.income == 0 && $0.expenses == 0 }) {
                 ContentUnavailableView("Keine Daten", systemImage: "chart.xyaxis.line")
@@ -606,45 +666,238 @@ private struct FinanceIncomeExpenseLineChart: View {
                         .foregroundStyle(.red)
                         .interpolationMethod(.linear)
                     }
+                    
+                    if let activePoint {
+                        RuleMark(x: .value("Ausgewählter Tag", activePoint.date))
+                            .foregroundStyle(.secondary.opacity(0.45))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                        
+                        PointMark(
+                            x: .value("Tag", activePoint.date),
+                            y: .value("Einnahmen", activePoint.income)
+                        )
+                        .foregroundStyle(.green)
+                        .symbolSize(60)
+                        
+                        PointMark(
+                            x: .value("Tag", activePoint.date),
+                            y: .value("Ausgaben", activePoint.expenses)
+                        )
+                        .foregroundStyle(.red)
+                        .symbolSize(60)
+                    }
                 }
+                .chartXSelection(value: $selectedDate)
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 0)
+                        .onEnded { _ in
+                            selectedDate = nil
+                        }
+                )
                 .chartLegend(position: .bottom)
                 .chartYAxis {
                     AxisMarks(position: .leading)
                 }
-                .frame(minHeight: 220)
+                .frame(minHeight: 200)
             }
         }
         .padding(.bottom, 28)
+        .onDisappear {
+            selectedDate = nil
+        }
     }
 }
 
-private struct FinanceDailyBalanceChart: View {
+private struct FinanceDailySpendingChart: View {
     let points: [FinanceDailyPoint]
+    @State private var selectedDate: Date?
+    
+    private var chartData: FinanceSpendingChartData {
+        FinanceSpendingChartData(points: points)
+    }
+    
+    private var selectedBucket: FinanceSpendingBucket? {
+        guard !chartData.buckets.isEmpty else { return nil }
+        guard let selectedDate else { return chartData.buckets.last }
+        return chartData.buckets.nearest(to: selectedDate)
+    }
     
     var body: some View {
+        let chartData = chartData
+        let selectedBucket = selectedBucket
+        
         VStack(alignment: .leading, spacing: 12) {
-            ChartTitle(title: "Tages-Saldo", subtitle: "Netto-Bewegung pro Tag")
+            ChartTitle(
+                title: "Tägliche Ausgaben",
+                subtitle: selectedBucket?.title ?? "Ausgaben pro Tag mit Durchschnitt"
+            )
             
-            if points.allSatisfy({ $0.balance == 0 }) {
-                ContentUnavailableView("Keine Salden", systemImage: "chart.bar")
-                    .frame(maxWidth: .infinity, minHeight: 220)
-            } else {
-                Chart(points) { point in
-                    BarMark(
-                        x: .value("Tag", point.date),
-                        y: .value("Saldo", point.balance)
-                    )
-                    .foregroundStyle(point.balance >= 0 ? Color.green : Color.red)
-                    .cornerRadius(3)
-                    
-                    RuleMark(y: .value("Null", 0))
-                        .foregroundStyle(.secondary.opacity(0.5))
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(chartData.granularity == .day ? "Ausgaben" : "Ø Ausgaben")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Text(selectedBucket?.expenses.formatted(.currency(code: Locale.current.currency?.identifier ?? "EUR")) ?? "-")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.red)
                 }
+                
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Durchschnitt")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Text(chartData.averageExpenses.formatted(.currency(code: Locale.current.currency?.identifier ?? "EUR")))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            
+            if chartData.buckets.allSatisfy({ $0.expenses == 0 }) {
+                ContentUnavailableView("Keine Ausgaben", systemImage: "chart.bar")
+                    .frame(maxWidth: .infinity, minHeight: 200)
+            } else {
+                Chart {
+                    ForEach(chartData.buckets) { bucket in
+                        RectangleMark(
+                            xStart: .value("Start", bucket.barStartDate),
+                            xEnd: .value("Ende", bucket.barEndDate),
+                            yStart: .value("Basis", 0),
+                            yEnd: .value("Ausgaben", bucket.expenses)
+                        )
+                        .foregroundStyle(bucket.id == selectedBucket?.id ? Color.red : Color.red.opacity(0.72))
+                        .cornerRadius(3)
+                    }
+                    
+                    RuleMark(y: .value("Durchschnitt", chartData.averageExpenses))
+                        .foregroundStyle(.secondary.opacity(0.65))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                    
+                    if let selectedBucket {
+                        RuleMark(x: .value("Auswahl", selectedBucket.midDate))
+                            .foregroundStyle(.secondary.opacity(0.45))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                    }
+                }
+                .chartXSelection(value: $selectedDate)
                 .chartYAxis {
                     AxisMarks(position: .leading)
                 }
-                .frame(minHeight: 220)
+                .frame(minHeight: 190)
             }
+        }
+    }
+}
+
+private struct FinanceSpendingChartData {
+    let buckets: [FinanceSpendingBucket]
+    let averageExpenses: Double
+    let granularity: FinanceChartGranularity
+    
+    init(points: [FinanceDailyPoint]) {
+        granularity = FinanceChartGranularity.forDayCount(points.count)
+        buckets = granularity.buckets(from: points)
+        averageExpenses = buckets.isEmpty ? 0 : buckets.reduce(0) { $0 + $1.expenses } / Double(buckets.count)
+    }
+}
+
+private struct FinanceSpendingBucket: Identifiable {
+    let date: Date
+    let endDate: Date
+    let displayEndDate: Date
+    let expenses: Double
+    let granularity: FinanceChartGranularity
+    
+    var id: Date { date }
+    
+    var midDate: Date {
+        date.addingTimeInterval(endDate.timeIntervalSince(date) / 2)
+    }
+    
+    var barStartDate: Date {
+        insetDate(fromStart: true)
+    }
+    
+    var barEndDate: Date {
+        insetDate(fromStart: false)
+    }
+    
+    private func insetDate(fromStart: Bool) -> Date {
+        let interval = endDate.timeIntervalSince(date)
+        guard interval > 0 else { return date }
+        let inset = interval * 0.08
+        return fromStart ? date.addingTimeInterval(inset) : endDate.addingTimeInterval(-inset)
+    }
+    
+    var title: String {
+        if Calendar.current.isDate(date, inSameDayAs: displayEndDate) {
+            return date.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "de_DE")))
+        }
+        return "\(date.formatted(.dateTime.day().month().year().locale(Locale(identifier: "de_DE")))) bis \(displayEndDate.formatted(.dateTime.day().month().year().locale(Locale(identifier: "de_DE"))))"
+    }
+}
+
+private enum FinanceChartGranularity {
+    case day
+    case week
+    case month
+    
+    static func forDayCount(_ dayCount: Int) -> Self {
+        if dayCount > 180 { return .month }
+        if dayCount > 45 { return .week }
+        return .day
+    }
+    
+    func buckets(from points: [FinanceDailyPoint]) -> [FinanceSpendingBucket] {
+        let calendar = Calendar.current
+        let grouped = Dictionary(grouping: points) { point in
+            bucketStart(for: point.date, calendar: calendar)
+        }
+        
+        return grouped.keys.sorted().map { start in
+            let bucketPoints = grouped[start, default: []]
+            let totalExpenses = bucketPoints.reduce(0) { $0 + $1.expenses }
+            let displayEndDate = bucketPoints.map(\.date).max() ?? start
+            let expenses = self == .day ? totalExpenses : totalExpenses / Double(max(bucketPoints.count, 1))
+            return FinanceSpendingBucket(
+                date: start,
+                endDate: bucketEnd(for: start, calendar: calendar),
+                displayEndDate: displayEndDate,
+                expenses: expenses,
+                granularity: self
+            )
+        }
+    }
+    
+    private func bucketStart(for date: Date, calendar: Calendar) -> Date {
+        switch self {
+        case .day:
+            return calendar.startOfDay(for: date)
+        case .week:
+            let components = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
+            return calendar.date(from: components).map { calendar.startOfDay(for: $0) } ?? calendar.startOfDay(for: date)
+        case .month:
+            let components = calendar.dateComponents([.year, .month], from: date)
+            return calendar.date(from: components).map { calendar.startOfDay(for: $0) } ?? calendar.startOfDay(for: date)
+        }
+    }
+    
+    private func bucketEnd(for start: Date, calendar: Calendar) -> Date {
+        switch self {
+        case .day:
+            return calendar.date(byAdding: .day, value: 1, to: start) ?? start
+        case .week:
+            return calendar.date(byAdding: .day, value: 7, to: start) ?? start
+        case .month:
+            return calendar.date(byAdding: .month, value: 1, to: start) ?? start
+        }
+    }
+}
+
+private extension Array where Element == FinanceSpendingBucket {
+    func nearest(to date: Date) -> FinanceSpendingBucket? {
+        guard !isEmpty else { return nil }
+        return self.min { lhs, rhs in
+            abs(lhs.date.timeIntervalSince(date)) < abs(rhs.date.timeIntervalSince(date))
         }
     }
 }
@@ -870,7 +1123,7 @@ private enum FinanceCategoryFilterState: Equatable {
 private enum FinanceChartKind: Int, CaseIterable, Identifiable {
     case categories
     case trend
-    case balance
+    case spending
     
     var id: Self { self }
     
@@ -878,7 +1131,15 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
         switch self {
         case .categories: "Kategorien"
         case .trend: "Verlauf"
-        case .balance: "Tages-Saldo"
+        case .spending: "Tagesausgaben"
+        }
+    }
+    
+    var shortTitle: String {
+        switch self {
+        case .categories: "Kreis"
+        case .trend: "Verlauf"
+        case .spending: "Tage"
         }
     }
     
@@ -886,7 +1147,7 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
         switch self {
         case .categories: "chart.pie.fill"
         case .trend: "chart.xyaxis.line"
-        case .balance: "chart.bar.fill"
+        case .spending: "chart.bar.fill"
         }
     }
 }
@@ -896,6 +1157,7 @@ private enum FinancePeriod: String, CaseIterable, Identifiable {
     case last30Days
     case currentMonth
     case currentYear
+    case max
     
     var id: Self { self }
     
@@ -905,6 +1167,7 @@ private enum FinancePeriod: String, CaseIterable, Identifiable {
         case .last30Days: "30T"
         case .currentMonth: "Monat"
         case .currentYear: "Jahr"
+        case .max: "Max"
         }
     }
     
@@ -927,6 +1190,8 @@ private enum FinancePeriod: String, CaseIterable, Identifiable {
         case .currentYear:
             let start = calendar.dateInterval(of: .year, for: now)?.start ?? today
             return DateInterval(start: start, end: end)
+        case .max:
+            return DateInterval(start: today, end: end)
         }
     }
     

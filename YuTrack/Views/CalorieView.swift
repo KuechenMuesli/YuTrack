@@ -1742,7 +1742,15 @@ enum MacroKind: Hashable, Identifiable {
         case .fat:
             return "Fett"
         case .carbohydrates:
-            return "Carbs"
+            return "Kohlenhydrate"
+        }
+    }
+
+    var shortTitle: String {
+        switch self {
+        case .protein: return "P"
+        case .fat: return "F"
+        case .carbohydrates: return "K"
         }
     }
 
@@ -2505,40 +2513,57 @@ private struct ProductSearchResultsPanel: View {
 }
 
 private struct ProductSuggestionRow: View {
+    @Query(sort: \FoodIconRule.updatedAt, order: .reverse) private var foodIconRules: [FoodIconRule]
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let product: ScannedFoodProduct
     let onSelect: (ScannedFoodProduct) -> Void
+
+    private var theme: AppTheme { settings.first?.theme ?? .standard }
 
     var body: some View {
         Button {
             onSelect(product)
         } label: {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(product.name)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                    if let brand = product.brand, !brand.isEmpty {
-                        Text(brand)
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                FoodIconView(icon: FoodIconResolver.icon(for: product.name, barcode: product.barcode, explicitIcon: product.icon, rules: foodIconRules))
+
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
+                        Text(product.name)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+
+                        Spacer()
+
+                        Text("\(product.calories) kcal")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(theme.primaryAccent)
                     }
 
-                    Text("\(product.servingDescription) • \(product.source.rawValue)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                    HStack {
+                        if let brand = product.brand, !brand.isEmpty {
+                            Text(brand)
+                                .lineLimit(1)
+                        }
 
-                Spacer()
+                        Text(product.servingDescription)
 
-                VStack(alignment: .trailing, spacing: 4) {
-                    Text("\(product.calories) kcal")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.orange)
-                    HStack(spacing: 4) {
-                        MacroValueChip(kind: .protein, value: product.proteinGrams)
-                        MacroValueChip(kind: .fat, value: product.fatGrams)
-                        MacroValueChip(kind: .carbohydrates, value: product.carbohydrateGrams)
+                        Text("•")
+
+                        Text(product.source.rawValue)
+
+                        Spacer()
+
+                        HStack(spacing: 4) {
+                            MacroValueChip(kind: .protein, value: product.proteinGrams)
+                            MacroValueChip(kind: .fat, value: product.fatGrams)
+                            MacroValueChip(kind: .carbohydrates, value: product.carbohydrateGrams)
+                        }
                     }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
                 }
             }
         }
@@ -2573,13 +2598,6 @@ private struct FoodSearchBar: View {
                 if isSearching {
                     ProgressView()
                         .controlSize(.small)
-                } else if !searchText.isEmpty {
-                    Button {
-                        searchText = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                    }
                 }
             }
             .padding(.horizontal, 12)
@@ -2637,11 +2655,11 @@ private struct MacroValueChip: View {
     }
 
     var body: some View {
-        Text("\(kind.title) \(MacroDisplay.grams(value))")
+        Text("\(kind.shortTitle) \(MacroDisplay.grams(value))")
             .font(.caption2.weight(.semibold))
             .foregroundStyle(macroColor)
             .padding(.horizontal, 6)
-            .padding(.vertical, 3)
+            .frame(height: 20)
             .background(macroColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 6))
     }
 }
@@ -3009,12 +3027,20 @@ private struct FoodLogRow: View {
     let iconRules: [FoodIconRule]
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .center, spacing: 12) {
             FoodIconView(icon: FoodIconResolver.icon(for: log.name, barcode: log.barcode, explicitIcon: log.icon, rules: iconRules))
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(log.name)
-                    .font(.headline)
+                HStack {
+                    Text(log.name)
+                        .font(.headline)
+                        .lineLimit(1)
+
+                    Spacer()
+
+                    Text("\(log.calories) kcal")
+                        .font(.body.weight(.semibold))
+                }
 
                 HStack(spacing: 6) {
                     Text(log.date, format: .dateTime.hour().minute())
@@ -3022,22 +3048,20 @@ private struct FoodLogRow: View {
                     if let servingDescription = log.servingDescription, !servingDescription.isEmpty {
                         Text("•")
                         Text(servingDescription)
+                            .lineLimit(1)
+                    }
+
+                    Spacer()
+
+                    HStack(spacing: 4) {
+                        MacroValueChip(kind: .protein, value: log.proteinGrams)
+                        MacroValueChip(kind: .fat, value: log.fatGrams)
+                        MacroValueChip(kind: .carbohydrates, value: log.carbohydrateGrams)
                     }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
-
-                HStack(spacing: 4) {
-                    MacroValueChip(kind: .protein, value: log.proteinGrams)
-                    MacroValueChip(kind: .fat, value: log.fatGrams)
-                    MacroValueChip(kind: .carbohydrates, value: log.carbohydrateGrams)
-                }
             }
-
-            Spacer()
-
-            Text("\(log.calories) kcal")
-                .font(.body.weight(.semibold))
         }
         .padding(.vertical, 2)
     }

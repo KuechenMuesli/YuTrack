@@ -190,7 +190,7 @@ struct SettingsView: View {
                                     LabeledContent("Kalorien", value: "\(previewTargets.calories) kcal")
                                     LabeledContent("Protein", value: String(format: "%.1f g", previewTargets.proteinGrams))
                                     LabeledContent("Fett", value: String(format: "%.1f g", previewTargets.fatGrams))
-                                    LabeledContent("Carbs", value: String(format: "%.1f g", previewTargets.carbohydrateGrams))
+                                    LabeledContent("Kohlenhydrate", value: String(format: "%.1f g", previewTargets.carbohydrateGrams))
 
                                     if let trendWeight = previewTargets.currentTrendWeight {
                                         LabeledContent("Trendgewicht", value: String(format: "%.1f kg", trendWeight))

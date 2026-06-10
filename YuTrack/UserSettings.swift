@@ -21,7 +21,7 @@ enum AppAppearance: String, CaseIterable, Codable, Identifiable {
 enum AppTheme: String, CaseIterable, Codable, Identifiable {
     case standard = "Standard"
     case monochrome = "Schwarz/Weiß"
-    case ocean = "Ozean"
+    case lavender = "Lavendel"
     
     var id: String { rawValue }
     
@@ -29,7 +29,7 @@ enum AppTheme: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .standard: return .orange
         case .monochrome: return .primary
-        case .ocean: return .blue
+        case .lavender: return .purple
         }
     }
     
@@ -37,7 +37,7 @@ enum AppTheme: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .standard: return .blue
         case .monochrome: return .primary
-        case .ocean: return .cyan
+        case .lavender: return .indigo
         }
     }
     
@@ -45,7 +45,7 @@ enum AppTheme: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .standard: return .green
         case .monochrome: return .primary
-        case .ocean: return .teal
+        case .lavender: return .mint
         }
     }
     
@@ -53,9 +53,12 @@ enum AppTheme: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .standard: return .pink
         case .monochrome: return .primary
-        case .ocean: return .indigo
+        case .lavender: return .pink
         }
     }
+    
+    var incomeColor: Color { carbColor }
+    var expenseColor: Color { fatColor }
 }
 
 @Model

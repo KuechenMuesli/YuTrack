@@ -6,7 +6,10 @@ struct FinanceView: View {
     @Query(sort: \Transaction.date, order: .reverse) private var transactions: [Transaction]
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
     @Query(sort: \RecurringTransaction.createdAt, order: .reverse) private var recurringTransactions: [RecurringTransaction]
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     @Environment(\.modelContext) private var modelContext
+    
+    private var theme: AppTheme { settings.first?.theme ?? .standard }
     
     @State private var showingAddSheet = false
     @State private var editingTransaction: Transaction?
@@ -176,7 +179,7 @@ struct FinanceView: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
-                    .tint(filterState.isActive ? .blue : .secondary)
+                    .tint(filterState.isActive ? theme.primaryAccent : .secondary)
                     
                     Button {
                         showingAddSheet = true
@@ -257,10 +260,13 @@ struct FinanceView: View {
 }
 
 private struct FinanceOverviewHeader: View {
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     @Binding var selectedPeriod: FinancePeriod
     @Binding var selectedChart: FinanceChartKind
     @Binding var selectedCategory: String?
     @Binding var selectedPieValue: Double?
+    
+    private var theme: AppTheme { settings.first?.theme ?? .standard }
     
     let periodTransactions: [Transaction]
     let expenseSlices: [CategoryExpenseSlice]
@@ -318,9 +324,9 @@ private struct FinanceOverviewHeader: View {
             .pickerStyle(.segmented)
             
             HStack(spacing: 12) {
-                FinanceMetric(title: "Einnahmen", amount: displayedIncome, color: .green)
-                FinanceMetric(title: "Ausgaben", amount: displayedExpenses, color: .red)
-                FinanceMetric(title: "Saldo", amount: displayedBalance, color: displayedBalance >= 0 ? .green : .red)
+                FinanceMetric(title: "Einnahmen", amount: displayedIncome, color: theme.incomeColor)
+                FinanceMetric(title: "Ausgaben", amount: displayedExpenses, color: theme.expenseColor)
+                FinanceMetric(title: "Saldo", amount: displayedBalance, color: displayedBalance >= 0 ? theme.incomeColor : theme.expenseColor)
             }
             
             Picker("Diagramm", selection: $selectedChart) {
@@ -575,9 +581,37 @@ private struct FinanceMetric: View {
 }
 
 private struct FinanceCategoryPieChart: View {
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let slices: [CategoryExpenseSlice]
     @Binding var selectedCategory: String?
     @Binding var selectedPieValue: Double?
+    
+    private var theme: AppTheme { settings.first?.theme ?? .standard }
+    
+    private func generateColors(count: Int) -> [Color] {
+        let baseColors: [Color] = [
+            theme.primaryAccent,
+            theme.proteinColor,
+            theme.carbColor,
+            theme.fatColor
+        ]
+        
+        if count == 0 { return [] }
+        
+        var generatedColors: [Color] = []
+        for i in 0..<count {
+            let baseColor = baseColors[i % baseColors.count]
+            let cycle = i / baseColors.count
+            
+            if cycle == 0 {
+                generatedColors.append(baseColor)
+            } else {
+                let opacity = max(0.2, 1.0 - (Double(cycle) * 0.3))
+                generatedColors.append(baseColor.opacity(opacity))
+            }
+        }
+        return generatedColors
+    }
     
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -596,6 +630,10 @@ private struct FinanceCategoryPieChart: View {
                     .foregroundStyle(by: .value("Kategorie", slice.label))
                     .opacity(selectedCategory == nil || selectedCategory == slice.category ? 1 : 0.35)
                 }
+                .chartForegroundStyleScale(
+                    domain: slices.map(\.label),
+                    range: generateColors(count: slices.count)
+                )
                 .chartAngleSelection(value: $selectedPieValue)
                 .chartLegend(position: .bottom, alignment: .center, spacing: 8)
                 .onChange(of: selectedPieValue) { _, newValue in
@@ -621,9 +659,12 @@ private struct FinanceCategoryPieChart: View {
 }
 
 private struct FinanceIncomeExpenseLineChart: View {
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let points: [FinanceDailyPoint]
     let activePoint: FinanceCumulativePoint?
     @Binding var selectedDate: Date?
+    
+    private var theme: AppTheme { settings.first?.theme ?? .standard }
     
     private var cumulativePoints: [FinanceCumulativePoint] {
         var runningIncome = 0.0
@@ -655,7 +696,7 @@ private struct FinanceIncomeExpenseLineChart: View {
                             y: .value("Betrag", point.income),
                             series: .value("Typ", "Einnahmen")
                         )
-                        .foregroundStyle(.green)
+                        .foregroundStyle(theme.incomeColor)
                         .interpolationMethod(.linear)
                         
                         LineMark(
@@ -663,7 +704,7 @@ private struct FinanceIncomeExpenseLineChart: View {
                             y: .value("Betrag", point.expenses),
                             series: .value("Typ", "Ausgaben")
                         )
-                        .foregroundStyle(.red)
+                        .foregroundStyle(theme.expenseColor)
                         .interpolationMethod(.linear)
                     }
                     
@@ -676,14 +717,14 @@ private struct FinanceIncomeExpenseLineChart: View {
                             x: .value("Tag", activePoint.date),
                             y: .value("Einnahmen", activePoint.income)
                         )
-                        .foregroundStyle(.green)
+                        .foregroundStyle(theme.incomeColor)
                         .symbolSize(60)
                         
                         PointMark(
                             x: .value("Tag", activePoint.date),
                             y: .value("Ausgaben", activePoint.expenses)
                         )
-                        .foregroundStyle(.red)
+                        .foregroundStyle(theme.expenseColor)
                         .symbolSize(60)
                     }
                 }
@@ -709,8 +750,11 @@ private struct FinanceIncomeExpenseLineChart: View {
 }
 
 private struct FinanceDailySpendingChart: View {
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let points: [FinanceDailyPoint]
     @State private var selectedDate: Date?
+    
+    private var theme: AppTheme { settings.first?.theme ?? .standard }
     
     private var chartData: FinanceSpendingChartData {
         FinanceSpendingChartData(points: points)
@@ -739,7 +783,7 @@ private struct FinanceDailySpendingChart: View {
                         .foregroundStyle(.secondary)
                     Text(selectedBucket?.expenses.formatted(.currency(code: Locale.current.currency?.identifier ?? "EUR")) ?? "-")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.red)
+                        .foregroundStyle(theme.expenseColor)
                 }
                 
                 VStack(alignment: .leading, spacing: 2) {
@@ -764,7 +808,7 @@ private struct FinanceDailySpendingChart: View {
                             yStart: .value("Basis", 0),
                             yEnd: .value("Ausgaben", bucket.expenses)
                         )
-                        .foregroundStyle(bucket.id == selectedBucket?.id ? Color.red : Color.red.opacity(0.72))
+                        .foregroundStyle(bucket.id == selectedBucket?.id ? theme.expenseColor : theme.expenseColor.opacity(0.72))
                         .cornerRadius(3)
                     }
                     
@@ -940,8 +984,11 @@ private struct FinanceTransactionsHeader: View {
 }
 
 private struct FinanceTransactionRow: View {
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let transaction: Transaction
     let categories: [TransactionCategory]
+    
+    private var theme: AppTheme { settings.first?.theme ?? .standard }
     
     private var emoji: String {
         categories.first(where: { $0.name == transaction.category })?.emoji ?? "💰"
@@ -966,7 +1013,7 @@ private struct FinanceTransactionRow: View {
             
             Text(transaction.amount, format: .currency(code: "EUR"))
                 .font(.body.weight(.semibold))
-                .foregroundStyle(transaction.amount < 0 ? Color.primary : Color.green)
+                .foregroundStyle(transaction.amount < 0 ? Color.primary : theme.incomeColor)
         }
         .padding(.vertical, 4)
     }

@@ -42,6 +42,7 @@ struct ContentView: View {
                     .tag(AppTab.settings)
             }
             .preferredColorScheme(settings.appearance.colorScheme)
+            .tint(settings.theme.primaryAccent)
             .task {
                 await syncHealthDataIfPossible(settings: settings)
             }

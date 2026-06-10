@@ -432,7 +432,10 @@ private struct ShoppingCategorySection: View {
                                     .background(Color(uiColor: .secondarySystemGroupedBackground))
                                     .contentShape(Rectangle())
                                     .onTapGesture {
-                                        if !isShoppingMode {
+                                        if isShoppingMode {
+                                            item.isCompleted.toggle()
+                                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                        } else {
                                             onEdit(item)
                                         }
                                     }
@@ -597,21 +600,20 @@ private struct ShoppingInputBar: View {
 }
 
 private struct ShoppingItemRow: View {
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     @Bindable var item: ShoppingListItem
     let isShoppingMode: Bool
+
+    private var themeAccent: Color {
+        settings.first?.theme.primaryAccent ?? .orange
+    }
 
     var body: some View {
         HStack(spacing: 12) {
             if isShoppingMode {
-                Button {
-                    item.isCompleted.toggle()
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                } label: {
-                    Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
-                        .font(.title3)
-                        .foregroundStyle(item.isCompleted ? .green : .secondary)
-                }
-                .buttonStyle(.plain)
+                Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(item.isCompleted ? themeAccent : .secondary)
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 6) {

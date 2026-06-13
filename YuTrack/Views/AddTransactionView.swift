@@ -192,6 +192,7 @@ struct AddTransactionView: View {
                 recurringTransaction.id = recurrenceID
                 modelContext.insert(recurringTransaction)
             }
+			UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 1.0)
         }
         
         dismiss()

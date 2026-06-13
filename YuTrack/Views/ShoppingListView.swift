@@ -259,6 +259,7 @@ struct ShoppingListView: View {
             categoryName: resolution.categoryName
         )
         modelContext.insert(newItem)
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.75)
         if resolution.shouldRemember {
             rememberCategory(resolution.categoryName, for: name)
             showCategoryToast(for: resolution.categoryName, itemID: newItem.id)

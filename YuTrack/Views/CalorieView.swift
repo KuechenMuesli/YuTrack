@@ -621,6 +621,7 @@ struct CalorieView: View {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized:
             showingScanner = true
+			UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 1.0)
         case .notDetermined:
             Task {
                 let granted = await AVCaptureDevice.requestAccess(for: .video)
@@ -3616,6 +3617,7 @@ private struct FoodMacroDetailView: View {
             )
 
             modelContext.insert(newLog)
+			UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 1.0)
         }
 
         rememberFoodIcon()
@@ -3661,6 +3663,7 @@ private struct FoodMacroDetailView: View {
             categoryName: categoryResolution.categoryName
         )
         modelContext.insert(newItem)
+		UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 1.0)
         if categoryResolution.shouldRemember {
             rememberShoppingCategory(categoryResolution.categoryName, for: shoppingName)
         }

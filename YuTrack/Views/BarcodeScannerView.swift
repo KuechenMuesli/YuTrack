@@ -168,6 +168,7 @@ final class BarcodeScannerViewController: UIViewController, AVCaptureMetadataOut
     private func handleScannedCode(_ code: String) {
         guard !didScanCode else { return }
         didScanCode = true
+		UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 1.0)
         stopSession()
         onCodeScanned?(code)
     }

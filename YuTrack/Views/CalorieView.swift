@@ -3656,8 +3656,8 @@ private struct FoodMacroDetailView: View {
         let categoryResolution = await shoppingCategoryResolution(for: shoppingName)
         let newItem = ShoppingListItem(
             name: shoppingName,
-            quantity: max(quantity, 0.1),
-            unit: unit,
+            quantity: 1,
+            unit: ShoppingUnit.defaultUnit,
             categoryName: categoryResolution.categoryName
         )
         modelContext.insert(newItem)

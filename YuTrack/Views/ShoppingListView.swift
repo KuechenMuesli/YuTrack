@@ -24,6 +24,7 @@ struct ShoppingListView: View {
     @State private var categoryToastMessage: String?
     @State private var categoryToastItemID: UUID?
     @State private var categoryToastID = UUID()
+    @State private var showingShareSheet = false
 
     private var activeCategories: [ShoppingCategory] {
         if categories.isEmpty {
@@ -62,6 +63,23 @@ struct ShoppingListView: View {
         items
             .filter(\.isCompleted)
             .sorted { $0.createdAt > $1.createdAt }
+    }
+
+    private var exportText: String {
+        var lines: [String] = []
+        for category in activeCategories {
+            let categoryItems = activeItems
+                .filter { $0.categoryName == category.name }
+                .sorted { $0.createdAt > $1.createdAt }
+            for item in categoryItems {
+                if item.quantity > 1 {
+                    lines.append("\(item.name) \(item.quantity.formattedForShopping) \(item.unit)")
+                } else {
+                    lines.append(item.name)
+                }
+            }
+        }
+        return lines.joined(separator: "\n")
     }
 
     var body: some View {
@@ -110,6 +128,13 @@ struct ShoppingListView: View {
                                                 .padding()
                                                 .frame(maxWidth: .infinity, alignment: .leading)
                                                 .background(Color(uiColor: .secondarySystemGroupedBackground))
+                                                .contentShape(Rectangle())
+                                                .onTapGesture {
+                                                    withAnimation {
+                                                        item.isCompleted = false
+                                                    }
+                                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                                }
                                         }
 
                                         if item.id != completedItems.last?.id {
@@ -146,6 +171,13 @@ struct ShoppingListView: View {
                         Image(systemName: "folder.badge.gearshape")
                     }
                     .accessibilityLabel("Kategorien bearbeiten")
+
+                    if !items.isEmpty {
+                        ShareLink(item: exportText) {
+                            Image(systemName: "square.and.arrow.up")
+                        }
+                        .accessibilityLabel("Liste teilen")
+                    }
                 }
             }
             .safeAreaInset(edge: .bottom) {

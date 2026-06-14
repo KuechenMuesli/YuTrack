@@ -1875,13 +1875,15 @@ private struct MealJournalView: View {
                 }
             } else {
                 ForEach(hourGroups) { group in
-                    Section(group.title) {
+                    Section {
                         ForEach(group.logs) { log in
                             mealRow(log)
                         }
                         .onDelete { offsets in
                             deleteLogs(at: offsets, in: group)
                         }
+                    } header: {
+                        MealJournalHourHeader(group: group)
                     }
                 }
             }
@@ -1967,7 +1969,7 @@ private struct MealJournalView: View {
             Button {
                 toggleSelection(log)
             } label: {
-                HStack(spacing: 12) {
+                HStack(spacing: 10) {
                     Image(systemName: selectedLogIDs.contains(log.id) ? "checkmark.circle.fill" : "circle")
                         .font(.title3)
                         .foregroundStyle(selectedLogIDs.contains(log.id) ? .blue : .secondary)
@@ -2014,6 +2016,82 @@ private struct MealJournalHourGroup: Identifiable {
 
     var title: String {
         String(format: "%02d Uhr", hour)
+    }
+
+    var calories: Int {
+        logs.reduce(0) { $0 + $1.calories }
+    }
+
+    var protein: Double {
+        logs.reduce(0) { $0 + ($1.proteinGrams ?? 0) }
+    }
+
+    var fat: Double {
+        logs.reduce(0) { $0 + ($1.fatGrams ?? 0) }
+    }
+
+    var carbohydrates: Double {
+        logs.reduce(0) { $0 + ($1.carbohydrateGrams ?? 0) }
+    }
+}
+
+private struct MealJournalHourHeader: View {
+    let group: MealJournalHourGroup
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(group.title)
+
+            Spacer(minLength: 12)
+
+            HStack(spacing: 12) {
+                MealJournalHourMetric(value: group.calories) {
+                    Image(systemName: "flame.fill")
+                        .font(.caption2.weight(.bold))
+                }
+
+                MealJournalHourMetric(value: displayValue(for: group.protein)) {
+                    Text("P")
+                }
+
+                MealJournalHourMetric(value: displayValue(for: group.fat)) {
+                    Text("F")
+                }
+
+                MealJournalHourMetric(value: displayValue(for: group.carbohydrates)) {
+                    Text("K")
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
+    }
+
+    private func displayValue(for value: Double) -> Int {
+        Int(value.rounded())
+    }
+}
+
+private struct MealJournalHourMetric<Badge: View>: View {
+    let value: Int
+    @ViewBuilder let badge: () -> Badge
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("\(value)")
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .fixedSize(horizontal: true, vertical: false)
+
+            badge()
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.primary)
+                .frame(width: 22, height: 22)
+                .background(Color.secondary.opacity(0.16), in: Circle())
+        }
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: true, vertical: false)
+        .layoutPriority(1)
     }
 }
 

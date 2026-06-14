@@ -2359,6 +2359,7 @@ private struct CalorieGoalRing: View {
 
                     ThreeQuarterRing(progress: ringProgress, direction: ringDirection)
                         .stroke(ringColor, style: StrokeStyle(lineWidth: 16, lineCap: .round))
+                        .animation(.easeOut(duration: 0.35), value: ringProgress)
 
                     VStack(spacing: 3) {
                         Text("\(displayedValue)")
@@ -2367,6 +2368,8 @@ private struct CalorieGoalRing: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.58)
                             .monospacedDigit()
+                            .contentTransition(.numericText())
+                            .animation(.easeOut(duration: 0.25), value: displayedValue)
                             .frame(maxWidth: min(ringWidth * 0.62, 138))
                         Text(displayedLabel)
                             .font(.subheadline)
@@ -2397,6 +2400,8 @@ private struct CalorieSideMetric: View {
             Text("\(value)")
                 .font(.title3.weight(.bold))
                 .monospacedDigit()
+                .contentTransition(.numericText())
+                .animation(.easeOut(duration: 0.25), value: value)
                 .lineLimit(1)
                 .minimumScaleFactor(0.62)
             Text(title)
@@ -2412,6 +2417,11 @@ private struct CalorieSideMetric: View {
 private struct ThreeQuarterRing: Shape {
     var progress: Double
     var direction: RingDirection
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
 
     func path(in rect: CGRect) -> Path {
         var path = Path()

@@ -3046,8 +3046,23 @@ private struct RecipeIngredientInputRow: View {
 struct SelectAllDecimalField: UIViewRepresentable {
     let placeholder: String
     @Binding var value: Double?
+    let isFocused: Binding<Bool>?
     var textAlignment: NSTextAlignment = .right
     let onValueChange: () -> Void
+
+    init(
+        placeholder: String,
+        value: Binding<Double?>,
+        isFocused: Binding<Bool>? = nil,
+        textAlignment: NSTextAlignment = .right,
+        onValueChange: @escaping () -> Void
+    ) {
+        self.placeholder = placeholder
+        _value = value
+        self.isFocused = isFocused
+        self.textAlignment = textAlignment
+        self.onValueChange = onValueChange
+    }
 
     func makeUIView(context: Context) -> UITextField {
         let textField = UITextField()
@@ -3068,25 +3083,42 @@ struct SelectAllDecimalField: UIViewRepresentable {
         if uiView.text != formattedValue, !uiView.isFirstResponder {
             uiView.text = formattedValue
         }
+
+        guard let isFocused else { return }
+
+        if isFocused.wrappedValue, !uiView.isFirstResponder {
+            DispatchQueue.main.async {
+                uiView.becomeFirstResponder()
+            }
+        } else if !isFocused.wrappedValue, uiView.isFirstResponder {
+            uiView.resignFirstResponder()
+        }
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(value: $value, onValueChange: onValueChange)
+        Coordinator(value: $value, isFocused: isFocused, onValueChange: onValueChange)
     }
 
     final class Coordinator: NSObject, UITextFieldDelegate {
         @Binding private var value: Double?
+        private let isFocused: Binding<Bool>?
         private let onValueChange: () -> Void
 
-        init(value: Binding<Double?>, onValueChange: @escaping () -> Void) {
+        init(value: Binding<Double?>, isFocused: Binding<Bool>?, onValueChange: @escaping () -> Void) {
             _value = value
+            self.isFocused = isFocused
             self.onValueChange = onValueChange
         }
 
         func textFieldDidBeginEditing(_ textField: UITextField) {
+            isFocused?.wrappedValue = true
             DispatchQueue.main.async {
                 textField.selectAll(nil)
             }
+        }
+
+        func textFieldDidEndEditing(_ textField: UITextField) {
+            isFocused?.wrappedValue = false
         }
 
         func makeAccessoryToolbar() -> UIToolbar {
@@ -3317,6 +3349,7 @@ private struct FoodMacroDetailView: View {
     @State private var lastResolvedName: String = ""
     @State private var newPortionTitle: String = ""
     @State private var newPortionGrams: Double? = nil
+    @State private var isServingQuantityFocused = false
 
     init(
         product: ScannedFoodProduct,
@@ -3415,6 +3448,10 @@ private struct FoodMacroDetailView: View {
         product.source == .recipe && !recipeIngredientRows.isEmpty && editingLog == nil
     }
 
+    private var shouldAutofocusServingQuantity: Bool {
+        editingLog == nil && product.source != .manual
+    }
+
     private var canSaveNewPortion: Bool {
         !newPortionTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (newPortionGrams ?? 0) > 0
     }
@@ -3442,6 +3479,7 @@ private struct FoodMacroDetailView: View {
                         SelectAllDecimalField(
                             placeholder: "Menge",
                             value: $servingQuantity,
+                            isFocused: $isServingQuantityFocused,
                             onValueChange: {
                                 hasEditedServingQuantity = true
                                 updateNutritionFromServing()
@@ -3579,6 +3617,11 @@ private struct FoodMacroDetailView: View {
             .task {
                 await resolveIcon(ignoreExplicit: false)
                 lastResolvedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            .task(id: product.id) {
+                guard shouldAutofocusServingQuantity else { return }
+                try? await Task.sleep(for: .milliseconds(250))
+                isServingQuantityFocused = true
             }
             .overlay(alignment: .bottom) {
                 if let shoppingCategoryToastMessage {

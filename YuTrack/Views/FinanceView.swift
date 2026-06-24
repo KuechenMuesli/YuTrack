@@ -213,6 +213,7 @@ struct FinanceView: View {
             .onAppear {
                 seedCategoriesIfNeeded()
                 materializeRecurringTransactions()
+                rescheduleRecurringTransactionReminders()
             }
             .onChange(of: selectedPeriod) { _, _ in
                 clearCategoryFilter()
@@ -256,6 +257,15 @@ struct FinanceView: View {
             existingTransactions: transactions,
             in: modelContext
         )
+    }
+
+    private func rescheduleRecurringTransactionReminders() {
+        Task {
+            let service = RecurringTransactionService()
+            for recurringTransaction in recurringTransactions {
+                await service.scheduleReminderNotifications(for: recurringTransaction)
+            }
+        }
     }
 }
 

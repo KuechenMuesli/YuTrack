@@ -1,8 +1,11 @@
 import Foundation
 import SwiftData
+import UserNotifications
 
 struct RecurringTransactionService {
     private let calendar = Calendar.current
+    private let notificationPrefix = "recurring-transaction-reminder"
+    private let scheduledOccurrenceCount = 12
     
     func materializeDueTransactions(
         recurringTransactions: [RecurringTransaction],
@@ -36,6 +39,86 @@ struct RecurringTransactionService {
             }
         }
     }
+
+    func nextOccurrence(for recurringTransaction: RecurringTransaction, after referenceDate: Date = Date()) -> Date? {
+        let startDate = calendar.startOfDay(for: recurringTransaction.startDate)
+        guard recurringTransaction.intervalValue > 0 else { return nil }
+
+        let referenceDay = calendar.startOfDay(for: referenceDate)
+        var nextDate = startDate
+
+        while nextDate < referenceDay {
+            guard let followingDate = calendar.date(
+                byAdding: recurringTransaction.intervalUnit.calendarComponent,
+                value: recurringTransaction.intervalValue,
+                to: nextDate
+            ) else {
+                return nil
+            }
+            nextDate = calendar.startOfDay(for: followingDate)
+        }
+
+        return nextDate
+    }
+
+    func scheduleReminderNotifications(for recurringTransaction: RecurringTransaction) async {
+        await removeReminderNotifications(for: recurringTransaction)
+
+        guard recurringTransaction.isActive,
+              let leadTimeMinutes = recurringTransaction.reminderLeadTimeMinutes,
+              leadTimeMinutes > 0 else { return }
+
+        let center = UNUserNotificationCenter.current()
+        do {
+            let granted = try await center.requestAuthorization(options: [.alert, .sound])
+            guard granted else { return }
+
+            var occurrenceDate = nextOccurrence(for: recurringTransaction) ?? calendar.startOfDay(for: recurringTransaction.startDate)
+            let now = Date()
+            var scheduledCount = 0
+
+            while scheduledCount < scheduledOccurrenceCount {
+                let notificationDate = occurrenceDate.addingTimeInterval(TimeInterval(-leadTimeMinutes * 60))
+                if notificationDate > now {
+                    let content = UNMutableNotificationContent()
+                    content.title = "Wiederkehrende Buchung"
+                    content.body = "\(recurringTransaction.title) wird am \(occurrenceDate.formatted(.dateTime.day().month().year().locale(Locale(identifier: "de_DE")))) gebucht."
+                    content.sound = .default
+
+                    let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: notificationDate)
+                    let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+                    let request = UNNotificationRequest(
+                        identifier: notificationIdentifier(for: recurringTransaction, occurrenceDate: occurrenceDate),
+                        content: content,
+                        trigger: trigger
+                    )
+                    try await center.add(request)
+                    scheduledCount += 1
+                }
+
+                guard let nextDate = calendar.date(
+                    byAdding: recurringTransaction.intervalUnit.calendarComponent,
+                    value: recurringTransaction.intervalValue,
+                    to: occurrenceDate
+                ) else {
+                    return
+                }
+                occurrenceDate = calendar.startOfDay(for: nextDate)
+            }
+        } catch {
+            return
+        }
+    }
+
+    func removeReminderNotifications(for recurringTransaction: RecurringTransaction) async {
+        let center = UNUserNotificationCenter.current()
+        let prefix = notificationIdentifierPrefix(for: recurringTransaction)
+        let requests = await center.pendingNotificationRequests()
+        let identifiers = requests
+            .map(\.identifier)
+            .filter { $0.hasPrefix(prefix) }
+        center.removePendingNotificationRequests(withIdentifiers: identifiers)
+    }
     
     private func dueDates(for recurringTransaction: RecurringTransaction, through endDate: Date) -> [Date] {
         let startDate = calendar.startOfDay(for: recurringTransaction.startDate)
@@ -61,5 +144,13 @@ struct RecurringTransactionService {
     
     private static func occurrenceKey(recurrenceID: UUID, date: Date) -> String {
         "\(recurrenceID.uuidString)|\(Int(date.timeIntervalSince1970))"
+    }
+
+    private func notificationIdentifierPrefix(for recurringTransaction: RecurringTransaction) -> String {
+        "\(notificationPrefix)-\(recurringTransaction.id.uuidString)-"
+    }
+
+    private func notificationIdentifier(for recurringTransaction: RecurringTransaction, occurrenceDate: Date) -> String {
+        "\(notificationIdentifierPrefix(for: recurringTransaction))\(Int(occurrenceDate.timeIntervalSince1970))"
     }
 }

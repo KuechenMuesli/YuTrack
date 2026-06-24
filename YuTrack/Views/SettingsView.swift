@@ -640,6 +640,23 @@ private struct RecurringTransactionSettingsView: View {
     let modelContext: ModelContext
     
     @State private var editingRecurringTransaction: RecurringTransaction?
+
+    private var sortedRecurringTransactions: [RecurringTransaction] {
+        let service = RecurringTransactionService()
+        return recurringTransactions.sorted { lhs, rhs in
+            if lhs.isActive != rhs.isActive {
+                return lhs.isActive
+            }
+
+            let lhsDate = service.nextOccurrence(for: lhs) ?? .distantFuture
+            let rhsDate = service.nextOccurrence(for: rhs) ?? .distantFuture
+            if lhsDate != rhsDate {
+                return lhsDate < rhsDate
+            }
+
+            return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+        }
+    }
     
     var body: some View {
         Form {
@@ -652,7 +669,7 @@ private struct RecurringTransactionSettingsView: View {
                     )
                     .frame(minHeight: 180)
                 } else {
-                    ForEach(recurringTransactions) { recurringTransaction in
+                    ForEach(sortedRecurringTransactions) { recurringTransaction in
                         RecurringTransactionSettingsRow(
                             recurringTransaction: recurringTransaction,
                             edit: {
@@ -672,7 +689,11 @@ private struct RecurringTransactionSettingsView: View {
     
     private func deleteRecurringTransactions(offsets: IndexSet) {
         for index in offsets {
-            modelContext.delete(recurringTransactions[index])
+            let recurringTransaction = sortedRecurringTransactions[index]
+            Task {
+                await RecurringTransactionService().removeReminderNotifications(for: recurringTransaction)
+            }
+            modelContext.delete(recurringTransaction)
         }
     }
 }
@@ -680,6 +701,10 @@ private struct RecurringTransactionSettingsView: View {
 private struct RecurringTransactionSettingsRow: View {
     @Bindable var recurringTransaction: RecurringTransaction
     let edit: () -> Void
+
+    private var nextOccurrence: Date? {
+        RecurringTransactionService().nextOccurrence(for: recurringTransaction)
+    }
     
     var body: some View {
         Button(action: edit) {
@@ -691,9 +716,16 @@ private struct RecurringTransactionSettingsRow: View {
                     Text(recurringTransaction.recurrenceDescription)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Text(recurringTransaction.startDate, format: .dateTime.day().month().year())
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                    if let nextOccurrence {
+                        Text("Nächste Buchung: \(nextOccurrence.formatted(.dateTime.day().month().year().locale(Locale(identifier: "de_DE"))))")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+                    if recurringTransaction.reminderLeadTimeMinutes != nil {
+                        Label(recurringTransaction.reminderDescription, systemImage: "bell")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 
                 Spacer()
@@ -708,6 +740,15 @@ private struct RecurringTransactionSettingsRow: View {
             }
         }
         .buttonStyle(.plain)
+        .onChange(of: recurringTransaction.isActive) { _, isActive in
+            Task {
+                if isActive {
+                    await RecurringTransactionService().scheduleReminderNotifications(for: recurringTransaction)
+                } else {
+                    await RecurringTransactionService().removeReminderNotifications(for: recurringTransaction)
+                }
+            }
+        }
     }
 }
 
@@ -718,11 +759,18 @@ private struct EditRecurringTransactionView: View {
     @Bindable var recurringTransaction: RecurringTransaction
     @State private var cents: Int
     @State private var transactionType: RecurringTransactionType
+    @State private var reminderEnabled: Bool
+    @State private var reminderLeadTime: RecurringTransactionReminderLeadTime
     
     init(recurringTransaction: RecurringTransaction) {
         self.recurringTransaction = recurringTransaction
         _cents = State(initialValue: Int((abs(recurringTransaction.amount) * 100).rounded()))
         _transactionType = State(initialValue: recurringTransaction.amount >= 0 ? .income : .expense)
+        let leadTime = RecurringTransactionReminderLeadTime.allCases.first {
+            $0.rawValue == recurringTransaction.reminderLeadTimeMinutes
+        } ?? .oneDay
+        _reminderEnabled = State(initialValue: recurringTransaction.reminderLeadTimeMinutes != nil)
+        _reminderLeadTime = State(initialValue: leadTime)
     }
     
     var body: some View {
@@ -760,6 +808,18 @@ private struct EditRecurringTransactionView: View {
                     
                     Toggle("Aktiv", isOn: $recurringTransaction.isActive)
                 }
+
+                Section("Erinnerung") {
+                    Toggle("Benachrichtigung", isOn: $reminderEnabled.animation())
+
+                    if reminderEnabled {
+                        Picker("Benachrichtigen", selection: $reminderLeadTime) {
+                            ForEach(RecurringTransactionReminderLeadTime.allCases) { leadTime in
+                                Text(leadTime.title).tag(leadTime)
+                            }
+                        }
+                    }
+                }
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Wiederkehrend")
@@ -771,6 +831,14 @@ private struct EditRecurringTransactionView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Speichern") {
                         recurringTransaction.amount = transactionType == .income ? Double(cents) / 100 : -Double(cents) / 100
+                        recurringTransaction.reminderLeadTimeMinutes = reminderEnabled ? reminderLeadTime.rawValue : nil
+                        Task {
+                            if reminderEnabled {
+                                await RecurringTransactionService().scheduleReminderNotifications(for: recurringTransaction)
+                            } else {
+                                await RecurringTransactionService().removeReminderNotifications(for: recurringTransaction)
+                            }
+                        }
                         dismiss()
                     }
                     .disabled(cents == 0 || recurringTransaction.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

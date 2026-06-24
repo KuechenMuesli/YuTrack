@@ -20,6 +20,8 @@ struct AddTransactionView: View {
     @State private var recurrencePreset: RecurrencePreset = .monthly
     @State private var customRecurrenceValue = 1
     @State private var customRecurrenceUnit: RecurringTransactionIntervalUnit = .month
+    @State private var reminderEnabled = false
+    @State private var reminderLeadTime: RecurringTransactionReminderLeadTime = .oneDay
     @FocusState private var focusedField: Field?
     
     private let transaction: Transaction?
@@ -97,7 +99,9 @@ struct AddTransactionView: View {
                                 RecurrenceEditor(
                                     preset: $recurrencePreset,
                                     customValue: $customRecurrenceValue,
-                                    customUnit: $customRecurrenceUnit
+                                    customUnit: $customRecurrenceUnit,
+                                    reminderEnabled: $reminderEnabled,
+                                    reminderLeadTime: $reminderLeadTime
                                 )
                             }
                         }
@@ -187,10 +191,16 @@ struct AddTransactionView: View {
                     category: selectedCategory?.name ?? "Sonstiges",
                     startDate: date,
                     intervalValue: recurrence.value,
-                    intervalUnit: recurrence.unit
+                    intervalUnit: recurrence.unit,
+                    reminderLeadTimeMinutes: reminderEnabled ? reminderLeadTime.rawValue : nil
                 )
                 recurringTransaction.id = recurrenceID
                 modelContext.insert(recurringTransaction)
+                if reminderEnabled {
+                    Task {
+                        await RecurringTransactionService().scheduleReminderNotifications(for: recurringTransaction)
+                    }
+                }
             }
 			UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 1.0)
         }
@@ -254,6 +264,8 @@ private struct RecurrenceEditor: View {
     @Binding var preset: RecurrencePreset
     @Binding var customValue: Int
     @Binding var customUnit: RecurringTransactionIntervalUnit
+    @Binding var reminderEnabled: Bool
+    @Binding var reminderLeadTime: RecurringTransactionReminderLeadTime
     
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -284,6 +296,17 @@ private struct RecurrenceEditor: View {
                     .labelsHidden()
                     .frame(maxWidth: 120)
                 }
+            }
+
+            Toggle("Erinnerung", isOn: $reminderEnabled.animation())
+
+            if reminderEnabled {
+                Picker("Benachrichtigen", selection: $reminderLeadTime) {
+                    ForEach(RecurringTransactionReminderLeadTime.allCases) { leadTime in
+                        Text(leadTime.title).tag(leadTime)
+                    }
+                }
+                .pickerStyle(.menu)
             }
         }
         .padding(.vertical, 4)

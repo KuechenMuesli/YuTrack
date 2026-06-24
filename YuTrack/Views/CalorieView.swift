@@ -2441,6 +2441,7 @@ private struct FoodProductSearchModifier: ViewModifier {
     @State private var localProducts: [ScannedFoodProduct] = []
     @State private var remoteProducts: [ScannedFoodProduct] = []
     @State private var isSearching = false
+    @State private var localSearchTask: Task<Void, Never>?
     @State private var searchTask: Task<Void, Never>?
 
     private let productLookupService = FoodProductLookupService()
@@ -2488,10 +2489,10 @@ private struct FoodProductSearchModifier: ViewModifier {
                 updateSearchResults()
             }
             .onChange(of: logs.count) { _, _ in
-                refreshLocalSuggestions()
+                scheduleLocalSuggestions()
             }
             .onChange(of: recipes.count) { _, _ in
-                refreshLocalSuggestions()
+                scheduleLocalSuggestions()
             }
             .onChange(of: isPresented) { _, isPresented in
                 if !isPresented {
@@ -2499,17 +2500,40 @@ private struct FoodProductSearchModifier: ViewModifier {
                 }
             }
             .onDisappear {
+                localSearchTask?.cancel()
                 searchTask?.cancel()
             }
     }
 
     private func updateSearchResults() {
-        refreshLocalSuggestions()
+        scheduleLocalSuggestions()
         scheduleRemoteSearch()
     }
 
-    private func refreshLocalSuggestions() {
-        let suggestions = makeLocalSuggestions(matching: trimmedSearchText)
+    private func scheduleLocalSuggestions() {
+        localSearchTask?.cancel()
+
+        let query = trimmedSearchText
+        guard !query.isEmpty else {
+            if !localProducts.isEmpty {
+                localProducts = []
+            }
+            return
+        }
+
+        localSearchTask = Task {
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+
+            await MainActor.run {
+                guard trimmedSearchText == query else { return }
+                refreshLocalSuggestions(matching: query)
+            }
+        }
+    }
+
+    private func refreshLocalSuggestions(matching searchText: String? = nil) {
+        let suggestions = makeLocalSuggestions(matching: searchText ?? trimmedSearchText)
         if suggestions != localProducts {
             localProducts = suggestions
         }
@@ -2588,6 +2612,7 @@ private struct FoodProductSearchModifier: ViewModifier {
     }
 
     private func resetSearch() {
+        localSearchTask?.cancel()
         searchTask?.cancel()
         searchText = ""
         localProducts = []

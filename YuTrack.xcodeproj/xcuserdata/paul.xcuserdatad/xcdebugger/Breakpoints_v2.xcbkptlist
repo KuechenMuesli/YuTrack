@@ -14,10 +14,10 @@
             filePath = "YuTrack/Views/CalorieView.swift"
             startingColumnNumber = "9223372036854775807"
             endingColumnNumber = "9223372036854775807"
-            startingLineNumber = "1782"
-            endingLineNumber = "1782"
-            landmarkName = "MealJournalView"
-            landmarkType = "14">
+            startingLineNumber = "1685"
+            endingLineNumber = "1685"
+            landmarkName = "nearest(to:)"
+            landmarkType = "7">
          </BreakpointContent>
       </BreakpointProxy>
    </Breakpoints>

@@ -19,15 +19,11 @@ struct CalorieView: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     @Environment(\.modelContext) private var modelContext
 
-    @State private var searchText = ""
-    @State private var remoteProducts: [ScannedFoodProduct] = []
     @State private var selectedProduct: ScannedFoodProduct?
     @State private var editingLog: FoodLog?
     @State private var showingScanner = false
-    @State private var isSearching = false
     @State private var isSearchFocused = false
     @State private var alertMessage: String?
-    @State private var searchTask: Task<Void, Never>?
     @State private var isSelectingLogs = false
     @State private var selectedLogIDs = Set<UUID>()
     @State private var showingLogActions = false
@@ -106,14 +102,6 @@ struct CalorieView: View {
         return min(Double(selectedDayCalories) / Double(nutritionTargets.calories), 1)
     }
 
-    private var trimmedSearchText: String {
-        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private var shouldShowSearchResults: Bool {
-        isSearchFocused && !trimmedSearchText.isEmpty
-    }
-
     private var selectedLogs: [FoodLog] {
         logs
             .filter { selectedLogIDs.contains($0.id) }
@@ -158,35 +146,6 @@ struct CalorieView: View {
         )
     ]
 
-    private var localSuggestions: [ScannedFoodProduct] {
-        let query = trimmedSearchText.localizedLowercase
-        guard !query.isEmpty else { return [] }
-
-        var seenKeys = Set<String>()
-        var products: [ScannedFoodProduct] = []
-
-        for recipe in recipes {
-            let nameMatches = recipe.name.localizedLowercase.contains(query)
-            guard nameMatches else { continue }
-
-            products.append(product(from: recipe))
-        }
-
-        for log in logs {
-            let barcode = log.barcode?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let nameMatches = log.name.localizedLowercase.contains(query)
-            let barcodeMatches = barcode?.contains(query) == true
-            guard nameMatches || barcodeMatches else { continue }
-
-            let key = barcode?.isEmpty == false ? "barcode:\(barcode ?? "")" : "name:\(log.name.localizedLowercase)"
-            guard seenKeys.insert(key).inserted else { continue }
-
-            products.append(product(from: log))
-        }
-
-        return Array(products.prefix(8))
-    }
-
     var body: some View {
         NavigationStack {
             List {
@@ -219,13 +178,12 @@ struct CalorieView: View {
                             showingLogActions: $showingLogActions,
                             onEditLog: { editingLog = $0 },
                             onDeleteLogs: deleteLogs,
-                            searchText: $searchText,
+                            recipes: recipes,
                             isSearchFocused: $isSearchFocused,
-                            isSearching: isSearching,
-                            localSuggestions: localSuggestions,
-                            remoteProducts: remoteProducts,
                             onScan: requestScannerAccess,
                             onSelectProduct: { selectProduct($0) },
+                            makeProductFromLog: product(from:),
+                            makeProductFromRecipe: product(from:),
                             isJournalActive: $isJournalActive
                         )
                     } label: {
@@ -270,39 +228,16 @@ struct CalorieView: View {
                     .accessibilityLabel("Manuell hinzufügen")
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                if !isJournalActive {
-                    FoodSearchBar(
-                        searchText: $searchText,
-                        isSearchFocused: $isSearchFocused,
-                        isSearching: isSearching,
-                        onScan: requestScannerAccess
-                    )
-                }
-            }
-            .overlay(alignment: .bottom) {
-                if shouldShowSearchResults {
-                    ProductSearchResultsPanel(
-                        localProducts: localSuggestions,
-                        remoteProducts: remoteProducts,
-                        isSearching: isSearching,
-                        onClose: {
-                            isSearchFocused = false
-                            dismissKeyboard()
-                        },
-                        onSelect: { product in
-                            selectProduct(product)
-                        }
-                    )
-                    .padding(.horizontal)
-                    .padding(.bottom, 78)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-            }
-            .animation(.easeInOut(duration: 0.18), value: shouldShowSearchResults)
-            .onChange(of: searchText) { _, _ in
-                scheduleRemoteSearch()
-            }
+            .foodProductSearch(
+                isPresented: !isJournalActive,
+                isSearchFocused: $isSearchFocused,
+                logs: logs,
+                recipes: recipes,
+                makeProductFromLog: product(from:),
+                makeProductFromRecipe: product(from:),
+                onScan: requestScannerAccess,
+                onSelect: selectProduct
+            )
             .onChange(of: selectedLogDate) { _, _ in
                 selectedLogIDs.removeAll()
             }
@@ -578,38 +513,6 @@ struct CalorieView: View {
             nutritionPer100g: FoodNutrition(calories: nil, proteinGrams: nil, fatGrams: nil, carbohydrateGrams: nil),
             servingOptions: Self.manualServingOptions
         )
-    }
-
-    private func scheduleRemoteSearch() {
-        searchTask?.cancel()
-        remoteProducts = []
-
-        let query = trimmedSearchText
-        guard query.count >= 2 else {
-            isSearching = false
-            return
-        }
-
-        isSearching = true
-        searchTask = Task {
-            try? await Task.sleep(for: .milliseconds(450))
-            guard !Task.isCancelled else { return }
-
-            do {
-                let products = try await productLookupService.searchProducts(matching: query)
-                await MainActor.run {
-                    guard trimmedSearchText == query else { return }
-                    remoteProducts = products
-                    isSearching = false
-                }
-            } catch {
-                await MainActor.run {
-                    guard trimmedSearchText == query else { return }
-                    remoteProducts = []
-                    isSearching = false
-                }
-            }
-        }
     }
 
     private func requestScannerAccess() {
@@ -1792,13 +1695,12 @@ private struct MealJournalView: View {
     let onEditLog: (FoodLog) -> Void
     let onDeleteLogs: ([FoodLog]) -> Void
 
-    @Binding var searchText: String
+    let recipes: [CustomFoodRecipe]
     @Binding var isSearchFocused: Bool
-    let isSearching: Bool
-    let localSuggestions: [ScannedFoodProduct]
-    let remoteProducts: [ScannedFoodProduct]
     let onScan: () -> Void
     let onSelectProduct: (ScannedFoodProduct) -> Void
+    let makeProductFromLog: (FoodLog) -> ScannedFoodProduct
+    let makeProductFromRecipe: (CustomFoodRecipe) -> ScannedFoodProduct
     @Binding var isJournalActive: Bool
 
     private var dayLogs: [FoodLog] {
@@ -1832,10 +1734,6 @@ private struct MealJournalView: View {
 
     private var carbohydrates: Double {
         dayLogs.reduce(0) { $0 + ($1.carbohydrateGrams ?? 0) }
-    }
-
-    private var shouldShowSearchResults: Bool {
-        isSearchFocused && !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
@@ -1926,41 +1824,22 @@ private struct MealJournalView: View {
         .onDisappear {
             isJournalActive = false
             isSearchFocused = false
-            searchText = ""
             dismissKeyboard()
             if isSelectingLogs {
                 isSelectingLogs = false
                 selectedLogIDs.removeAll()
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            FoodSearchBar(
-                searchText: $searchText,
-                isSearchFocused: $isSearchFocused,
-                isSearching: isSearching,
-                onScan: onScan
-            )
-        }
-        .overlay(alignment: .bottom) {
-            if shouldShowSearchResults {
-                ProductSearchResultsPanel(
-                    localProducts: localSuggestions,
-                    remoteProducts: remoteProducts,
-                    isSearching: isSearching,
-                    onClose: {
-                        isSearchFocused = false
-                        dismissKeyboard()
-                    },
-                    onSelect: { product in
-                        onSelectProduct(product)
-                    }
-                )
-                .padding(.horizontal)
-                .padding(.bottom, 78)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .animation(.easeInOut(duration: 0.18), value: shouldShowSearchResults)
+        .foodProductSearch(
+            isPresented: true,
+            isSearchFocused: $isSearchFocused,
+            logs: logs,
+            recipes: recipes,
+            makeProductFromLog: makeProductFromLog,
+            makeProductFromRecipe: makeProductFromRecipe,
+            onScan: onScan,
+            onSelect: onSelectProduct
+        )
     }
 
     @ViewBuilder
@@ -2522,7 +2401,205 @@ private struct MacroSummaryPill: View {
 }
 
 
+private extension View {
+    func foodProductSearch(
+        isPresented: Bool,
+        isSearchFocused: Binding<Bool>,
+        logs: [FoodLog],
+        recipes: [CustomFoodRecipe],
+        makeProductFromLog: @escaping (FoodLog) -> ScannedFoodProduct,
+        makeProductFromRecipe: @escaping (CustomFoodRecipe) -> ScannedFoodProduct,
+        onScan: @escaping () -> Void,
+        onSelect: @escaping (ScannedFoodProduct) -> Void
+    ) -> some View {
+        modifier(
+            FoodProductSearchModifier(
+                isPresented: isPresented,
+                isSearchFocused: isSearchFocused,
+                logs: logs,
+                recipes: recipes,
+                makeProductFromLog: makeProductFromLog,
+                makeProductFromRecipe: makeProductFromRecipe,
+                onScan: onScan,
+                onSelect: onSelect
+            )
+        )
+    }
+}
+
+private struct FoodProductSearchModifier: ViewModifier {
+    let isPresented: Bool
+    @Binding var isSearchFocused: Bool
+    let logs: [FoodLog]
+    let recipes: [CustomFoodRecipe]
+    let makeProductFromLog: (FoodLog) -> ScannedFoodProduct
+    let makeProductFromRecipe: (CustomFoodRecipe) -> ScannedFoodProduct
+    let onScan: () -> Void
+    let onSelect: (ScannedFoodProduct) -> Void
+
+    @State private var searchText = ""
+    @State private var localProducts: [ScannedFoodProduct] = []
+    @State private var remoteProducts: [ScannedFoodProduct] = []
+    @State private var isSearching = false
+    @State private var searchTask: Task<Void, Never>?
+
+    private let productLookupService = FoodProductLookupService()
+    private let maxLocalSuggestionCount = 8
+
+    private var trimmedSearchText: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var shouldShowSearchResults: Bool {
+        isPresented && isSearchFocused && !trimmedSearchText.isEmpty
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .bottom) {
+                if isPresented {
+                    FoodSearchBar(
+                        searchText: $searchText,
+                        isSearchFocused: $isSearchFocused,
+                        isSearching: isSearching,
+                        onScan: onScan
+                    )
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if shouldShowSearchResults {
+                    ProductSearchResultsPanel(
+                        localProducts: localProducts,
+                        remoteProducts: remoteProducts,
+                        isSearching: isSearching,
+                        onClose: {
+                            isSearchFocused = false
+                            dismissKeyboard()
+                        },
+                        onSelect: onSelect
+                    )
+                    .padding(.horizontal)
+                    .padding(.bottom, 78)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.easeInOut(duration: 0.18), value: shouldShowSearchResults)
+            .onChange(of: searchText) { _, _ in
+                updateSearchResults()
+            }
+            .onChange(of: logs.count) { _, _ in
+                refreshLocalSuggestions()
+            }
+            .onChange(of: recipes.count) { _, _ in
+                refreshLocalSuggestions()
+            }
+            .onChange(of: isPresented) { _, isPresented in
+                if !isPresented {
+                    resetSearch()
+                }
+            }
+            .onDisappear {
+                searchTask?.cancel()
+            }
+    }
+
+    private func updateSearchResults() {
+        refreshLocalSuggestions()
+        scheduleRemoteSearch()
+    }
+
+    private func refreshLocalSuggestions() {
+        let suggestions = makeLocalSuggestions(matching: trimmedSearchText)
+        if suggestions != localProducts {
+            localProducts = suggestions
+        }
+    }
+
+    private func makeLocalSuggestions(matching searchText: String) -> [ScannedFoodProduct] {
+        let query = searchText.localizedLowercase
+        guard !query.isEmpty else { return [] }
+
+        var seenKeys = Set<String>()
+        var products: [ScannedFoodProduct] = []
+        products.reserveCapacity(maxLocalSuggestionCount)
+
+        for recipe in recipes {
+            guard recipe.name.localizedLowercase.contains(query) else { continue }
+
+            products.append(makeProductFromRecipe(recipe))
+            guard products.count < maxLocalSuggestionCount else { return products }
+        }
+
+        for log in logs {
+            let barcode = log.barcode?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let normalizedName = log.name.localizedLowercase
+            let nameMatches = normalizedName.contains(query)
+            let barcodeMatches = barcode?.contains(query) == true
+            guard nameMatches || barcodeMatches else { continue }
+
+            let key = barcode?.isEmpty == false ? "barcode:\(barcode ?? "")" : "name:\(normalizedName)"
+            guard seenKeys.insert(key).inserted else { continue }
+
+            products.append(makeProductFromLog(log))
+            guard products.count < maxLocalSuggestionCount else { return products }
+        }
+
+        return products
+    }
+
+    private func scheduleRemoteSearch() {
+        searchTask?.cancel()
+
+        let query = trimmedSearchText
+        if !remoteProducts.isEmpty {
+            remoteProducts = []
+        }
+
+        guard query.count >= 2 else {
+            if isSearching {
+                isSearching = false
+            }
+            return
+        }
+
+        if !isSearching {
+            isSearching = true
+        }
+
+        searchTask = Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            guard !Task.isCancelled else { return }
+
+            do {
+                let products = try await productLookupService.searchProducts(matching: query)
+                await MainActor.run {
+                    guard trimmedSearchText == query else { return }
+                    remoteProducts = products
+                    isSearching = false
+                }
+            } catch {
+                await MainActor.run {
+                    guard trimmedSearchText == query else { return }
+                    remoteProducts = []
+                    isSearching = false
+                }
+            }
+        }
+    }
+
+    private func resetSearch() {
+        searchTask?.cancel()
+        searchText = ""
+        localProducts = []
+        remoteProducts = []
+        isSearching = false
+        isSearchFocused = false
+    }
+}
+
 private struct ProductSearchResultsPanel: View {
+    @Query(sort: \FoodIconRule.updatedAt, order: .reverse) private var foodIconRules: [FoodIconRule]
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let localProducts: [ScannedFoodProduct]
     let remoteProducts: [ScannedFoodProduct]
     let isSearching: Bool
@@ -2531,6 +2608,10 @@ private struct ProductSearchResultsPanel: View {
 
     private var hasResults: Bool {
         !localProducts.isEmpty || !remoteProducts.isEmpty
+    }
+
+    private var theme: AppTheme {
+        settings.first?.theme ?? .standard
     }
 
     var body: some View {
@@ -2558,7 +2639,7 @@ private struct ProductSearchResultsPanel: View {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(localProducts) { product in
-                            ProductSuggestionRow(product: product, onSelect: onSelect)
+                            ProductSuggestionRow(product: product, iconRules: foodIconRules, theme: theme, onSelect: onSelect)
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 10)
                             Divider()
@@ -2566,7 +2647,7 @@ private struct ProductSearchResultsPanel: View {
                         }
 
                         ForEach(remoteProducts) { product in
-                            ProductSuggestionRow(product: product, onSelect: onSelect)
+                            ProductSuggestionRow(product: product, iconRules: foodIconRules, theme: theme, onSelect: onSelect)
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 10)
                             Divider()
@@ -2602,19 +2683,17 @@ private struct ProductSearchResultsPanel: View {
 }
 
 private struct ProductSuggestionRow: View {
-    @Query(sort: \FoodIconRule.updatedAt, order: .reverse) private var foodIconRules: [FoodIconRule]
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let product: ScannedFoodProduct
+    let iconRules: [FoodIconRule]
+    let theme: AppTheme
     let onSelect: (ScannedFoodProduct) -> Void
-
-    private var theme: AppTheme { settings.first?.theme ?? .standard }
 
     var body: some View {
         Button {
             onSelect(product)
         } label: {
             HStack(spacing: 10) {
-                FoodIconView(icon: FoodIconResolver.icon(for: product.name, barcode: product.barcode, explicitIcon: product.icon, rules: foodIconRules))
+                FoodIconView(icon: FoodIconResolver.icon(for: product.name, barcode: product.barcode, explicitIcon: product.icon, rules: iconRules))
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {

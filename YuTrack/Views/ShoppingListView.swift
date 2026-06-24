@@ -25,6 +25,8 @@ struct ShoppingListView: View {
     @State private var categoryToastItemID: UUID?
     @State private var categoryToastID = UUID()
     @State private var showingShareSheet = false
+    @State private var isMovingItem = false
+    @State private var movingItemResetTask: Task<Void, Never>?
 
     private var activeCategories: [ShoppingCategory] {
         if categories.isEmpty {
@@ -97,13 +99,14 @@ struct ShoppingListView: View {
                     } else {
                         ForEach(activeCategories) { category in
                             let categoryItems = itemsForCategory(category.name)
-                            if !isShoppingMode || !categoryItems.isEmpty {
+                            if isMovingItem || !categoryItems.isEmpty {
                                 ShoppingCategorySection(
                                     category: category,
                                     items: categoryItems,
                                     isShoppingMode: isShoppingMode,
                                     onEdit: { editingItem = $0 },
                                     onDelete: deleteItem,
+                                    onMoveStarted: startMovingItem,
                                     onDrop: { ids in
                                         handleDrop(ids, to: category.name)
                                     }
@@ -301,6 +304,7 @@ struct ShoppingListView: View {
 
     private func handleDrop(_ itemIDs: [String], to categoryName: String) -> Bool {
         guard !itemIDs.isEmpty else { return false }
+        stopMovingItem()
         
         // Delay the model update slightly to allow the drop animation to complete.
         // If the source row is removed instantly, SwiftUI aborts the drop animation and snaps back.
@@ -309,6 +313,22 @@ struct ShoppingListView: View {
         }
         
         return true
+    }
+
+    private func startMovingItem() {
+        movingItemResetTask?.cancel()
+        isMovingItem = true
+        movingItemResetTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(12))
+            isMovingItem = false
+            movingItemResetTask = nil
+        }
+    }
+
+    private func stopMovingItem() {
+        movingItemResetTask?.cancel()
+        movingItemResetTask = nil
+        isMovingItem = false
     }
 
     private func moveDroppedItems(_ itemIDs: [String], to categoryName: String) {
@@ -426,6 +446,7 @@ private struct ShoppingCategorySection: View {
     let isShoppingMode: Bool
     let onEdit: (ShoppingListItem) -> Void
     let onDelete: (ShoppingListItem) -> Void
+    let onMoveStarted: () -> Void
     let onDrop: ([String]) -> Bool
 
     private func extractID(from url: URL?) -> String? {
@@ -474,7 +495,10 @@ private struct ShoppingCategorySection: View {
                                     }
                             }
                             .draggable(itemURL) {
-                                ShoppingDragPreview(item: item)
+                                ShoppingDragPreview(
+                                    item: item,
+                                    onMoveStarted: onMoveStarted
+                                )
                             }
                             .dropDestination(for: URL.self) { urls, _ in
                                 let ids = urls.compactMap(extractID)
@@ -668,6 +692,7 @@ private struct ShoppingItemRow: View {
 
 private struct ShoppingDragPreview: View {
     let item: ShoppingListItem
+    let onMoveStarted: () -> Void
 
     var body: some View {
         HStack(spacing: 10) {
@@ -685,6 +710,7 @@ private struct ShoppingDragPreview: View {
         .padding(.vertical, 10)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
         .onAppear {
+            onMoveStarted()
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
     }
@@ -1370,4 +1396,3 @@ private struct SwipeToDeleteView<Content: View>: View {
         .clipped()
     }
 }
-

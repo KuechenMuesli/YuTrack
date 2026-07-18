@@ -277,7 +277,8 @@ struct ShoppingListView: View {
         isResolvingCategory = true
         Task {
             for line in validLines {
-                await addSingleItem(name: line, quantity: 1, unit: "")
+                let parsed = ShoppingItemParser.parse(line)
+                await addSingleItem(name: parsed.name, quantity: parsed.quantity, unit: parsed.unit)
             }
             isResolvingCategory = false
         }
@@ -1460,5 +1461,71 @@ private struct ShoppingListImportView: View {
                     }
                 }
         }
+    }
+}
+
+struct ShoppingItemParser {
+    struct Result {
+        let name: String
+        let quantity: Double
+        let unit: String
+    }
+    
+    static func parse(_ line: String) -> Result {
+        var name = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        var quantity: Double = 1
+        var unit = ShoppingUnit.defaultUnit
+        
+        let pattern = "(?i)(\\b\\d+(?:[.,]\\d+)?)\\s*(x|packung|packungen|g|kg|ml|l|liter|stück|stk)?\\b"
+        
+        if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) {
+            let matches = regex.matches(in: line, range: NSRange(line.startIndex..., in: line))
+            
+            var bestMatch: NSTextCheckingResult? = nil
+            for match in matches {
+                if match.range(at: 2).location != NSNotFound {
+                    bestMatch = match
+                    break
+                }
+            }
+            if bestMatch == nil {
+                bestMatch = matches.last
+            }
+            
+            if let match = bestMatch {
+                let nsString = line as NSString
+                
+                let qtyRange = match.range(at: 1)
+                if qtyRange.location != NSNotFound {
+                    let qtyString = nsString.substring(with: qtyRange).replacingOccurrences(of: ",", with: ".")
+                    if let parsedQty = Double(qtyString) {
+                        quantity = parsedQty
+                    }
+                }
+                
+                let unitRange = match.range(at: 2)
+                if unitRange.location != NSNotFound {
+                    let parsedUnit = nsString.substring(with: unitRange).lowercased()
+                    switch parsedUnit {
+                    case "packung", "packungen": unit = "Packung"
+                    case "g", "kg", "ml", "l": unit = parsedUnit
+                    case "liter": unit = "l"
+                    case "x", "stück", "stk": unit = "Stück"
+                    default: break
+                    }
+                }
+                
+                let matchRange = match.range
+                var newName = nsString.replacingCharacters(in: matchRange, with: "")
+                newName = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+                newName = newName.trimmingCharacters(in: CharacterSet(charactersIn: "-, ")).trimmingCharacters(in: .whitespaces)
+                
+                if !newName.isEmpty {
+                    name = newName
+                }
+            }
+        }
+        
+        return Result(name: name, quantity: quantity, unit: unit)
     }
 }

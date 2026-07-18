@@ -18,6 +18,8 @@ struct ShoppingListView: View {
     @State private var quantity: Double? = 1
     @State private var selectedUnit = ShoppingUnit.defaultUnit
     @State private var showingCategoryEditor = false
+    @State private var showingImportSheet = false
+    @State private var sharedImportText: String = ""
     @State private var editingItem: ShoppingListItem?
     @State private var isShoppingMode = false
     @State private var isResolvingCategory = false
@@ -168,18 +170,26 @@ struct ShoppingListView: View {
                         }
                     }
 
-                    Button {
-                        showingCategoryEditor = true
-                    } label: {
-                        Image(systemName: "folder.badge.gearshape")
-                    }
-                    .accessibilityLabel("Kategorien bearbeiten")
-
-                    if !items.isEmpty {
-                        ShareLink(item: exportText) {
-                            Image(systemName: "square.and.arrow.up")
+                    Menu {
+                        Button {
+                            showingCategoryEditor = true
+                        } label: {
+                            Label("Kategorien bearbeiten", systemImage: "folder.badge.gearshape")
                         }
-                        .accessibilityLabel("Liste teilen")
+                        
+                        Button {
+                            showingImportSheet = true
+                        } label: {
+                            Label("Liste importieren", systemImage: "square.and.arrow.down")
+                        }
+                        
+                        if !items.isEmpty {
+                            ShareLink(item: exportText) {
+                                Label("Liste teilen", systemImage: "square.and.arrow.up")
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
                     }
                 }
             }
@@ -204,6 +214,11 @@ struct ShoppingListView: View {
             }
             .sheet(isPresented: $showingCategoryEditor) {
                 ShoppingCategoryEditor(categories: categories)
+            }
+            .sheet(isPresented: $showingImportSheet) {
+                ShoppingListImportView(initialText: sharedImportText) { lines in
+                    importItems(lines: lines)
+                }
             }
             .sheet(item: $editingItem) { item in
                 ShoppingItemEditor(item: item)
@@ -252,6 +267,24 @@ struct ShoppingListView: View {
     @MainActor
     private func addItem(name: String, quantity: Double, unit: String) async {
         defer { isResolvingCategory = false }
+        await addSingleItem(name: name, quantity: quantity, unit: unit)
+    }
+
+    private func importItems(lines: [String]) {
+        let validLines = lines.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard !validLines.isEmpty else { return }
+        
+        isResolvingCategory = true
+        Task {
+            for line in validLines {
+                await addSingleItem(name: line, quantity: 1, unit: "")
+            }
+            isResolvingCategory = false
+        }
+    }
+
+    @MainActor
+    private func addSingleItem(name: String, quantity: Double, unit: String) async {
         seedDefaultCategoriesIfNeeded()
         seedFallbackCategoryIfNeeded()
         let resolution = await categoryResolution(for: name)
@@ -1394,5 +1427,38 @@ private struct SwipeToDeleteView<Content: View>: View {
                 )
         }
         .clipped()
+    }
+}
+
+private struct ShoppingListImportView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var importText: String
+    let onImport: ([String]) -> Void
+    
+    init(initialText: String = "", onImport: @escaping ([String]) -> Void) {
+        _importText = State(initialValue: initialText)
+        self.onImport = onImport
+    }
+    
+    var body: some View {
+        NavigationStack {
+            TextEditor(text: $importText)
+                .padding()
+                .navigationTitle("Liste importieren")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Abbrechen") { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Importieren") {
+                            let lines = importText.components(separatedBy: .newlines)
+                            onImport(lines)
+                            dismiss()
+                        }
+                        .disabled(importText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
+        }
     }
 }

@@ -26,6 +26,7 @@ struct ShoppingLiveActivityItem: Codable, Hashable, Identifiable {
     var itemIDs: [UUID]
     var name: String
     var quantityText: String
+    var isQuantityOne: Bool
 }
 
 @available(iOS 17.0, *)
@@ -222,10 +223,20 @@ private struct ShoppingLiveActivityItemList: View {
 
                     Spacer(minLength: 8)
 
-                    Text(item.quantityText)
-                        .font(.caption)
-                        .foregroundStyle(secondaryTextColor)
-                        .lineLimit(1)
+                    if !item.isQuantityOne {
+                        Text(item.quantityText)
+                            .font(.caption.bold())
+                            .foregroundStyle(.green)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(.green.opacity(0.2))
+                            .clipShape(Capsule())
+                    } else {
+                        Text(item.quantityText)
+                            .font(.caption)
+                            .foregroundStyle(secondaryTextColor)
+                            .lineLimit(1)
+                    }
                 }
                 .invalidatableContent()
             }
@@ -247,9 +258,9 @@ extension ShoppingLiveActivityAttributes.ContentState {
     fileprivate static var preview: ShoppingLiveActivityAttributes.ContentState {
         ShoppingLiveActivityAttributes.ContentState(
             nextItems: [
-                ShoppingLiveActivityItem(id: UUID(), itemIDs: [UUID()], name: "Tomaten", quantityText: "6 Stück"),
-                ShoppingLiveActivityItem(id: UUID(), itemIDs: [UUID()], name: "Milch", quantityText: "1 l"),
-                ShoppingLiveActivityItem(id: UUID(), itemIDs: [UUID()], name: "Muesli", quantityText: "500 g")
+                ShoppingLiveActivityItem(id: UUID(), itemIDs: [UUID()], name: "Tomaten", quantityText: "6 Stück", isQuantityOne: false),
+                ShoppingLiveActivityItem(id: UUID(), itemIDs: [UUID()], name: "Milch", quantityText: "1 l", isQuantityOne: true),
+                ShoppingLiveActivityItem(id: UUID(), itemIDs: [UUID()], name: "Muesli", quantityText: "500 g", isQuantityOne: false)
             ],
             completedCount: 2,
             activeCount: 3

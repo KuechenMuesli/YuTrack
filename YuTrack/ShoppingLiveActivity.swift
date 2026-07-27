@@ -19,6 +19,7 @@ struct ShoppingLiveActivityItem: Codable, Hashable, Identifiable {
     var itemIDs: [UUID]
     var name: String
     var quantityText: String
+    var isQuantityOne: Bool
 }
 
 @available(iOS 16.1, *)
@@ -114,7 +115,8 @@ enum ShoppingLiveActivityController {
                     id: grouped.id,
                     itemIDs: grouped.itemIDs,
                     name: grouped.name,
-                    quantityText: "\(grouped.quantity.formattedForLiveActivity) \(grouped.unit)"
+                    quantityText: "\(grouped.quantity.formattedForLiveActivity) \(grouped.unit)",
+                    isQuantityOne: grouped.quantity == 1
                 )
             }
     }

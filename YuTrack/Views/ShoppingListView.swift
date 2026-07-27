@@ -713,9 +713,19 @@ private struct ShoppingItemRow: View {
                     .strikethrough(item.isCompleted)
                     .foregroundStyle(item.isCompleted ? .secondary : .primary)
 
-                Text("\(item.quantity.formattedForShopping) \(item.unit)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                if isShoppingMode && item.quantity != 1 {
+                    Text("\(item.quantity.formattedForShopping) \(item.unit)")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(themeAccent)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(themeAccent.opacity(0.15))
+                        .clipShape(Capsule())
+                } else {
+                    Text("\(item.quantity.formattedForShopping) \(item.unit)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Spacer()

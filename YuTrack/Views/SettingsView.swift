@@ -76,6 +76,7 @@ struct SettingsView: View {
                 @Bindable var bindableSettings = userSettings
                 Form {
                     Section {
+                        /*
                         NavigationLink {
                             Form {
                                 Section("Ziel") {
@@ -218,6 +219,7 @@ struct SettingsView: View {
                         } label: {
                             Label("Ernährung & Ziele", systemImage: "flame")
                         }
+                        */
 
                         NavigationLink {
                             Form {

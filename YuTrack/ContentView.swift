@@ -6,7 +6,7 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \WeightLog.date, order: .reverse) private var weightLogs: [WeightLog]
 
-    @State private var selectedTab: AppTab = .calories
+    @State private var selectedTab: AppTab = .shopping
     @State private var shoppingScrollTargetItemID: UUID?
     @State private var isSyncingHealth = false
 
@@ -15,13 +15,13 @@ struct ContentView: View {
     var body: some View {
         SettingsProvider { settings in
             TabView(selection: $selectedTab) {
-                CalorieView { itemID in
-                    openShoppingList(scrollingTo: itemID)
-                }
-                .tabItem {
-                    Label("Kalorien", systemImage: "flame.fill")
-                }
-                .tag(AppTab.calories)
+//                CalorieView { itemID in
+//                    openShoppingList(scrollingTo: itemID)
+//                }
+//                .tabItem {
+//                    Label("Kalorien", systemImage: "flame.fill")
+//                }
+//                .tag(AppTab.calories)
 
                 ShoppingListView(scrollTargetItemID: $shoppingScrollTargetItemID)
                     .tabItem {

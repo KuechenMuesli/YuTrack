@@ -9,37 +9,33 @@ import FoundationModels
 
 struct ShoppingListView: View {
     @Environment(\.modelContext) private var modelContext
+    @Bindable var list: ShoppingList
     @Binding var scrollTargetItemID: UUID?
-    
-    @Query(sort: \ShoppingList.createdAt) private var allLists: [ShoppingList]
+
     @Query(sort: \ShoppingLayout.createdAt) private var allLayouts: [ShoppingLayout]
     @Query(sort: \ShoppingCategory.sortOrder) private var allCategories: [ShoppingCategory]
     @Query(sort: \ShoppingListItem.createdAt, order: .reverse) private var allItems: [ShoppingListItem]
     @Query(sort: \ShoppingCategoryRule.updatedAt, order: .reverse) private var allCategoryRules: [ShoppingCategoryRule]
 
-    @State private var selectedListID: UUID?
-    @State private var listEditorMode: ShoppingListEditorMode?
     @State private var showingLayoutsSheet = false
-    @State private var showingListsManagementSheet = false
+    @State private var showingNewLayoutAlert = false
+    @State private var newLayoutName = ""
 
-    private var selectedList: ShoppingList? {
-        allLists.first(where: { $0.id == selectedListID }) ?? allLists.first
-    }
-    
+    // Which list is open is decided a level up (ShoppingListsHomeView); this
+    // screen only owns which LAYOUT that list currently uses.
     private var selectedLayout: ShoppingLayout? {
-        selectedList?.layout
+        list.layout
     }
 
     private var categories: [ShoppingCategory] {
         guard let layoutID = selectedLayout?.id else { return [] }
         return allCategories.filter { $0.layout?.id == layoutID }
     }
-    
+
     private var items: [ShoppingListItem] {
-        guard let listID = selectedList?.id else { return [] }
-        return allItems.filter { $0.list?.id == listID }
+        allItems.filter { $0.list?.id == list.id }
     }
-    
+
     private var categoryRules: [ShoppingCategoryRule] {
         guard let layoutID = selectedLayout?.id else { return [] }
         return allCategoryRules.filter { $0.layout?.id == layoutID }
@@ -118,8 +114,7 @@ struct ShoppingListView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollViewReader { scrollProxy in
+        ScrollViewReader { scrollProxy in
                 ScrollView {
                 VStack(spacing: 20) {
                     if items.isEmpty {
@@ -189,70 +184,66 @@ struct ShoppingListView: View {
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(list.layout?.name ?? "Layout wählen")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Menu {
-                        ForEach(allLists) { list in
-                            Button {
-                                selectedListID = list.id
-                            } label: {
-                                if list.id == selectedList?.id {
-                                    Label(list.name, systemImage: "checkmark")
-                                } else {
-                                    Text(list.name)
-                                }
-                            }
-                        }
-                        Divider()
-                        Button("Neue Liste...") {
-                            listEditorMode = .create
-                        }
+            // Everything layout-related hangs off the title dropdown, so the
+            // title reads as "which layout am I shopping with" and owns
+            // switching, creating and managing layouts in one place.
+            //
+            // Using `toolbarTitleMenu` rather than a custom `.principal`
+            // toolbar item: a principal item keeps its intrinsic width and
+            // happily draws over the back button and the trailing controls,
+            // whereas the title menu is laid out and truncated by the
+            // navigation bar itself, so it can never overlap them.
+            .toolbarTitleMenu {
+                ForEach(allLayouts) { layoutOption in
+                    Button {
+                        switchLayout(to: layoutOption)
                     } label: {
-                        HStack {
-                            Text(selectedList?.name ?? "Einkaufsliste")
-                                .font(.headline)
-                            Image(systemName: "chevron.down")
-                                .font(.caption)
+                        if layoutOption.id == list.layout?.id {
+                            Label(layoutOption.name, systemImage: "checkmark")
+                        } else {
+                            Text(layoutOption.name)
                         }
-                        .foregroundStyle(.primary)
                     }
                 }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button(isShoppingMode ? "Beenden" : "Einkaufen") {
-                        if isShoppingMode {
-                            finishShoppingMode()
-                        } else {
-                            isShoppingMode = true
-                            updateShoppingLiveActivity()
-                        }
-                    }
 
+                Divider()
+
+                Button {
+                    showingNewLayoutAlert = true
+                } label: {
+                    Label("Neues Layout", systemImage: "plus")
+                }
+                Button {
+                    showingLayoutsSheet = true
+                } label: {
+                    Label("Layouts verwalten", systemImage: "square.grid.2x2")
+                }
+            }
+            .toolbar {
+                // The nav bar deliberately holds ONE trailing control. Sharing
+                // it with the "Einkaufen" action meant iOS merged both into a
+                // single capsule (making the primary action read as part of the
+                // menu), and every extra item there is another candidate for
+                // colliding with the back button and the title. "Einkaufen" now
+                // lives in the bottom bar instead -- see safeAreaInset below.
+                ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button {
                             showingCategoryEditor = true
                         } label: {
                             Label("Kategorien bearbeiten", systemImage: "folder.badge.gearshape")
                         }
-                        
-                        Button {
-                            showingListsManagementSheet = true
-                        } label: {
-                            Label("Listen verwalten", systemImage: "list.bullet.rectangle")
-                        }
 
-                        Button {
-                            showingLayoutsSheet = true
-                        } label: {
-                            Label("Layouts verwalten", systemImage: "square.grid.2x2")
-                        }
+                        Divider()
 
                         Button {
                             showingImportSheet = true
                         } label: {
                             Label("Liste importieren", systemImage: "square.and.arrow.down")
                         }
-                        
+
                         if !items.isEmpty {
                             ShareLink(item: exportText) {
                                 Label("Liste teilen", systemImage: "square.and.arrow.up")
@@ -273,7 +264,18 @@ struct ShoppingListView: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
 
-                    ShoppingInputBar(
+                    ShoppingBottomBar(
+                        isShoppingMode: isShoppingMode,
+                        activeCount: activeItems.count,
+                        completedCount: completedItems.count,
+                        onToggleShoppingMode: {
+                            if isShoppingMode {
+                                finishShoppingMode()
+                            } else {
+                                isShoppingMode = true
+                                updateShoppingLiveActivity()
+                            }
+                        },
                         itemName: $itemName,
                         quantity: $quantity,
                         selectedUnit: $selectedUnit,
@@ -287,16 +289,8 @@ struct ShoppingListView: View {
                     ShoppingCategoryEditor(layout: layout)
                 }
             }
-            .sheet(item: $listEditorMode) { mode in
-                ShoppingListEditorView(mode: mode) { savedListID in
-                    selectedListID = savedListID
-                }
-            }
             .sheet(isPresented: $showingLayoutsSheet) {
                 ShoppingLayoutsView()
-            }
-            .sheet(isPresented: $showingListsManagementSheet) {
-                ShoppingListsManagementView(selectedListID: $selectedListID)
             }
             .sheet(isPresented: $showingImportSheet) {
                 ShoppingListImportView(initialText: sharedImportText) { lines in
@@ -306,8 +300,12 @@ struct ShoppingListView: View {
             .sheet(item: $editingItem) { item in
                 ShoppingItemEditor(item: item)
             }
+            .alert("Neues Layout", isPresented: $showingNewLayoutAlert) {
+                TextField("Layoutname", text: $newLayoutName)
+                Button("Abbrechen", role: .cancel) { newLayoutName = "" }
+                Button("Erstellen") { createAndAssignNewLayout() }
+            }
             .task {
-                setupInitialDataIfNeeded()
                 seedDefaultCategoriesIfNeeded()
             }
             .onChange(of: liveActivitySnapshot) { _, _ in
@@ -322,7 +320,6 @@ struct ShoppingListView: View {
             }
             .onChange(of: items.map(\.id)) { _, _ in
                 scrollToTarget(scrollTargetItemID, proxy: scrollProxy)
-            }
             }
         }
     }
@@ -378,7 +375,7 @@ struct ShoppingListView: View {
             quantity: quantity,
             unit: unit,
             categoryName: resolution.categoryName,
-            list: selectedList
+            list: list
         )
         modelContext.insert(newItem)
         UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.75)
@@ -505,15 +502,30 @@ struct ShoppingListView: View {
         #endif
     }
 
-    private func setupInitialDataIfNeeded() {
-        // Uses the shared resolver rather than reading allLayouts/allLists directly:
-        // those @Query arrays don't reflect objects inserted earlier in this same
-        // function call, so creating the very first list here used to leave it
-        // with layout == nil (no categories, broken editor).
-        let list = ShoppingDefaultsResolver.resolveDefaultList(in: modelContext)
-        if selectedListID == nil {
-            selectedListID = list.id
+    private func createAndAssignNewLayout() {
+        let trimmed = newLayoutName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let layout = ShoppingLayout(name: trimmed)
+        modelContext.insert(layout)
+        for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
+            modelContext.insert(ShoppingCategory(name: name, sortOrder: index, layout: layout))
         }
+        newLayoutName = ""
+        switchLayout(to: layout)
+    }
+
+    private func switchLayout(to newLayout: ShoppingLayout) {
+        guard newLayout.id != list.layout?.id else { return }
+        list.layout = newLayout
+        Task { await recategorizeItemsForCurrentLayout() }
+    }
+
+    @MainActor
+    private func recategorizeItemsForCurrentLayout() async {
+        guard let layout = list.layout else { return }
+        isResolvingCategory = true
+        defer { isResolvingCategory = false }
+        await ShoppingLayoutRefiler.refileItems(of: list, into: layout, context: modelContext)
     }
 
     private func seedDefaultCategoriesIfNeeded() {
@@ -693,6 +705,109 @@ struct ShoppingCategoryToast: View {
     }
 }
 
+/// The list screen's mode switch, as a row of the bottom bar rather than a
+/// button floating over the content.
+///
+/// A free-floating pill read as an afterthought because it belonged to nothing:
+/// it hovered above the list with no structural relationship to the interface.
+/// As a full-width row sharing the bottom bar's background and separated by
+/// hairlines, it becomes part of the chrome instead.
+///
+/// It also earns its space by changing job with the mode. While planning it is
+/// the entry point plus a quiet item count; while shopping it turns into the
+/// live progress readout (the same information the Live Activity shows) with
+/// the exit sitting exactly where the entry was.
+private struct ShoppingModeBar: View {
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    let isShoppingMode: Bool
+    let activeCount: Int
+    let completedCount: Int
+    let onToggle: () -> Void
+
+    private var accent: Color {
+        settings.first?.theme.primaryAccent ?? .blue
+    }
+
+    private var totalCount: Int {
+        activeCount + completedCount
+    }
+
+    private var progress: Double {
+        guard totalCount > 0 else { return 0 }
+        return Double(completedCount) / Double(totalCount)
+    }
+
+    var body: some View {
+        Group {
+            if isShoppingMode {
+                shoppingModeContent
+            } else {
+                planningModeContent
+            }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: isShoppingMode)
+    }
+
+    // Mirrors the shopping-mode row exactly: status on the left, action on the
+    // right. Both modes therefore put their button in the same place, so the
+    // control doesn't jump sides when the mode flips.
+    private var planningModeContent: some View {
+        HStack(spacing: 14) {
+            if totalCount > 0 {
+                Text(totalCount == 1 ? "1 Artikel" : "\(totalCount) Artikel")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 8)
+
+            Button(action: onToggle) {
+                Label("Einkaufen", systemImage: "cart.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(accent)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+
+    private var shoppingModeContent: some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    Text(activeCount == 0 ? "Alles erledigt" : "\(activeCount) offen")
+                        .font(.subheadline.weight(.semibold))
+                    Text("\(completedCount)/\(totalCount)")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(.secondary.opacity(0.18))
+                        Capsule()
+                            .fill(accent)
+                            .frame(width: proxy.size.width * progress)
+                    }
+                }
+                .frame(height: 3)
+                .animation(.easeInOut(duration: 0.25), value: progress)
+            }
+
+            Button("Fertig", action: onToggle)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(accent)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(completedCount) von \(totalCount) Artikeln erledigt")
+    }
+}
+
 private struct ShoppingInputBar: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     @Binding var itemName: String
@@ -704,10 +819,10 @@ private struct ShoppingInputBar: View {
 
     @FocusState private var focusedField: ShoppingInputField?
 
+    // No leading Divider / background of its own any more: the enclosing
+    // ShoppingBottomBar owns the bar chrome so the mode row and this input row
+    // read as one surface instead of two stacked, unrelated elements.
     var body: some View {
-        VStack(spacing: 0) {
-            Divider()
-            
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 8) {
                     TextField("Artikel hinzufügen", text: $itemName)
@@ -781,9 +896,48 @@ private struct ShoppingInputBar: View {
             }
             .padding(12)
             .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .shadow(color: .black.opacity(0.05), radius: 10, y: 4)
             .padding(.horizontal)
             .padding(.vertical, 12)
+    }
+}
+
+/// Single surface at the bottom of the list screen: mode row on top, add-item
+/// row below, one shared background. Composing them here (instead of letting
+/// each element bring its own background and float independently) is what makes
+/// the shopping toggle read as part of the interface.
+private struct ShoppingBottomBar: View {
+    let isShoppingMode: Bool
+    let activeCount: Int
+    let completedCount: Int
+    let onToggleShoppingMode: () -> Void
+
+    @Binding var itemName: String
+    @Binding var quantity: Double?
+    @Binding var selectedUnit: String
+    let canAdd: Bool
+    let onAdd: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Divider()
+
+            ShoppingModeBar(
+                isShoppingMode: isShoppingMode,
+                activeCount: activeCount,
+                completedCount: completedCount,
+                onToggle: onToggleShoppingMode
+            )
+
+            Divider()
+                .padding(.leading, 16)
+
+            ShoppingInputBar(
+                itemName: $itemName,
+                quantity: $quantity,
+                selectedUnit: $selectedUnit,
+                canAdd: canAdd,
+                onAdd: onAdd
+            )
         }
         .background(Color(uiColor: .systemGroupedBackground))
     }
@@ -1134,8 +1288,22 @@ private struct ShoppingCategoryListEditor: View {
         guard !trimmedName.isEmpty else { return }
         let nextOrder = (categories.map(\.sortOrder).max() ?? -1) + 1
         modelContext.insert(ShoppingCategory(name: trimmedName, sortOrder: nextOrder, layout: layout))
+        // Commit immediately instead of waiting for the context's autosave.
+        // The rows are driven by the `layout.categories` relationship, and on
+        // the Enter path the pending insert wasn't flushed until some later
+        // autosave tick -- which is why a submitted category showed up seconds
+        // after a tapped one appeared instantly.
+        try? modelContext.save()
         newCategoryName = ""
-        isTextFieldFocused = true
+
+        // Re-assert focus on the next runloop turn. Return key = UIKit resigns
+        // first responder, and setting focus back synchronously fights that
+        // teardown mid-flight: the keyboard fully collapses and rebuilds, and
+        // the List (in edit mode) re-lays out with it. Deferring by one tick
+        // keeps the keyboard up and the insert renders right away.
+        DispatchQueue.main.async {
+            isTextFieldFocused = true
+        }
     }
 
     private func moveCategories(from source: IndexSet, to destination: Int) {
@@ -1271,6 +1439,105 @@ enum ShoppingCategoryDefaults {
 struct ShoppingCategoryResolution {
     let categoryName: String
     let shouldRemember: Bool
+}
+
+/// Re-files a list's items into a different layout's categories.
+///
+/// Categories belong to a layout, so an item's `categoryName` is only
+/// meaningful within the layout it was filed under. Switching a list to another
+/// layout used to leave its items pointing at category names that don't exist
+/// there -- the items were still in the database but rendered under no section,
+/// so they simply vanished from the screen.
+///
+/// Every item is treated as if it were being added to the new layout for the
+/// first time: a rule already learned for this layout wins outright, otherwise
+/// the normal classifier picks the best-fitting category and its verdict is
+/// remembered, so switching back and forth is instant afterwards.
+///
+/// Shared by the layout dropdown on the list screen and by the layout picker in
+/// the list editor, so both paths behave identically.
+enum ShoppingLayoutRefiler {
+    @MainActor
+    static func refileItems(of list: ShoppingList, into layout: ShoppingLayout, context: ModelContext) async {
+        // Fetched rather than read off a @Query: for a layout created moments
+        // ago the @Query arrays haven't caught up with the inserts yet.
+        var targetCategories = ((try? context.fetch(
+            FetchDescriptor<ShoppingCategory>(sortBy: [SortDescriptor(\.sortOrder)])
+        )) ?? []).filter { $0.layout?.id == layout.id }
+
+        if targetCategories.isEmpty {
+            for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
+                let category = ShoppingCategory(name: name, sortOrder: index, layout: layout)
+                context.insert(category)
+                targetCategories.append(category)
+            }
+        }
+
+        var targetNames = targetCategories.map(\.name)
+        if !targetNames.contains(ShoppingCategoryDefaults.fallbackName) {
+            let nextSortOrder = (targetCategories.map(\.sortOrder).max() ?? 0) + 1
+            context.insert(
+                ShoppingCategory(
+                    name: ShoppingCategoryDefaults.fallbackName,
+                    sortOrder: nextSortOrder,
+                    layout: layout
+                )
+            )
+            targetNames.append(ShoppingCategoryDefaults.fallbackName)
+        }
+
+        let rules = ((try? context.fetch(
+            FetchDescriptor<ShoppingCategoryRule>(sortBy: [SortDescriptor(\.updatedAt, order: .reverse)])
+        )) ?? []).filter { $0.layout?.id == layout.id }
+
+        let listID = list.id
+        let itemsToRefile = ((try? context.fetch(
+            FetchDescriptor<ShoppingListItem>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+        )) ?? []).filter { $0.list?.id == listID }
+
+        guard !itemsToRefile.isEmpty else {
+            try? context.save()
+            return
+        }
+
+        // Grows as items are placed, so later items can be matched against
+        // items already filed in this layout -- the same signal a fresh add
+        // gets from the existing list contents.
+        var placedItems: [ShoppingListItem] = []
+
+        for item in itemsToRefile {
+            let normalizedName = ShoppingCategoryDefaults.normalized(item.name)
+
+            if let learned = rules.first(where: {
+                $0.normalizedItemName == normalizedName && targetNames.contains($0.categoryName)
+            })?.categoryName {
+                item.categoryName = learned
+                placedItems.append(item)
+                continue
+            }
+
+            let resolution = await ShoppingCategoryResolver.resolve(
+                itemName: item.name,
+                categoryNames: targetNames,
+                existingItems: placedItems,
+                categoryRules: rules
+            )
+            item.categoryName = resolution.categoryName
+            placedItems.append(item)
+
+            if resolution.shouldRemember, !normalizedName.isEmpty {
+                context.insert(
+                    ShoppingCategoryRule(
+                        normalizedItemName: normalizedName,
+                        categoryName: resolution.categoryName,
+                        layout: layout
+                    )
+                )
+            }
+        }
+
+        try? context.save()
+    }
 }
 
 enum ShoppingCategoryResolver {
@@ -1695,6 +1962,9 @@ struct ShoppingLayoutsView: View {
             modelContext.insert(ShoppingCategory(name: catName, sortOrder: index, layout: newLayout))
         }
 
+        // Same reason as addCategory(): flush now so the new row appears
+        // immediately on the Enter path too, not at the next autosave.
+        try? modelContext.save()
         newLayoutName = ""
     }
 
@@ -1889,7 +2159,18 @@ struct ShoppingListEditorView: View {
             onSave(newList.id)
         case .edit(let list):
             list.name = trimmedName
+            let previousLayoutID = list.layout?.id
             list.layout = resolvedLayout
+            // Same rule as the layout dropdown on the list screen: changing a
+            // list's layout has to re-file its items, or they'd keep pointing
+            // at categories that don't exist in the new layout and drop out of
+            // the list entirely.
+            if let resolvedLayout, previousLayoutID != resolvedLayout.id {
+                let context = modelContext
+                Task { @MainActor in
+                    await ShoppingLayoutRefiler.refileItems(of: list, into: resolvedLayout, context: context)
+                }
+            }
             onSave(list.id)
         }
         dismiss()
@@ -1906,50 +2187,57 @@ struct ShoppingListEditorView: View {
     }
 }
 
-/// Lists all shopping lists so they can be renamed, reassigned to a different
-/// layout, or deleted -- the missing counterpart to "Neue Liste...", which
-/// otherwise leaves users unable to fix a typo or get rid of a list they no
-/// longer need.
-struct ShoppingListsManagementView: View {
+/// The app's actual navigation root for the shopping tab: choose which list
+/// to view. Creating, renaming, reassigning a layout to, or deleting a list
+/// -- "Listen verwalten" -- all happens here, one level above the list's own
+/// item screen, instead of being buried in a menu inside it. On launch this
+/// skips straight past itself into the last-used list; the picker is only
+/// what you land on again via the back arrow.
+struct ShoppingListsHomeView: View {
     @Environment(\.modelContext) private var modelContext
-    @Environment(\.dismiss) private var dismiss
     @Query(sort: \ShoppingList.createdAt) private var lists: [ShoppingList]
 
-    @Binding var selectedListID: UUID?
+    @Binding var scrollTargetItemID: UUID?
+
+    @State private var path: [ShoppingList] = []
     @State private var editingList: ShoppingList?
     @State private var showingNewListSheet = false
     @State private var blockedDeletionMessage: String?
+    // The auto-open must fire exactly once per app launch. `.task` on the root
+    // also re-runs whenever the root reappears (i.e. every time you navigate
+    // back), which used to re-push the last-used list -- so a subsequent tap on
+    // a different list landed on top of it and you saw list 2 flash by before
+    // list 1, as if you'd navigated 2 -> 1.
+    @State private var didAutoNavigate = false
+
+    @AppStorage("lastUsedShoppingListID") private var lastUsedListIDString: String = ""
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 ForEach(lists) { list in
-                    Button {
-                        editingList = list
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(list.name)
-                                    .foregroundStyle(.primary)
-                                Text(list.layout?.name ?? "Kein Layout")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Image(systemName: "pencil")
+                    NavigationLink(value: list) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(list.name)
+                            Text(list.layout?.name ?? "Kein Layout")
+                                .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
+                    }
+                    .swipeActions(edge: .leading) {
+                        Button {
+                            editingList = list
+                        } label: {
+                            Label("Bearbeiten", systemImage: "pencil")
+                        }
+                        .tint(.orange)
                     }
                 }
                 .onDelete(perform: deleteLists)
             }
-            .navigationTitle("Listen verwalten")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Meine Listen")
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }
-                }
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showingNewListSheet = true
                     } label: {
@@ -1957,14 +2245,20 @@ struct ShoppingListsManagementView: View {
                     }
                 }
             }
+            .navigationDestination(for: ShoppingList.self) { list in
+                ShoppingListView(list: list, scrollTargetItemID: $scrollTargetItemID)
+            }
             .sheet(item: $editingList) { list in
-                ShoppingListEditorView(mode: .edit(list)) { savedID in
-                    selectedListID = savedID
+                ShoppingListEditorView(mode: .edit(list)) { resultID in
+                    guard path.contains(where: { $0.id == list.id }) else { return }
+                    path = lists.first(where: { $0.id == resultID }).map { [$0] } ?? []
                 }
             }
             .sheet(isPresented: $showingNewListSheet) {
-                ShoppingListEditorView(mode: .create) { savedID in
-                    selectedListID = savedID
+                ShoppingListEditorView(mode: .create) { newID in
+                    if let newList = lists.first(where: { $0.id == newID }) {
+                        path = [newList]
+                    }
                 }
             }
             .alert(
@@ -1978,6 +2272,44 @@ struct ShoppingListsManagementView: View {
             } message: {
                 Text(blockedDeletionMessage ?? "")
             }
+            .task {
+                navigateToInitialListIfNeeded()
+            }
+            .onChange(of: path) { _, newPath in
+                if let current = newPath.last {
+                    lastUsedListIDString = current.id.uuidString
+                }
+            }
+            .onChange(of: scrollTargetItemID) { _, itemID in
+                navigateToList(containing: itemID)
+            }
+        }
+    }
+
+    /// Opens straight into the last-used list (falling back to the app's
+    /// default list) instead of always stopping at the picker first.
+    /// Runs once per launch only -- see `didAutoNavigate`.
+    private func navigateToInitialListIfNeeded() {
+        guard !didAutoNavigate else { return }
+        didAutoNavigate = true
+        guard path.isEmpty else { return }
+
+        let resolvedDefault = ShoppingDefaultsResolver.resolveDefaultList(in: modelContext)
+        if !lastUsedListIDString.isEmpty,
+           let uuid = UUID(uuidString: lastUsedListIDString),
+           let lastUsed = lists.first(where: { $0.id == uuid }) {
+            path = [lastUsed]
+        } else {
+            path = [resolvedDefault]
+        }
+    }
+
+    private func navigateToList(containing itemID: UUID?) {
+        guard let itemID else { return }
+        let descriptor = FetchDescriptor<ShoppingListItem>(predicate: #Predicate { $0.id == itemID })
+        guard let item = try? modelContext.fetch(descriptor).first, let targetList = item.list else { return }
+        if path.last?.id != targetList.id {
+            path = [targetList]
         }
     }
 
@@ -1988,10 +2320,14 @@ struct ShoppingListsManagementView: View {
                 continue
             }
             let list = lists[index]
-            let isSelected = list.id == selectedListID
+            let wasInPath = path.contains { $0.id == list.id }
             modelContext.delete(list)
-            if isSelected {
-                selectedListID = lists.first { $0.id != list.id }?.id
+            path.removeAll { $0.id == list.id }
+            if lastUsedListIDString == list.id.uuidString {
+                lastUsedListIDString = ""
+            }
+            if wasInPath, path.isEmpty, let fallback = lists.first(where: { $0.id != list.id }) {
+                path = [fallback]
             }
         }
     }

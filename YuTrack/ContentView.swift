@@ -23,7 +23,7 @@ struct ContentView: View {
 //                }
 //                .tag(AppTab.calories)
 
-                ShoppingListView(scrollTargetItemID: $shoppingScrollTargetItemID)
+                ShoppingListsHomeView(scrollTargetItemID: $shoppingScrollTargetItemID)
                     .tabItem {
                         Label("Einkauf", systemImage: "cart.fill")
                     }

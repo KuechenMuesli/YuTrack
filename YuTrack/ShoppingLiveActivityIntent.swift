@@ -34,13 +34,19 @@ struct CompleteShoppingLiveActivityItemIntent: LiveActivityIntent {
 
         if didChange {
             try context.save()
-            let updatedItems = try context.fetch(
+            let firstUpdatedItem = allItems.first { itemIDs.contains($0.id) }
+            let listID = firstUpdatedItem?.list?.id
+            let layoutID = firstUpdatedItem?.list?.layout?.id
+            
+            var updatedItems = try context.fetch(
                 FetchDescriptor<ShoppingListItem>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
             )
+            updatedItems = updatedItems.filter { $0.list?.id == listID }
             
-            let categories = try context.fetch(
+            var categories = try context.fetch(
                 FetchDescriptor<ShoppingCategory>(sortBy: [SortDescriptor(\.sortOrder)])
             )
+            categories = categories.filter { $0.layout?.id == layoutID }
             let categoryOrder = categories.map(\.name)
             
             await ShoppingLiveActivityController.update(items: updatedItems, categoryOrder: categoryOrder)

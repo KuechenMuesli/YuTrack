@@ -10,9 +10,40 @@ import FoundationModels
 struct ShoppingListView: View {
     @Environment(\.modelContext) private var modelContext
     @Binding var scrollTargetItemID: UUID?
-    @Query(sort: \ShoppingCategory.sortOrder) private var categories: [ShoppingCategory]
-    @Query(sort: \ShoppingListItem.createdAt, order: .reverse) private var items: [ShoppingListItem]
-    @Query(sort: \ShoppingCategoryRule.updatedAt, order: .reverse) private var categoryRules: [ShoppingCategoryRule]
+    
+    @Query(sort: \ShoppingList.createdAt) private var allLists: [ShoppingList]
+    @Query(sort: \ShoppingLayout.createdAt) private var allLayouts: [ShoppingLayout]
+    @Query(sort: \ShoppingCategory.sortOrder) private var allCategories: [ShoppingCategory]
+    @Query(sort: \ShoppingListItem.createdAt, order: .reverse) private var allItems: [ShoppingListItem]
+    @Query(sort: \ShoppingCategoryRule.updatedAt, order: .reverse) private var allCategoryRules: [ShoppingCategoryRule]
+
+    @State private var selectedListID: UUID?
+    @State private var listEditorMode: ShoppingListEditorMode?
+    @State private var showingLayoutsSheet = false
+    @State private var showingListsManagementSheet = false
+
+    private var selectedList: ShoppingList? {
+        allLists.first(where: { $0.id == selectedListID }) ?? allLists.first
+    }
+    
+    private var selectedLayout: ShoppingLayout? {
+        selectedList?.layout
+    }
+
+    private var categories: [ShoppingCategory] {
+        guard let layoutID = selectedLayout?.id else { return [] }
+        return allCategories.filter { $0.layout?.id == layoutID }
+    }
+    
+    private var items: [ShoppingListItem] {
+        guard let listID = selectedList?.id else { return [] }
+        return allItems.filter { $0.list?.id == listID }
+    }
+    
+    private var categoryRules: [ShoppingCategoryRule] {
+        guard let layoutID = selectedLayout?.id else { return [] }
+        return allCategoryRules.filter { $0.layout?.id == layoutID }
+    }
 
     @State private var itemName = ""
     @State private var quantity: Double? = 1
@@ -158,8 +189,35 @@ struct ShoppingListView: View {
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Einkaufsliste")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Menu {
+                        ForEach(allLists) { list in
+                            Button {
+                                selectedListID = list.id
+                            } label: {
+                                if list.id == selectedList?.id {
+                                    Label(list.name, systemImage: "checkmark")
+                                } else {
+                                    Text(list.name)
+                                }
+                            }
+                        }
+                        Divider()
+                        Button("Neue Liste...") {
+                            listEditorMode = .create
+                        }
+                    } label: {
+                        HStack {
+                            Text(selectedList?.name ?? "Einkaufsliste")
+                                .font(.headline)
+                            Image(systemName: "chevron.down")
+                                .font(.caption)
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button(isShoppingMode ? "Beenden" : "Einkaufen") {
                         if isShoppingMode {
@@ -177,6 +235,18 @@ struct ShoppingListView: View {
                             Label("Kategorien bearbeiten", systemImage: "folder.badge.gearshape")
                         }
                         
+                        Button {
+                            showingListsManagementSheet = true
+                        } label: {
+                            Label("Listen verwalten", systemImage: "list.bullet.rectangle")
+                        }
+
+                        Button {
+                            showingLayoutsSheet = true
+                        } label: {
+                            Label("Layouts verwalten", systemImage: "square.grid.2x2")
+                        }
+
                         Button {
                             showingImportSheet = true
                         } label: {
@@ -213,7 +283,20 @@ struct ShoppingListView: View {
                 }
             }
             .sheet(isPresented: $showingCategoryEditor) {
-                ShoppingCategoryEditor(categories: categories)
+                if let layout = selectedLayout {
+                    ShoppingCategoryEditor(layout: layout)
+                }
+            }
+            .sheet(item: $listEditorMode) { mode in
+                ShoppingListEditorView(mode: mode) { savedListID in
+                    selectedListID = savedListID
+                }
+            }
+            .sheet(isPresented: $showingLayoutsSheet) {
+                ShoppingLayoutsView()
+            }
+            .sheet(isPresented: $showingListsManagementSheet) {
+                ShoppingListsManagementView(selectedListID: $selectedListID)
             }
             .sheet(isPresented: $showingImportSheet) {
                 ShoppingListImportView(initialText: sharedImportText) { lines in
@@ -224,6 +307,7 @@ struct ShoppingListView: View {
                 ShoppingItemEditor(item: item)
             }
             .task {
+                setupInitialDataIfNeeded()
                 seedDefaultCategoriesIfNeeded()
             }
             .onChange(of: liveActivitySnapshot) { _, _ in
@@ -293,7 +377,8 @@ struct ShoppingListView: View {
             name: name,
             quantity: quantity,
             unit: unit,
-            categoryName: resolution.categoryName
+            categoryName: resolution.categoryName,
+            list: selectedList
         )
         modelContext.insert(newItem)
         UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.75)
@@ -420,16 +505,28 @@ struct ShoppingListView: View {
         #endif
     }
 
+    private func setupInitialDataIfNeeded() {
+        // Uses the shared resolver rather than reading allLayouts/allLists directly:
+        // those @Query arrays don't reflect objects inserted earlier in this same
+        // function call, so creating the very first list here used to leave it
+        // with layout == nil (no categories, broken editor).
+        let list = ShoppingDefaultsResolver.resolveDefaultList(in: modelContext)
+        if selectedListID == nil {
+            selectedListID = list.id
+        }
+    }
+
     private func seedDefaultCategoriesIfNeeded() {
-        guard categories.isEmpty else { return }
+        guard categories.isEmpty, let layout = selectedLayout else { return }
         for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
-            modelContext.insert(ShoppingCategory(name: name, sortOrder: index))
+            modelContext.insert(ShoppingCategory(name: name, sortOrder: index, layout: layout))
         }
     }
 
     private func seedFallbackCategoryIfNeeded() {
         guard !categories.isEmpty,
-              !categories.contains(where: { $0.name == ShoppingCategoryDefaults.fallbackName }) else {
+              !categories.contains(where: { $0.name == ShoppingCategoryDefaults.fallbackName }),
+              let layout = selectedLayout else {
             return
         }
 
@@ -437,7 +534,8 @@ struct ShoppingListView: View {
         modelContext.insert(
             ShoppingCategory(
                 name: ShoppingCategoryDefaults.fallbackName,
-                sortOrder: nextSortOrder
+                sortOrder: nextSortOrder,
+                layout: layout
             )
         )
     }
@@ -463,11 +561,12 @@ struct ShoppingListView: View {
         if let existingRule = categoryRules.first(where: { $0.normalizedItemName == normalizedName }) {
             existingRule.categoryName = categoryName
             existingRule.updatedAt = Date()
-        } else {
+        } else if let layout = selectedLayout {
             modelContext.insert(
                 ShoppingCategoryRule(
                     normalizedItemName: normalizedName,
-                    categoryName: categoryName
+                    categoryName: categoryName,
+                    layout: layout
                 )
             )
         }
@@ -915,18 +1014,68 @@ private struct SelectAllShoppingDecimalField: UIViewRepresentable {
 }
 
 private struct ShoppingCategoryEditor: View {
-    @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
-    @Query(sort: \ShoppingListItem.createdAt, order: .reverse) private var items: [ShoppingListItem]
-    @Query(sort: \ShoppingCategoryRule.updatedAt, order: .reverse) private var categoryRules: [ShoppingCategoryRule]
+    @Bindable var layout: ShoppingLayout
+    // Delete/reorder controls are always visible -- no separate "Bearbeiten"
+    // mode to activate first. This used to conflict with a row Button that
+    // opened a rename sheet/alert on tap (see ShoppingCategoryListEditor),
+    // but renaming is now inline editing with no modal presentation at all,
+    // so there's nothing left for the always-on edit affordances to collide
+    // with. Kept as a real @State (not `.constant()`) purely for stability.
+    @State private var editMode: EditMode = .active
 
-    let categories: [ShoppingCategory]
+    var body: some View {
+        NavigationStack {
+            List {
+                ShoppingCategoryListEditor(layout: layout, autoFocusOnAppear: true)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("Kategorien")
+            .navigationBarTitleDisplayMode(.inline)
+            .environment(\.editMode, $editMode)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+/// Full add/rename/reorder/delete UI for a single layout's categories.
+/// Embedded both in the `ShoppingCategoryEditor` sheet (reached from the
+/// currently active list) and in `ShoppingLayoutDetailView` (reached from
+/// "Layouts verwalten"), so a layout's categories can be managed even
+/// without first assigning it to a list.
+private struct ShoppingCategoryListEditor: View {
+    @Environment(\.modelContext) private var modelContext
+    @Bindable var layout: ShoppingLayout
+    var autoFocusOnAppear: Bool = false
+
+    // Fetched unfiltered and scoped down below: categories/rules/items are shared
+    // model types across ALL layouts, so a naive global query here would let a
+    // rename in one layout bleed into every other layout that happens to reuse
+    // the same category name (e.g. the "Sonstiges" fallback every layout gets).
+    @Query(sort: \ShoppingListItem.createdAt, order: .reverse) private var allItems: [ShoppingListItem]
+    @Query(sort: \ShoppingCategoryRule.updatedAt, order: .reverse) private var allCategoryRules: [ShoppingCategoryRule]
+
     @State private var newCategoryName = ""
-    @State private var editingCategory: ShoppingCategory?
     @FocusState private var isTextFieldFocused: Bool
 
+    private var categories: [ShoppingCategory] {
+        layout.categories
+    }
+
+    private var items: [ShoppingListItem] {
+        allItems.filter { $0.list?.layout?.id == layout.id }
+    }
+
+    private var categoryRules: [ShoppingCategoryRule] {
+        allCategoryRules.filter { $0.layout?.id == layout.id }
+    }
+
     private var sortedCategories: [ShoppingCategory] {
-        categories.sorted { $0.sortOrder < $1.sortOrder }
+        layout.categories.sorted { $0.sortOrder < $1.sortOrder }
     }
 
     private var trimmedName: String {
@@ -934,29 +1083,38 @@ private struct ShoppingCategoryEditor: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section("Neue Kategorie") {
-                    HStack {
-                        TextField("Name", text: $newCategoryName)
-                            .focused($isTextFieldFocused)
-                            .onSubmit { addCategory() }
-                        Button("Hinzufügen") { addCategory() }
-                            .disabled(trimmedName.isEmpty)
-                    }
+        Group {
+            Section("Neue Kategorie") {
+                HStack {
+                    TextField("Name", text: $newCategoryName)
+                        .focused($isTextFieldFocused)
+                        .onSubmit { addCategory() }
+                    Button("Hinzufügen") { addCategory() }
+                        .disabled(trimmedName.isEmpty)
                 }
+            }
 
-                Section("Reihenfolge") {
+            Section("Reihenfolge") {
+                if sortedCategories.isEmpty {
+                    Text("Keine Kategorien")
+                        .foregroundStyle(.secondary)
+                } else {
+                    // Renaming used to require tapping a row to open a
+                    // sheet/alert with its own "Sichern" button -- a separate
+                    // confirmation step, and (nested three presentation layers
+                    // deep under "Layouts verwalten") the thing that kept
+                    // getting torn down right after opening. Editing the name
+                    // directly in the row removes both problems: no modal to
+                    // present at all, and every keystroke saves immediately.
                     ForEach(sortedCategories) { category in
-                        Button {
-                            editingCategory = category
-                        } label: {
-                            HStack {
-                                Text(category.name)
-                                    .foregroundStyle(.primary)
-                                Spacer()
-                                Image(systemName: "pencil")
-                                    .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            TextField("Name", text: renameBinding(for: category))
+                                .textInputAutocapitalization(.words)
+
+                            if isDuplicateName(category) {
+                                Text("Name bereits vergeben")
+                                    .font(.caption2)
+                                    .foregroundStyle(.red)
                             }
                         }
                     }
@@ -964,25 +1122,10 @@ private struct ShoppingCategoryEditor: View {
                     .onDelete(perform: deleteCategories)
                 }
             }
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Kategorien")
-            .navigationBarTitleDisplayMode(.inline)
-            .environment(\.editMode, .constant(.active))
-            .onAppear {
+        }
+        .onAppear {
+            if autoFocusOnAppear {
                 isTextFieldFocused = true
-            }
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }
-                }
-            }
-            .sheet(item: $editingCategory) { category in
-                ShoppingCategoryRenameView(
-                    category: category,
-                    categories: categories,
-                    items: items,
-                    categoryRules: categoryRules
-                )
             }
         }
     }
@@ -990,7 +1133,7 @@ private struct ShoppingCategoryEditor: View {
     private func addCategory() {
         guard !trimmedName.isEmpty else { return }
         let nextOrder = (categories.map(\.sortOrder).max() ?? -1) + 1
-        modelContext.insert(ShoppingCategory(name: trimmedName, sortOrder: nextOrder))
+        modelContext.insert(ShoppingCategory(name: trimmedName, sortOrder: nextOrder, layout: layout))
         newCategoryName = ""
         isTextFieldFocused = true
     }
@@ -1012,94 +1155,37 @@ private struct ShoppingCategoryEditor: View {
             category.sortOrder = index
         }
     }
-}
 
-private struct ShoppingCategoryRenameView: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var modelContext
-
-    @Bindable var category: ShoppingCategory
-    let categories: [ShoppingCategory]
-    let items: [ShoppingListItem]
-    let categoryRules: [ShoppingCategoryRule]
-
-    @State private var categoryName: String
-
-    private var trimmedName: String {
-        categoryName.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private var isDuplicateName: Bool {
-        categories.contains { existingCategory in
-            existingCategory.id != category.id
-                && existingCategory.name.localizedCaseInsensitiveCompare(trimmedName) == .orderedSame
+    private func isDuplicateName(_ category: ShoppingCategory) -> Bool {
+        let trimmed = category.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        return categories.contains { other in
+            other.id != category.id
+                && other.name.trimmingCharacters(in: .whitespacesAndNewlines).localizedCaseInsensitiveCompare(trimmed) == .orderedSame
         }
     }
 
-    private var canSave: Bool {
-        !trimmedName.isEmpty && !isDuplicateName && trimmedName != category.name
-    }
+    /// Live-renames a category as the user types, with no separate save step.
+    /// Every keystroke also cascades the old -> new name to any items/rules
+    /// still tagged with the previous name, so nothing silently falls out of
+    /// its category mid-edit.
+    private func renameBinding(for category: ShoppingCategory) -> Binding<String> {
+        Binding(
+            get: { category.name },
+            set: { newValue in
+                let oldName = category.name
+                guard newValue != oldName else { return }
+                category.name = newValue
 
-    init(
-        category: ShoppingCategory,
-        categories: [ShoppingCategory],
-        items: [ShoppingListItem],
-        categoryRules: [ShoppingCategoryRule]
-    ) {
-        self.category = category
-        self.categories = categories
-        self.items = items
-        self.categoryRules = categoryRules
-        _categoryName = State(initialValue: category.name)
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Kategorie") {
-                    TextField("Name", text: $categoryName)
-                        .textInputAutocapitalization(.words)
-
-                    if isDuplicateName {
-                        Text("Eine Kategorie mit diesem Namen existiert bereits.")
-                            .font(.footnote)
-                            .foregroundStyle(.red)
-                    }
+                for item in items where item.categoryName == oldName {
+                    item.categoryName = newValue
+                }
+                for rule in categoryRules where rule.categoryName == oldName {
+                    rule.categoryName = newValue
+                    rule.updatedAt = Date()
                 }
             }
-            .navigationTitle("Umbenennen")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
-                }
-
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { renameCategory() }
-                        .disabled(!canSave)
-                }
-            }
-        }
-    }
-
-    private func renameCategory() {
-        let oldName = category.name
-        let newName = trimmedName
-        guard canSave else { return }
-
-        category.name = newName
-
-        for item in items where item.categoryName == oldName {
-            item.categoryName = newName
-        }
-
-        for rule in categoryRules where rule.categoryName == oldName {
-            rule.categoryName = newName
-            rule.updatedAt = Date()
-        }
-
-        try? modelContext.save()
-        dismiss()
+        )
     }
 }
 
@@ -1537,5 +1623,376 @@ struct ShoppingItemParser {
         }
         
         return Result(name: name, quantity: quantity, unit: unit)
+    }
+}
+
+struct ShoppingLayoutsView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+
+    @Query(sort: \ShoppingLayout.createdAt) private var layouts: [ShoppingLayout]
+    @State private var newLayoutName = ""
+    @State private var blockedDeletionMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Neues Layout") {
+                    HStack {
+                        TextField("Layout Name", text: $newLayoutName)
+                            .onSubmit { addLayout() }
+                        Button("Hinzufügen") { addLayout() }
+                            .disabled(newLayoutName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
+
+                Section("Vorhandene Layouts") {
+                    ForEach(layouts) { layout in
+                        NavigationLink {
+                            ShoppingLayoutDetailView(layout: layout)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(layout.name)
+                                if !layout.lists.isEmpty {
+                                    Text("Verwendet von \(layout.lists.count == 1 ? "1 Liste" : "\(layout.lists.count) Listen")")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                    .onDelete(perform: deleteLayouts)
+                }
+            }
+            .navigationTitle("Layouts verwalten")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") { dismiss() }
+                }
+            }
+            .alert(
+                "Layout kann nicht gelöscht werden",
+                isPresented: Binding(
+                    get: { blockedDeletionMessage != nil },
+                    set: { isPresented in if !isPresented { blockedDeletionMessage = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(blockedDeletionMessage ?? "")
+            }
+        }
+    }
+
+    private func addLayout() {
+        let name = newLayoutName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+
+        let newLayout = ShoppingLayout(name: name)
+        modelContext.insert(newLayout)
+
+        for (index, catName) in ShoppingCategoryDefaults.names.enumerated() {
+            modelContext.insert(ShoppingCategory(name: catName, sortOrder: index, layout: newLayout))
+        }
+
+        newLayoutName = ""
+    }
+
+    private func deleteLayouts(offsets: IndexSet) {
+        let ordered = layouts
+        for index in offsets {
+            let layout = ordered[index]
+
+            guard layouts.count > 1 else {
+                blockedDeletionMessage = "Es muss mindestens ein Layout vorhanden sein."
+                continue
+            }
+            guard layout.lists.isEmpty else {
+                let names = layout.lists.map(\.name).joined(separator: ", ")
+                blockedDeletionMessage = "\"\(layout.name)\" wird noch von folgenden Listen verwendet: \(names). Weise diesen Listen zuerst ein anderes Layout zu (unter \"Listen verwalten\")."
+                continue
+            }
+            modelContext.delete(layout)
+        }
+    }
+}
+
+private struct ShoppingLayoutDetailView: View {
+    @Bindable var layout: ShoppingLayout
+    // See the comment in ShoppingCategoryEditor: delete/reorder controls are
+    // always visible, no "Bearbeiten" toggle needed.
+    @State private var editMode: EditMode = .active
+
+    var body: some View {
+        List {
+            Section("Layout Name") {
+                TextField("Name", text: $layout.name)
+            }
+
+            ShoppingCategoryListEditor(layout: layout)
+        }
+        .environment(\.editMode, $editMode)
+        .navigationTitle(layout.name)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+enum ShoppingListEditorMode: Identifiable {
+    case create
+    case edit(ShoppingList)
+
+    var id: String {
+        switch self {
+        case .create: return "create"
+        case .edit(let list): return list.id.uuidString
+        }
+    }
+}
+
+/// Creates a new list or edits an existing one, including which Markt-Layout
+/// it uses. This is the only place a list's layout can be chosen, so it's what
+/// makes "different layouts per list" actually usable — without it every new
+/// list would silently inherit whatever layout happened to be created first.
+struct ShoppingListEditorView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: \ShoppingLayout.createdAt) private var layouts: [ShoppingLayout]
+    @Query(sort: \ShoppingList.createdAt) private var allLists: [ShoppingList]
+
+    let mode: ShoppingListEditorMode
+    var onSave: (UUID) -> Void = { _ in }
+
+    @State private var name: String
+    @State private var selectedLayoutID: UUID?
+    @State private var showingNewLayoutAlert = false
+    @State private var newLayoutName = ""
+    @State private var showingDeleteConfirmation = false
+
+    init(mode: ShoppingListEditorMode, onSave: @escaping (UUID) -> Void = { _ in }) {
+        self.mode = mode
+        self.onSave = onSave
+        switch mode {
+        case .create:
+            _name = State(initialValue: "")
+            _selectedLayoutID = State(initialValue: nil)
+        case .edit(let list):
+            _name = State(initialValue: list.name)
+            _selectedLayoutID = State(initialValue: list.layout?.id)
+        }
+    }
+
+    private var isEditing: Bool {
+        if case .edit = mode { return true }
+        return false
+    }
+
+    private var trimmedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canSave: Bool {
+        !trimmedName.isEmpty
+    }
+
+    private var isLastRemainingList: Bool {
+        guard case .edit(let list) = mode else { return false }
+        return allLists.count <= 1 && allLists.contains(where: { $0.id == list.id })
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Name") {
+                    TextField("Listenname", text: $name)
+                }
+
+                Section {
+                    Picker("Markt-Layout", selection: $selectedLayoutID) {
+                        ForEach(layouts) { layout in
+                            Text(layout.name).tag(Optional(layout.id))
+                        }
+                    }
+                    Button("Neues Layout erstellen...") {
+                        showingNewLayoutAlert = true
+                    }
+                } footer: {
+                    Text("Legt fest, welche Kategorien und deren Reihenfolge diese Liste verwendet.")
+                }
+
+                if isEditing {
+                    Section {
+                        Button("Liste löschen", role: .destructive) {
+                            showingDeleteConfirmation = true
+                        }
+                        .disabled(isLastRemainingList)
+                    } footer: {
+                        if isLastRemainingList {
+                            Text("Die letzte verbleibende Liste kann nicht gelöscht werden.")
+                        }
+                    }
+                }
+            }
+            .navigationTitle(isEditing ? "Liste bearbeiten" : "Neue Liste")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Sichern") { save() }
+                        .disabled(!canSave)
+                }
+            }
+            .onAppear {
+                if selectedLayoutID == nil {
+                    selectedLayoutID = layouts.first?.id
+                }
+            }
+            .alert("Neues Layout", isPresented: $showingNewLayoutAlert) {
+                TextField("Layoutname", text: $newLayoutName)
+                Button("Abbrechen", role: .cancel) { newLayoutName = "" }
+                Button("Erstellen") { createLayout() }
+            }
+            .confirmationDialog(
+                "Liste löschen?",
+                isPresented: $showingDeleteConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Löschen", role: .destructive) { deleteList() }
+                Button("Abbrechen", role: .cancel) {}
+            } message: {
+                Text("Alle Artikel dieser Liste werden ebenfalls gelöscht.")
+            }
+        }
+    }
+
+    private func createLayout() {
+        let trimmed = newLayoutName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let layout = ShoppingLayout(name: trimmed)
+        modelContext.insert(layout)
+        for (index, catName) in ShoppingCategoryDefaults.names.enumerated() {
+            modelContext.insert(ShoppingCategory(name: catName, sortOrder: index, layout: layout))
+        }
+        selectedLayoutID = layout.id
+        newLayoutName = ""
+    }
+
+    private func save() {
+        guard canSave else { return }
+        let resolvedLayout = layouts.first(where: { $0.id == selectedLayoutID }) ?? layouts.first
+
+        switch mode {
+        case .create:
+            let newList = ShoppingList(name: trimmedName, layout: resolvedLayout)
+            modelContext.insert(newList)
+            onSave(newList.id)
+        case .edit(let list):
+            list.name = trimmedName
+            list.layout = resolvedLayout
+            onSave(list.id)
+        }
+        dismiss()
+    }
+
+    private func deleteList() {
+        guard case .edit(let list) = mode, !isLastRemainingList else { return }
+        let remainingList = allLists.first { $0.id != list.id }
+        modelContext.delete(list)
+        if let remainingList {
+            onSave(remainingList.id)
+        }
+        dismiss()
+    }
+}
+
+/// Lists all shopping lists so they can be renamed, reassigned to a different
+/// layout, or deleted -- the missing counterpart to "Neue Liste...", which
+/// otherwise leaves users unable to fix a typo or get rid of a list they no
+/// longer need.
+struct ShoppingListsManagementView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: \ShoppingList.createdAt) private var lists: [ShoppingList]
+
+    @Binding var selectedListID: UUID?
+    @State private var editingList: ShoppingList?
+    @State private var showingNewListSheet = false
+    @State private var blockedDeletionMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(lists) { list in
+                    Button {
+                        editingList = list
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(list.name)
+                                    .foregroundStyle(.primary)
+                                Text(list.layout?.name ?? "Kein Layout")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "pencil")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .onDelete(perform: deleteLists)
+            }
+            .navigationTitle("Listen verwalten")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") { dismiss() }
+                }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showingNewListSheet = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                }
+            }
+            .sheet(item: $editingList) { list in
+                ShoppingListEditorView(mode: .edit(list)) { savedID in
+                    selectedListID = savedID
+                }
+            }
+            .sheet(isPresented: $showingNewListSheet) {
+                ShoppingListEditorView(mode: .create) { savedID in
+                    selectedListID = savedID
+                }
+            }
+            .alert(
+                "Liste kann nicht gelöscht werden",
+                isPresented: Binding(
+                    get: { blockedDeletionMessage != nil },
+                    set: { isPresented in if !isPresented { blockedDeletionMessage = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(blockedDeletionMessage ?? "")
+            }
+        }
+    }
+
+    private func deleteLists(offsets: IndexSet) {
+        for index in offsets {
+            guard lists.count > 1 else {
+                blockedDeletionMessage = "Es muss mindestens eine Liste vorhanden sein."
+                continue
+            }
+            let list = lists[index]
+            let isSelected = list.id == selectedListID
+            modelContext.delete(list)
+            if isSelected {
+                selectedListID = lists.first { $0.id != list.id }?.id
+            }
+        }
     }
 }

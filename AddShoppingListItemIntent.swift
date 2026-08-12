@@ -23,31 +23,43 @@ struct AddShoppingListItemIntent: AppIntent {
 
         let context = YuTrackModelContainer.shared.mainContext
 
+        let selectedList = ShoppingDefaultsResolver.resolveDefaultList(in: context)
+        let selectedLayout = selectedList.layout
+        let layoutID = selectedLayout?.id
+        
         var categories = (try? context.fetch(
             FetchDescriptor<ShoppingCategory>(sortBy: [SortDescriptor(\.sortOrder)])
         )) ?? []
-        if categories.isEmpty {
+        categories = categories.filter { $0.layout?.id == layoutID }
+        
+        if categories.isEmpty, let layout = selectedLayout {
             for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
-                let category = ShoppingCategory(name: name, sortOrder: index)
+                let category = ShoppingCategory(name: name, sortOrder: index, layout: layout)
                 context.insert(category)
                 categories.append(category)
             }
-        } else if !categories.contains(where: { $0.name == ShoppingCategoryDefaults.fallbackName }) {
+        } else if !categories.contains(where: { $0.name == ShoppingCategoryDefaults.fallbackName }), let layout = selectedLayout {
             let nextSortOrder = (categories.map(\.sortOrder).max() ?? 0) + 1
             let fallbackCategory = ShoppingCategory(
                 name: ShoppingCategoryDefaults.fallbackName,
-                sortOrder: nextSortOrder
+                sortOrder: nextSortOrder,
+                layout: layout
             )
             context.insert(fallbackCategory)
             categories.append(fallbackCategory)
         }
-
-        let existingItems = (try? context.fetch(
+        
+        let listID = selectedList.id
+        var existingItems = (try? context.fetch(
             FetchDescriptor<ShoppingListItem>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
         )) ?? []
-        let categoryRules = (try? context.fetch(
+        existingItems = existingItems.filter { $0.list?.id == listID }
+        
+        var categoryRules = (try? context.fetch(
             FetchDescriptor<ShoppingCategoryRule>(sortBy: [SortDescriptor(\.updatedAt, order: .reverse)])
         )) ?? []
+        categoryRules = categoryRules.filter { $0.layout?.id == layoutID }
+        
         let categoryResolution = await ShoppingCategoryResolver.resolve(
             itemName: trimmedName,
             categoryNames: categories.map(\.name),
@@ -59,7 +71,8 @@ struct AddShoppingListItemIntent: AppIntent {
             name: trimmedName,
             quantity: max(quantity, 0.1),
             unit: ShoppingUnit.defaultUnit,
-            categoryName: categoryResolution.categoryName
+            categoryName: categoryResolution.categoryName,
+            list: selectedList
         )
 
         context.insert(newItem)
@@ -68,11 +81,12 @@ struct AddShoppingListItemIntent: AppIntent {
             if let existingRule = categoryRules.first(where: { $0.normalizedItemName == normalizedName }) {
                 existingRule.categoryName = categoryResolution.categoryName
                 existingRule.updatedAt = Date()
-            } else {
+            } else if let layout = selectedLayout {
                 context.insert(
                     ShoppingCategoryRule(
                         normalizedItemName: normalizedName,
-                        categoryName: categoryResolution.categoryName
+                        categoryName: categoryResolution.categoryName,
+                        layout: layout
                     )
                 )
             }
@@ -80,13 +94,14 @@ struct AddShoppingListItemIntent: AppIntent {
         try? context.save()
 
         // Update Live Activity if it is currently running
-        let updatedItems = try? context.fetch(
+        var updatedItems = (try? context.fetch(
             FetchDescriptor<ShoppingListItem>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
-        )
+        )) ?? []
+        updatedItems = updatedItems.filter { $0.list?.id == listID }
 
-        if let items = updatedItems {
+        if !updatedItems.isEmpty {
             let categoryOrder = categories.map(\.name)
-            await ShoppingLiveActivityController.update(items: items, categoryOrder: categoryOrder)
+            await ShoppingLiveActivityController.update(items: updatedItems, categoryOrder: categoryOrder)
         }
 
         return .result(dialog: IntentDialog("\(trimmedName) ist auf der Einkaufsliste."))

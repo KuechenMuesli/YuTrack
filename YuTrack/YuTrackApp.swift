@@ -37,6 +37,8 @@ enum YuTrackModelContainer {
             FoodLogDayStatus.self,
             DailyCalorieTargetLog.self,
             CustomFoodRecipe.self,
+            ShoppingLayout.self,
+            ShoppingList.self,
             ShoppingCategory.self,
             ShoppingListItem.self,
             ShoppingCategoryRule.self,

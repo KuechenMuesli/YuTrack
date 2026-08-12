@@ -3423,9 +3423,6 @@ private extension Array where Element == RecipeIngredientInput {
 private struct FoodMacroDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
-    @Query(sort: \ShoppingCategory.sortOrder) private var shoppingCategories: [ShoppingCategory]
-    @Query(sort: \ShoppingListItem.createdAt, order: .reverse) private var shoppingItems: [ShoppingListItem]
-    @Query(sort: \ShoppingCategoryRule.updatedAt, order: .reverse) private var shoppingCategoryRules: [ShoppingCategoryRule]
     @Query(sort: \FoodIconRule.updatedAt, order: .reverse) private var foodIconRules: [FoodIconRule]
     @Query(sort: \FoodServingRule.updatedAt, order: .reverse) private var foodServingRules: [FoodServingRule]
 
@@ -3887,21 +3884,73 @@ private struct FoodMacroDetailView: View {
         isResolvingShoppingCategory = true
         defer { isResolvingShoppingCategory = false }
 
-        seedShoppingCategoriesIfNeeded()
+        // Adding an item here has no notion of a "currently open" list (this view
+        // isn't inside ShoppingListView), so -- same convention as the Siri
+        // Shortcut -- it targets the app's default (oldest) list. Without this,
+        // items created here had no `list`/`layout` at all and simply vanished:
+        // every list's item feed is filtered by `list.id`, so a list-less item
+        // never showed up anywhere.
+        let targetList = ShoppingDefaultsResolver.resolveDefaultList(in: modelContext)
+        guard let layout = targetList.layout else { return }
+
+        var categories = ((try? modelContext.fetch(
+            FetchDescriptor<ShoppingCategory>(sortBy: [SortDescriptor(\.sortOrder)])
+        )) ?? []).filter { $0.layout?.id == layout.id }
+
+        if categories.isEmpty {
+            for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
+                let category = ShoppingCategory(name: name, sortOrder: index, layout: layout)
+                modelContext.insert(category)
+                categories.append(category)
+            }
+        } else if !categories.contains(where: { $0.name == ShoppingCategoryDefaults.fallbackName }) {
+            let nextSortOrder = (categories.map(\.sortOrder).max() ?? 0) + 1
+            let fallback = ShoppingCategory(
+                name: ShoppingCategoryDefaults.fallbackName,
+                sortOrder: nextSortOrder,
+                layout: layout
+            )
+            modelContext.insert(fallback)
+            categories.append(fallback)
+        }
+
+        let categoryNames = shoppingCategoryNames(from: categories)
+
+        let existingItems = ((try? modelContext.fetch(
+            FetchDescriptor<ShoppingListItem>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+        )) ?? []).filter { $0.list?.id == targetList.id }
+
+        let categoryRules = ((try? modelContext.fetch(
+            FetchDescriptor<ShoppingCategoryRule>(sortBy: [SortDescriptor(\.updatedAt, order: .reverse)])
+        )) ?? []).filter { $0.layout?.id == layout.id }
+
         let shoppingName = trimmedName.isEmpty ? product.name : trimmedName
         let unit = shoppingUnitName(from: selectedServingOption)
-        let categoryResolution = await shoppingCategoryResolution(for: shoppingName)
+        let categoryResolution = await shoppingCategoryResolution(
+            for: shoppingName,
+            categoryNames: categoryNames,
+            existingItems: existingItems,
+            categoryRules: categoryRules
+        )
+
         let newItem = ShoppingListItem(
             name: shoppingName,
             quantity: 1,
-            unit: ShoppingUnit.defaultUnit,
-            categoryName: categoryResolution.categoryName
+            unit: unit,
+            categoryName: categoryResolution.categoryName,
+            list: targetList
         )
         modelContext.insert(newItem)
 		UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 1.0)
         if categoryResolution.shouldRemember {
-            rememberShoppingCategory(categoryResolution.categoryName, for: shoppingName)
+            rememberShoppingCategory(
+                categoryResolution.categoryName,
+                for: shoppingName,
+                layout: layout,
+                categoryRules: categoryRules
+            )
         }
+        try? modelContext.save()
         addedToShoppingList = true
         addedShoppingItemID = newItem.id
         showShoppingCategoryToast(for: categoryResolution.categoryName)
@@ -3937,10 +3986,14 @@ private struct FoodMacroDetailView: View {
         return unit
     }
 
-    private func shoppingCategoryResolution(for itemName: String) async -> ShoppingCategoryResolution {
-        let categoryNames = shoppingCategoryNames
+    private func shoppingCategoryResolution(
+        for itemName: String,
+        categoryNames: [String],
+        existingItems: [ShoppingListItem],
+        categoryRules: [ShoppingCategoryRule]
+    ) async -> ShoppingCategoryResolution {
         let normalizedName = ShoppingCategoryDefaults.normalized(itemName)
-        if let learnedCategory = shoppingCategoryRules.first(where: { $0.normalizedItemName == normalizedName })?.categoryName,
+        if let learnedCategory = categoryRules.first(where: { $0.normalizedItemName == normalizedName })?.categoryName,
            categoryNames.contains(learnedCategory) {
             return ShoppingCategoryResolution(categoryName: learnedCategory, shouldRemember: false)
         }
@@ -3948,55 +4001,45 @@ private struct FoodMacroDetailView: View {
         return await ShoppingCategoryResolver.resolve(
             itemName: itemName,
             categoryNames: categoryNames,
-            existingItems: shoppingItems,
-            categoryRules: shoppingCategoryRules
+            existingItems: existingItems,
+            categoryRules: categoryRules
         )
     }
 
-    private func rememberShoppingCategory(_ categoryName: String, for itemName: String) {
+    private func rememberShoppingCategory(
+        _ categoryName: String,
+        for itemName: String,
+        layout: ShoppingLayout,
+        categoryRules: [ShoppingCategoryRule]
+    ) {
         let normalizedName = ShoppingCategoryDefaults.normalized(itemName)
         guard !normalizedName.isEmpty else { return }
 
-        if let existingRule = shoppingCategoryRules.first(where: { $0.normalizedItemName == normalizedName }) {
+        if let existingRule = categoryRules.first(where: { $0.normalizedItemName == normalizedName }) {
             existingRule.categoryName = categoryName
             existingRule.updatedAt = Date()
         } else {
             modelContext.insert(
                 ShoppingCategoryRule(
                     normalizedItemName: normalizedName,
-                    categoryName: categoryName
+                    categoryName: categoryName,
+                    layout: layout
                 )
             )
         }
     }
 
-    private var shoppingCategoryNames: [String] {
-        if shoppingCategories.isEmpty {
+    private func shoppingCategoryNames(from categories: [ShoppingCategory]) -> [String] {
+        if categories.isEmpty {
             return ShoppingCategoryDefaults.names
         }
-        let names = shoppingCategories
+        let names = categories
             .sorted { $0.sortOrder < $1.sortOrder }
             .map(\.name)
         if names.contains(ShoppingCategoryDefaults.fallbackName) {
             return names
         }
         return names + [ShoppingCategoryDefaults.fallbackName]
-    }
-
-    private func seedShoppingCategoriesIfNeeded() {
-        if shoppingCategories.isEmpty {
-            for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
-                modelContext.insert(ShoppingCategory(name: name, sortOrder: index))
-            }
-        } else if !shoppingCategories.contains(where: { $0.name == ShoppingCategoryDefaults.fallbackName }) {
-            let nextSortOrder = (shoppingCategories.map(\.sortOrder).max() ?? 0) + 1
-            modelContext.insert(
-                ShoppingCategory(
-                    name: ShoppingCategoryDefaults.fallbackName,
-                    sortOrder: nextSortOrder
-                )
-            )
-        }
     }
 }
 

@@ -360,11 +360,13 @@ private struct FinanceOverviewHeader: View {
                         activePoint: activeTrendPoint,
                         selectedDate: $selectedTrendDate
                     )
-                case .spending:
-                    FinanceDailySpendingChart(points: dailyPoints)
+                case .weekday:
+                    FinanceWeekdayChart(points: dailyPoints)
+                case .monthly:
+                    FinanceMonthlyBalanceChart(points: dailyPoints)
                 }
             }
-            .frame(height: 340)
+            .frame(height: selectedChart == .categories ? 470 : 340)
             
             HStack {
                 Image(systemName: selectedChart.systemImage)
@@ -595,76 +597,363 @@ private struct FinanceCategoryPieChart: View {
     let slices: [CategoryExpenseSlice]
     @Binding var selectedCategory: String?
     @Binding var selectedPieValue: Double?
-    
+
+    @State private var isExpanded = false
+
+    private static let maxVisibleSlices = 6
+    /// Ab dieser Restanzahl lohnt sich das Bündeln überhaupt.
+    private static let minCollapsedRemainder = 2
+
     private var theme: AppTheme { settings.first?.theme ?? .standard }
-    
-    private func generateColors(count: Int) -> [Color] {
+
+    private var total: Double {
+        slices.reduce(0) { $0 + $1.amount }
+    }
+
+    private var hiddenSliceCount: Int {
+        max(0, slices.count - Self.maxVisibleSlices)
+    }
+
+    private var canCollapse: Bool {
+        hiddenSliceCount >= Self.minCollapsedRemainder
+    }
+
+    private var displaySlices: [CategoryExpenseSlice] {
+        guard canCollapse, !isExpanded else { return slices }
+
+        let visible = Array(slices.prefix(Self.maxVisibleSlices))
+        let remainder = slices.dropFirst(Self.maxVisibleSlices)
+        let otherAmount = remainder.reduce(0) { $0 + $1.amount }
+
+        return visible + [
+            CategoryExpenseSlice(
+                category: CategoryExpenseSlice.otherCategoryID,
+                emoji: "🗂️",
+                amount: otherAmount
+            )
+        ]
+    }
+
+    private var colors: [Color] {
+        palette(for: displaySlices)
+    }
+
+    private var selectedSlice: CategoryExpenseSlice? {
+        guard let selectedCategory else { return nil }
+        return slices.first { $0.category == selectedCategory }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ChartTitle(title: "Ausgaben nach Kategorie", subtitle: subtitle)
+
+            if slices.isEmpty {
+                ContentUnavailableView("Keine Ausgaben", systemImage: "chart.pie")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                donut
+                    .frame(height: 190)
+
+                categoryList
+            }
+        }
+        .animation(.easeInOut(duration: 0.22), value: selectedCategory)
+        .animation(.easeInOut(duration: 0.22), value: isExpanded)
+    }
+
+    private var subtitle: String {
+        if selectedCategory != nil {
+            return "Nochmal tippen, um den Filter aufzuheben"
+        }
+        return canCollapse && !isExpanded
+            ? "Top \(Self.maxVisibleSlices) – tippe eine Kategorie zum Filtern"
+            : "Tippe eine Kategorie zum Filtern"
+    }
+
+    // MARK: - Donut
+
+    private var donut: some View {
+        Chart(displaySlices) { slice in
+            SectorMark(
+                angle: .value("Betrag", slice.amount),
+                innerRadius: .ratio(0.62),
+                outerRadius: selectedCategory == slice.category ? .ratio(1.0) : .ratio(0.94),
+                angularInset: 1.5
+            )
+            .cornerRadius(4)
+            .foregroundStyle(by: .value("Kategorie", slice.label))
+            .opacity(dimmed(slice) ? 0.28 : 1)
+        }
+        .chartForegroundStyleScale(
+            domain: displaySlices.map(\.label),
+            range: colors
+        )
+        .chartAngleSelection(value: $selectedPieValue)
+        .chartLegend(.hidden)
+        .chartBackground { proxy in
+            GeometryReader { geometry in
+                if let plotFrame = proxy.plotFrame {
+                    let frame = geometry[plotFrame]
+                    donutCenter
+                        .frame(width: frame.width * 0.5)
+                        .position(x: frame.midX, y: frame.midY)
+                }
+            }
+        }
+        .onChange(of: selectedPieValue) { _, newValue in
+            guard let newValue else { return }
+            handleTap(on: slice(for: newValue))
+            selectedPieValue = nil
+        }
+    }
+
+    @ViewBuilder
+    private var donutCenter: some View {
+        if let selectedSlice {
+            VStack(spacing: 2) {
+                Text(selectedSlice.emoji)
+                    .font(.title3)
+                Text(selectedSlice.category)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text(selectedSlice.amount, format: .currency(code: "EUR"))
+                    .font(.callout.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Text(percentText(for: selectedSlice.amount))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.center)
+        } else {
+            VStack(spacing: 2) {
+                Text("Gesamt")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                Text(total, format: .currency(code: "EUR"))
+                    .font(.callout.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Text("\(slices.count) Kategorien")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .multilineTextAlignment(.center)
+        }
+    }
+
+    // MARK: - Kategorie-Liste
+
+    private var categoryList: some View {
+        ScrollView {
+            LazyVStack(spacing: 2) {
+                ForEach(Array(displaySlices.enumerated()), id: \.element.id) { index, slice in
+                    categoryRow(slice: slice, color: colors[safe: index] ?? theme.primaryAccent)
+                }
+
+                if canCollapse && isExpanded {
+                    Button {
+                        collapse()
+                    } label: {
+                        Label("Weniger anzeigen", systemImage: "chevron.up")
+                            .font(.caption.weight(.medium))
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.bottom, 4)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private func categoryRow(slice: CategoryExpenseSlice, color: Color) -> some View {
+        let isSelected = selectedCategory == slice.category
+        let share = total > 0 ? slice.amount / total : 0
+
+        return Button {
+            handleTap(on: slice)
+        } label: {
+            VStack(spacing: 5) {
+                HStack(spacing: 10) {
+                    Circle()
+                        .fill(color)
+                        .frame(width: 10, height: 10)
+
+                    Text(slice.emoji)
+                        .font(.footnote)
+
+                    Text(slice.isOther ? "Sonstige" : slice.category)
+                        .font(.subheadline)
+                        .lineLimit(1)
+                        .foregroundStyle(.primary)
+
+                    if slice.isOther {
+                        Text("\(hiddenSliceCount)")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.secondary.opacity(0.15), in: Capsule())
+                    }
+
+                    Spacer(minLength: 8)
+
+                    VStack(alignment: .trailing, spacing: 1) {
+                        Text(slice.amount, format: .currency(code: "EUR"))
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Text(percentText(for: slice.amount))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if slice.isOther {
+                        Image(systemName: "chevron.down")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    } else if isSelected {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                GeometryReader { geometry in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.secondary.opacity(0.15))
+                        Capsule()
+                            .fill(color)
+                            .frame(width: max(2, geometry.size.width * share))
+                    }
+                }
+                .frame(height: 3)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(minHeight: 44)
+            .background(
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(isSelected ? color.opacity(0.14) : Color.clear)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(slice.isOther ? "Sonstige, \(hiddenSliceCount) weitere Kategorien" : slice.category)
+        .accessibilityValue("\(slice.amount.formatted(.currency(code: "EUR"))), \(percentText(for: slice.amount))")
+        .accessibilityHint(slice.isOther ? "Tippen zum Aufklappen" : (isSelected ? "Tippen, um Filter aufzuheben" : "Tippen zum Filtern"))
+    }
+
+    // MARK: - Interaktion
+
+    private func handleTap(on slice: CategoryExpenseSlice?) {
+        guard let slice else { return }
+
+        if slice.isOther {
+            isExpanded = true
+            return
+        }
+
+        selectedCategory = selectedCategory == slice.category ? nil : slice.category
+    }
+
+    private func collapse() {
+        isExpanded = false
+        if let selectedCategory,
+           !slices.prefix(Self.maxVisibleSlices).contains(where: { $0.category == selectedCategory }) {
+            self.selectedCategory = nil
+        }
+    }
+
+    private func dimmed(_ slice: CategoryExpenseSlice) -> Bool {
+        guard let selectedCategory else { return false }
+        if slice.isOther {
+            // "Sonstige" bleibt hell, wenn die gewählte Kategorie darin steckt.
+            return slices.prefix(Self.maxVisibleSlices).contains { $0.category == selectedCategory }
+        }
+        return slice.category != selectedCategory
+    }
+
+    private func slice(for selectedValue: Double) -> CategoryExpenseSlice? {
+        var runningTotal = 0.0
+        for slice in displaySlices {
+            runningTotal += slice.amount
+            if selectedValue <= runningTotal {
+                return slice
+            }
+        }
+        return displaySlices.last
+    }
+
+    private func percentText(for amount: Double) -> String {
+        guard total > 0 else { return "0 %" }
+        return (amount / total).formatted(.percent.precision(.fractionLength(0...1)))
+    }
+
+    // MARK: - Farben
+
+    private func palette(for slices: [CategoryExpenseSlice]) -> [Color] {
+        guard !slices.isEmpty else { return [] }
+
         let baseColors: [Color] = [
             theme.primaryAccent,
             theme.proteinColor,
             theme.carbColor,
             theme.fatColor
         ]
-        
-        if count == 0 { return [] }
-        
-        var generatedColors: [Color] = []
-        for i in 0..<count {
-            let baseColor = baseColors[i % baseColors.count]
-            let cycle = i / baseColors.count
-            
-            if cycle == 0 {
-                generatedColors.append(baseColor)
-            } else {
-                let opacity = max(0.2, 1.0 - (Double(cycle) * 0.3))
-                generatedColors.append(baseColor.opacity(opacity))
+
+        return slices.enumerated().map { (index, slice) -> Color in
+            if slice.isOther { return Color.secondary.opacity(0.55) }
+
+            if theme == .monochrome {
+                // Ohne Farbton bleibt nur eine Helligkeitsleiter zur Unterscheidung.
+                let step = Double(index % 6)
+                return Color.primary.opacity(1.0 - step * 0.15)
             }
+
+            let baseColor = baseColors[index % baseColors.count]
+            let cycle = index / baseColors.count
+            return baseColor.chartVariant(cycle: cycle)
         }
-        return generatedColors
     }
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ChartTitle(title: "Ausgaben nach Kategorie", subtitle: "Tippe ein Segment zum Filtern")
-            
-            if slices.isEmpty {
-                ContentUnavailableView("Keine Ausgaben", systemImage: "chart.pie")
-                    .frame(maxWidth: .infinity, minHeight: 220)
-            } else {
-                Chart(slices) { slice in
-                    SectorMark(
-                        angle: .value("Betrag", slice.amount),
-                        innerRadius: .ratio(0.58),
-                        angularInset: 1.5
-                    )
-                    .foregroundStyle(by: .value("Kategorie", slice.label))
-                    .opacity(selectedCategory == nil || selectedCategory == slice.category ? 1 : 0.35)
-                }
-                .chartForegroundStyleScale(
-                    domain: slices.map(\.label),
-                    range: generateColors(count: slices.count)
-                )
-                .chartAngleSelection(value: $selectedPieValue)
-                .chartLegend(position: .bottom, alignment: .center, spacing: 8)
-                .onChange(of: selectedPieValue) { _, newValue in
-                    guard let newValue else { return }
-                    selectedCategory = category(for: newValue)
-                }
-                .frame(minHeight: 220)
-            }
+}
+
+private extension Color {
+    /// Hue-Versatz statt reiner Transparenz, damit Wiederholungen der Basispalette unterscheidbar bleiben.
+    func chartVariant(cycle: Int) -> Color {
+        guard cycle > 0 else { return self }
+
+        var hue: CGFloat = 0
+        var saturation: CGFloat = 0
+        var brightness: CGFloat = 0
+        var alpha: CGFloat = 0
+
+        guard UIColor(self).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha) else {
+            return opacity(max(0.3, 1.0 - Double(cycle) * 0.25))
         }
-        .padding(.bottom, 28)
+
+        let shiftedHue = (hue + CGFloat(cycle) * 0.06).truncatingRemainder(dividingBy: 1.0)
+        let shiftedSaturation = max(0.32, saturation - CGFloat(cycle) * 0.14)
+        let shiftedBrightness = min(1.0, brightness + CGFloat(cycle) * 0.08)
+
+        return Color(
+            hue: Double(shiftedHue),
+            saturation: Double(shiftedSaturation),
+            brightness: Double(shiftedBrightness)
+        )
     }
-    
-    private func category(for selectedValue: Double) -> String? {
-        var runningTotal = 0.0
-        for slice in slices {
-            runningTotal += slice.amount
-            if selectedValue <= runningTotal {
-                return slice.category
-            }
-        }
-        return slices.last?.category
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
     }
 }
 
@@ -759,173 +1048,333 @@ private struct FinanceIncomeExpenseLineChart: View {
     }
 }
 
-private struct FinanceDailySpendingChart: View {
+/// Kompakte Kennzahl ohne eigenen Hintergrund – für die Zeile innerhalb einer Chart-Karte.
+private struct FinanceInlineMetric: View {
+    let title: String
+    let amount: Double
+    let color: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Text(amount, format: .currency(code: "EUR"))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: - Wochentags-Muster
+
+private struct FinanceWeekdayChart: View {
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    let points: [FinanceDailyPoint]
+    @State private var selectedSymbol: String?
+
+    private var theme: AppTheme { settings.first?.theme ?? .standard }
+
+    private var stats: [FinanceWeekdayStat] {
+        FinanceWeekdayStat.build(from: points)
+    }
+
+    private var overallAverage: Double {
+        let days = points.count
+        guard days > 0 else { return 0 }
+        return points.reduce(0) { $0 + $1.expenses } / Double(days)
+    }
+
+    private var selectedStat: FinanceWeekdayStat? {
+        guard let selectedSymbol else { return nil }
+        return stats.first { $0.symbol == selectedSymbol }
+    }
+
+    private var peakStat: FinanceWeekdayStat? {
+        stats.max { $0.average < $1.average }
+    }
+
+    var body: some View {
+        let stats = stats
+        let selectedStat = selectedStat
+        let peakStat = peakStat
+
+        VStack(alignment: .leading, spacing: 12) {
+            ChartTitle(
+                title: "Ausgaben nach Wochentag",
+                subtitle: selectedStat?.subtitle ?? "Ø pro Wochentag im gewählten Zeitraum"
+            )
+
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(selectedStat?.fullName ?? "Teuerster Tag")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Text(weekdayHeadline(selected: selectedStat, peak: peakStat))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(theme.expenseColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Ø pro Tag")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Text(overallAverage, format: .currency(code: "EUR"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            }
+
+            if stats.allSatisfy({ $0.average == 0 }) {
+                ContentUnavailableView("Keine Ausgaben", systemImage: "calendar")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                Chart {
+                    ForEach(stats) { stat in
+                        BarMark(
+                            x: .value("Wochentag", stat.symbol),
+                            y: .value("Ø Ausgaben", stat.average)
+                        )
+                        .foregroundStyle(barColor(for: stat, selected: selectedStat, peak: peakStat))
+                        .cornerRadius(4)
+                    }
+
+                    if overallAverage > 0 {
+                        RuleMark(y: .value("Ø gesamt", overallAverage))
+                            .foregroundStyle(.secondary.opacity(0.65))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                            .annotation(position: .top, alignment: .trailing) {
+                                Text("Ø")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                    }
+                }
+                .chartXScale(domain: FinanceWeekdayStat.symbols)
+                .chartXSelection(value: $selectedSymbol)
+                .chartYAxis {
+                    AxisMarks(position: .leading)
+                }
+                .frame(maxHeight: .infinity)
+            }
+        }
+    }
+
+    private func weekdayHeadline(selected: FinanceWeekdayStat?, peak: FinanceWeekdayStat?) -> String {
+        if let selected {
+            return selected.average.formatted(.currency(code: "EUR"))
+        }
+        guard let peak, peak.average > 0 else { return "–" }
+        return "\(peak.fullName) · \(peak.average.formatted(.currency(code: "EUR")))"
+    }
+
+    private func barColor(for stat: FinanceWeekdayStat, selected: FinanceWeekdayStat?, peak: FinanceWeekdayStat?) -> Color {
+        if let selected {
+            return stat.id == selected.id ? theme.expenseColor : theme.expenseColor.opacity(0.3)
+        }
+        return stat.id == peak?.id ? theme.expenseColor : theme.expenseColor.opacity(0.62)
+    }
+}
+
+private struct FinanceWeekdayStat: Identifiable {
+    static let symbols = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+    static let fullNames = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+
+    let index: Int
+    let total: Double
+    let dayCount: Int
+
+    var id: Int { index }
+    var symbol: String { Self.symbols[index] }
+    var fullName: String { Self.fullNames[index] }
+    var average: Double { dayCount > 0 ? total / Double(dayCount) : 0 }
+
+    var subtitle: String {
+        "\(fullName) · \(dayCount)× im Zeitraum · gesamt \(total.formatted(.currency(code: "EUR")))"
+    }
+
+    static func build(from points: [FinanceDailyPoint]) -> [FinanceWeekdayStat] {
+        let calendar = Calendar.current
+        var totals = [Double](repeating: 0, count: 7)
+        var counts = [Int](repeating: 0, count: 7)
+
+        for point in points {
+            // Calendar liefert 1 = Sonntag; hier auf 0 = Montag umrechnen.
+            let weekday = calendar.component(.weekday, from: point.date)
+            let index = (weekday + 5) % 7
+            totals[index] += point.expenses
+            counts[index] += 1
+        }
+
+        return (0..<7).map { FinanceWeekdayStat(index: $0, total: totals[$0], dayCount: counts[$0]) }
+    }
+}
+
+// MARK: - Einnahmen & Ausgaben je Periode
+
+private struct FinanceMonthlyBalanceChart: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let points: [FinanceDailyPoint]
     @State private var selectedDate: Date?
-    
+
     private var theme: AppTheme { settings.first?.theme ?? .standard }
-    
-    private var chartData: FinanceSpendingChartData {
-        FinanceSpendingChartData(points: points)
+
+    private var granularity: FinanceBalanceGranularity {
+        FinanceBalanceGranularity.forDayCount(points.count)
     }
-    
-    private var selectedBucket: FinanceSpendingBucket? {
-        guard !chartData.buckets.isEmpty else { return nil }
-        guard let selectedDate else { return chartData.buckets.last }
-        return chartData.buckets.nearest(to: selectedDate)
+
+    private var buckets: [FinanceBalanceBucket] {
+        granularity.buckets(from: points)
     }
-    
+
+    private func selectedBucket(in buckets: [FinanceBalanceBucket]) -> FinanceBalanceBucket? {
+        guard let selectedDate else { return nil }
+        return buckets.first { $0.start <= selectedDate && selectedDate < $0.end }
+            ?? buckets.min { abs($0.start.timeIntervalSince(selectedDate)) < abs($1.start.timeIntervalSince(selectedDate)) }
+    }
+
     var body: some View {
-        let chartData = chartData
-        let selectedBucket = selectedBucket
-        
+        let buckets = buckets
+        let selected = selectedBucket(in: buckets)
+
+        // Gesamtsummen stehen bereits in der Kopfzeile darüber, daher hier der Durchschnitt.
+        let divisor = Double(max(buckets.count, 1))
+        let income = selected?.income ?? buckets.reduce(0) { $0 + $1.income } / divisor
+        let expenses = selected?.expenses ?? buckets.reduce(0) { $0 + $1.expenses } / divisor
+        let balance = income - expenses
+        let prefix = selected == nil ? "Ø " : ""
+
         VStack(alignment: .leading, spacing: 12) {
             ChartTitle(
-                title: "Tägliche Ausgaben",
-                subtitle: selectedBucket?.title ?? "Ausgaben pro Tag mit Durchschnitt"
+                title: "Einnahmen & Ausgaben",
+                subtitle: selected?.title ?? "Ø pro \(granularity.unitName) · \(buckets.count) \(buckets.count == 1 ? granularity.unitName : granularity.pluralName)"
             )
-            
+
             HStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(chartData.granularity == .day ? "Ausgaben" : "Ø Ausgaben")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    Text(selectedBucket?.expenses.formatted(.currency(code: Locale.current.currency?.identifier ?? "EUR")) ?? "-")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(theme.expenseColor)
-                }
-                
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Durchschnitt")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    Text(chartData.averageExpenses.formatted(.currency(code: Locale.current.currency?.identifier ?? "EUR")))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
+                FinanceInlineMetric(title: prefix + "Einnahmen", amount: income, color: theme.incomeColor)
+                FinanceInlineMetric(title: prefix + "Ausgaben", amount: expenses, color: theme.expenseColor)
+                FinanceInlineMetric(title: prefix + "Saldo", amount: balance, color: balance >= 0 ? theme.incomeColor : theme.expenseColor)
             }
-            
-            if chartData.buckets.allSatisfy({ $0.expenses == 0 }) {
-                ContentUnavailableView("Keine Ausgaben", systemImage: "chart.bar")
-                    .frame(maxWidth: .infinity, minHeight: 200)
+
+            if buckets.allSatisfy({ $0.income == 0 && $0.expenses == 0 }) {
+                ContentUnavailableView("Keine Daten", systemImage: "chart.bar.xaxis")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Chart {
-                    ForEach(chartData.buckets) { bucket in
-                        RectangleMark(
-                            xStart: .value("Start", bucket.barStartDate),
-                            xEnd: .value("Ende", bucket.barEndDate),
-                            yStart: .value("Basis", 0),
-                            yEnd: .value("Ausgaben", bucket.expenses)
+                    ForEach(buckets) { bucket in
+                        BarMark(
+                            x: .value("Zeitraum", bucket.start, unit: granularity.calendarComponent),
+                            y: .value("Betrag", bucket.income)
                         )
-                        .foregroundStyle(bucket.id == selectedBucket?.id ? theme.expenseColor : theme.expenseColor.opacity(0.72))
+                        .foregroundStyle(by: .value("Typ", "Einnahmen"))
+                        .position(by: .value("Typ", "Einnahmen"))
                         .cornerRadius(3)
-                    }
-                    
-                    RuleMark(y: .value("Durchschnitt", chartData.averageExpenses))
-                        .foregroundStyle(.secondary.opacity(0.65))
-                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                    
-                    if let selectedBucket {
-                        RuleMark(x: .value("Auswahl", selectedBucket.midDate))
-                            .foregroundStyle(.secondary.opacity(0.45))
-                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                        .opacity(selected == nil || selected?.id == bucket.id ? 1 : 0.35)
+
+                        BarMark(
+                            x: .value("Zeitraum", bucket.start, unit: granularity.calendarComponent),
+                            y: .value("Betrag", bucket.expenses)
+                        )
+                        .foregroundStyle(by: .value("Typ", "Ausgaben"))
+                        .position(by: .value("Typ", "Ausgaben"))
+                        .cornerRadius(3)
+                        .opacity(selected == nil || selected?.id == bucket.id ? 1 : 0.35)
                     }
                 }
+                .chartForegroundStyleScale([
+                    "Einnahmen": theme.incomeColor,
+                    "Ausgaben": theme.expenseColor
+                ])
                 .chartXSelection(value: $selectedDate)
                 .chartYAxis {
                     AxisMarks(position: .leading)
                 }
-                .frame(minHeight: 190)
+                .chartLegend(position: .bottom, alignment: .center, spacing: 8)
+                .frame(maxHeight: .infinity)
             }
         }
     }
 }
 
-private struct FinanceSpendingChartData {
-    let buckets: [FinanceSpendingBucket]
-    let averageExpenses: Double
-    let granularity: FinanceChartGranularity
-    
-    init(points: [FinanceDailyPoint]) {
-        granularity = FinanceChartGranularity.forDayCount(points.count)
-        buckets = granularity.buckets(from: points)
-        averageExpenses = buckets.isEmpty ? 0 : buckets.reduce(0) { $0 + $1.expenses } / Double(buckets.count)
-    }
-}
-
-private struct FinanceSpendingBucket: Identifiable {
-    let date: Date
-    let endDate: Date
-    let displayEndDate: Date
+private struct FinanceBalanceBucket: Identifiable {
+    let start: Date
+    let end: Date
+    let income: Double
     let expenses: Double
-    let granularity: FinanceChartGranularity
-    
-    var id: Date { date }
-    
-    var midDate: Date {
-        date.addingTimeInterval(endDate.timeIntervalSince(date) / 2)
-    }
-    
-    var barStartDate: Date {
-        insetDate(fromStart: true)
-    }
-    
-    var barEndDate: Date {
-        insetDate(fromStart: false)
-    }
-    
-    private func insetDate(fromStart: Bool) -> Date {
-        let interval = endDate.timeIntervalSince(date)
-        guard interval > 0 else { return date }
-        let inset = interval * 0.08
-        return fromStart ? date.addingTimeInterval(inset) : endDate.addingTimeInterval(-inset)
-    }
-    
+    let granularity: FinanceBalanceGranularity
+
+    var id: Date { start }
+
     var title: String {
-        if Calendar.current.isDate(date, inSameDayAs: displayEndDate) {
-            return date.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "de_DE")))
+        switch granularity {
+        case .week:
+            let weekOfYear = Calendar.current.component(.weekOfYear, from: start)
+            return "KW \(weekOfYear) · ab \(start.formatted(.dateTime.day().month().locale(Locale(identifier: "de_DE"))))"
+        case .month:
+            return start.formatted(.dateTime.month(.wide).year().locale(Locale(identifier: "de_DE")))
         }
-        return "\(date.formatted(.dateTime.day().month().year().locale(Locale(identifier: "de_DE")))) bis \(displayEndDate.formatted(.dateTime.day().month().year().locale(Locale(identifier: "de_DE"))))"
     }
 }
 
-private enum FinanceChartGranularity {
-    case day
+private enum FinanceBalanceGranularity {
     case week
     case month
-    
+
+    /// Kurze Zeiträume würden als Monatsbalken nur ein bis zwei Säulen ergeben.
     static func forDayCount(_ dayCount: Int) -> Self {
-        if dayCount > 180 { return .month }
-        if dayCount > 45 { return .week }
-        return .day
+        dayCount > 70 ? .month : .week
     }
-    
-    func buckets(from points: [FinanceDailyPoint]) -> [FinanceSpendingBucket] {
+
+    var unitName: String {
+        switch self {
+        case .week: "Woche"
+        case .month: "Monat"
+        }
+    }
+
+    var pluralName: String {
+        switch self {
+        case .week: "Wochen"
+        case .month: "Monate"
+        }
+    }
+
+    var calendarComponent: Calendar.Component {
+        switch self {
+        case .week: .weekOfYear
+        case .month: .month
+        }
+    }
+
+    func buckets(from points: [FinanceDailyPoint]) -> [FinanceBalanceBucket] {
         let calendar = Calendar.current
         let grouped = Dictionary(grouping: points) { point in
-            bucketStart(for: point.date, calendar: calendar)
+            start(for: point.date, calendar: calendar)
         }
-        
+
         return grouped.keys.sorted().map { start in
             let bucketPoints = grouped[start, default: []]
-            let totalExpenses = bucketPoints.reduce(0) { $0 + $1.expenses }
-            let displayEndDate = bucketPoints.map(\.date).max() ?? start
-            let expenses = self == .day ? totalExpenses : totalExpenses / Double(max(bucketPoints.count, 1))
-            return FinanceSpendingBucket(
-                date: start,
-                endDate: bucketEnd(for: start, calendar: calendar),
-                displayEndDate: displayEndDate,
-                expenses: expenses,
+            return FinanceBalanceBucket(
+                start: start,
+                end: end(for: start, calendar: calendar),
+                income: bucketPoints.reduce(0) { $0 + $1.income },
+                expenses: bucketPoints.reduce(0) { $0 + $1.expenses },
                 granularity: self
             )
         }
     }
-    
-    private func bucketStart(for date: Date, calendar: Calendar) -> Date {
+
+    private func start(for date: Date, calendar: Calendar) -> Date {
         switch self {
-        case .day:
-            return calendar.startOfDay(for: date)
         case .week:
             let components = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
             return calendar.date(from: components).map { calendar.startOfDay(for: $0) } ?? calendar.startOfDay(for: date)
@@ -934,24 +1383,13 @@ private enum FinanceChartGranularity {
             return calendar.date(from: components).map { calendar.startOfDay(for: $0) } ?? calendar.startOfDay(for: date)
         }
     }
-    
-    private func bucketEnd(for start: Date, calendar: Calendar) -> Date {
+
+    private func end(for start: Date, calendar: Calendar) -> Date {
         switch self {
-        case .day:
-            return calendar.date(byAdding: .day, value: 1, to: start) ?? start
         case .week:
             return calendar.date(byAdding: .day, value: 7, to: start) ?? start
         case .month:
             return calendar.date(byAdding: .month, value: 1, to: start) ?? start
-        }
-    }
-}
-
-private extension Array where Element == FinanceSpendingBucket {
-    func nearest(to date: Date) -> FinanceSpendingBucket? {
-        guard !isEmpty else { return nil }
-        return self.min { lhs, rhs in
-            abs(lhs.date.timeIntervalSince(date)) < abs(rhs.date.timeIntervalSince(date))
         }
     }
 }
@@ -1030,12 +1468,16 @@ private struct FinanceTransactionRow: View {
 }
 
 private struct CategoryExpenseSlice: Identifiable {
+    /// Sentinel für das gebündelte "Sonstige"-Segment – kann nie ein echter Kategoriename sein.
+    static let otherCategoryID = "__yutrack_other__"
+
     let category: String
     let emoji: String
     let amount: Double
-    
+
     var id: String { category }
-    var label: String { "\(emoji) \(category)" }
+    var isOther: Bool { category == Self.otherCategoryID }
+    var label: String { isOther ? "🗂️ Sonstige" : "\(emoji) \(category)" }
 }
 
 private struct FinanceDailyPoint: Identifiable {
@@ -1180,31 +1622,35 @@ private enum FinanceCategoryFilterState: Equatable {
 private enum FinanceChartKind: Int, CaseIterable, Identifiable {
     case categories
     case trend
-    case spending
-    
+    case weekday
+    case monthly
+
     var id: Self { self }
-    
+
     var title: String {
         switch self {
         case .categories: "Kategorien"
         case .trend: "Verlauf"
-        case .spending: "Tagesausgaben"
+        case .weekday: "Ausgaben nach Wochentag"
+        case .monthly: "Einnahmen & Ausgaben je Periode"
         }
     }
-    
+
     var shortTitle: String {
         switch self {
         case .categories: "Kreis"
         case .trend: "Verlauf"
-        case .spending: "Tage"
+        case .weekday: "Woche"
+        case .monthly: "Monat"
         }
     }
-    
+
     var systemImage: String {
         switch self {
         case .categories: "chart.pie.fill"
         case .trend: "chart.xyaxis.line"
-        case .spending: "chart.bar.fill"
+        case .weekday: "calendar"
+        case .monthly: "chart.bar.xaxis"
         }
     }
 }

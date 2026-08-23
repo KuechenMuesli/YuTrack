@@ -272,17 +272,15 @@ private struct ShoppingVoiceItemRow: View {
             TextField("Artikel", text: $item.name)
                 .font(.body.weight(.medium))
 
-            TextField(
-                "Menge",
+            SelectAllDecimalField(
+                placeholder: "Menge",
                 value: Binding(
                     get: { item.quantity },
-                    set: { item.quantity = max($0, 0.1) }
+                    set: { item.quantity = max($0 ?? 1, 0.1) }
                 ),
-                format: .number.precision(.fractionLength(0...2))
+                onValueChange: {}
             )
-            .keyboardType(.decimalPad)
-            .multilineTextAlignment(.trailing)
-            .frame(width: 52)
+            .frame(width: 56, height: 32)
 
             Picker("Einheit", selection: $item.unit) {
                 ForEach(unitOptions, id: \.self) { unit in

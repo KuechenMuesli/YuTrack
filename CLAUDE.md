@@ -93,7 +93,7 @@ hart `.orange`/`.green` schreiben.
 |---|---|---|
 | Einkauf | `ShoppingListsHomeView` → `ShoppingListView` | `ShoppingCategoryResolver`, `ShoppingLayoutRefiler`, `ShoppingItemParser` |
 | Finanzen | `FinanceView` → `AddTransactionView` | `RecurringTransactionService`, `FinanceImportService` |
-| Kalorien | `CalorieView` (Tab aktuell pausiert, Feature kommt zurück) | `FoodProductLookup`, `NutritionTargets`, `NutritionImportService` |
+| Kalorien | `CalorieView` → `MealJournalView` → `FoodMacroDetailView` | `FoodProductLookup`, `NutritionTargets`, `NutritionImportService` |
 | Einstellungen | `SettingsView` | Import, Kategorien, wiederkehrende Buchungen, Design |
 | System-Integration | `AddShoppingListItemIntent.swift`, `FinanceShortcutIntents.swift`, `ShoppingLiveActivity*.swift`, `YuTrackWidgets/` | |
 
@@ -165,9 +165,13 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   Die **drei Dateien im Repo-Root** (`AddShoppingListItemIntent.swift`, `FinanceShortcutIntents.swift`,
   `HealthDataSync.swift`) sind dagegen explizite Referenzen in `project.pbxproj`. Neue Root-Dateien
   werden **nicht** automatisch gebaut → lieber unter `YuTrack/` anlegen.
-- **`CalorieView` ist im TabView nur pausiert**, nicht abgeschafft
-  ([ContentView.swift](YuTrack/ContentView.swift:17)). Der Tab kommt zurück – der Code ist aktiv zu
-  pflegen und muss lauffähig bleiben. Nichts davon als toten Code entfernen.
+- **Kalorienziele:** `NutritionTargetCalculator` nimmt den Erhaltungsbedarf primär aus Gewichtstrend +
+  Kalorienhistorie. Nur solange dafür keine Daten da sind, greift `BMR × activityFactor`
+  (Mifflin-St Jeor). Der Aktivitätsgrad kommt aus `UserSettings.activityFactor`, in den Einstellungen
+  über `ActivityLevel` wählbar – nicht als Rohzahl in die UI hängen.
+- **`nutritionTargets` in `CalorieView` ist eine computed property** und rechnet bei jeder
+  Body-Auswertung den kompletten Gewichtstrend über bis zu 365 Tage neu. Bei weiterem Ausbau dort
+  zuerst cachen, bevor neue Aufrufer dazukommen.
 - **Einheiten sind free-form, aber kanonisch.** `ShoppingListItem.unit` bleibt ein `String` (damit
   „Bund" oder „Dose" möglich sind), jede Schreibweise läuft aber durch `ShoppingUnit.canonical(_:)`.
   Der `ShoppingListItem.init` normalisiert selbst – neue Schreibpfade brauchen nichts extra zu tun.

@@ -34,6 +34,13 @@ struct SettingsView: View {
         settings.first
     }
 
+    private var selectedActivityLevel: Binding<ActivityLevel> {
+        Binding(
+            get: { ActivityLevel.closest(to: userSettings?.activityFactor ?? ActivityLevel.light.factor) },
+            set: { userSettings?.activityFactor = $0.factor }
+        )
+    }
+
     private var selectedSex: Binding<ProfileSex> {
         Binding(
             get: { ProfileSex(rawValue: userSettings?.profileSex ?? "") ?? .other },
@@ -46,7 +53,8 @@ struct SettingsView: View {
             targetWeightKilograms: userSettings?.targetWeightKilograms ?? 0,
             heightCentimeters: userSettings?.heightCentimeters ?? 0,
             ageYears: userSettings?.ageYears ?? 0,
-            sex: ProfileSex(rawValue: userSettings?.profileSex ?? "") ?? .other
+            sex: ProfileSex(rawValue: userSettings?.profileSex ?? "") ?? .other,
+            activityFactor: userSettings?.activityFactor ?? ActivityLevel.light.factor
         )
     }
 
@@ -76,7 +84,6 @@ struct SettingsView: View {
                 @Bindable var bindableSettings = userSettings
                 Form {
                     Section {
-                        /*
                         NavigationLink {
                             Form {
                                 Section("Ziel") {
@@ -121,7 +128,7 @@ struct SettingsView: View {
 
                                 Section("Profil") {
                                     HStack {
-                                        TextField("Koerpergroesse", value: $bindableSettings.heightCentimeters, format: .number.precision(.fractionLength(0...1)))
+                                        TextField("Körpergröße", value: $bindableSettings.heightCentimeters, format: .number.precision(.fractionLength(0...1)))
                                             .keyboardType(.decimalPad)
                                         Text("cm")
                                             .foregroundStyle(.secondary)
@@ -133,9 +140,25 @@ struct SettingsView: View {
 
                                     Picker("Geschlecht", selection: selectedSex) {
                                         ForEach(ProfileSex.allCases) { sex in
-                                            Text(sex.rawValue).tag(sex)
+                                            Text(sex.displayName).tag(sex)
                                         }
                                     }
+                                }
+
+                                Section {
+                                    Picker("Aktivität", selection: selectedActivityLevel) {
+                                        ForEach(ActivityLevel.allCases) { level in
+                                            Text(level.title).tag(level)
+                                        }
+                                    }
+
+                                    Text(selectedActivityLevel.wrappedValue.subtitle)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                } header: {
+                                    Text("Aktivität")
+                                } footer: {
+                                    Text("Wird nur genutzt, solange noch keine vollständig geloggten Tage vorliegen. Danach wird dein Erhaltungsbedarf aus Gewichtsverlauf und Kalorienhistorie berechnet.")
                                 }
 
                                 Section {
@@ -153,7 +176,7 @@ struct SettingsView: View {
                                                 }
                                                 .disabled(isImportingHealth)
 
-                                                Text("Liest Gewicht, Koerpergroesse, Alter und Geschlecht, wenn HealthKit im Target aktiviert ist und du den Zugriff erlaubst.")
+                                                Text("Liest Gewicht, Körpergröße, Alter und Geschlecht, wenn HealthKit im Target aktiviert ist und du den Zugriff erlaubst.")
                                                     .font(.caption)
                                                     .foregroundStyle(.secondary)
                                             }
@@ -219,7 +242,6 @@ struct SettingsView: View {
                         } label: {
                             Label("Ernährung & Ziele", systemImage: "flame")
                         }
-                        */
 
                         NavigationLink {
                             Form {

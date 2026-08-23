@@ -15,13 +15,13 @@ struct ContentView: View {
     var body: some View {
         SettingsProvider { settings in
             TabView(selection: $selectedTab) {
-//                CalorieView { itemID in
-//                    openShoppingList(scrollingTo: itemID)
-//                }
-//                .tabItem {
-//                    Label("Kalorien", systemImage: "flame.fill")
-//                }
-//                .tag(AppTab.calories)
+                CalorieView { itemID in
+                    openShoppingList(scrollingTo: itemID)
+                }
+                .tabItem {
+                    Label("Kalorien", systemImage: "flame.fill")
+                }
+                .tag(AppTab.calories)
 
                 ShoppingListsHomeView(scrollTargetItemID: $shoppingScrollTargetItemID)
                     .tabItem {

@@ -672,10 +672,12 @@ private struct ShoppingCategorySection: View {
 
 struct ShoppingCategoryToast: View {
     let message: String
+    let systemImage: String
     let onTap: (() -> Void)?
 
-    init(message: String, onTap: (() -> Void)? = nil) {
+    init(message: String, systemImage: String = "folder.fill", onTap: (() -> Void)? = nil) {
         self.message = message
+        self.systemImage = systemImage
         self.onTap = onTap
     }
 
@@ -696,7 +698,7 @@ struct ShoppingCategoryToast: View {
     }
 
     private var content: some View {
-        Label(message, systemImage: "folder.fill")
+        Label(message, systemImage: systemImage)
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.white)
             .padding(.horizontal, 14)

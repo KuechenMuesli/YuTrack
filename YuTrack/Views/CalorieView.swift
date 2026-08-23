@@ -24,6 +24,8 @@ struct CalorieView: View {
     @State private var showingScanner = false
     @State private var isSearchFocused = false
     @State private var alertMessage: String?
+    @State private var confirmationMessage: String?
+    @State private var confirmationToastID = UUID()
     @State private var isSelectingLogs = false
     @State private var selectedLogIDs = Set<UUID>()
     @State private var showingLogActions = false
@@ -42,7 +44,8 @@ struct CalorieView: View {
             targetWeightKilograms: userSettings?.targetWeightKilograms ?? 0,
             heightCentimeters: userSettings?.heightCentimeters ?? 0,
             ageYears: userSettings?.ageYears ?? 0,
-            sex: ProfileSex(rawValue: userSettings?.profileSex ?? "") ?? .other
+            sex: ProfileSex(rawValue: userSettings?.profileSex ?? "") ?? .other,
+            activityFactor: userSettings?.activityFactor ?? ActivityLevel.light.factor
         )
     }
 
@@ -94,7 +97,7 @@ struct CalorieView: View {
     }
 
     private var remainingCalories: Int {
-        max(nutritionTargets.calories - selectedDayCalories, 0)
+        nutritionTargets.calories - selectedDayCalories
     }
 
     private var calorieProgress: Double {
@@ -296,6 +299,14 @@ struct CalorieView: View {
             } message: {
                 Text(alertMessage ?? "")
             }
+            .overlay(alignment: .bottom) {
+                if let confirmationMessage {
+                    ShoppingCategoryToast(message: confirmationMessage, systemImage: "checkmark.circle.fill")
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 96)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
         }
     }
 
@@ -385,7 +396,23 @@ struct CalorieView: View {
         showingLogActions = false
         isSelectingLogs = false
         selectedLogIDs.removeAll()
-        alertMessage = message
+        showConfirmation(message)
+    }
+
+    private func showConfirmation(_ message: String) {
+        let toastID = UUID()
+        confirmationToastID = toastID
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+            confirmationMessage = message
+        }
+
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.8))
+            guard confirmationToastID == toastID else { return }
+            withAnimation(.easeOut(duration: 0.2)) {
+                confirmationMessage = nil
+            }
+        }
     }
 
     private func selectProduct(_ product: ScannedFoodProduct) {
@@ -619,7 +646,7 @@ struct LoggedServingDescription {
         }
 
         let cleaned = description.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pattern = #"^\s*([0-9]+(?:[\.,][0-9]+)?)\s+(.+?)(?:\s*\(([0-9]+(?:[\.,][0-9]+)?)\s*g\))?\s*$"#
+        let pattern = #"^\s*([0-9]+(?:[\.,][0-9]+)?)\s*(.+?)(?:\s*\(([0-9]+(?:[\.,][0-9]+)?)\s*g\))?\s*$"#
         guard let regex = try? NSRegularExpression(pattern: pattern),
               let match = regex.firstMatch(in: cleaned, range: NSRange(cleaned.startIndex..<cleaned.endIndex, in: cleaned)),
               match.numberOfRanges == 4,
@@ -649,7 +676,10 @@ struct LoggedServingDescription {
         if value.localizedCaseInsensitiveContains(" x ") {
             value = value.components(separatedBy: " x ").last ?? value
         }
-        return value.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:"))
+        if value.count > 1, value.lowercased().hasPrefix("x"), value.dropFirst().first?.isLetter == false {
+            value = String(value.dropFirst()).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return value.trimmingCharacters(in: CharacterSet(charactersIn: ".,;: "))
     }
 
     private static func gramEquivalent(forDirectUnit unit: String) -> Double? {
@@ -2160,12 +2190,16 @@ private struct CalorieGoalRing: View {
         settings.first?.theme ?? .standard
     }
 
+    private var isOverGoal: Bool {
+        calorieGoal > 0 && remainingCalories < 0
+    }
+
     private var displayedValue: Int {
         switch mode {
         case .consumed:
             return calories
         case .remaining:
-            return remainingCalories
+            return abs(remainingCalories)
         }
     }
 
@@ -2174,7 +2208,7 @@ private struct CalorieGoalRing: View {
         case .consumed:
             return "verbraucht"
         case .remaining:
-            return "übrig"
+            return isOverGoal ? "drüber" : "übrig"
         }
     }
 
@@ -2184,11 +2218,14 @@ private struct CalorieGoalRing: View {
             return consumedProgress
         case .remaining:
             guard calorieGoal > 0 else { return 0 }
+            guard !isOverGoal else { return 1 }
             return min(Double(remainingCalories) / Double(calorieGoal), 1)
         }
     }
 
     private var ringColor: Color {
+        guard !isOverGoal else { return theme.expenseColor }
+
         switch mode {
         case .consumed:
             return theme.primaryAccent
@@ -2209,7 +2246,7 @@ private struct CalorieGoalRing: View {
     private var leadingMetricValue: Int {
         switch mode {
         case .consumed:
-            return remainingCalories
+            return abs(remainingCalories)
         case .remaining:
             return calories
         }
@@ -2218,10 +2255,14 @@ private struct CalorieGoalRing: View {
     private var leadingMetricTitle: String {
         switch mode {
         case .consumed:
-            return "Übrig"
+            return isOverGoal ? "Drüber" : "Übrig"
         case .remaining:
             return "Verbraucht"
         }
+    }
+
+    private var leadingMetricColor: Color? {
+        mode == .consumed && isOverGoal ? theme.expenseColor : nil
     }
 
     var body: some View {
@@ -2230,7 +2271,12 @@ private struct CalorieGoalRing: View {
             let ringWidth = max(proxy.size.width - sideWidth * 2 - 12, 168)
 
             HStack(alignment: .center, spacing: 6) {
-                CalorieSideMetric(value: leadingMetricValue, title: leadingMetricTitle, width: sideWidth)
+                CalorieSideMetric(
+                    value: leadingMetricValue,
+                    title: leadingMetricTitle,
+                    width: sideWidth,
+                    valueColor: leadingMetricColor
+                )
 
                 ZStack {
                     ThreeQuarterRing(progress: 1, direction: .forward)
@@ -2243,7 +2289,7 @@ private struct CalorieGoalRing: View {
                     VStack(spacing: 3) {
                         Text("\(displayedValue)")
                             .font(.system(size: 38, weight: .bold, design: .rounded))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(isOverGoal ? theme.expenseColor : .primary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.58)
                             .monospacedDigit()
@@ -2266,6 +2312,9 @@ private struct CalorieGoalRing: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Kalorien")
         .accessibilityValue("\(displayedValue) Kilokalorien \(displayedLabel), Ziel \(calorieGoal) Kilokalorien")
+        .sensoryFeedback(.warning, trigger: isOverGoal) { previous, current in
+            !previous && current
+        }
     }
 }
 
@@ -2273,11 +2322,13 @@ private struct CalorieSideMetric: View {
     let value: Int
     let title: String
     let width: CGFloat
+    var valueColor: Color?
 
     var body: some View {
         VStack(spacing: 2) {
             Text("\(value)")
                 .font(.title3.weight(.bold))
+                .foregroundStyle(valueColor ?? .primary)
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .animation(.easeOut(duration: 0.25), value: value)
@@ -2358,18 +2409,44 @@ private struct MacroSummaryPill: View {
         }
     }
 
+    private var isOverGoal: Bool {
+        goal > 0 && value > goal
+    }
+
+    private var barColor: Color {
+        isOverGoal ? theme.expenseColor : macroColor
+    }
+
     private var displayedValue: Double {
         switch mode {
         case .consumed:
             return value
         case .remaining:
-            return max(goal - value, 0)
+            return abs(goal - value)
         }
     }
 
     private var progress: Double {
         guard goal > 0 else { return 0 }
-        return min(max(displayedValue / goal, 0), 1)
+        guard !isOverGoal else { return 1 }
+
+        switch mode {
+        case .consumed:
+            return min(max(value / goal, 0), 1)
+        case .remaining:
+            return min(max((goal - value) / goal, 0), 1)
+        }
+    }
+
+    private var valueText: String {
+        switch mode {
+        case .consumed:
+            return String(format: "%.1f / %.0f g", displayedValue, goal)
+        case .remaining:
+            return isOverGoal
+                ? String(format: "%.1f g drüber", displayedValue)
+                : String(format: "%.1f g übrig", displayedValue)
+        }
     }
 
     var body: some View {
@@ -2380,23 +2457,23 @@ private struct MacroSummaryPill: View {
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     Rectangle()
-                        .fill(macroColor.opacity(0.18))
+                        .fill(barColor.opacity(0.18))
                     Rectangle()
-                        .fill(macroColor)
+                        .fill(barColor)
                         .frame(width: proxy.size.width * progress)
                 }
             }
             .frame(height: 4)
-            Text("\(displayedValue, specifier: "%.1f") / \(goal, specifier: "%.0f") g")
+            Text(valueText)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(macroColor)
+                .foregroundStyle(barColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(macroColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+        .background(barColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 
@@ -2452,7 +2529,11 @@ private struct FoodProductSearchModifier: ViewModifier {
     }
 
     private var shouldShowSearchResults: Bool {
-        isPresented && isSearchFocused && !trimmedSearchText.isEmpty
+        isPresented && isSearchFocused
+    }
+
+    private var isShowingRecents: Bool {
+        trimmedSearchText.isEmpty
     }
 
     func body(content: Content) -> some View {
@@ -2470,6 +2551,10 @@ private struct FoodProductSearchModifier: ViewModifier {
             .overlay(alignment: .bottom) {
                 if shouldShowSearchResults {
                     ProductSearchResultsPanel(
+                        title: isShowingRecents ? "Zuletzt getrackt" : "Vorschläge",
+                        emptyMessage: isShowingRecents
+                            ? "Noch nichts getrackt. Tippe einen Namen, um zu suchen."
+                            : "Keine Treffer im Verlauf oder in Open Food Facts.",
                         localProducts: localProducts,
                         remoteProducts: remoteProducts,
                         isSearching: isSearching,
@@ -2499,6 +2584,11 @@ private struct FoodProductSearchModifier: ViewModifier {
                     resetSearch()
                 }
             }
+            .onChange(of: isSearchFocused) { _, isFocused in
+                if isFocused, trimmedSearchText.isEmpty {
+                    refreshLocalSuggestions(matching: "")
+                }
+            }
             .onDisappear {
                 localSearchTask?.cancel()
                 searchTask?.cancel()
@@ -2515,9 +2605,7 @@ private struct FoodProductSearchModifier: ViewModifier {
 
         let query = trimmedSearchText
         guard !query.isEmpty else {
-            if !localProducts.isEmpty {
-                localProducts = []
-            }
+            refreshLocalSuggestions(matching: "")
             return
         }
 
@@ -2541,7 +2629,7 @@ private struct FoodProductSearchModifier: ViewModifier {
 
     private func makeLocalSuggestions(matching searchText: String) -> [ScannedFoodProduct] {
         let query = searchText.localizedLowercase
-        guard !query.isEmpty else { return [] }
+        guard !query.isEmpty else { return recentlyTrackedSuggestions() }
 
         var seenKeys = Set<String>()
         var products: [ScannedFoodProduct] = []
@@ -2611,6 +2699,23 @@ private struct FoodProductSearchModifier: ViewModifier {
         }
     }
 
+    private func recentlyTrackedSuggestions() -> [ScannedFoodProduct] {
+        var seenKeys = Set<String>()
+        var products: [ScannedFoodProduct] = []
+        products.reserveCapacity(maxLocalSuggestionCount)
+
+        for log in logs {
+            let barcode = log.barcode?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let key = barcode?.isEmpty == false ? "barcode:\(barcode ?? "")" : "name:\(log.name.localizedLowercase)"
+            guard seenKeys.insert(key).inserted else { continue }
+
+            products.append(makeProductFromLog(log))
+            guard products.count < maxLocalSuggestionCount else { break }
+        }
+
+        return products
+    }
+
     private func resetSearch() {
         localSearchTask?.cancel()
         searchTask?.cancel()
@@ -2625,6 +2730,8 @@ private struct FoodProductSearchModifier: ViewModifier {
 private struct ProductSearchResultsPanel: View {
     @Query(sort: \FoodIconRule.updatedAt, order: .reverse) private var foodIconRules: [FoodIconRule]
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    let title: String
+    let emptyMessage: String
     let localProducts: [ScannedFoodProduct]
     let remoteProducts: [ScannedFoodProduct]
     let isSearching: Bool
@@ -2642,7 +2749,7 @@ private struct ProductSearchResultsPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Vorschläge")
+                Text(title)
                     .font(.headline)
 
                 Spacer()
@@ -2689,7 +2796,7 @@ private struct ProductSearchResultsPanel: View {
                         Text("Suche Produkte...")
                     } else {
                         Image(systemName: "magnifyingglass")
-                        Text("Keine Treffer im Verlauf oder in Open Food Facts.")
+                        Text(emptyMessage)
                     }
                 }
                 .font(.subheadline)

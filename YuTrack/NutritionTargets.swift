@@ -21,6 +21,58 @@ enum ProfileSex: String, CaseIterable, Identifiable {
     case other = "Andere"
 
     var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .female: "Weiblich"
+        case .male: "Männlich"
+        case .other: "Andere"
+        }
+    }
+}
+
+enum ActivityLevel: String, CaseIterable, Identifiable {
+    case sedentary
+    case light
+    case moderate
+    case high
+    case veryHigh
+
+    var id: String { rawValue }
+
+    var factor: Double {
+        switch self {
+        case .sedentary: 1.2
+        case .light: 1.375
+        case .moderate: 1.55
+        case .high: 1.725
+        case .veryHigh: 1.9
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .sedentary: "Sitzend"
+        case .light: "Leicht aktiv"
+        case .moderate: "Mäßig aktiv"
+        case .high: "Sehr aktiv"
+        case .veryHigh: "Extrem aktiv"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .sedentary: "Bürojob, kaum Sport"
+        case .light: "1-3 Trainings pro Woche"
+        case .moderate: "3-5 Trainings pro Woche"
+        case .high: "6-7 Trainings pro Woche"
+        case .veryHigh: "Körperliche Arbeit oder zweimal täglich Training"
+        }
+    }
+
+    static func closest(to factor: Double) -> ActivityLevel {
+        allCases.min { abs($0.factor - factor) < abs($1.factor - factor) } ?? .light
+    }
 }
 
 enum WeightGoalDirection: String {
@@ -34,6 +86,21 @@ struct NutritionGoalProfile {
     let heightCentimeters: Double
     let ageYears: Int
     let sex: ProfileSex
+    let activityFactor: Double
+
+    init(
+        targetWeightKilograms: Double,
+        heightCentimeters: Double,
+        ageYears: Int,
+        sex: ProfileSex,
+        activityFactor: Double = ActivityLevel.light.factor
+    ) {
+        self.targetWeightKilograms = targetWeightKilograms
+        self.heightCentimeters = heightCentimeters
+        self.ageYears = ageYears
+        self.sex = sex
+        self.activityFactor = min(max(activityFactor, ActivityLevel.sedentary.factor), ActivityLevel.veryHigh.factor)
+    }
 
     var isComplete: Bool {
         targetWeightKilograms > 0 && heightCentimeters > 0 && ageYears > 0
@@ -111,7 +178,7 @@ struct NutritionTargetCalculator {
         let trend = weightTrend(from: sortedWeights, now: now)
         let currentWeight = trend.currentWeight ?? sortedWeights.last?.weightKilograms ?? profile.targetWeightKilograms
         let direction = goalDirection(currentWeight: currentWeight, targetWeight: profile.targetWeightKilograms)
-        let bmr = basalMetabolicRate(profile: profile, currentWeight: currentWeight)
+        let maintenanceEstimate = basalMetabolicRate(profile: profile, currentWeight: currentWeight) * profile.activityFactor
         let calorieHistory = loggedCalorieHistory(from: foodLogs, dayStatuses: dayStatuses, now: now)
         let inferredMaintenance = inferredMaintenanceCalories(
             averageLoggedCalories: calorieHistory.averageCalories,
@@ -120,7 +187,7 @@ struct NutritionTargetCalculator {
 
         let baseCalories = inferredMaintenance
             ?? calorieHistory.averageCalories
-            ?? bmr
+            ?? maintenanceEstimate
         let plannedAdjustment = plannedCalorieAdjustment(direction: direction, currentWeight: currentWeight, targetWeight: profile.targetWeightKilograms)
         let trendAdjustment = trendBasedAdjustment(direction: direction, weeklyTrend: trend.weeklyChange)
         let targetCalories = clamp(baseCalories + plannedAdjustment + trendAdjustment, min: 1300, max: 4500)

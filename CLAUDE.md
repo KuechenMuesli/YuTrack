@@ -1,0 +1,150 @@
+# YuTrack
+
+Persönliche iOS-App (SwiftUI + SwiftData) mit drei Bereichen: **Einkaufsliste**, **Finanzen** und **Kalorien/Makros**.
+Single-User, deutsche UI, kein Backend – alle Daten liegen lokal in SwiftData.
+
+## Oberste Priorität: UX und Bediengeschwindigkeit
+
+Jede Änderung wird zuerst daran gemessen, wie schnell und reibungslos die eigentliche Aktion geht
+(Artikel auf die Liste, Buchung erfassen, Essen tracken). Funktionsumfang ist zweitrangig.
+
+Konkret bedeutet das in diesem Projekt:
+
+- **Kein Blockieren des Eingabeflusses.** Eingabefeld wird sofort geleert, der Eintrag wird optimistisch
+  angelegt, teure Arbeit (Kategorie-Klassifikation, Netzwerk, Live Activity) läuft danach asynchron weiter.
+  Siehe `addItem()` in [ShoppingListView.swift](YuTrack/Views/ShoppingListView.swift:333).
+- **Fokus bleibt, wo weitergearbeitet wird.** Nach dem Hinzufügen springt der Fokus zurück ins Namensfeld,
+  Betragsfelder fokussieren beim Erscheinen automatisch (`CentAmountInput`, `SelectAll*Field`).
+- **Kein Sheet, wenn eine Inline-Leiste reicht.** Der Standardweg ist die Bottom-Bar
+  (`ShoppingBottomBar`), nicht ein modaler Dialog.
+- **Ein Tap statt Auswahl.** Häufig genutzte Optionen werden vorsortiert bzw. vorbelegt
+  (Finanzkategorien sind nach Nutzungshäufigkeit sortiert, siehe `sortedCategories` in
+  [AddTransactionView.swift](YuTrack/Views/AddTransactionView.swift:51); die zuletzt benutzte
+  Einkaufsliste wird beim Start direkt geöffnet).
+- **Die App lernt.** Manuelle Korrekturen werden als Regel gespeichert und beim nächsten Mal angewandt
+  (`ShoppingCategoryRule`, `FoodIconRule`, `FoodServingRule`). Ein Fehler soll höchstens einmal passieren.
+- **Haptik auf Primäraktionen.** `UIImpactFeedbackGenerator` – `.soft`/`.light` für laufende Eingaben,
+  `.medium` für Umsortieren, `.heavy` für abgeschlossene Aktionen (Buchung gespeichert, Essen getrackt,
+  Barcode erkannt). Neue Primäraktionen sollen diesem Muster folgen.
+- **Rückmeldung statt Stille, aber ohne Dialog.** Automatische Entscheidungen werden über einen kurzen,
+  antippbaren Toast kommuniziert (`ShoppingCategoryToast`, ~1,8 s, führt zum betroffenen Eintrag).
+- **Schnellwege aus dem System.** App Intents / Siri und Live Activity sind gleichwertige Eingabepfade,
+  nicht Beiwerk – neue Kernaktionen dort mitdenken.
+- **iPhone und iPad sind beide vollwertig.** iPhone-Portrait ist der häufigste Fall, aber Layouts müssen
+  auf iPad in allen Orientierungen sinnvoll aussehen: adaptive Grids statt fixer Spaltenzahlen, Breiten
+  begrenzen statt Inhalte über die volle iPad-Breite zu ziehen, `NavigationSplitView`-Verhalten mitdenken.
+  Neue Screens gegen Regular- *und* Compact-Size-Class denken.
+
+Wenn eine Änderung einen Flow länger macht (zusätzlicher Tap, zusätzlicher Screen, spürbare Wartezeit),
+das explizit ansprechen, bevor es umgesetzt wird.
+
+## Build & Ausführen
+
+```bash
+xcodebuild -project YuTrack.xcodeproj -scheme YuTrack -destination 'generic/platform=iOS Simulator' build
+```
+
+- Schemes: `YuTrack`, `YuTrackWidgetsExtension`
+- Targets: `YuTrack`, `YuTrackWidgetsExtension`, `YuTrackTests`, `YuTrackUITests`
+- Deployment Target: **iOS 26.5**, Swift-Language-Mode 5, Device Family iPhone + iPad
+- Orientierung: iPhone **nur Portrait**, iPad alle Orientierungen.
+
+**Verifikation:** Standardmäßig **nicht** bauen und **nicht** im Simulator testen – Paul baut und prüft
+selbst in Xcode. Also Code liefern, Annahmen und potenzielle Compile-Risiken benennen, keine Build-Runden
+einlegen. Nur bauen/simulieren, wenn ausdrücklich danach gefragt wird.
+
+## Architektur
+
+### SwiftData
+
+- Ein einziger Container: `YuTrackModelContainer.shared` in [YuTrackApp.swift](YuTrack/YuTrackApp.swift).
+  **Jedes neue `@Model` muss dort ins `Schema` eingetragen werden**, sonst crasht die App beim Start.
+- CloudKit ist noch *aus* (auskommentierte Anleitung in `YuTrackApp.swift`), **aber fest eingeplant**.
+  Deshalb gilt für jedes `@Model` verbindlich: jede Property entweder **optional** oder mit
+  **Default-Wert**, **keine** `@Attribute(.unique)`, jede `@Relationship` optional bzw. mit leerem
+  Array-Default. Die vorhandenen Default-Werte in den Modellen sind genau das – Vorbereitung, nicht Zufall.
+  Wo bestehende Modelle das verletzen (`UserSettings.id`, `TransactionCategory.id` mit `.unique`),
+  ist das ein bekannter Altlast-Punkt, der beim Aktivieren von Sync fällt.
+- Views greifen über `@Query` zu und filtern in berechneten Properties (`items`, `categories`, …).
+  Für frisch eingefügte Objekte reicht `@Query` nicht – dort explizit `context.fetch(...)`
+  (siehe Kommentar in `ShoppingLayoutRefiler`).
+- Migrationssicherheit: neue Properties mit Default-Wert oder optional anlegen.
+
+### Einstellungen
+
+`UserSettings` ist ein Singleton (`id == "singleton"`). Zugriff über `SettingsProvider` (Root) oder ein
+lokales `@Query` mit demselben Prädikat. `AppTheme` liefert alle Akzentfarben
+(`primaryAccent`, `proteinColor`, `incomeColor`, …) – **Farben immer über das Theme beziehen**, nie
+hart `.orange`/`.green` schreiben.
+
+### Feature-Landkarte
+
+| Bereich | Einstieg | Kernlogik |
+|---|---|---|
+| Einkauf | `ShoppingListsHomeView` → `ShoppingListView` | `ShoppingCategoryResolver`, `ShoppingLayoutRefiler`, `ShoppingItemParser` |
+| Finanzen | `FinanceView` → `AddTransactionView` | `RecurringTransactionService`, `FinanceImportService` |
+| Kalorien | `CalorieView` (Tab aktuell pausiert, Feature kommt zurück) | `FoodProductLookup`, `NutritionTargets`, `NutritionImportService` |
+| Einstellungen | `SettingsView` | Import, Kategorien, wiederkehrende Buchungen, Design |
+| System-Integration | `AddShoppingListItemIntent.swift`, `FinanceShortcutIntents.swift`, `ShoppingLiveActivity*.swift`, `YuTrackWidgets/` | |
+
+Datenmodell-Besonderheiten Einkauf: `ShoppingLayout` (Ladenlayout) → `ShoppingCategory` + `ShoppingCategoryRule`;
+`ShoppingList` referenziert ein Layout. Ein `ShoppingListItem` speichert `categoryName` als **String**, der
+nur innerhalb seines Layouts gültig ist – beim Layout-Wechsel muss `ShoppingLayoutRefiler` laufen.
+
+`ShoppingDefaultsResolver.resolveDefaultList(in:)` ist die einzige Quelle für „welche Liste, wenn keine
+gewählt ist“ (Siri, Live Activity, erster Start). Neue Einstiegspunkte müssen ihn benutzen.
+
+### Kategorisierung (Einkauf)
+
+Kaskade in `ShoppingCategoryResolver.resolve`:
+1. gelernte Regel (`ShoppingCategoryRule`) → gewinnt immer
+2. On-Device-LLM über `FoundationModels` (`SystemLanguageModel.default`, deutsche Instruktionen)
+3. `NLEmbedding`-Ähnlichkeit mit Schwellenwerten (`resolveSynchronously`)
+4. Fallback-Kategorie „Sonstiges“
+
+Beide Modell-Pfade sind optional verfügbar – Code muss ohne sie funktionieren (`#if canImport(FoundationModels)`,
+`guard model.isAvailable`).
+
+### Externe Dienste
+
+Einzige Netzwerkabhängigkeit: **OpenFoodFacts** in [FoodProductLookup.swift](YuTrack/FoodProductLookup.swift).
+Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
+
+## Code-Konventionen
+
+- **UI-Strings deutsch**, Bezeichner und Kommentare englisch.
+- Kommentare erklären **warum**, nicht was – siehe die bestehenden Blockkommentare (z. B. warum
+  `toolbarTitleMenu` statt `.principal`, warum `didAutoNavigate` existiert). Diesen Stil beibehalten:
+  lieber ein erklärender Absatz an einer nicht offensichtlichen Stelle als Kommentar-Rauschen überall.
+- **4 Leerzeichen** Einrückung. (Ein paar ältere Zeilen nutzen Tabs – nicht flächendeckend umformatieren.)
+- View-Struktur: eine öffentliche `View` pro Feature, Unterkomponenten als `private struct` in derselben Datei.
+  Die großen Dateien (`CalorieView.swift` ~4000 Zeilen, `ShoppingListView.swift` ~2300) sind bewusst so
+  gewachsen; nicht ungefragt aufteilen.
+- Reine Logik als `enum` mit statischen Funktionen (`ShoppingCategoryResolver`, `FoodIconResolver`,
+  `ShoppingLayoutRefiler`) – testbar und ohne View-Abhängigkeit.
+- Bearbeitungen der Modelle laufen direkt auf den `@Model`-Objekten; `try? context.save()` nur dort,
+  wo ein Ergebnis sofort sichtbar sein muss (Intents, Drag & Drop, Refiling).
+
+## Fallstricke
+
+- **Neue Dateien:** `YuTrack/`, `YuTrackWidgets/`, `YuTrackTests/`, `YuTrackUITests/` sind
+  `PBXFileSystemSynchronizedRootGroup` – dort angelegte Dateien landen automatisch im Target.
+  Die **drei Dateien im Repo-Root** (`AddShoppingListItemIntent.swift`, `FinanceShortcutIntents.swift`,
+  `HealthDataSync.swift`) sind dagegen explizite Referenzen in `project.pbxproj`. Neue Root-Dateien
+  werden **nicht** automatisch gebaut → lieber unter `YuTrack/` anlegen.
+- **`CalorieView` ist im TabView nur pausiert**, nicht abgeschafft
+  ([ContentView.swift](YuTrack/ContentView.swift:17)). Der Tab kommt zurück – der Code ist aktiv zu
+  pflegen und muss lauffähig bleiben. Nichts davon als toten Code entfernen.
+- **Einheiten-Inkonsistenz:** `ShoppingListItem.unit` hat den Default `"Stueck"` (ASCII), die UI arbeitet
+  mit `ShoppingUnit.defaultUnit == "Stück"`. Ähnlich `ProfileSex.male == "Maennlich"`. Beim Vergleichen
+  von Einheiten/Strings darauf achten.
+- **Live Activity nachziehen:** Jede Änderung an Items, die während des Einkaufsmodus passieren kann,
+  muss `ShoppingLiveActivityController.update(...)` aufrufen – sonst driftet die Sperrbildschirm-Ansicht.
+- **Einkaufsmodus beenden löscht** alle abgehakten Items (`finishShoppingMode`). Das ist gewollt.
+- `YuTrackTests` enthält aktuell nur ein Debug-Dump-Testchen, keine echte Suite.
+
+## Git
+
+Commit-Messages sind kurz und beschreiben das Ergebnis (`"Implement Multiple Lists and layouts"`,
+`"Bugfixes and restructuring of shoppinglist ui"`), gemischt Deutsch/Englisch. Nur committen, wenn danach
+gefragt wird.

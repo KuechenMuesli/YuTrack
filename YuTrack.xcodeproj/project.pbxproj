@@ -606,6 +606,8 @@
 				INFOPLIST_FILE = YuTrack/Info.plist;
 				INFOPLIST_KEY_NSCameraUsageDescription = "YuTrack nutzt die Kamera, um Barcodes von Produkten zu scannen";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "YuTrack liest Gewicht, Körpergröße, Alter und Geschlecht aus Health, um Kalorien- und Makroziele zu berechnen.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "YuTrack nutzt das Mikrofon, um diktierte Artikel für die Einkaufsliste aufzunehmen.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "YuTrack wandelt deine Ansage in Text um, um daraus Artikel für die Einkaufsliste zu erstellen.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -643,6 +645,8 @@
 				INFOPLIST_FILE = YuTrack/Info.plist;
 				INFOPLIST_KEY_NSCameraUsageDescription = "YuTrack nutzt die Kamera, um Barcodes von Produkten zu scannen";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "YuTrack liest Gewicht, Körpergröße, Alter und Geschlecht aus Health, um Kalorien- und Makroziele zu berechnen.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "YuTrack nutzt das Mikrofon, um diktierte Artikel für die Einkaufsliste aufzunehmen.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "YuTrack wandelt deine Ansage in Text um, um daraus Artikel für die Einkaufsliste zu erstellen.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

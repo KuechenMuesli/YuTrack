@@ -9,7 +9,7 @@ struct FinanceExportTransaction: Sendable {
     let category: String
 }
 
-enum FinanceExportFormat: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum FinanceExportFormat: String, CaseIterable, Identifiable, Sendable {
     case csv = "CSV"
     case json = "JSON"
 
@@ -37,7 +37,7 @@ enum FinanceExportFormat: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-enum FinanceExportBuilder {
+nonisolated enum FinanceExportBuilder {
     static func fileName(format: FinanceExportFormat, interval: DateInterval) -> String {
         let start = fileDateFormatter.string(from: interval.start)
         let end = fileDateFormatter.string(from: lastIncludedDay(of: interval))
@@ -148,7 +148,7 @@ enum FinanceExportBuilder {
     private static let isoFormatter = ISO8601DateFormatter()
 }
 
-private struct FinanceExportPayload: Encodable {
+nonisolated private struct FinanceExportPayload: Encodable {
     struct Zeitraum: Encodable {
         let von: String
         let bis: String

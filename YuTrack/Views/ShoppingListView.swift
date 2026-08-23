@@ -47,6 +47,7 @@ struct ShoppingListView: View {
     @State private var selectedUnit = ShoppingUnit.defaultUnit
     @State private var showingCategoryEditor = false
     @State private var showingImportSheet = false
+    @State private var showingVoiceInput = false
     @State private var sharedImportText: String = ""
     @State private var editingItem: ShoppingListItem?
     @State private var isShoppingMode = false
@@ -117,71 +118,8 @@ struct ShoppingListView: View {
     var body: some View {
         ScrollViewReader { scrollProxy in
                 ScrollView {
-                VStack(spacing: 20) {
-                    if items.isEmpty {
-                        ContentUnavailableView(
-                            "Keine Artikel",
-                            systemImage: "cart",
-                            description: Text("Füge unten einen Artikel hinzu oder übernimm Lebensmittel aus dem Food Log.")
-                        )
-                        .padding(.top, 40)
-                    } else {
-                        ForEach(activeCategories) { category in
-                            let categoryItems = itemsForCategory(category.name)
-                            if isMovingItem || !categoryItems.isEmpty {
-                                ShoppingCategorySection(
-                                    category: category,
-                                    items: categoryItems,
-                                    isShoppingMode: isShoppingMode,
-                                    onEdit: { editingItem = $0 },
-                                    onDelete: deleteItem,
-                                    onMoveStarted: startMovingItem,
-                                    onDrop: { ids in
-                                        handleDrop(ids, to: category.name)
-                                    }
-                                )
-                            }
-                        }
-
-                        if isShoppingMode && !completedItems.isEmpty {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("Abgehakt")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                    .padding(.horizontal, 16)
-                                    .textCase(.uppercase)
-
-                                VStack(spacing: 0) {
-                                    ForEach(completedItems) { item in
-                                        SwipeToDeleteView(action: {
-                                            deleteItem(item)
-                                        }) {
-                                            ShoppingItemRow(item: item, isShoppingMode: true)
-                                                .padding()
-                                                .frame(maxWidth: .infinity, alignment: .leading)
-                                                .background(Color(uiColor: .secondarySystemGroupedBackground))
-                                                .contentShape(Rectangle())
-                                                .onTapGesture {
-                                                    withAnimation {
-                                                        item.isCompleted = false
-                                                    }
-                                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                                }
-                                        }
-
-                                        if item.id != completedItems.last?.id {
-                                            Divider()
-                                                .padding(.leading)
-                                        }
-                                    }
-                                }
-                                .background(Color(uiColor: .secondarySystemGroupedBackground))
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                            }
-                        }
-                    }
-                }
-                .padding()
+                listContent
+                    .padding()
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .scrollDismissesKeyboard(.interactively)
@@ -196,32 +134,7 @@ struct ShoppingListView: View {
             // happily draws over the back button and the trailing controls,
             // whereas the title menu is laid out and truncated by the
             // navigation bar itself, so it can never overlap them.
-            .toolbarTitleMenu {
-                ForEach(allLayouts) { layoutOption in
-                    Button {
-                        switchLayout(to: layoutOption)
-                    } label: {
-                        if layoutOption.id == list.layout?.id {
-                            Label(layoutOption.name, systemImage: "checkmark")
-                        } else {
-                            Text(layoutOption.name)
-                        }
-                    }
-                }
-
-                Divider()
-
-                Button {
-                    showingNewLayoutAlert = true
-                } label: {
-                    Label("Neues Layout", systemImage: "plus")
-                }
-                Button {
-                    showingLayoutsSheet = true
-                } label: {
-                    Label("Layouts verwalten", systemImage: "square.grid.2x2")
-                }
-            }
+            .toolbarTitleMenu { layoutTitleMenu }
             .toolbar {
                 // The nav bar deliberately holds ONE trailing control. Sharing
                 // it with the "Einkaufen" action meant iOS merged both into a
@@ -230,61 +143,12 @@ struct ShoppingListView: View {
                 // colliding with the back button and the title. "Einkaufen" now
                 // lives in the bottom bar instead -- see safeAreaInset below.
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button {
-                            showingCategoryEditor = true
-                        } label: {
-                            Label("Kategorien bearbeiten", systemImage: "folder.badge.gearshape")
-                        }
-
-                        Divider()
-
-                        Button {
-                            showingImportSheet = true
-                        } label: {
-                            Label("Liste importieren", systemImage: "square.and.arrow.down")
-                        }
-
-                        if !items.isEmpty {
-                            ShareLink(item: exportText) {
-                                Label("Liste teilen", systemImage: "square.and.arrow.up")
-                            }
-                        }
-                    } label: {
+                    Menu { overflowMenu } label: {
                         Image(systemName: "ellipsis.circle")
                     }
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 8) {
-                    if let categoryToastMessage {
-                        ShoppingCategoryToast(message: categoryToastMessage) {
-                            scrollTargetItemID = categoryToastItemID
-                        }
-                        .padding(.horizontal, 20)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
-
-                    ShoppingBottomBar(
-                        isShoppingMode: isShoppingMode,
-                        activeCount: activeItems.count,
-                        completedCount: completedItems.count,
-                        onToggleShoppingMode: {
-                            if isShoppingMode {
-                                finishShoppingMode()
-                            } else {
-                                isShoppingMode = true
-                                updateShoppingLiveActivity()
-                            }
-                        },
-                        itemName: $itemName,
-                        quantity: $quantity,
-                        selectedUnit: $selectedUnit,
-                        canAdd: !trimmedItemName.isEmpty && !isResolvingCategory,
-                        onAdd: addItem
-                    )
-                }
-            }
+            .safeAreaInset(edge: .bottom) { bottomBar }
             .sheet(isPresented: $showingCategoryEditor) {
                 if let layout = selectedLayout {
                     ShoppingCategoryEditor(layout: layout)
@@ -294,8 +158,13 @@ struct ShoppingListView: View {
                 ShoppingLayoutsView()
             }
             .sheet(isPresented: $showingImportSheet) {
-                ShoppingListImportView(initialText: sharedImportText) { lines in
-                    importItems(lines: lines)
+                ShoppingListImportView(initialText: sharedImportText) { text in
+                    importItems(text: text)
+                }
+            }
+            .sheet(isPresented: $showingVoiceInput) {
+                ShoppingVoiceInputView { parsedItems in
+                    importParsedItems(parsedItems)
                 }
             }
             .sheet(item: $editingItem) { item in
@@ -322,6 +191,129 @@ struct ShoppingListView: View {
             .onChange(of: items.map(\.id)) { _, _ in
                 scrollToTarget(scrollTargetItemID, proxy: scrollProxy)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var listContent: some View {
+        VStack(spacing: 20) {
+            if items.isEmpty {
+                ContentUnavailableView(
+                    "Keine Artikel",
+                    systemImage: "cart",
+                    description: Text("Füge unten einen Artikel hinzu oder übernimm Lebensmittel aus dem Food Log.")
+                )
+                .padding(.top, 40)
+            } else {
+                ForEach(activeCategories) { category in
+                    let categoryItems = itemsForCategory(category.name)
+                    if isMovingItem || !categoryItems.isEmpty {
+                        ShoppingCategorySection(
+                            category: category,
+                            items: categoryItems,
+                            isShoppingMode: isShoppingMode,
+                            onEdit: { editingItem = $0 },
+                            onDelete: deleteItem,
+                            onMoveStarted: startMovingItem,
+                            onDrop: { ids in
+                                handleDrop(ids, to: category.name)
+                            }
+                        )
+                    }
+                }
+
+                if isShoppingMode && !completedItems.isEmpty {
+                    ShoppingCompletedSection(
+                        items: completedItems,
+                        onDelete: deleteItem,
+                        onUncomplete: uncompleteItem
+                    )
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var layoutTitleMenu: some View {
+                ForEach(allLayouts) { layoutOption in
+                    Button {
+                        switchLayout(to: layoutOption)
+                    } label: {
+                        if layoutOption.id == list.layout?.id {
+                            Label(layoutOption.name, systemImage: "checkmark")
+                        } else {
+                            Text(layoutOption.name)
+                        }
+                    }
+                }
+
+                Divider()
+
+                Button {
+                    showingNewLayoutAlert = true
+                } label: {
+                    Label("Neues Layout", systemImage: "plus")
+                }
+                Button {
+                    showingLayoutsSheet = true
+                } label: {
+                    Label("Layouts verwalten", systemImage: "square.grid.2x2")
+                }
+    }
+
+    @ViewBuilder
+    private var overflowMenu: some View {
+        Button {
+            showingCategoryEditor = true
+        } label: {
+            Label("Kategorien bearbeiten", systemImage: "folder.badge.gearshape")
+        }
+
+        Divider()
+
+        Button {
+            showingImportSheet = true
+        } label: {
+            Label("Liste importieren", systemImage: "square.and.arrow.down")
+        }
+
+        if !items.isEmpty {
+            ShareLink(item: exportText) {
+                Label("Liste teilen", systemImage: "square.and.arrow.up")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var bottomBar: some View {
+        VStack(spacing: 8) {
+            if let categoryToastMessage {
+                ShoppingCategoryToast(message: categoryToastMessage) {
+                    scrollTargetItemID = categoryToastItemID
+                }
+                .padding(.horizontal, 20)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+
+            ShoppingBottomBar(
+                isShoppingMode: isShoppingMode,
+                activeCount: activeItems.count,
+                completedCount: completedItems.count,
+                onToggleShoppingMode: {
+                    if isShoppingMode {
+                        finishShoppingMode()
+                    } else {
+                        isShoppingMode = true
+                        updateShoppingLiveActivity()
+                    }
+                },
+                itemName: $itemName,
+                quantity: $quantity,
+                selectedUnit: $selectedUnit,
+                canAdd: !trimmedItemName.isEmpty && !isResolvingCategory,
+                onAdd: addItem,
+                onVoiceInput: { showingVoiceInput = true }
+            )
         }
     }
 
@@ -352,18 +344,45 @@ struct ShoppingListView: View {
         await addSingleItem(name: name, quantity: quantity, unit: unit)
     }
 
-    private func importItems(lines: [String]) {
-        let validLines = lines.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        guard !validLines.isEmpty else { return }
-        
+    private func importParsedItems(_ parsedItems: [ShoppingItemParser.Result]) {
+        guard !parsedItems.isEmpty else { return }
+
         isResolvingCategory = true
         Task {
-            for line in validLines {
-                let parsed = ShoppingItemParser.parse(line)
-                await addSingleItem(name: parsed.name, quantity: parsed.quantity, unit: parsed.unit)
+            for item in parsedItems {
+                await addSingleItem(name: item.name, quantity: item.quantity, unit: item.unit)
             }
             isResolvingCategory = false
         }
+    }
+
+    private func importItems(text: String) {
+        let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedText.isEmpty else { return }
+
+        isResolvingCategory = true
+        let vocabulary = knownItemNames
+        Task {
+            let parsedItems = await ShoppingUtteranceInterpreter.interpret(trimmedText, knownNames: vocabulary)
+            for item in parsedItems {
+                await addSingleItem(name: item.name, quantity: item.quantity, unit: item.unit)
+            }
+            isResolvingCategory = false
+        }
+    }
+
+    private var knownItemNames: [String] {
+        var seen = Set<String>()
+        var names: [String] = []
+
+        for name in allItems.map(\.name) + allCategoryRules.map(\.displayName) {
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            guard seen.insert(ShoppingCategoryDefaults.normalized(trimmed)).inserted else { continue }
+            names.append(trimmed)
+        }
+
+        return names
     }
 
     @MainActor
@@ -417,6 +436,13 @@ struct ShoppingListView: View {
 
     private func deleteItem(_ item: ShoppingListItem) {
         modelContext.delete(item)
+    }
+
+    private func uncompleteItem(_ item: ShoppingListItem) {
+        withAnimation {
+            item.isCompleted = false
+        }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
     private func handleDrop(_ itemIDs: [String], to categoryName: String) -> Bool {
@@ -571,13 +597,17 @@ struct ShoppingListView: View {
         let normalizedName = ShoppingCategoryDefaults.normalized(itemName)
         guard !normalizedName.isEmpty else { return }
 
+        let trimmedItemName = itemName.trimmingCharacters(in: .whitespacesAndNewlines)
+
         if let existingRule = categoryRules.first(where: { $0.normalizedItemName == normalizedName }) {
             existingRule.categoryName = categoryName
+            existingRule.displayName = trimmedItemName
             existingRule.updatedAt = Date()
         } else if let layout = selectedLayout {
             modelContext.insert(
                 ShoppingCategoryRule(
                     normalizedItemName: normalizedName,
+                    displayName: trimmedItemName,
                     categoryName: categoryName,
                     layout: layout
                 )
@@ -819,8 +849,18 @@ private struct ShoppingInputBar: View {
 
     let canAdd: Bool
     let onAdd: () -> Void
+    let onVoiceInput: () -> Void
 
     @State private var focusedField: ShoppingInputField?
+
+    private var trimmedName: String {
+        itemName.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var primaryAction: ShoppingInputBarAction {
+        if canAdd { return .add }
+        return trimmedName.isEmpty ? .voiceInput : .disabled
+    }
 
     private static let nameFont = UIFontMetrics(forTextStyle: .body).scaledFont(
         for: .systemFont(ofSize: UIFont.labelFontSize, weight: .medium)
@@ -844,6 +884,8 @@ private struct ShoppingInputBar: View {
                         onSubmit: {
                             if canAdd {
                                 onAdd()
+                            } else if trimmedName.isEmpty {
+                                focusedField = nil
                             }
                         }
                     )
@@ -894,17 +936,26 @@ private struct ShoppingInputBar: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 
                 Button {
-                    if canAdd {
+                    switch primaryAction {
+                    case .add:
                         onAdd()
                         focusedField = .name
+                    case .voiceInput:
+                        focusedField = nil
+                        onVoiceInput()
+                    case .disabled:
+                        break
                     }
                 } label: {
-                    Image(systemName: "plus.circle.fill")
+                    Image(systemName: primaryAction.systemImageName)
                         .font(.system(size: 32))
-                        .foregroundStyle(canAdd ? (settings.first?.theme.primaryAccent ?? .blue) : .secondary.opacity(0.3))
+                        .foregroundStyle(primaryAction.tint(accent: settings.first?.theme.primaryAccent ?? .blue))
+                        .contentTransition(.symbolEffect(.replace))
                         .symbolEffect(.bounce, value: itemName)
                 }
-                .disabled(!canAdd)
+                .disabled(primaryAction == .disabled)
+                .accessibilityLabel(primaryAction.accessibilityLabel)
+                .animation(.easeInOut(duration: 0.18), value: primaryAction)
             }
             .padding(12)
             .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -928,6 +979,7 @@ private struct ShoppingBottomBar: View {
     @Binding var selectedUnit: String
     let canAdd: Bool
     let onAdd: () -> Void
+    let onVoiceInput: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -948,10 +1000,51 @@ private struct ShoppingBottomBar: View {
                 quantity: $quantity,
                 selectedUnit: $selectedUnit,
                 canAdd: canAdd,
-                onAdd: onAdd
+                onAdd: onAdd,
+                onVoiceInput: onVoiceInput
             )
         }
         .background(Color(uiColor: .systemGroupedBackground))
+    }
+}
+
+private struct ShoppingCompletedSection: View {
+    let items: [ShoppingListItem]
+    let onDelete: (ShoppingListItem) -> Void
+    let onUncomplete: (ShoppingListItem) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Abgehakt")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 16)
+                .textCase(.uppercase)
+
+            VStack(spacing: 0) {
+                ForEach(items) { item in
+                    row(for: item)
+
+                    if item.id != items.last?.id {
+                        Divider()
+                            .padding(.leading)
+                    }
+                }
+            }
+            .background(Color(uiColor: .secondarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+    }
+
+    private func row(for item: ShoppingListItem) -> some View {
+        SwipeToDeleteView(action: { onDelete(item) }) {
+            ShoppingItemRow(item: item, isShoppingMode: true)
+                .padding()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(uiColor: .secondarySystemGroupedBackground))
+                .contentShape(Rectangle())
+                .onTapGesture { onUncomplete(item) }
+        }
     }
 }
 
@@ -1028,6 +1121,33 @@ private struct ShoppingDragPreview: View {
 private enum ShoppingInputField {
     case name
     case quantity
+}
+
+private enum ShoppingInputBarAction: Equatable {
+    case add
+    case voiceInput
+    case disabled
+
+    var systemImageName: String {
+        switch self {
+        case .add, .disabled: "plus.circle.fill"
+        case .voiceInput: "mic.circle.fill"
+        }
+    }
+
+    var accessibilityLabel: String {
+        switch self {
+        case .add, .disabled: "Artikel hinzufügen"
+        case .voiceInput: "Artikel diktieren"
+        }
+    }
+
+    func tint(accent: Color) -> Color {
+        switch self {
+        case .add, .voiceInput: accent
+        case .disabled: .secondary.opacity(0.3)
+        }
+    }
 }
 
 private struct SelectAllShoppingTextField: UIViewRepresentable {
@@ -1144,7 +1264,7 @@ private struct SelectAllShoppingDecimalField: UIViewRepresentable {
             if !uiView.isFirstResponder {
                 uiView.becomeFirstResponder()
             }
-        } else if focusedField != nil, uiView.isFirstResponder {
+        } else if uiView.isFirstResponder {
             uiView.resignFirstResponder()
         }
     }
@@ -1534,6 +1654,7 @@ enum ShoppingLayoutRefiler {
                 context.insert(
                     ShoppingCategoryRule(
                         normalizedItemName: normalizedName,
+                        displayName: item.name.trimmingCharacters(in: .whitespacesAndNewlines),
                         categoryName: resolution.categoryName,
                         layout: layout
                     )
@@ -1797,17 +1918,26 @@ private struct SwipeToDeleteView<Content: View>: View {
 private struct ShoppingListImportView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var importText: String
-    let onImport: ([String]) -> Void
-    
-    init(initialText: String = "", onImport: @escaping ([String]) -> Void) {
+    let onImport: (String) -> Void
+
+    init(initialText: String = "", onImport: @escaping (String) -> Void) {
         _importText = State(initialValue: initialText)
         self.onImport = onImport
     }
-    
+
     var body: some View {
         NavigationStack {
             TextEditor(text: $importText)
                 .padding()
+                .overlay(alignment: .topLeading) {
+                    if importText.isEmpty {
+                        Text("Ein Artikel pro Zeile. Mengen und Einheiten werden erkannt.")
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 21)
+                            .padding(.vertical, 24)
+                            .allowsHitTesting(false)
+                    }
+                }
                 .navigationTitle("Liste importieren")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -1816,8 +1946,7 @@ private struct ShoppingListImportView: View {
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Importieren") {
-                            let lines = importText.components(separatedBy: .newlines)
-                            onImport(lines)
+                            onImport(importText)
                             dismiss()
                         }
                         .disabled(importText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -1827,62 +1956,262 @@ private struct ShoppingListImportView: View {
     }
 }
 
-struct ShoppingItemParser {
-    struct Result {
-        let name: String
-        let quantity: Double
-        let unit: String
+nonisolated struct ShoppingItemParser {
+    struct Result: Equatable, Identifiable {
+        let id = UUID()
+        var name: String
+        var quantity: Double
+        var unit: String
+
+        static func == (lhs: Result, rhs: Result) -> Bool {
+            lhs.name == rhs.name && lhs.quantity == rhs.quantity && lhs.unit == rhs.unit
+        }
     }
-    
-    static func parse(_ line: String) -> Result {
-        var name = line.trimmingCharacters(in: .whitespacesAndNewlines)
-        var quantity: Double = 1
-        var unit = ShoppingUnit.defaultUnit
-        
-        let pattern = "(?i)(\\b\\d+(?:[.,]\\d+)?)\\s*(stueck|stück|stck|stk|x|packungen|packung|paket|pck|pkg|kilogramm|kilo|kg|gramm|gr|g|milliliter|ml|liter|ltr|l)?\\b"
-        
-        if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) {
-            let matches = regex.matches(in: line, range: NSRange(line.startIndex..., in: line))
-            
-            var bestMatch: NSTextCheckingResult? = nil
-            for match in matches {
-                if match.range(at: 2).location != NSNotFound {
-                    bestMatch = match
-                    break
-                }
-            }
-            if bestMatch == nil {
-                bestMatch = matches.last
-            }
-            
-            if let match = bestMatch {
-                let nsString = line as NSString
-                
-                let qtyRange = match.range(at: 1)
-                if qtyRange.location != NSNotFound {
-                    let qtyString = nsString.substring(with: qtyRange).replacingOccurrences(of: ",", with: ".")
-                    if let parsedQty = Double(qtyString) {
-                        quantity = parsedQty
-                    }
-                }
-                
-                let unitRange = match.range(at: 2)
-                if unitRange.location != NSNotFound {
-                    unit = ShoppingUnit.canonical(nsString.substring(with: unitRange))
-                }
-                
-                let matchRange = match.range
-                var newName = nsString.replacingCharacters(in: matchRange, with: "")
-                newName = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-                newName = newName.trimmingCharacters(in: CharacterSet(charactersIn: "-, ")).trimmingCharacters(in: .whitespaces)
-                
-                if !newName.isEmpty {
-                    name = newName
-                }
+
+    private static let numberWords: [String: Double] = [
+        "ein": 1, "eine": 1, "einen": 1, "einem": 1, "einer": 1, "eins": 1,
+        "zwei": 2, "drei": 3, "vier": 4, "fuenf": 5, "sechs": 6, "sieben": 7,
+        "acht": 8, "neun": 9, "zehn": 10, "elf": 11, "zwoelf": 12,
+        "halbes": 0.5, "halber": 0.5, "halbe": 0.5, "anderthalb": 1.5, "dutzend": 12,
+        "einmal": 1, "zweimal": 2, "dreimal": 3, "viermal": 4, "fuenfmal": 5,
+        "sechsmal": 6, "siebenmal": 7, "achtmal": 8, "neunmal": 9, "zehnmal": 10
+    ]
+
+    private static let noiseWords: Set<String> = ["und", "sowie", "dann", "noch", "auch", "bitte", "mal"]
+
+    private static let fractionWords: Set<String> = ["halbes", "halbe", "halber"]
+
+    private static let tokenTrimCharacters = CharacterSet(charactersIn: ".,;:!?-–—•*‣▪◦>»")
+
+    static func parseList(_ text: String) -> [Result] {
+        var results: [Result] = []
+        var pendingFragment = ""
+
+        for fragment in separatedFragments(in: text) {
+            let combined = pendingFragment.isEmpty ? fragment : pendingFragment + " " + fragment
+            let items = itemGroups(in: tokens(in: combined))
+                .map(parse(tokens:))
+                .filter { !$0.name.isEmpty }
+
+            if items.isEmpty {
+                pendingFragment = combined
+            } else {
+                results.append(contentsOf: items)
+                pendingFragment = ""
             }
         }
-        
-        return Result(name: name, quantity: quantity, unit: unit)
+
+        return results
+    }
+
+    static func isQuantityWord(_ token: String) -> Bool {
+        number(from: token) != nil
+    }
+
+    static func parse(_ line: String) -> Result {
+        parse(tokens: tokens(in: line))
+    }
+
+    private static func tokens(in line: String) -> [String] {
+        var tokens = mergeMultiplierWords(
+            line
+                .components(separatedBy: .whitespacesAndNewlines)
+                .flatMap(splitGluedQuantity)
+                .map { $0.trimmingCharacters(in: Self.tokenTrimCharacters) }
+                .filter { !$0.isEmpty }
+        )
+
+        while let first = tokens.first, noiseWords.contains(normalized(first)) {
+            tokens.removeFirst()
+        }
+
+        return tokens
+    }
+
+    private static func mergeMultiplierWords(_ tokens: [String]) -> [String] {
+        var merged: [String] = []
+        var index = 0
+
+        while index < tokens.count {
+            let token = tokens[index]
+            merged.append(token)
+
+            if number(from: token) != nil,
+               index + 1 < tokens.count,
+               normalized(tokens[index + 1]) == "mal" {
+                index += 2
+                continue
+            }
+
+            index += 1
+        }
+
+        return merged
+    }
+
+    private static func itemGroups(in tokens: [String]) -> [[String]] {
+        var groups: [[String]] = []
+        var current: [String] = []
+
+        for index in tokens.indices {
+            let token = tokens[index]
+            let startsNewItem = number(from: token) != nil
+                && current.contains(where: isNameToken)
+                && !isTrailingQuantity(tokens, startingAt: index)
+
+            if startsNewItem {
+                groups.append(current)
+                current = [token]
+            } else {
+                current.append(token)
+            }
+        }
+
+        if !current.isEmpty {
+            groups.append(current)
+        }
+
+        return groups
+    }
+
+    private static func isNameToken(_ token: String) -> Bool {
+        number(from: token) == nil && ShoppingUnit.recognizedUnit(token) == nil
+    }
+
+    private static func isTrailingQuantity(_ tokens: [String], startingAt index: Int) -> Bool {
+        switch tokens.count - index {
+        case 1: true
+        case 2: ShoppingUnit.recognizedUnit(tokens[index + 1]) != nil
+        default: false
+        }
+    }
+
+    private static func parse(tokens rawTokens: [String]) -> Result {
+        var tokens = rawTokens
+
+        guard !tokens.isEmpty else {
+            return Result(name: "", quantity: 1, unit: ShoppingUnit.defaultUnit)
+        }
+
+        var quantity: Double?
+        var unit: String?
+
+        if let leadingQuantity = number(from: tokens[0]) {
+            quantity = leadingQuantity
+            tokens.removeFirst()
+            if let next = tokens.first, fractionWords.contains(normalized(next)) {
+                quantity = leadingQuantity * 0.5
+                tokens.removeFirst()
+            }
+            if let first = tokens.first, let recognized = ShoppingUnit.recognizedUnit(first) {
+                unit = recognized
+                tokens.removeFirst()
+            }
+        } else if tokens.count >= 2,
+                  let trailingUnit = ShoppingUnit.recognizedUnit(tokens[tokens.count - 1]),
+                  let trailingQuantity = number(from: tokens[tokens.count - 2]) {
+            quantity = trailingQuantity
+            unit = trailingUnit
+            tokens.removeLast(2)
+        } else if tokens.count >= 2, let trailingQuantity = number(from: tokens[tokens.count - 1]) {
+            quantity = trailingQuantity
+            tokens.removeLast()
+        }
+
+        let name = tokens
+            .joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return Result(
+            name: name,
+            quantity: max(quantity ?? 1, 0.1),
+            unit: unit ?? ShoppingUnit.defaultUnit
+        )
+    }
+
+    private static func separatedFragments(in text: String) -> [String] {
+        var fragments: [String] = []
+
+        for rawFragment in splitOnItemSeparators(text) {
+            var buffer: [String] = []
+
+            for word in rawFragment.components(separatedBy: .whitespaces) where !word.isEmpty {
+                if normalized(word) == "und", !buffer.isEmpty {
+                    fragments.append(buffer.joined(separator: " "))
+                    buffer = []
+                    continue
+                }
+                buffer.append(word)
+            }
+
+            if !buffer.isEmpty {
+                fragments.append(buffer.joined(separator: " "))
+            }
+        }
+
+        return fragments.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    private static func splitOnItemSeparators(_ text: String) -> [String] {
+        var fragments: [String] = []
+        var current = ""
+        let characters = Array(text)
+
+        for index in characters.indices {
+            let character = characters[index]
+
+            if character == ";" || character.isNewline {
+                fragments.append(current)
+                current = ""
+                continue
+            }
+
+            if character == "," {
+                let previous = index > characters.startIndex ? characters[index - 1] : nil
+                let next = index + 1 < characters.count ? characters[index + 1] : nil
+                let isDecimalSeparator = previous?.isNumber == true && next?.isNumber == true
+                if !isDecimalSeparator {
+                    fragments.append(current)
+                    current = ""
+                    continue
+                }
+            }
+
+            current.append(character)
+        }
+
+        fragments.append(current)
+        return fragments
+    }
+
+    private static func splitGluedQuantity(_ token: String) -> [String] {
+        let pattern = #"^([0-9]+(?:[.,][0-9]+)?)([a-zA-ZäöüÄÖÜß]+)$"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: token, range: NSRange(token.startIndex..., in: token)),
+              let numberRange = Range(match.range(at: 1), in: token),
+              let unitRange = Range(match.range(at: 2), in: token),
+              ShoppingUnit.recognizedUnit(String(token[unitRange])) != nil else {
+            return [token]
+        }
+        return [String(token[numberRange]), String(token[unitRange])]
+    }
+
+    private static func number(from token: String) -> Double? {
+        let cleaned = token.trimmingCharacters(in: CharacterSet(charactersIn: "x×"))
+        if let value = Double(cleaned.replacingOccurrences(of: ",", with: ".")), value > 0 {
+            return value
+        }
+        return numberWords[normalized(token)]
+    }
+
+    private static func normalized(_ value: String) -> String {
+        value.localizedLowercase
+            .replacingOccurrences(of: "ä", with: "ae")
+            .replacingOccurrences(of: "ö", with: "oe")
+            .replacingOccurrences(of: "ü", with: "ue")
+            .replacingOccurrences(of: "ß", with: "ss")
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .joined()
     }
 }
 

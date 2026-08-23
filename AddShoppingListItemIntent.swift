@@ -130,11 +130,13 @@ struct AddShoppingListItemIntent: AppIntent {
             let normalizedName = ShoppingCategoryDefaults.normalized(trimmedName)
             if let existingRule = categoryRules.first(where: { $0.normalizedItemName == normalizedName }) {
                 existingRule.categoryName = categoryResolution.categoryName
+                existingRule.displayName = trimmedName
                 existingRule.updatedAt = Date()
             } else if let layout = selectedLayout {
                 context.insert(
                     ShoppingCategoryRule(
                         normalizedItemName: normalizedName,
+                        displayName: trimmedName,
                         categoryName: categoryResolution.categoryName,
                         layout: layout
                     )

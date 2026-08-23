@@ -4134,11 +4134,13 @@ private struct FoodMacroDetailView: View {
 
         if let existingRule = categoryRules.first(where: { $0.normalizedItemName == normalizedName }) {
             existingRule.categoryName = categoryName
+            existingRule.displayName = itemName.trimmingCharacters(in: .whitespacesAndNewlines)
             existingRule.updatedAt = Date()
         } else {
             modelContext.insert(
                 ShoppingCategoryRule(
                     normalizedItemName: normalizedName,
+                    displayName: itemName.trimmingCharacters(in: .whitespacesAndNewlines),
                     categoryName: categoryName,
                     layout: layout
                 )

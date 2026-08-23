@@ -185,6 +185,62 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   Der Cache invalidiert über `NutritionTargetsFingerprint.make(...)`, der auch Änderungen an
   einzelnen Einträgen erfasst – nicht durch etwas Billigeres wie `logs.count` ersetzen, sonst werden
   bearbeitete Einträge nicht bemerkt. Der Tageswechsel steckt ebenfalls im Fingerprint.
+- **`SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`** ist im App-Target gesetzt: **jeder** Typ ist implizit
+  `@MainActor`. Reine Logik ohne UI-Bezug muss deshalb `nonisolated` deklariert werden
+  (`ShoppingItemParser`, `ShoppingUnit`, `ShoppingCategoryDefaults`, `FinanceExportBuilder`, …) –
+  sonst gibt es beim Aufruf aus `@Sendable`-Closures oder Hintergrund-Tasks Warnungen, die im
+  Swift-6-Modus Fehler werden.
+- **SwiftUI-`body` nicht zu tief verschachteln.** Der Typechecker steigt sonst mit „unable to
+  type-check this expression in reasonable time" aus – und meldet als Folgefehler irreführend
+  „Cannot find X in scope" für völlig gesunde Typen. Ob das passiert, hängt von der Maschine ab; ein
+  grüner Build hier heißt nicht, dass es in Xcode durchläuft. Verschachtelte Abschnitte in eigene
+  `private struct`s ziehen (Vorbild: `ShoppingCompletedSection`).
+- **Spracheingabe** hat drei getrennte Schichten – Änderungen jeweils nur in der passenden:
+  1. `ShoppingVoiceRecognizer` liefert **nur** Rohtext.
+     **Auf Apples Segmentierung ist kein Verlass**: eine `SFSpeechRecognitionTask` beendet sich bei
+     einer Sprechpause nicht zuverlässig, und `bestTranscription.formattedString` wächst über eine
+     Pause hinweg **nicht monoton** – der Recognizer setzt seinen Text still zurück und liefert nur
+     noch die neue Äußerung. Deshalb erkennt der Recognizer Pausen selbst (`segmentSilence`, Monitor
+     im Hintergrund) und wechselt die Session aktiv. Zusätzlich greift in `applyRecognizedText` eine
+     Rückfall-Prüfung für Resets, die schneller kommen als der Monitor tickt – sie verlangt **beides**:
+     eine Sprechlücke von `resetGap` **und** ein geändertes erstes Wort. Die Lücke ist dabei
+     unverzichtbar: Teilergebnisse eines einzelnen Wortes laufen als „G" → „Guhr" → „Gurke", das erste
+     Wort ändert sich also ständig. Ohne die Lücken-Bedingung wird jeder Wortfetzen ein eigener
+     Artikel.
+     Erst nach `silenceTimeout` ohne jedes neue Wort hört er ganz auf – diese Bremse nicht entfernen,
+     sonst läuft das Mikrofon endlos. **`start()` verwirft nie vorhandenen Text** (SwiftUI darf
+     `.task` erneut ausführen); der einzige Weg zum Zurücksetzen ist `cancel()`.
+     Der Text wird als `completedSegments` + `currentSegment` geführt, **nicht** als ein fortlaufend
+     zusammengesetzter String: nur das laufende Segment ist veränderlich, und jede Session hat einen
+     `sessionToken`, gegen den eingehende Callbacks geprüft werden. Speech-Callbacks kommen über
+     `Task { @MainActor }` und damit nicht garantiert in Reihenfolge – ohne diese Trennung
+     überschreibt ein verspätetes Ergebnis der Vorgänger-Session bereits erfassten Text.
+  2. `ShoppingUtteranceInterpreter` zerlegt den Text: **zuerst regelbasiert**
+     (`ShoppingItemParser.parseList`). Das On-Device-Modell mit `@Generable`-Ausgabe springt nur ein,
+     wenn das Ergebnis erkennbar schiefging (kein Artikel, Mengenwort im Namen, Name länger als drei
+     Wörter). Diese Reihenfolge ist Absicht: der deterministische Weg ist prüfbar, das Modell hat in
+     der Praxis Mengen falsch zugeordnet.
+  3. `ShoppingItemParser` ist derselbe Parser wie der Textimport, kein zweiter Pfad. Änderungen gegen
+     `parse(_:)` **und** `parseList(_:)` prüfen, isoliert per `swift` gegen Beispielsätze.
+- **Der Textimport nutzt dieselbe Kette**: `ShoppingListImportView` reicht den **ganzen** Text an
+  `importItems(text:)`, das `ShoppingUtteranceInterpreter.interpret` aufruft – also Mengen, Einheiten,
+  Kommas, „und", Aufzählungszeichen und Namenskorrektur wie beim Diktat. Nicht wieder auf
+  zeilenweises `parse(_:)` zurückbauen. Testfälle: eingefügte Zeilenlisten, `- `/`•`-Bullets,
+  Kommas innerhalb einer Zeile.
+- **Die Erkennung kennt deinen Wortschatz.** `ShoppingVoiceRecognizer.vocabulary` wird vor `start()`
+  gesetzt und landet in `contextualStrings` (Limit 100) – die Erkennung ist damit auf tatsächlich
+  gekaufte Artikel vorgespannt. Danach korrigiert `ShoppingNameCorrector` erkannte Namen gegen
+  dieselbe Liste (Levenshtein, Schwelle nach Wortlänge; Wörter unter 4 Zeichen werden nie geraten).
+  Quelle ist `ShoppingCategoryRule.displayName` – deshalb muss **jeder** Schreibpfad für Regeln den
+  echten Namen mitschreiben, sonst verarmt der Wortschatz.
+- **Das Modell darf nie Artikel verlieren:** liefert es weniger Einträge als der Regel-Parser, gilt
+  die Antwort als kaputt und der Regel-Parser gewinnt.
+- **Sprechpausen sind Artikelgrenzen.** Der Recognizer trennt Sessions mit `\n`, `parseList` behandelt
+  das als Trenner – und führt einen Abschnitt, der für sich keinen Artikel ergibt („zwei Kilo"),
+  wieder mit dem nächsten zusammen. Diese Information nicht auf ein Leerzeichen einebnen.
+- **Mehrdeutige Mengen** (`"Käse dreimal Lachs"`) sind nicht auflösbar. Konvention: eine Menge gehört
+  zum **folgenden** Artikel, außer sie steht am Ende eines Abschnitts. Der Prüf-Dialog vor dem
+  Hinzufügen ist deshalb Teil des Features, keine Bequemlichkeit – nicht wegoptimieren.
 - **Einheiten sind free-form, aber kanonisch.** `ShoppingListItem.unit` bleibt ein `String` (damit
   „Bund" oder „Dose" möglich sind), jede Schreibweise läuft aber durch `ShoppingUnit.canonical(_:)`.
   Der `ShoppingListItem.init` normalisiert selbst – neue Schreibpfade brauchen nichts extra zu tun.

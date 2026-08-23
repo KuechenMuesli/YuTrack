@@ -57,7 +57,7 @@ class ShoppingCategory {
     }
 }
 
-enum ShoppingCategoryDefaults {
+nonisolated enum ShoppingCategoryDefaults {
     static let fallbackName = "Sonstiges"
     static let names = ["Obst & Gemüse", "Kühlregal", "Trockenware", "Getränke", fallbackName]
 
@@ -70,7 +70,7 @@ enum ShoppingCategoryDefaults {
     }
 }
 
-enum ShoppingUnit {
+nonisolated enum ShoppingUnit {
     static let defaultUnit = "Stück"
     static let quickUnits = ["Stück", "Packung", "g", "kg", "ml", "l"]
 
@@ -96,8 +96,42 @@ enum ShoppingUnit {
         "milliliter": "ml",
         "l": "l",
         "ltr": "l",
-        "liter": "l"
+        "liter": "l",
+        "glas": "Glas",
+        "glaeser": "Glas",
+        "dose": "Dose",
+        "dosen": "Dose",
+        "flasche": "Flasche",
+        "flaschen": "Flasche",
+        "becher": "Becher",
+        "beutel": "Beutel",
+        "bund": "Bund",
+        "tuete": "Tüte",
+        "tueten": "Tüte",
+        "schale": "Schale",
+        "scheibe": "Scheibe",
+        "scheiben": "Scheibe",
+        "riegel": "Riegel",
+        "tafel": "Tafel",
+        "tafeln": "Tafel",
+        "karton": "Karton",
+        "kiste": "Kiste",
+        "kasten": "Kasten",
+        "kopf": "Kopf",
+        "koepfe": "Kopf",
+        "netz": "Netz",
+        "topf": "Topf",
+        "rolle": "Rolle",
+        "rollen": "Rolle",
+        "stange": "Stange",
+        "stangen": "Stange"
     ]
+
+    static func recognizedUnit(_ rawUnit: String) -> String? {
+        let trimmed = rawUnit.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return canonicalByVariant[variantKey(trimmed)]
+    }
 
     static func canonical(_ rawUnit: String) -> String {
         let trimmed = rawUnit.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -152,13 +186,21 @@ class ShoppingListItem {
 class ShoppingCategoryRule {
     var id: UUID = UUID()
     var normalizedItemName: String
+    var displayName: String = ""
     var categoryName: String
     var updatedAt: Date
 
     var layout: ShoppingLayout?
 
-    init(normalizedItemName: String, categoryName: String, layout: ShoppingLayout? = nil, updatedAt: Date = Date()) {
+    init(
+        normalizedItemName: String,
+        displayName: String = "",
+        categoryName: String,
+        layout: ShoppingLayout? = nil,
+        updatedAt: Date = Date()
+    ) {
         self.normalizedItemName = normalizedItemName
+        self.displayName = displayName
         self.categoryName = categoryName
         self.layout = layout
         self.updatedAt = updatedAt

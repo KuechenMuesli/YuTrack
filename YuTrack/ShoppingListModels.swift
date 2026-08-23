@@ -172,6 +172,18 @@ class ShoppingCategoryRule {
 /// Creates a default layout + list on first use, and self-heals a list that
 /// somehow ended up without a layout (e.g. from an interrupted migration).
 enum ShoppingDefaultsResolver {
+    static let lastUsedListIDKey = "lastUsedShoppingListID"
+
+    static var lastUsedListID: UUID? {
+        get {
+            guard let stored = UserDefaults.standard.string(forKey: lastUsedListIDKey) else { return nil }
+            return UUID(uuidString: stored)
+        }
+        set {
+            UserDefaults.standard.set(newValue?.uuidString ?? "", forKey: lastUsedListIDKey)
+        }
+    }
+
     @discardableResult
     static func resolveDefaultList(in context: ModelContext) -> ShoppingList {
         var layouts = (try? context.fetch(
@@ -197,9 +209,25 @@ enum ShoppingDefaultsResolver {
             lists.append(defaultList)
         }
 
-        let list = lists[0]
+        let list = lastUsedListID.flatMap { id in lists.first { $0.id == id } } ?? lists[0]
         if list.layout == nil {
             list.layout = layouts.first
+        }
+        return list
+    }
+
+    static func resolveList(withID id: UUID?, in context: ModelContext) -> ShoppingList {
+        guard let id else { return resolveDefaultList(in: context) }
+
+        let descriptor = FetchDescriptor<ShoppingList>(predicate: #Predicate { $0.id == id })
+        guard let list = try? context.fetch(descriptor).first else {
+            return resolveDefaultList(in: context)
+        }
+
+        if list.layout == nil {
+            list.layout = (try? context.fetch(
+                FetchDescriptor<ShoppingLayout>(sortBy: [SortDescriptor(\.createdAt)])
+            ))?.first
         }
         return list
     }

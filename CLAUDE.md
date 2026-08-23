@@ -49,9 +49,15 @@ xcodebuild -project YuTrack.xcodeproj -scheme YuTrack -destination 'generic/plat
 - Deployment Target: **iOS 26.5**, Swift-Language-Mode 5, Device Family iPhone + iPad
 - Orientierung: iPhone **nur Portrait**, iPad alle Orientierungen.
 
-**Verifikation:** Standardmäßig **nicht** bauen und **nicht** im Simulator testen – Paul baut und prüft
-selbst in Xcode. Also Code liefern, Annahmen und potenzielle Compile-Risiken benennen, keine Build-Runden
-einlegen. Nur bauen/simulieren, wenn ausdrücklich danach gefragt wird.
+**Verifikation: immer bauen, bevor eine Änderung als fertig gemeldet wird.**
+
+```bash
+xcodebuild -project YuTrack.xcodeproj -scheme YuTrack -destination 'generic/platform=iOS Simulator' -configuration Debug build
+```
+
+`swiftc -parse` reicht **nicht** – es prüft nur Syntax und findet weder fehlende Imports noch
+Typfehler. Wenn der Build fehlschlägt: reparieren und erneut bauen, nicht mit „müsste kompilieren"
+abliefern. Visuelles Prüfen im Simulator bleibt optional und nur auf Nachfrage.
 
 ## Architektur
 
@@ -95,8 +101,26 @@ Datenmodell-Besonderheiten Einkauf: `ShoppingLayout` (Ladenlayout) → `Shopping
 `ShoppingList` referenziert ein Layout. Ein `ShoppingListItem` speichert `categoryName` als **String**, der
 nur innerhalb seines Layouts gültig ist – beim Layout-Wechsel muss `ShoppingLayoutRefiler` laufen.
 
-`ShoppingDefaultsResolver.resolveDefaultList(in:)` ist die einzige Quelle für „welche Liste, wenn keine
-gewählt ist“ (Siri, Live Activity, erster Start). Neue Einstiegspunkte müssen ihn benutzen.
+`ShoppingDefaultsResolver` ist die einzige Quelle für „welche Liste" – für App-Start, Live Activity und
+Siri gleichermaßen. Kaskade: explizit übergebene ID (`resolveList(withID:in:)`) → zuletzt benutzte Liste
+(`lastUsedListID`, geteilter `UserDefaults`-Key mit dem `@AppStorage` in `ShoppingListsHomeView`) →
+älteste Liste → neu angelegte Standard-Liste. Neue Einstiegspunkte müssen ihn benutzen, statt selbst
+eine Liste zu suchen.
+
+### Siri / App Intents
+
+- Phrasen in `AppShortcutsProvider` **müssen** `\(.applicationName)` enthalten, und pro `AppShortcut`
+  lässt sich **genau ein** Parameter als Phrasen-Slot einsetzen. Dieser Parameter braucht eine
+  aufzählbare Optionsmenge (`AppShortcutOptionsCollection` über einen `DynamicOptionsProvider`).
+  **Freitext kann kein Phrasen-Slot sein** – ein Artikelname wird immer per Rückfrage diktiert.
+- Im iOS-26.5-SDK gibt es **keine** Assistant-Schema-Domain für Listen/Erinnerungen. Was Apples
+  Erinnerungen-App an freier Spracherkennung kann, ist für uns nicht erreichbar.
+- Der Listen-Slot hängt an `ShoppingListEntity` / `ShoppingListEntityQuery`
+  ([AddShoppingListItemIntent.swift](AddShoppingListItemIntent.swift)). Wer Listen anlegt, umbenennt
+  oder löscht, muss `refreshSiriListVocabulary()` aufrufen – sonst kennt Siri die Änderung erst nach
+  dem nächsten App-Start.
+- Intent-Parameter, nach denen Siri **nicht** fragen soll, müssen `Optional` sein oder einen `default`
+  haben. Ein nicht-optionaler Parameter ohne Default erzeugt bei jedem Aufruf eine Rückfrage.
 
 ### Kategorisierung (Einkauf)
 

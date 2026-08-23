@@ -3,6 +3,53 @@ import SwiftData
 import SwiftUI
 
 @available(iOS 17.0, *)
+struct ShoppingListEntity: AppEntity {
+    let id: UUID
+    let name: String
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation {
+        TypeDisplayRepresentation(name: "Einkaufsliste")
+    }
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(name)")
+    }
+
+    static var defaultQuery = ShoppingListEntityQuery()
+}
+
+@available(iOS 17.0, *)
+struct ShoppingListEntityQuery: EntityStringQuery {
+    @MainActor
+    func entities(for identifiers: [UUID]) async throws -> [ShoppingListEntity] {
+        allEntities().filter { identifiers.contains($0.id) }
+    }
+
+    @MainActor
+    func entities(matching string: String) async throws -> [ShoppingListEntity] {
+        let query = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return allEntities() }
+        return allEntities().filter { $0.name.localizedCaseInsensitiveContains(query) }
+    }
+
+    @MainActor
+    func suggestedEntities() async throws -> [ShoppingListEntity] {
+        allEntities()
+    }
+
+    @MainActor
+    private func allEntities() -> [ShoppingListEntity] {
+        let context = YuTrackModelContainer.shared.mainContext
+        ShoppingDefaultsResolver.resolveDefaultList(in: context)
+
+        let lists = (try? context.fetch(
+            FetchDescriptor<ShoppingList>(sortBy: [SortDescriptor(\.createdAt)])
+        )) ?? []
+        return lists.map { ShoppingListEntity(id: $0.id, name: $0.name) }
+    }
+}
+
+@available(iOS 17.0, *)
 struct AddShoppingListItemIntent: AppIntent {
     static var title: LocalizedStringResource = "Auf Einkaufsliste setzen"
     static var description: IntentDescription = "Fügt einen neuen Artikel zur Einkaufsliste hinzu."
@@ -14,6 +61,9 @@ struct AddShoppingListItemIntent: AppIntent {
     @Parameter(title: "Menge", default: 1.0)
     var quantity: Double
 
+    @Parameter(title: "Liste")
+    var list: ShoppingListEntity?
+
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let trimmedName = itemName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -23,7 +73,7 @@ struct AddShoppingListItemIntent: AppIntent {
 
         let context = YuTrackModelContainer.shared.mainContext
 
-        let selectedList = ShoppingDefaultsResolver.resolveDefaultList(in: context)
+        let selectedList = ShoppingDefaultsResolver.resolveList(withID: list?.id, in: context)
         let selectedLayout = selectedList.layout
         let layoutID = selectedLayout?.id
         
@@ -104,7 +154,7 @@ struct AddShoppingListItemIntent: AppIntent {
             await ShoppingLiveActivityController.update(items: updatedItems, categoryOrder: categoryOrder)
         }
 
-        return .result(dialog: IntentDialog("\(trimmedName) ist auf der Einkaufsliste."))
+        return .result(dialog: IntentDialog("\(trimmedName) ist auf \(selectedList.name)."))
     }
 
     enum IntentError: Swift.Error, CustomLocalizedStringResourceConvertible {
@@ -127,10 +177,24 @@ struct YuTrackAppShortcuts: AppShortcutsProvider {
                 "Setze etwas auf meine Einkaufsliste in \(.applicationName)",
                 "Füge einen Artikel zur Einkaufsliste in \(.applicationName) hinzu",
                 "Einkaufsliste in \(.applicationName)",
-                "Neuer Artikel in \(.applicationName)"
+                "Neuer Artikel in \(.applicationName)",
+                "Setze etwas auf \(\.$list) in \(.applicationName)",
+                "Artikel auf \(\.$list) in \(.applicationName)",
+                "Füge etwas zu \(\.$list) in \(.applicationName) hinzu"
             ],
             shortTitle: "Auf Einkaufsliste setzen",
-            systemImageName: "cart.badge.plus"
+            systemImageName: "cart.badge.plus",
+            parameterPresentation: ParameterPresentation(
+                for: \.$list,
+                summary: Summary("Artikel auf \(\.$list) setzen"),
+                optionsCollections: {
+                    OptionsCollection(
+                        ShoppingListEntityQuery(),
+                        title: "Einkaufslisten",
+                        systemImageName: "list.bullet"
+                    )
+                }
+            )
         )
         
         AppShortcut(

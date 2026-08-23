@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftData
 import SwiftUI
 import NaturalLanguage
@@ -2148,6 +2149,8 @@ struct ShoppingListEditorView: View {
             }
             onSave(list.id)
         }
+        try? modelContext.save()
+        refreshSiriListVocabulary()
         dismiss()
     }
 
@@ -2155,6 +2158,8 @@ struct ShoppingListEditorView: View {
         guard case .edit(let list) = mode, !isLastRemainingList else { return }
         let remainingList = allLists.first { $0.id != list.id }
         modelContext.delete(list)
+        try? modelContext.save()
+        refreshSiriListVocabulary()
         if let remainingList {
             onSave(remainingList.id)
         }
@@ -2185,7 +2190,7 @@ struct ShoppingListsHomeView: View {
     // list 1, as if you'd navigated 2 -> 1.
     @State private var didAutoNavigate = false
 
-    @AppStorage("lastUsedShoppingListID") private var lastUsedListIDString: String = ""
+    @AppStorage(ShoppingDefaultsResolver.lastUsedListIDKey) private var lastUsedListIDString: String = ""
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -2269,14 +2274,7 @@ struct ShoppingListsHomeView: View {
         didAutoNavigate = true
         guard path.isEmpty else { return }
 
-        let resolvedDefault = ShoppingDefaultsResolver.resolveDefaultList(in: modelContext)
-        if !lastUsedListIDString.isEmpty,
-           let uuid = UUID(uuidString: lastUsedListIDString),
-           let lastUsed = lists.first(where: { $0.id == uuid }) {
-            path = [lastUsed]
-        } else {
-            path = [resolvedDefault]
-        }
+        path = [ShoppingDefaultsResolver.resolveDefaultList(in: modelContext)]
     }
 
     private func navigateToList(containing itemID: UUID?) {
@@ -2305,5 +2303,13 @@ struct ShoppingListsHomeView: View {
                 path = [fallback]
             }
         }
+        try? modelContext.save()
+        refreshSiriListVocabulary()
+    }
+}
+
+func refreshSiriListVocabulary() {
+    if #available(iOS 17.0, *) {
+        YuTrackAppShortcuts.updateAppShortcutParameters()
     }
 }

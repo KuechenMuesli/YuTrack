@@ -57,7 +57,12 @@ xcodebuild -project YuTrack.xcodeproj -scheme YuTrack -destination 'generic/plat
 
 `swiftc -parse` reicht **nicht** – es prüft nur Syntax und findet weder fehlende Imports noch
 Typfehler. Wenn der Build fehlschlägt: reparieren und erneut bauen, nicht mit „müsste kompilieren"
-abliefern. Visuelles Prüfen im Simulator bleibt optional und nur auf Nachfrage.
+abliefern.
+
+**Den Simulator nicht starten und nicht fernsteuern** – auch nicht zum Verifizieren. Paul prüft das
+Verhalten selbst. Was sich nur zur Laufzeit zeigt (Tastatur, Animationen, Layout), wird als Annahme
+benannt, statt es durchzuspielen. Reine Logik lässt sich stattdessen isoliert per `swift <datei>.swift`
+gegen echte Eingaben laufen – das ist der bevorzugte Weg für Parser, Formatierung und Berechnungen.
 
 ## Architektur
 
@@ -71,6 +76,11 @@ abliefern. Visuelles Prüfen im Simulator bleibt optional und nur auf Nachfrage.
   Array-Default. Die vorhandenen Default-Werte in den Modellen sind genau das – Vorbereitung, nicht Zufall.
   Wo bestehende Modelle das verletzen (`UserSettings.id`, `TransactionCategory.id` mit `.unique`),
   ist das ein bekannter Altlast-Punkt, der beim Aktivieren von Sync fällt.
+- **Eindeutigkeit ohne `.unique`** erzwingt der Code, nicht das Schema – Vorlage ist
+  `DailyCalorieTargetLog.upsert(calories:for:in:)`: per `FetchDescriptor` suchen, den ältesten Treffer
+  behalten, alle weiteren löschen, sonst neu einfügen. Wer solche Datensätze anschließend in ein
+  `Dictionary` legt, nimmt `uniquingKeysWith:` – **nie** `uniqueKeysWithValues:`, das crasht bei
+  Duplikaten.
 - Views greifen über `@Query` zu und filtern in berechneten Properties (`items`, `categories`, …).
   Für frisch eingefügte Objekte reicht `@Query` nicht – dort explizit `context.fetch(...)`
   (siehe Kommentar in `ShoppingLayoutRefiler`).
@@ -169,9 +179,12 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   Kalorienhistorie. Nur solange dafür keine Daten da sind, greift `BMR × activityFactor`
   (Mifflin-St Jeor). Der Aktivitätsgrad kommt aus `UserSettings.activityFactor`, in den Einstellungen
   über `ActivityLevel` wählbar – nicht als Rohzahl in die UI hängen.
-- **`nutritionTargets` in `CalorieView` ist eine computed property** und rechnet bei jeder
-  Body-Auswertung den kompletten Gewichtstrend über bis zu 365 Tage neu. Bei weiterem Ausbau dort
-  zuerst cachen, bevor neue Aufrufer dazukommen.
+- **Zielwerte immer über `NutritionTargetsCache` beziehen**, nie `NutritionTargetCalculator.targets`
+  direkt aus einer View heraus: die Berechnung läuft über bis zu 365 Tage Gewichts- und
+  Kalorienhistorie (~9 ms bei einem Jahr Daten) und würde bei jeder Body-Auswertung neu laufen.
+  Der Cache invalidiert über `NutritionTargetsFingerprint.make(...)`, der auch Änderungen an
+  einzelnen Einträgen erfasst – nicht durch etwas Billigeres wie `logs.count` ersetzen, sonst werden
+  bearbeitete Einträge nicht bemerkt. Der Tageswechsel steckt ebenfalls im Fingerprint.
 - **Einheiten sind free-form, aber kanonisch.** `ShoppingListItem.unit` bleibt ein `String` (damit
   „Bund" oder „Dose" möglich sind), jede Schreibweise läuft aber durch `ShoppingUnit.canonical(_:)`.
   Der `ShoppingListItem.init` normalisiert selbst – neue Schreibpfade brauchen nichts extra zu tun.

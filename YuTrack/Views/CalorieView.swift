@@ -35,6 +35,8 @@ struct CalorieView: View {
     private let productLookupService = FoodProductLookupService()
     private let targetCalculator = NutritionTargetCalculator()
 
+    @State private var targetsCache = NutritionTargetsCache()
+
     private var userSettings: UserSettings? {
         settings.first
     }
@@ -50,12 +52,21 @@ struct CalorieView: View {
     }
 
     private var nutritionTargets: NutritionTargets {
-        targetCalculator.targets(
-            profile: goalProfile,
-            weightLogs: weightLogs,
-            foodLogs: logs,
-            dayStatuses: foodLogDayStatuses
-        )
+        targetsCache.targets(
+            fingerprint: NutritionTargetsFingerprint.make(
+                profile: goalProfile,
+                weightLogs: weightLogs,
+                foodLogs: logs,
+                dayStatuses: foodLogDayStatuses
+            )
+        ) {
+            targetCalculator.targets(
+                profile: goalProfile,
+                weightLogs: weightLogs,
+                foodLogs: logs,
+                dayStatuses: foodLogDayStatuses
+            )
+        }
     }
 
     private var selectedDayLogs: [FoodLog] {
@@ -322,16 +333,11 @@ struct CalorieView: View {
     }
 
     private func saveTodayCalorieTargetSnapshot() {
-        let todayKey = DailyCalorieTargetLog.dayKey(for: Date())
-        let targetCalories = nutritionTargets.calories
-        if let existingTarget = dailyCalorieTargets.first(where: { $0.dayKey == todayKey }) {
-            if existingTarget.calories != targetCalories {
-                existingTarget.calories = targetCalories
-                existingTarget.updatedAt = Date()
-            }
-        } else {
-            modelContext.insert(DailyCalorieTargetLog(date: Date(), calories: targetCalories))
-        }
+        DailyCalorieTargetLog.upsert(
+            calories: nutritionTargets.calories,
+            for: Date(),
+            in: modelContext
+        )
     }
 
     private func deleteLogs(_ logsToDelete: [FoodLog]) {
@@ -1341,9 +1347,13 @@ private struct CalorieIntakeChartData {
         .mapValues { logs in
             logs.reduce(0) { $0 + $1.calories }
         }
-        let targetsByDay = Dictionary(uniqueKeysWithValues: dailyCalorieTargets.map { target in
-            (calendar.startOfDay(for: target.date), target.calories)
-        })
+        let targetsByDay = Dictionary(
+            dailyCalorieTargets.map { target in
+                (calendar.startOfDay(for: target.date), target)
+            },
+            uniquingKeysWith: { lhs, rhs in lhs.updatedAt >= rhs.updatedAt ? lhs : rhs }
+        )
+        .mapValues(\.calories)
 
         let dailyPoints = visibleDates.map { date in
             CalorieIntakePoint(

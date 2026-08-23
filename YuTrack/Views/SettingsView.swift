@@ -30,6 +30,8 @@ struct SettingsView: View {
     private let healthProfileService = HealthProfileService()
     private let targetCalculator = NutritionTargetCalculator()
 
+    @State private var targetsCache = NutritionTargetsCache()
+
     private var userSettings: UserSettings? {
         settings.first
     }
@@ -59,12 +61,21 @@ struct SettingsView: View {
     }
 
     private var previewTargets: NutritionTargets {
-        targetCalculator.targets(
-            profile: profile,
-            weightLogs: weightLogs,
-            foodLogs: foodLogs,
-            dayStatuses: foodLogDayStatuses
-        )
+        targetsCache.targets(
+            fingerprint: NutritionTargetsFingerprint.make(
+                profile: profile,
+                weightLogs: weightLogs,
+                foodLogs: foodLogs,
+                dayStatuses: foodLogDayStatuses
+            )
+        ) {
+            targetCalculator.targets(
+                profile: profile,
+                weightLogs: weightLogs,
+                foodLogs: foodLogs,
+                dayStatuses: foodLogDayStatuses
+            )
+        }
     }
 
     private var latestWeight: WeightLog? {

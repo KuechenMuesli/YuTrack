@@ -109,12 +109,12 @@ struct NutritionGoalProfile {
 
 @Model
 class DailyCalorieTargetLog {
-    @Attribute(.unique) var dayKey: Int64
+    var dayKey: Int64 = 0
     var id: UUID = UUID()
-    var date: Date
-    var calories: Int
-    var createdAt: Date
-    var updatedAt: Date
+    var date: Date = Date()
+    var calories: Int = 0
+    var createdAt: Date = Date()
+    var updatedAt: Date = Date()
 
     init(date: Date, calories: Int, calendar: Calendar = .current) {
         let day = calendar.startOfDay(for: date)
@@ -127,6 +127,35 @@ class DailyCalorieTargetLog {
 
     static func dayKey(for date: Date, calendar: Calendar = .current) -> Int64 {
         Int64(calendar.startOfDay(for: date).timeIntervalSince1970)
+    }
+
+    @discardableResult
+    static func upsert(
+        calories: Int,
+        for date: Date,
+        in context: ModelContext,
+        calendar: Calendar = .current
+    ) -> DailyCalorieTargetLog {
+        let key = dayKey(for: date, calendar: calendar)
+        let existing = ((try? context.fetch(
+            FetchDescriptor<DailyCalorieTargetLog>(predicate: #Predicate { $0.dayKey == key })
+        )) ?? []).sorted { $0.createdAt < $1.createdAt }
+
+        guard let primary = existing.first else {
+            let entry = DailyCalorieTargetLog(date: date, calories: calories, calendar: calendar)
+            context.insert(entry)
+            return entry
+        }
+
+        for duplicate in existing.dropFirst() {
+            context.delete(duplicate)
+        }
+
+        if primary.calories != calories {
+            primary.calories = calories
+            primary.updatedAt = Date()
+        }
+        return primary
     }
 }
 
@@ -160,6 +189,55 @@ struct NutritionTargets {
         direction: .maintain,
         explanation: "Standardziel, bis Profil und Gewichtshistorie gepflegt sind."
     )
+}
+
+final class NutritionTargetsCache {
+    private var fingerprint: Int?
+    private var value: NutritionTargets = .fallback
+
+    func targets(fingerprint newFingerprint: Int, compute: () -> NutritionTargets) -> NutritionTargets {
+        if fingerprint == newFingerprint {
+            return value
+        }
+
+        let computed = compute()
+        fingerprint = newFingerprint
+        value = computed
+        return computed
+    }
+}
+
+struct NutritionTargetsFingerprint {
+    static func make(
+        profile: NutritionGoalProfile,
+        weightLogs: [WeightLog],
+        foodLogs: [FoodLog],
+        dayStatuses: [FoodLogDayStatus],
+        now: Date = Date()
+    ) -> Int {
+        var hasher = Hasher()
+        hasher.combine(Calendar.current.startOfDay(for: now))
+        hasher.combine(profile.targetWeightKilograms)
+        hasher.combine(profile.heightCentimeters)
+        hasher.combine(profile.ageYears)
+        hasher.combine(profile.sex)
+        hasher.combine(profile.activityFactor)
+
+        for log in foodLogs {
+            hasher.combine(log.date)
+            hasher.combine(log.calories)
+        }
+        for weight in weightLogs {
+            hasher.combine(weight.date)
+            hasher.combine(weight.weightKilograms)
+        }
+        for status in dayStatuses {
+            hasher.combine(status.date)
+            hasher.combine(status.isComplete)
+        }
+
+        return hasher.finalize()
+    }
 }
 
 struct NutritionTargetCalculator {

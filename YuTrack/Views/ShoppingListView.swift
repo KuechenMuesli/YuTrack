@@ -820,7 +820,11 @@ private struct ShoppingInputBar: View {
     let canAdd: Bool
     let onAdd: () -> Void
 
-    @FocusState private var focusedField: ShoppingInputField?
+    @State private var focusedField: ShoppingInputField?
+
+    private static let nameFont = UIFontMetrics(forTextStyle: .body).scaledFont(
+        for: .systemFont(ofSize: UIFont.labelFontSize, weight: .medium)
+    )
 
     // No leading Divider / background of its own any more: the enclosing
     // ShoppingBottomBar owns the bar chrome so the mode row and this input row
@@ -828,22 +832,27 @@ private struct ShoppingInputBar: View {
     var body: some View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 8) {
-                    TextField("Artikel hinzufügen", text: $itemName)
-                        .focused($focusedField, equals: .name)
-                        .font(.body.weight(.medium))
-                        .submitLabel(.done)
-                        .onSubmit {
+                    SelectAllShoppingTextField(
+                        placeholder: "Artikel hinzufügen",
+                        text: $itemName,
+                        focusedField: $focusedField,
+                        field: .name,
+                        returnKeyType: .done,
+                        borderStyle: .none,
+                        selectsAllOnFocus: false,
+                        font: Self.nameFont,
+                        onSubmit: {
                             if canAdd {
                                 onAdd()
-                                focusedField = .name
                             }
                         }
-                    
+                    )
+
                     HStack(spacing: 8) {
                         SelectAllShoppingDecimalField(
                             placeholder: "Menge",
                             value: $quantity,
-                            focusedField: Binding(get: { focusedField }, set: { focusedField = $0 }),
+                            focusedField: $focusedField,
                             field: .quantity,
                             onSubmit: {
                                 if canAdd {
@@ -1027,17 +1036,22 @@ private struct SelectAllShoppingTextField: UIViewRepresentable {
     @Binding var focusedField: ShoppingInputField?
     let field: ShoppingInputField
     let returnKeyType: UIReturnKeyType
+    var borderStyle: UITextField.BorderStyle = .roundedRect
+    var selectsAllOnFocus: Bool = true
+    var font: UIFont = .preferredFont(forTextStyle: .body)
     let onSubmit: () -> Void
 
     func makeUIView(context: Context) -> UITextField {
         let textField = UITextField()
         textField.placeholder = placeholder
-        textField.borderStyle = .roundedRect
+        textField.borderStyle = borderStyle
         textField.returnKeyType = returnKeyType
-        textField.font = UIFont.preferredFont(forTextStyle: .body)
+        textField.font = font
         textField.adjustsFontForContentSizeCategory = true
         textField.delegate = context.coordinator
         textField.addTarget(context.coordinator, action: #selector(Coordinator.textDidChange(_:)), for: .editingChanged)
+        textField.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        textField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return textField
     }
 
@@ -1067,6 +1081,7 @@ private struct SelectAllShoppingTextField: UIViewRepresentable {
 
         func textFieldDidBeginEditing(_ textField: UITextField) {
             parent.focusedField = parent.field
+            guard parent.selectsAllOnFocus else { return }
             DispatchQueue.main.async {
                 textField.selectAll(nil)
             }

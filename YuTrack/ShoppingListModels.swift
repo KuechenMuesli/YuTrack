@@ -57,6 +57,66 @@ class ShoppingCategory {
     }
 }
 
+enum ShoppingCategoryDefaults {
+    static let fallbackName = "Sonstiges"
+    static let names = ["Obst & Gemüse", "Kühlregal", "Trockenware", "Getränke", fallbackName]
+
+    static func normalized(_ value: String) -> String {
+        value
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
+}
+
+enum ShoppingUnit {
+    static let defaultUnit = "Stück"
+    static let quickUnits = ["Stück", "Packung", "g", "kg", "ml", "l"]
+
+    private static let canonicalByVariant: [String: String] = [
+        "stueck": defaultUnit,
+        "stuck": defaultUnit,
+        "stk": defaultUnit,
+        "stck": defaultUnit,
+        "x": defaultUnit,
+        "packung": "Packung",
+        "packungen": "Packung",
+        "pack": "Packung",
+        "pck": "Packung",
+        "pkg": "Packung",
+        "paket": "Packung",
+        "g": "g",
+        "gr": "g",
+        "gramm": "g",
+        "kg": "kg",
+        "kilo": "kg",
+        "kilogramm": "kg",
+        "ml": "ml",
+        "milliliter": "ml",
+        "l": "l",
+        "ltr": "l",
+        "liter": "l"
+    ]
+
+    static func canonical(_ rawUnit: String) -> String {
+        let trimmed = rawUnit.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return defaultUnit }
+        return canonicalByVariant[variantKey(trimmed)] ?? trimmed
+    }
+
+    private static func variantKey(_ unit: String) -> String {
+        unit.localizedLowercase
+            .replacingOccurrences(of: "ä", with: "ae")
+            .replacingOccurrences(of: "ö", with: "oe")
+            .replacingOccurrences(of: "ü", with: "ue")
+            .replacingOccurrences(of: "ß", with: "ss")
+            .folding(options: [.diacriticInsensitive], locale: Locale(identifier: "de_DE"))
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .joined()
+    }
+}
+
 @Model
 class ShoppingListItem {
     var id: UUID = UUID()
@@ -72,15 +132,15 @@ class ShoppingListItem {
     init(
         name: String,
         quantity: Double = 1,
-        unit: String = "Stueck",
-        categoryName: String = "Sonstiges",
+        unit: String = ShoppingUnit.defaultUnit,
+        categoryName: String = ShoppingCategoryDefaults.fallbackName,
         isCompleted: Bool = false,
         list: ShoppingList? = nil,
         createdAt: Date = Date()
     ) {
         self.name = name
         self.quantity = quantity
-        self.unit = unit
+        self.unit = ShoppingUnit.canonical(unit)
         self.categoryName = categoryName
         self.isCompleted = isCompleted
         self.list = list

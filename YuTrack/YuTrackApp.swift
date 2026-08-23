@@ -17,6 +17,7 @@ struct YuTrackApp: App {
         if #available(iOS 17.0, *) {
             YuTrackAppShortcuts.updateAppShortcutParameters()
         }
+        ShoppingDataMigrations.runIfNeeded(in: YuTrackModelContainer.shared.mainContext)
     }
 
     var body: some Scene {

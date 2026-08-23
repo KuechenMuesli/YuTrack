@@ -1423,19 +1423,6 @@ private struct ShoppingItemEditor: View {
     }
 }
 
-enum ShoppingCategoryDefaults {
-    static let fallbackName = "Sonstiges"
-    static let names = ["Obst & Gemüse", "Kühlregal", "Trockenware", "Getränke", fallbackName]
-
-    static func normalized(_ value: String) -> String {
-        value
-            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-            .components(separatedBy: CharacterSet.alphanumerics.inverted)
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
-    }
-}
-
 struct ShoppingCategoryResolution {
     let categoryName: String
     let shouldRemember: Bool
@@ -1710,11 +1697,6 @@ enum FoundationShoppingCategoryClassifier {
     #endif
 }
 
-enum ShoppingUnit {
-    static let defaultUnit = "Stück"
-    static let quickUnits = ["Stück", "Packung", "g", "kg", "ml", "l"]
-}
-
 private extension Double {
     var formattedForShopping: String {
         if rounded() == self {
@@ -1839,7 +1821,7 @@ struct ShoppingItemParser {
         var quantity: Double = 1
         var unit = ShoppingUnit.defaultUnit
         
-        let pattern = "(?i)(\\b\\d+(?:[.,]\\d+)?)\\s*(x|packung|packungen|g|kg|ml|l|liter|stück|stk)?\\b"
+        let pattern = "(?i)(\\b\\d+(?:[.,]\\d+)?)\\s*(stueck|stück|stck|stk|x|packungen|packung|paket|pck|pkg|kilogramm|kilo|kg|gramm|gr|g|milliliter|ml|liter|ltr|l)?\\b"
         
         if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) {
             let matches = regex.matches(in: line, range: NSRange(line.startIndex..., in: line))
@@ -1868,14 +1850,7 @@ struct ShoppingItemParser {
                 
                 let unitRange = match.range(at: 2)
                 if unitRange.location != NSNotFound {
-                    let parsedUnit = nsString.substring(with: unitRange).lowercased()
-                    switch parsedUnit {
-                    case "packung", "packungen": unit = "Packung"
-                    case "g", "kg", "ml", "l": unit = parsedUnit
-                    case "liter": unit = "l"
-                    case "x", "stück", "stk": unit = "Stück"
-                    default: break
-                    }
+                    unit = ShoppingUnit.canonical(nsString.substring(with: unitRange))
                 }
                 
                 let matchRange = match.range

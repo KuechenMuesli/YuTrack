@@ -69,6 +69,10 @@ einlegen. Nur bauen/simulieren, wenn ausdrücklich danach gefragt wird.
   Für frisch eingefügte Objekte reicht `@Query` nicht – dort explizit `context.fetch(...)`
   (siehe Kommentar in `ShoppingLayoutRefiler`).
 - Migrationssicherheit: neue Properties mit Default-Wert oder optional anlegen.
+- **Wert-Migrationen** (nicht Schema, sondern falsch geschriebene Altdaten) laufen über
+  [ShoppingDataMigrations.swift](YuTrack/ShoppingDataMigrations.swift), aufgerufen in `YuTrackApp.init()`
+  vor dem ersten Screen. Neuer Schritt = Funktion schreiben, `installedVersion < n`-Zweig ergänzen,
+  `currentVersion` hochzählen. Schritte müssen idempotent sein.
 
 ### Einstellungen
 
@@ -112,10 +116,15 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
 
 ## Code-Konventionen
 
-- **UI-Strings deutsch**, Bezeichner und Kommentare englisch.
-- Kommentare erklären **warum**, nicht was – siehe die bestehenden Blockkommentare (z. B. warum
-  `toolbarTitleMenu` statt `.principal`, warum `didAutoNavigate` existiert). Diesen Stil beibehalten:
-  lieber ein erklärender Absatz an einer nicht offensichtlichen Stelle als Kommentar-Rauschen überall.
+- **UI-Strings deutsch**, Bezeichner englisch.
+- **Keine Kommentare schreiben.** Weder `//`-Zeilen noch `///`-Doc-Comments, auch nicht „zur
+  Sicherheit" oder als Zusammenfassung einer Funktion. Der Code soll durch Benennung und Struktur
+  selbst erklären, was er tut. Absolute Ausnahme: eine Stelle, die ohne Kommentar zwangsläufig
+  falsch verstanden oder „aufgeräumt" wird – etwa ein Workaround für einen Framework-Bug oder eine
+  Reihenfolge, die aus dem Code nicht ableitbar ist. Im Zweifel: kein Kommentar.
+  Erklärungen zu einer Änderung gehören in die Antwort im Chat oder in die Commit-Message, nicht
+  in den Quelltext. Bestehende Kommentare bleiben unangetastet – nicht neu schreiben, aber auch
+  nicht ungefragt löschen.
 - **4 Leerzeichen** Einrückung. (Ein paar ältere Zeilen nutzen Tabs – nicht flächendeckend umformatieren.)
 - View-Struktur: eine öffentliche `View` pro Feature, Unterkomponenten als `private struct` in derselben Datei.
   Die großen Dateien (`CalorieView.swift` ~4000 Zeilen, `ShoppingListView.swift` ~2300) sind bewusst so
@@ -135,9 +144,13 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
 - **`CalorieView` ist im TabView nur pausiert**, nicht abgeschafft
   ([ContentView.swift](YuTrack/ContentView.swift:17)). Der Tab kommt zurück – der Code ist aktiv zu
   pflegen und muss lauffähig bleiben. Nichts davon als toten Code entfernen.
-- **Einheiten-Inkonsistenz:** `ShoppingListItem.unit` hat den Default `"Stueck"` (ASCII), die UI arbeitet
-  mit `ShoppingUnit.defaultUnit == "Stück"`. Ähnlich `ProfileSex.male == "Maennlich"`. Beim Vergleichen
-  von Einheiten/Strings darauf achten.
+- **Einheiten sind free-form, aber kanonisch.** `ShoppingListItem.unit` bleibt ein `String` (damit
+  „Bund" oder „Dose" möglich sind), jede Schreibweise läuft aber durch `ShoppingUnit.canonical(_:)`.
+  Der `ShoppingListItem.init` normalisiert selbst – neue Schreibpfade brauchen nichts extra zu tun.
+  Neue Synonyme gehören in `ShoppingUnit.canonicalByVariant`, nicht in einen `switch` beim Aufrufer.
+- **`ProfileSex.male` hat den rawValue `"Maennlich"`** und dieser rawValue wird im Geschlechts-Picker
+  direkt angezeigt ([SettingsView.swift](YuTrack/Views/SettingsView.swift:136)) – sichtbarer ASCII-Ersatz
+  in der UI, noch nicht behoben.
 - **Live Activity nachziehen:** Jede Änderung an Items, die während des Einkaufsmodus passieren kann,
   muss `ShoppingLiveActivityController.update(...)` aufrufen – sonst driftet die Sperrbildschirm-Ansicht.
 - **Einkaufsmodus beenden löscht** alle abgehakten Items (`finishShoppingMode`). Das ist gewollt.

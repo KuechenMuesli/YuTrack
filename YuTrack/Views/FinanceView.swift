@@ -120,6 +120,55 @@ struct FinanceView: View {
     private var balance: Double {
         totalIncome - totalExpenses
     }
+
+    private var exportTransactions: [FinanceExportTransaction] {
+        displayedTransactions.map { transaction in
+            FinanceExportTransaction(
+                title: transaction.title,
+                amount: transaction.amount,
+                date: transaction.date,
+                category: transaction.category
+            )
+        }
+    }
+
+    private var activeFilterSummary: [String] {
+        var summary = ["Zeitraum: \(selectedPeriod.title)"]
+
+        if filterState.usesCustomDateRange {
+            summary.append("Eigener Zeitraum")
+        }
+        if filterState.transactionType != .all {
+            summary.append("Typ: \(filterState.transactionType.title)")
+        }
+
+        let searchText = filterState.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !searchText.isEmpty {
+            summary.append("Suche: \(searchText)")
+        }
+
+        let included = filterState.categoryStates
+            .filter { $0.value == .included }
+            .keys
+            .sorted()
+        if !included.isEmpty {
+            summary.append("Nur Kategorien: \(included.joined(separator: ", "))")
+        }
+
+        let excluded = filterState.categoryStates
+            .filter { $0.value == .excluded }
+            .keys
+            .sorted()
+        if !excluded.isEmpty {
+            summary.append("Ohne Kategorien: \(excluded.joined(separator: ", "))")
+        }
+
+        if let selectedCategory {
+            summary.append("Ausgewählte Kategorie: \(selectedCategory)")
+        }
+
+        return summary
+    }
     
     var body: some View {
         NavigationStack {
@@ -169,6 +218,30 @@ struct FinanceView: View {
                 }
             }
             .navigationTitle("Finanzen")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Section("\(displayedTransactions.count) gefilterte Buchungen") {
+                            ShareLink(
+                                item: csvDocument,
+                                preview: SharePreview(csvDocument.fileName)
+                            ) {
+                                Label(FinanceExportFormat.csv.menuTitle, systemImage: FinanceExportFormat.csv.systemImageName)
+                            }
+
+                            ShareLink(
+                                item: jsonDocument,
+                                preview: SharePreview(jsonDocument.fileName)
+                            ) {
+                                Label(FinanceExportFormat.json.menuTitle, systemImage: FinanceExportFormat.json.systemImageName)
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .disabled(displayedTransactions.isEmpty)
+                }
+            }
             .safeAreaInset(edge: .bottom) {
                 HStack(spacing: 10) {
                     Button {
@@ -223,6 +296,26 @@ struct FinanceView: View {
         }
     }
     
+    private var csvDocument: FinanceCSVDocument {
+        FinanceCSVDocument(
+            fileName: FinanceExportBuilder.fileName(format: .csv, interval: activeInterval),
+            text: FinanceExportBuilder.csv(exportTransactions)
+        )
+    }
+
+    private var jsonDocument: FinanceJSONDocument {
+        let text = (try? FinanceExportBuilder.json(
+            exportTransactions,
+            interval: activeInterval,
+            filters: activeFilterSummary
+        )) ?? ""
+
+        return FinanceJSONDocument(
+            fileName: FinanceExportBuilder.fileName(format: .json, interval: activeInterval),
+            text: text
+        )
+    }
+
     private func deleteDisplayedTransactions(offsets: IndexSet) {
         for index in offsets {
             modelContext.delete(displayedTransactions[index])

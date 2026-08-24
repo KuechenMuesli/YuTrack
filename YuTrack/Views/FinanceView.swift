@@ -774,11 +774,11 @@ private struct FinanceCategoryPieChart: View {
                 angularInset: 1.5
             )
             .cornerRadius(4)
-            .foregroundStyle(by: .value("Kategorie", slice.label))
+            .foregroundStyle(by: .value("Kategorie", slice.scaleValue))
             .opacity(dimmed(slice) ? 0.28 : 1)
         }
         .chartForegroundStyleScale(
-            domain: displaySlices.map(\.label),
+            domain: displaySlices.map(\.scaleValue),
             range: colors
         )
         .chartAngleSelection(value: $selectedPieValue)
@@ -795,8 +795,13 @@ private struct FinanceCategoryPieChart: View {
         }
         .onChange(of: selectedPieValue) { _, newValue in
             guard let newValue else { return }
-            handleTap(on: slice(for: newValue))
+            let tappedSlice = slice(for: newValue)
             selectedPieValue = nil
+
+            guard let tappedSlice else { return }
+            Task { @MainActor in
+                handleTap(on: tappedSlice)
+            }
         }
     }
 
@@ -1570,7 +1575,7 @@ private struct CategoryExpenseSlice: Identifiable {
 
     var id: String { category }
     var isOther: Bool { category == Self.otherCategoryID }
-    var label: String { isOther ? "🗂️ Sonstige" : "\(emoji) \(category)" }
+    var scaleValue: String { category }
 }
 
 private struct FinanceDailyPoint: Identifiable {

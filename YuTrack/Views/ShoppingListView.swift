@@ -361,9 +361,9 @@ struct ShoppingListView: View {
         guard !trimmedText.isEmpty else { return }
 
         isResolvingCategory = true
-        let vocabulary = knownItemNames
+        let vocabulary = knownShoppingItems
         Task {
-            let parsedItems = await ShoppingUtteranceInterpreter.interpret(trimmedText, knownNames: vocabulary)
+            let parsedItems = await ShoppingUtteranceInterpreter.interpret(trimmedText, knownItems: vocabulary)
             for item in parsedItems {
                 await addSingleItem(name: item.name, quantity: item.quantity, unit: item.unit)
             }
@@ -371,18 +371,8 @@ struct ShoppingListView: View {
         }
     }
 
-    private var knownItemNames: [String] {
-        var seen = Set<String>()
-        var names: [String] = []
-
-        for name in allItems.map(\.name) + allCategoryRules.map(\.displayName) {
-            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { continue }
-            guard seen.insert(ShoppingCategoryDefaults.normalized(trimmed)).inserted else { continue }
-            names.append(trimmed)
-        }
-
-        return names
+    private var knownShoppingItems: [ShoppingKnownItem] {
+        ShoppingKnownItemBuilder.build(items: allItems, categoryRules: allCategoryRules)
     }
 
     @MainActor
@@ -403,6 +393,7 @@ struct ShoppingListView: View {
             rememberCategory(resolution.categoryName, for: name)
             showCategoryToast(for: resolution.categoryName, itemID: newItem.id)
         }
+        rememberPreferredUnit(unit, for: name, categoryName: resolution.categoryName)
     }
 
     @MainActor
@@ -591,6 +582,27 @@ struct ShoppingListView: View {
             existingItems: items,
             categoryRules: categoryRules
         )
+    }
+
+    private func rememberPreferredUnit(_ unit: String, for itemName: String, categoryName: String) {
+        guard unit != ShoppingUnit.defaultUnit else { return }
+        let normalizedName = ShoppingCategoryDefaults.normalized(itemName)
+        guard !normalizedName.isEmpty else { return }
+
+        if let existingRule = allCategoryRules.first(where: { $0.normalizedItemName == normalizedName }) {
+            existingRule.preferredUnit = unit
+            existingRule.updatedAt = Date()
+        } else if categoryName != ShoppingCategoryDefaults.fallbackName, let layout = selectedLayout {
+            modelContext.insert(
+                ShoppingCategoryRule(
+                    normalizedItemName: normalizedName,
+                    displayName: itemName.trimmingCharacters(in: .whitespacesAndNewlines),
+                    categoryName: categoryName,
+                    preferredUnit: unit,
+                    layout: layout
+                )
+            )
+        }
     }
 
     private func rememberCategory(_ categoryName: String, for itemName: String) {
@@ -2008,6 +2020,10 @@ nonisolated struct ShoppingItemParser {
         number(from: token) != nil
     }
 
+    static func isFillerWord(_ token: String) -> Bool {
+        noiseWords.contains(normalized(token))
+    }
+
     static func parse(_ line: String) -> Result {
         parse(tokens: tokens(in: line))
     }
@@ -2055,11 +2071,11 @@ nonisolated struct ShoppingItemParser {
 
         for index in tokens.indices {
             let token = tokens[index]
-            let startsNewItem = number(from: token) != nil
+            let startsQuantityGroup = number(from: token) != nil
                 && current.contains(where: isNameToken)
                 && !isTrailingQuantity(tokens, startingAt: index)
 
-            if startsNewItem {
+            if startsQuantityGroup {
                 groups.append(current)
                 current = [token]
             } else {

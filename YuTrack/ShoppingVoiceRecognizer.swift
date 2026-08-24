@@ -33,8 +33,9 @@ final class ShoppingVoiceRecognizer {
     private var lastSpeechDate = Date()
     private var silenceMonitor: Task<Void, Never>?
 
-    private static let segmentSilence: TimeInterval = 1.4
-    private static let resetGap: TimeInterval = 0.8
+    private static let segmentSilence: TimeInterval = 2.0
+    private static let resetGap: TimeInterval = 1.0
+    private static let minimumSegmentLength = 3
     private static let silenceTimeout: TimeInterval = 45
     private static let monitorInterval: Duration = .milliseconds(400)
 
@@ -136,7 +137,7 @@ final class ShoppingVoiceRecognizer {
         }
 
         guard silence >= Self.segmentSilence,
-              !currentSegment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              isCompleteEnoughToCommit(currentSegment),
               let recognizer else { return }
 
         rotateSegment(with: recognizer)
@@ -158,6 +159,13 @@ final class ShoppingVoiceRecognizer {
         }
 
         state = .recording
+    }
+
+    private func isCompleteEnoughToCommit(_ segment: String) -> Bool {
+        let trimmed = segment.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        guard trimmed.contains(" ") else { return trimmed.count >= Self.minimumSegmentLength }
+        return true
     }
 
     private func commitCurrentSegment() {
@@ -229,6 +237,8 @@ final class ShoppingVoiceRecognizer {
     }
 
     private func applyRecognizedText(_ text: String) {
+        guard text != currentSegment else { return }
+
         if startsNewUtterance(text) {
             commitCurrentSegment()
         }

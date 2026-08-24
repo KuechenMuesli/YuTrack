@@ -132,6 +132,17 @@ eine Liste zu suchen.
 - Intent-Parameter, nach denen Siri **nicht** fragen soll, müssen `Optional` sein oder einen `default`
   haben. Ein nicht-optionaler Parameter ohne Default erzeugt bei jedem Aufruf eine Rückfrage.
 
+### Swift Charts
+
+- **Den Datensatz eines Charts nie synchron aus seinem eigenen Auswahl-Callback ändern.**
+  `chartAngleSelection` meldet die Auswahl, während die Geste noch läuft; wird in diesem Moment die
+  Datenquelle oder die Domain von `chartForegroundStyleScale` ausgetauscht, stürzt Charts intern ab
+  (Stacktrace ohne Swift-Meldung, nur ein Frame in einer Systembibliothek). Muster: Auswahl **zuerst**
+  auf `nil` setzen, die Zustandsänderung dann in `Task { @MainActor in … }` auf den nächsten Turn
+  legen – siehe `FinanceCategoryPieChart`.
+- Die Domain einer `chartForegroundStyleScale` muss **eindeutig** sein. Werte, die aus
+  benutzereditierbaren Feldern zusammengesetzt sind, taugen dafür nicht; nimm die ID.
+
 ### Kategorisierung (Einkauf)
 
 Kaskade in `ShoppingCategoryResolver.resolve`:
@@ -197,11 +208,12 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   `private struct`s ziehen (Vorbild: `ShoppingCompletedSection`).
 - **Spracheingabe** hat drei getrennte Schichten – Änderungen jeweils nur in der passenden:
   1. `ShoppingVoiceRecognizer` liefert **nur** Rohtext.
-     **Auf Apples Segmentierung ist kein Verlass**: eine `SFSpeechRecognitionTask` beendet sich bei
-     einer Sprechpause nicht zuverlässig, und `bestTranscription.formattedString` wächst über eine
-     Pause hinweg **nicht monoton** – der Recognizer setzt seinen Text still zurück und liefert nur
-     noch die neue Äußerung. Deshalb erkennt der Recognizer Pausen selbst (`segmentSilence`, Monitor
-     im Hintergrund) und wechselt die Session aktiv. Zusätzlich greift in `applyRecognizedText` eine
+     **Sprechpausen sind bewusst keine Artikelgrenze mehr** – weder über Wanduhr-Zeit (die misst, wann
+     Text *eintrifft*, nicht wann gesprochen wurde) noch über Wortzeitstempel. Grenzen kommen aus der
+     Grammatik, siehe Punkt 3. **Auf Apples Segmentierung ist ebenfalls kein Verlass**: eine
+     `SFSpeechRecognitionTask` beendet sich bei einer Pause nicht zuverlässig, und `formattedString`
+     wächst über eine Pause hinweg nicht monoton. Der Session-Wechsel nach `segmentSilence` ist reine
+     Hygiene (Minutenlimit, lange Stille). Zusätzlich greift in `applyRecognizedText` eine
      Rückfall-Prüfung für Resets, die schneller kommen als der Monitor tickt – sie verlangt **beides**:
      eine Sprechlücke von `resetGap` **und** ein geändertes erstes Wort. Die Lücke ist dabei
      unverzichtbar: Teilergebnisse eines einzelnen Wortes laufen als „G" → „Guhr" → „Gurke", das erste
@@ -215,11 +227,25 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
      `sessionToken`, gegen den eingehende Callbacks geprüft werden. Speech-Callbacks kommen über
      `Task { @MainActor }` und damit nicht garantiert in Reihenfolge – ohne diese Trennung
      überschreibt ein verspätetes Ergebnis der Vorgänger-Session bereits erfassten Text.
-  2. `ShoppingUtteranceInterpreter` zerlegt den Text: **zuerst regelbasiert**
-     (`ShoppingItemParser.parseList`). Das On-Device-Modell mit `@Generable`-Ausgabe springt nur ein,
-     wenn das Ergebnis erkennbar schiefging (kein Artikel, Mengenwort im Namen, Name länger als drei
-     Wörter). Diese Reihenfolge ist Absicht: der deterministische Weg ist prüfbar, das Modell hat in
-     der Praxis Mengen falsch zugeordnet.
+  2. `ShoppingUtteranceInterpreter` teilt die Arbeit nach Prüfbarkeit auf:
+     Das On-Device-Modell macht **ausschließlich das Zerlegen** – es gibt die Wörter unverändert und
+     in Reihenfolge zurück, nur auf Artikel aufgeteilt. Mengen, Einheiten und Namen zieht danach der
+     deterministische `ShoppingItemParser.parse` aus jedem Segment.
+     Der Grund: Zerlegen ist **verifizierbar**. `verifiedSegments` vergleicht die Wortfolge der
+     Antwort mit dem Original (ohne Füllwörter) – verschluckt, erfindet oder formuliert das Modell
+     etwas um, wird die Antwort verworfen und die Regeln übernehmen. Früher hat das Modell die volle
+     Extraktion gemacht und dabei Artikel verloren und Einheiten erfunden; das ließ sich nicht prüfen.
+     Gefragt wird es nur, wenn es etwas zu entscheiden gibt: mehr als zwei Wörter **und** keine
+     eindeutigen Trenner (Komma, Semikolon, Zeilenumbruch) im Text. Die bekannten Artikel gehen als
+     Kontext in die Instruktionen – ohne sie hat das Modell keinen Anhaltspunkt, wo bei
+     „Snack Tomaten Gurke" die Grenze liegt.
+- **Die Segmentierung des Modells nicht nachträglich zerlegen.** Es gab einen Nachlauf, der
+  mehrwortige Namen an bekannten Artikeln aufteilte, sobald *jeder* Teil für sich bekannt war. Das
+  klingt sicher, ist es aber nicht: einzelne Wörter sind fast immer bekannt, also zerfiel
+  „Snack Tomaten" zu „Snack" + „Tomaten" – und zwar genau dann, wenn das Modell die richtige Antwort
+  geliefert hatte. Ein nachgelagerter Schritt mit weniger Wissen darf die bessere Quelle nicht
+  überstimmen. Mehrwortige Produktnamen sind Sache des Modells (samt `knownItems` im Prompt) und im
+  Zweifel des Prüf-Dialogs.
   3. `ShoppingItemParser` ist derselbe Parser wie der Textimport, kein zweiter Pfad. Änderungen gegen
      `parse(_:)` **und** `parseList(_:)` prüfen, isoliert per `swift` gegen Beispielsätze.
 - **Der Textimport nutzt dieselbe Kette**: `ShoppingListImportView` reicht den **ganzen** Text an
@@ -230,14 +256,30 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
 - **Die Erkennung kennt deinen Wortschatz.** `ShoppingVoiceRecognizer.vocabulary` wird vor `start()`
   gesetzt und landet in `contextualStrings` (Limit 100) – die Erkennung ist damit auf tatsächlich
   gekaufte Artikel vorgespannt. Danach korrigiert `ShoppingNameCorrector` erkannte Namen gegen
-  dieselbe Liste (Levenshtein, Schwelle nach Wortlänge; Wörter unter 4 Zeichen werden nie geraten).
+  dieselbe Liste (Levenshtein). Die Schwellen sind bewusst streng: **gleicher Anfangsbuchstabe** ist
+  Pflicht, und die erlaubte Distanz richtet sich nach dem **längeren** der beiden Wörter (ab 6 Zeichen
+  eine Abweichung, ab 9 zwei). Grund: bei kurzen Wörtern ist ein Zeichen Unterschied fast immer ein
+  anderes Wort – „Bier"/„Eier", „Reis"/„Eis", „Mehl"/„Mahl". Einen richtig erkannten Namen zu
+  verfälschen ist schlimmer, als einen Tippfehler stehen zu lassen: der Nutzer sieht sonst einen
+  Artikel, den er nie gesagt hat.
   Quelle ist `ShoppingCategoryRule.displayName` – deshalb muss **jeder** Schreibpfad für Regeln den
   echten Namen mitschreiben, sonst verarmt der Wortschatz.
+- **Einheiten werden gelernt, nicht geraten.** Wird ein Artikel mit einer anderen als der
+  Standardeinheit angelegt, landet sie in `ShoppingCategoryRule.preferredUnit`; beim nächsten Mal
+  füllt `ShoppingUtteranceInterpreter` sie ein, sofern nichts anderes gesagt wurde. Eine ausdrücklich
+  genannte Einheit hat immer Vorrang vor der gelernten. `ShoppingKnownItemBuilder` ist die einzige
+  Stelle, die diese Liste zusammensetzt – nicht daneben eine zweite bauen.
 - **Das Modell darf nie Artikel verlieren:** liefert es weniger Einträge als der Regel-Parser, gilt
   die Antwort als kaputt und der Regel-Parser gewinnt.
-- **Sprechpausen sind Artikelgrenzen.** Der Recognizer trennt Sessions mit `\n`, `parseList` behandelt
-  das als Trenner – und führt einen Abschnitt, der für sich keinen Artikel ergibt („zwei Kilo"),
-  wieder mit dem nächsten zusammen. Diese Information nicht auf ein Leerzeichen einebnen.
+- **Artikelgrenzen im Regel-Pfad** (`itemGroups`) kommen ausschließlich aus **Mengenangaben** und
+  ausdrücklichen Trennern (Komma, Semikolon, Zeilenumbruch, „und"). Eine Menge beginnt einen Artikel,
+  außer sie steht am Abschnittsende (nachgestellte Menge: „Gurken 3 Stück").
+  **Nicht erneut über Wortarten oder Großschreibung trennen.** Das war da und musste weichen:
+  „Snack Tomaten" (ein Produkt) und „Tomaten Snacks" (zwei Artikel) sind grammatisch identisch – das
+  ist Weltwissen über Produkte, kein Sprachsignal. `NLTagger` rät zudem auf kontextfreien Ketten
+  daneben. Für diese Fälle ist das Modell zuständig.
+  `parseList` führt einen Abschnitt, der für sich keinen Artikel ergibt („zwei Kilo"), wieder mit dem
+  nächsten zusammen.
 - **Mehrdeutige Mengen** (`"Käse dreimal Lachs"`) sind nicht auflösbar. Konvention: eine Menge gehört
   zum **folgenden** Artikel, außer sie steht am Ende eines Abschnitts. Der Prüf-Dialog vor dem
   Hinzufügen ist deshalb Teil des Features, keine Bequemlichkeit – nicht wegoptimieren.

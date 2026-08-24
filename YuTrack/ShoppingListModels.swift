@@ -188,6 +188,7 @@ class ShoppingCategoryRule {
     var normalizedItemName: String
     var displayName: String = ""
     var categoryName: String
+    var preferredUnit: String = ""
     var updatedAt: Date
 
     var layout: ShoppingLayout?
@@ -196,12 +197,14 @@ class ShoppingCategoryRule {
         normalizedItemName: String,
         displayName: String = "",
         categoryName: String,
+        preferredUnit: String = "",
         layout: ShoppingLayout? = nil,
         updatedAt: Date = Date()
     ) {
         self.normalizedItemName = normalizedItemName
         self.displayName = displayName
         self.categoryName = categoryName
+        self.preferredUnit = preferredUnit
         self.layout = layout
         self.updatedAt = updatedAt
     }

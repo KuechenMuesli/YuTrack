@@ -11,18 +11,12 @@ struct ShoppingVoiceInputView: View {
 
     let onConfirm: ([ShoppingItemParser.Result]) -> Void
 
-    private var knownNames: [String] {
-        var seen = Set<String>()
-        var names: [String] = []
-
-        for name in allItems.map(\.name) + categoryRules.map(\.displayName) + recipes.map(\.name) {
-            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { continue }
-            guard seen.insert(ShoppingCategoryDefaults.normalized(trimmed)).inserted else { continue }
-            names.append(trimmed)
-        }
-
-        return names
+    private var knownItems: [ShoppingKnownItem] {
+        ShoppingKnownItemBuilder.build(
+            items: allItems,
+            categoryRules: categoryRules,
+            recipeNames: recipes.map(\.name)
+        )
     }
 
     @State private var recognizer = ShoppingVoiceRecognizer()
@@ -71,7 +65,7 @@ struct ShoppingVoiceInputView: View {
             }
             .task {
                 guard !isReviewing else { return }
-                recognizer.vocabulary = knownNames
+                recognizer.vocabulary = knownItems.map(\.name)
                 await recognizer.start()
                 isPulsing = true
             }
@@ -208,7 +202,7 @@ struct ShoppingVoiceInputView: View {
         guard !transcript.isEmpty else { return }
 
         isInterpreting = true
-        let parsed = await ShoppingUtteranceInterpreter.interpret(transcript, knownNames: knownNames)
+        let parsed = await ShoppingUtteranceInterpreter.interpret(transcript, knownItems: knownItems)
         isInterpreting = false
 
         items = parsed.isEmpty

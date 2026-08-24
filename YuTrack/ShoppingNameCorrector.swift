@@ -1,17 +1,27 @@
 import Foundation
 
+nonisolated struct ShoppingKnownItem {
+    let name: String
+    let preferredUnit: String?
+
+    init(name: String, preferredUnit: String? = nil) {
+        self.name = name
+        self.preferredUnit = preferredUnit
+    }
+}
+
 nonisolated enum ShoppingNameCorrector {
-    static func correct(_ name: String, using knownNames: [String]) -> String {
+    static func match(for name: String, in knownItems: [ShoppingKnownItem]) -> ShoppingKnownItem? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !knownNames.isEmpty else { return trimmed }
+        guard !trimmed.isEmpty, !knownItems.isEmpty else { return nil }
 
         let normalizedName = ShoppingCategoryDefaults.normalized(trimmed)
-        guard !normalizedName.isEmpty else { return trimmed }
+        guard !normalizedName.isEmpty else { return nil }
 
-        var bestMatch: (name: String, distance: Int)?
+        var bestMatch: (item: ShoppingKnownItem, distance: Int)?
 
-        for candidate in knownNames {
-            let normalizedCandidate = ShoppingCategoryDefaults.normalized(candidate)
+        for candidate in knownItems {
+            let normalizedCandidate = ShoppingCategoryDefaults.normalized(candidate.name)
             guard !normalizedCandidate.isEmpty else { continue }
 
             if normalizedCandidate == normalizedName {
@@ -26,13 +36,16 @@ nonisolated enum ShoppingNameCorrector {
             }
         }
 
-        return bestMatch?.name ?? trimmed
+        return bestMatch?.item
     }
 
     private static func allowedDistance(for lhs: String, and rhs: String) -> Int {
-        let shortest = min(lhs.count, rhs.count)
-        guard shortest >= 4 else { return 0 }
-        return shortest <= 6 ? 1 : 2
+        guard lhs.first == rhs.first else { return 0 }
+
+        let longest = max(lhs.count, rhs.count)
+        if longest >= 9 { return 2 }
+        if longest >= 6 { return 1 }
+        return 0
     }
 
     private static func editDistance(_ lhs: String, _ rhs: String) -> Int {
@@ -58,5 +71,40 @@ nonisolated enum ShoppingNameCorrector {
         }
 
         return previousRow[right.count]
+    }
+}
+
+nonisolated enum ShoppingKnownItemBuilder {
+    static func build(
+        items: [ShoppingListItem],
+        categoryRules: [ShoppingCategoryRule],
+        recipeNames: [String] = []
+    ) -> [ShoppingKnownItem] {
+        var seen = Set<String>()
+        var known: [ShoppingKnownItem] = []
+
+        func add(_ name: String, unit: String?) {
+            let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmedName.isEmpty else { return }
+            guard seen.insert(ShoppingCategoryDefaults.normalized(trimmedName)).inserted else { return }
+
+            let trimmedUnit = unit?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let preferredUnit = (trimmedUnit?.isEmpty == false && trimmedUnit != ShoppingUnit.defaultUnit)
+                ? trimmedUnit
+                : nil
+            known.append(ShoppingKnownItem(name: trimmedName, preferredUnit: preferredUnit))
+        }
+
+        for item in items {
+            add(item.name, unit: item.unit)
+        }
+        for rule in categoryRules {
+            add(rule.displayName, unit: rule.preferredUnit)
+        }
+        for name in recipeNames {
+            add(name, unit: nil)
+        }
+
+        return known
     }
 }

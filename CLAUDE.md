@@ -12,7 +12,7 @@ Konkret bedeutet das in diesem Projekt:
 
 - **Kein Blockieren des Eingabeflusses.** Eingabefeld wird sofort geleert, der Eintrag wird optimistisch
   angelegt, teure Arbeit (Kategorie-Klassifikation, Netzwerk, Live Activity) läuft danach asynchron weiter.
-  Siehe `addItem()` in [ShoppingListView.swift](YuTrack/Views/ShoppingListView.swift:333).
+  Siehe `addItem()` in [ShoppingListView.swift](YuTrack/Views/ShoppingListView.swift:326).
 - **Fokus bleibt, wo weitergearbeitet wird.** Nach dem Hinzufügen springt der Fokus zurück ins Namensfeld,
   Betragsfelder fokussieren beim Erscheinen automatisch (`CentAmountInput`, `SelectAll*Field`).
 - **Kein Sheet, wenn eine Inline-Leiste reicht.** Der Standardweg ist die Bottom-Bar
@@ -269,8 +269,10 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   füllt `ShoppingUtteranceInterpreter` sie ein, sofern nichts anderes gesagt wurde. Eine ausdrücklich
   genannte Einheit hat immer Vorrang vor der gelernten. `ShoppingKnownItemBuilder` ist die einzige
   Stelle, die diese Liste zusammensetzt – nicht daneben eine zweite bauen.
-- **Das Modell darf nie Artikel verlieren:** liefert es weniger Einträge als der Regel-Parser, gilt
-  die Antwort als kaputt und der Regel-Parser gewinnt.
+- **Das Modell darf nie Artikel verlieren:** `verifiedSegments` vergleicht die Wortfolge der Antwort
+  mit dem Original (Füllwörter raus, normalisiert) – nur bei exakter Gleichheit wird sie übernommen,
+  sonst gewinnt der Regel-Parser. Das deckt Auslassen, Erfinden und Umformulieren in einem ab; ein
+  bloßer Vergleich der Anzahl reicht dafür nicht und darf ihn nicht ersetzen.
 - **Artikelgrenzen im Regel-Pfad** (`itemGroups`) kommen ausschließlich aus **Mengenangaben** und
   ausdrücklichen Trennern (Komma, Semikolon, Zeilenumbruch, „und"). Eine Menge beginnt einen Artikel,
   außer sie steht am Abschnittsende (nachgestellte Menge: „Gurken 3 Stück").
@@ -288,7 +290,7 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   Der `ShoppingListItem.init` normalisiert selbst – neue Schreibpfade brauchen nichts extra zu tun.
   Neue Synonyme gehören in `ShoppingUnit.canonicalByVariant`, nicht in einen `switch` beim Aufrufer.
 - **`ProfileSex.male` hat den rawValue `"Maennlich"`** und dieser rawValue wird im Geschlechts-Picker
-  direkt angezeigt ([SettingsView.swift](YuTrack/Views/SettingsView.swift:136)) – sichtbarer ASCII-Ersatz
+  direkt angezeigt ([SettingsView.swift](YuTrack/Views/SettingsView.swift:153)) – sichtbarer ASCII-Ersatz
   in der UI, noch nicht behoben.
 - **Live Activity nachziehen:** Jede Änderung an Items, die während des Einkaufsmodus passieren kann,
   muss `ShoppingLiveActivityController.update(...)` aufrufen – sonst driftet die Sperrbildschirm-Ansicht.

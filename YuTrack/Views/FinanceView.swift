@@ -55,21 +55,30 @@ struct FinanceView: View {
         )
     }
 
+    private var chartFilter: FinanceTransactionFilter {
+        transactionFilter.withoutSelectedCategory
+    }
+
     private var aggregates: FinanceAggregates {
         aggregateStore.aggregates
     }
 
+    private var displayedTotals: FinanceCategoryTotals {
+        aggregates.totals(for: selectedCategory)
+    }
+
     private var refreshKey: FinanceAggregateRefreshKey {
-        FinanceAggregateRefreshKey(filter: transactionFilter, revision: dataRevision)
+        FinanceAggregateRefreshKey(filter: chartFilter, revision: dataRevision)
     }
 
     private var expenseSlices: [CategoryExpenseSlice] {
-        aggregates.expensesByCategory
-            .map { categoryName, amount in
-                CategoryExpenseSlice(
+        aggregates.categoryTotals
+            .compactMap { categoryName, totals -> CategoryExpenseSlice? in
+                guard totals.expenses > 0 else { return nil }
+                return CategoryExpenseSlice(
                     category: categoryName,
                     emoji: categories.first(where: { $0.name == categoryName })?.emoji ?? "💰",
-                    amount: amount
+                    amount: totals.expenses
                 )
             }
             .sorted { lhs, rhs in
@@ -133,7 +142,7 @@ struct FinanceView: View {
                 .listRowBackground(Color(uiColor: .systemGroupedBackground))
                 
                 Section {
-                    if aggregateStore.hasLoaded && aggregates.transactionCount == 0 {
+                    if aggregateStore.hasLoaded && displayedTotals.count == 0 {
                         ContentUnavailableView(
                             selectedCategory == nil ? "Keine Buchungen" : "Keine Buchungen in dieser Kategorie",
                             systemImage: "list.bullet.rectangle",
@@ -152,7 +161,7 @@ struct FinanceView: View {
                     }
                 } header: {
                     FinanceTransactionsHeader(
-                        count: aggregates.transactionCount,
+                        count: displayedTotals.count,
                         selectedCategory: selectedCategory,
                         clearCategory: clearCategoryFilter
                     )
@@ -162,7 +171,7 @@ struct FinanceView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Section("\(aggregates.transactionCount) gefilterte Buchungen") {
+                        Section("\(displayedTotals.count) gefilterte Buchungen") {
                             ShareLink(
                                 item: csvDocument,
                                 preview: SharePreview(csvDocument.fileName)
@@ -180,7 +189,7 @@ struct FinanceView: View {
                     } label: {
                         Image(systemName: "square.and.arrow.up")
                     }
-                    .disabled(aggregates.transactionCount == 0)
+                    .disabled(displayedTotals.count == 0)
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -227,7 +236,7 @@ struct FinanceView: View {
             .task(id: refreshKey) {
                 aggregateStore.refreshEarliestTransactionDate(revision: dataRevision, context: modelContext)
                 aggregateStore.refresh(
-                    filter: transactionFilter,
+                    filter: chartFilter,
                     interval: activeInterval,
                     revision: dataRevision,
                     context: modelContext
@@ -276,7 +285,7 @@ struct FinanceView: View {
     }
 
     private func showMoreTransactions() {
-        guard visibleLimit < aggregates.transactionCount else { return }
+        guard visibleLimit < displayedTotals.count else { return }
         visibleLimit += Self.pageSize
     }
 
@@ -366,12 +375,16 @@ private struct FinanceOverviewHeader: View {
         selectedTrendPoint ?? cumulativePoints.last
     }
     
+    private var totals: FinanceCategoryTotals {
+        aggregates.totals(for: selectedCategory)
+    }
+
     private var displayedIncome: Double {
-        selectedTrendPoint?.income ?? aggregates.income
+        selectedTrendPoint?.income ?? totals.income
     }
 
     private var displayedExpenses: Double {
-        selectedTrendPoint?.expenses ?? aggregates.expenses
+        selectedTrendPoint?.expenses ?? totals.expenses
     }
     
     private var displayedBalance: Double {
@@ -426,7 +439,7 @@ private struct FinanceOverviewHeader: View {
                     )
                 }
             }
-            .frame(height: selectedChart == .categories ? 470 : 340)
+            .frame(height: selectedChart == .categories ? nil : 340)
             
             HStack {
                 Image(systemName: selectedChart.systemImage)
@@ -435,7 +448,7 @@ private struct FinanceOverviewHeader: View {
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text("\(aggregates.transactionCount) Buchungen")
+                Text("\(totals.count) Buchungen")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -659,6 +672,8 @@ private struct FinanceCategoryPieChart: View {
     @Binding var selectedPieValue: Double?
 
     @State private var isExpanded = false
+    @State private var isContinuingSelection = false
+    @GestureState private var isPressingDonut = false
 
     private static let maxVisibleSlices = 6
     /// Ab dieser Restanzahl lohnt sich das Bündeln überhaupt.
@@ -678,8 +693,10 @@ private struct FinanceCategoryPieChart: View {
         hiddenSliceCount >= Self.minCollapsedRemainder
     }
 
-    private var displaySlices: [CategoryExpenseSlice] {
-        guard canCollapse, !isExpanded else { return slices }
+    // Der Ring bleibt unabhängig von `isExpanded`: 13 Segmente wären unlesbar, und ein Wechsel
+    // des Datensatzes samt Scale-Domain während einer laufenden Chart-Geste stürzt Charts ab.
+    private var donutSlices: [CategoryExpenseSlice] {
+        guard canCollapse else { return slices }
 
         let visible = Array(slices.prefix(Self.maxVisibleSlices))
         let remainder = slices.dropFirst(Self.maxVisibleSlices)
@@ -694,8 +711,16 @@ private struct FinanceCategoryPieChart: View {
         ]
     }
 
-    private var colors: [Color] {
-        palette(for: displaySlices)
+    private var listSlices: [CategoryExpenseSlice] {
+        isExpanded ? slices : donutSlices
+    }
+
+    private var donutColors: [Color] {
+        palette(for: donutSlices)
+    }
+
+    private var listColors: [Color] {
+        palette(for: listSlices)
     }
 
     private var selectedSlice: CategoryExpenseSlice? {
@@ -709,7 +734,7 @@ private struct FinanceCategoryPieChart: View {
 
             if slices.isEmpty {
                 ContentUnavailableView("Keine Ausgaben", systemImage: "chart.pie")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(maxWidth: .infinity, minHeight: 260)
             } else {
                 donut
                     .frame(height: 190)
@@ -718,7 +743,6 @@ private struct FinanceCategoryPieChart: View {
             }
         }
         .animation(.easeInOut(duration: 0.22), value: selectedCategory)
-        .animation(.easeInOut(duration: 0.22), value: isExpanded)
     }
 
     private var subtitle: String {
@@ -733,7 +757,7 @@ private struct FinanceCategoryPieChart: View {
     // MARK: - Donut
 
     private var donut: some View {
-        Chart(displaySlices) { slice in
+        Chart(donutSlices) { slice in
             SectorMark(
                 angle: .value("Betrag", slice.amount),
                 innerRadius: .ratio(0.62),
@@ -745,8 +769,8 @@ private struct FinanceCategoryPieChart: View {
             .opacity(dimmed(slice) ? 0.28 : 1)
         }
         .chartForegroundStyleScale(
-            domain: displaySlices.map(\.scaleValue),
-            range: colors
+            domain: donutSlices.map(\.scaleValue),
+            range: donutColors
         )
         .chartAngleSelection(value: $selectedPieValue)
         .chartLegend(.hidden)
@@ -760,14 +784,30 @@ private struct FinanceCategoryPieChart: View {
                 }
             }
         }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .updating($isPressingDonut) { _, isPressing, _ in isPressing = true }
+        )
+        .onChange(of: isPressingDonut) { _, isPressing in
+            if !isPressing {
+                isContinuingSelection = false
+            }
+        }
         .onChange(of: selectedPieValue) { _, newValue in
             guard let newValue else { return }
-            let tappedSlice = slice(for: newValue)
+            let touchedSlice = slice(for: newValue)
             selectedPieValue = nil
 
-            guard let tappedSlice else { return }
+            guard let touchedSlice else { return }
+            let continuesTouch = isContinuingSelection
+            isContinuingSelection = true
+
             Task { @MainActor in
-                handleTap(on: tappedSlice)
+                if continuesTouch {
+                    moveSelection(to: touchedSlice)
+                } else {
+                    handleTap(on: touchedSlice)
+                }
             }
         }
     }
@@ -814,27 +854,24 @@ private struct FinanceCategoryPieChart: View {
     // MARK: - Kategorie-Liste
 
     private var categoryList: some View {
-        ScrollView {
-            LazyVStack(spacing: 2) {
-                ForEach(Array(displaySlices.enumerated()), id: \.element.id) { index, slice in
-                    categoryRow(slice: slice, color: colors[safe: index] ?? theme.primaryAccent)
-                }
-
-                if canCollapse && isExpanded {
-                    Button {
-                        collapse()
-                    } label: {
-                        Label("Weniger anzeigen", systemImage: "chevron.up")
-                            .font(.caption.weight(.medium))
-                            .frame(maxWidth: .infinity, minHeight: 36)
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                }
+        VStack(spacing: 2) {
+            ForEach(Array(listSlices.enumerated()), id: \.element.id) { index, slice in
+                categoryRow(slice: slice, color: listColors[safe: index] ?? theme.primaryAccent)
             }
-            .padding(.bottom, 4)
+
+            if canCollapse && isExpanded {
+                Button {
+                    collapse()
+                } label: {
+                    Label("Weniger anzeigen", systemImage: "chevron.up")
+                        .font(.caption.weight(.medium))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+            }
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .padding(.bottom, 4)
     }
 
     private func categoryRow(slice: CategoryExpenseSlice, color: Color) -> some View {
@@ -918,11 +955,23 @@ private struct FinanceCategoryPieChart: View {
 
     // MARK: - Interaktion
 
+    // chartAngleSelection meldet während einer Berührung fortlaufend neue Werte. Würde jeder davon
+    // wie ein Tap umschalten, blinkte die Auswahl im Takt dieser Meldungen. Umgeschaltet wird
+    // deshalb nur der erste Wert, danach folgt die Auswahl dem Finger.
+    private func moveSelection(to slice: CategoryExpenseSlice) {
+        guard !slice.isOther else { return }
+        selectedCategory = slice.category
+    }
+
     private func handleTap(on slice: CategoryExpenseSlice?) {
         guard let slice else { return }
 
         if slice.isOther {
-            isExpanded = true
+            if isExpanded {
+                collapse()
+            } else {
+                setExpanded(true)
+            }
             return
         }
 
@@ -930,10 +979,21 @@ private struct FinanceCategoryPieChart: View {
     }
 
     private func collapse() {
-        isExpanded = false
+        setExpanded(false)
         if let selectedCategory,
            !slices.prefix(Self.maxVisibleSlices).contains(where: { $0.category == selectedCategory }) {
             self.selectedCategory = nil
+        }
+    }
+
+    // Animiert SwiftUI die Höhenänderung dieser List-Zeile, interpoliert es die Zeileninhalte
+    // einzeln: Name und Betrag laufen sichtbar auseinander, ein- und ausgeblendete Kategorien
+    // überlagern sich. Der Wechsel muss deshalb in einem Zug passieren.
+    private func setExpanded(_ expanded: Bool) {
+        var transaction = SwiftUI.Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            isExpanded = expanded
         }
     }
 
@@ -948,13 +1008,13 @@ private struct FinanceCategoryPieChart: View {
 
     private func slice(for selectedValue: Double) -> CategoryExpenseSlice? {
         var runningTotal = 0.0
-        for slice in displaySlices {
+        for slice in donutSlices {
             runningTotal += slice.amount
             if selectedValue <= runningTotal {
                 return slice
             }
         }
-        return displaySlices.last
+        return donutSlices.last
     }
 
     private func percentText(for amount: Double) -> String {

@@ -192,19 +192,33 @@ nonisolated enum FinanceTrendResolution {
     }
 }
 
+nonisolated struct FinanceCategoryTotals: Hashable {
+    var income: Double = 0
+    var expenses: Double = 0
+    var count = 0
+}
+
 nonisolated struct FinanceAggregates {
     var transactionCount = 0
     var income: Double = 0
     var expenses: Double = 0
-    var expensesByCategory: [String: Double] = [:]
+    var categoryTotals: [String: FinanceCategoryTotals] = [:]
     var dailyPoints: [FinanceDailyPoint] = []
     var trendPoints: [FinanceDailyPoint] = []
     var weekdayStats: [FinanceWeekdayStat] = []
     var balanceBuckets: [FinanceBalanceBucket] = []
     var balanceGranularity: FinanceBalanceGranularity = .week
 
-    var balance: Double { income - expenses }
     var dayCount: Int { dailyPoints.count }
+
+    // Das Aggregat läuft bewusst ohne die Kategorieauswahl, damit Ring und Verlauf beim Filtern
+    // stehen bleiben. Die Kennzahlen zur ausgewählten Kategorie kommen deshalb von hier.
+    func totals(for category: String?) -> FinanceCategoryTotals {
+        guard let category else {
+            return FinanceCategoryTotals(income: income, expenses: expenses, count: transactionCount)
+        }
+        return categoryTotals[category] ?? FinanceCategoryTotals()
+    }
 
     var averageDailyExpenses: Double {
         guard dayCount > 0 else { return 0 }
@@ -222,7 +236,7 @@ nonisolated struct FinanceAggregateBuilder {
     private var transactionCount = 0
     private var income: Double = 0
     private var expenses: Double = 0
-    private var expensesByCategory: [String: Double] = [:]
+    private var categoryTotals: [String: FinanceCategoryTotals] = [:]
     private var dailyIncome: [Double]
     private var dailyExpenses: [Double]
 
@@ -238,20 +252,25 @@ nonisolated struct FinanceAggregateBuilder {
         transactionCount += 1
 
         let slot = FinanceDayIndex.index(for: date, timeZone: timeZone) - baseDayIndex
+        var totals = categoryTotals[category] ?? FinanceCategoryTotals()
+        totals.count += 1
 
         if amount > 0 {
             income += amount
+            totals.income += amount
             if dailyIncome.indices.contains(slot) {
                 dailyIncome[slot] += amount
             }
         } else if amount < 0 {
             let magnitude = -amount
             expenses += magnitude
-            expensesByCategory[category, default: 0] += magnitude
+            totals.expenses += magnitude
             if dailyExpenses.indices.contains(slot) {
                 dailyExpenses[slot] += magnitude
             }
         }
+
+        categoryTotals[category] = totals
     }
 
     func finish() -> FinanceAggregates {
@@ -265,7 +284,7 @@ nonisolated struct FinanceAggregateBuilder {
             transactionCount: transactionCount,
             income: income,
             expenses: expenses,
-            expensesByCategory: expensesByCategory.filter { $0.value > 0 },
+            categoryTotals: categoryTotals,
             dailyPoints: points,
             trendPoints: FinanceTrendResolution.downsampled(points),
             weekdayStats: weekdayStats(),
@@ -320,6 +339,12 @@ nonisolated struct FinanceTransactionFilter: Hashable, Sendable {
     var includedCategories: [String] = []
     var excludedCategories: [String] = []
     var selectedCategory: String?
+
+    var withoutSelectedCategory: FinanceTransactionFilter {
+        var copy = self
+        copy.selectedCategory = nil
+        return copy
+    }
 
     private var effectiveIncludedCategories: [String] {
         guard let selectedCategory else { return includedCategories }

@@ -1,5 +1,6 @@
 import CoreTransferable
 import Foundation
+import SwiftData
 import UniformTypeIdentifiers
 
 struct FinanceExportTransaction: Sendable {
@@ -174,27 +175,56 @@ nonisolated private struct FinanceExportPayload: Encodable {
     let buchungen: [Buchung]
 }
 
-struct FinanceCSVDocument: Transferable {
-    let fileName: String
-    let text: String
-
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .commaSeparatedText) { document in
-            SentTransferredFile(
-                try FinanceExportBuilder.temporaryFileURL(fileName: document.fileName, contents: document.text)
+enum FinanceExportLoader {
+    static func transactions(for filter: FinanceTransactionFilter) -> [FinanceExportTransaction] {
+        let context = ModelContext(YuTrackModelContainer.shared)
+        let fetched = (try? context.fetch(filter.descriptor())) ?? []
+        return fetched.map { transaction in
+            FinanceExportTransaction(
+                title: transaction.title,
+                amount: transaction.amount,
+                date: transaction.date,
+                category: transaction.category
             )
         }
     }
 }
 
-struct FinanceJSONDocument: Transferable {
+nonisolated struct FinanceCSVDocument: Transferable {
     let fileName: String
-    let text: String
+    let filter: FinanceTransactionFilter
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .commaSeparatedText) { document in
+            let transactions = await FinanceExportLoader.transactions(for: document.filter)
+            return SentTransferredFile(
+                try FinanceExportBuilder.temporaryFileURL(
+                    fileName: document.fileName,
+                    contents: FinanceExportBuilder.csv(transactions)
+                )
+            )
+        }
+    }
+}
+
+nonisolated struct FinanceJSONDocument: Transferable {
+    let fileName: String
+    let filter: FinanceTransactionFilter
+    let interval: DateInterval
+    let filters: [String]
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .json) { document in
-            SentTransferredFile(
-                try FinanceExportBuilder.temporaryFileURL(fileName: document.fileName, contents: document.text)
+            let transactions = await FinanceExportLoader.transactions(for: document.filter)
+            return SentTransferredFile(
+                try FinanceExportBuilder.temporaryFileURL(
+                    fileName: document.fileName,
+                    contents: try FinanceExportBuilder.json(
+                        transactions,
+                        interval: document.interval,
+                        filters: document.filters
+                    )
+                )
             )
         }
     }

@@ -1,9 +1,9 @@
 import SwiftUI
 import SwiftData
 import Charts
+import Combine
 
 struct FinanceView: View {
-    @Query(sort: \Transaction.date, order: .reverse) private var transactions: [Transaction]
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
     @Query(sort: \RecurringTransaction.createdAt, order: .reverse) private var recurringTransactions: [RecurringTransaction]
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
@@ -19,10 +19,15 @@ struct FinanceView: View {
     @State private var selectedPieValue: Double?
     @State private var showingAdvancedFilters = false
     @State private var filterState = FinanceFilterState()
-    
+    @State private var aggregateStore = FinanceAggregateStore()
+    @State private var dataRevision = 0
+    @State private var visibleLimit = FinanceView.pageSize
+
+    private static let pageSize = 60
+
     private var selectedPeriodInterval: DateInterval {
         guard selectedPeriod == .max,
-              let firstTransactionDate = transactions.map(\.date).min()
+              let firstTransactionDate = aggregateStore.earliestTransactionDate
         else {
             return selectedPeriod.dateInterval
         }
@@ -38,98 +43,39 @@ struct FinanceView: View {
         filterState.customDateInterval ?? selectedPeriodInterval
     }
     
-    private var periodDays: [Date] {
-        FinancePeriod.days(in: activeInterval)
-    }
-    
-    private var periodTransactions: [Transaction] {
-        transactions.filter { activeInterval.contains($0.date) }
-    }
-    
-    private var filteredPeriodTransactions: [Transaction] {
-        let searchText = filterState.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return periodTransactions.filter { transaction in
-            if !searchText.isEmpty,
-               !transaction.title.localizedCaseInsensitiveContains(searchText) {
-                return false
-            }
-            
-            if !filterState.transactionType.includes(transaction) {
-                return false
-            }
-            
-            switch filterState.categoryStates[transaction.category, default: .neutral] {
-            case .included, .neutral:
-                break
-            case .excluded:
-                return false
-            }
-            
-            let includedCategories = filterState.includedCategories
-            if !includedCategories.isEmpty && !includedCategories.contains(transaction.category) {
-                return false
-            }
-            
-            return true
-        }
-    }
-    
-    private var displayedTransactions: [Transaction] {
-        guard let selectedCategory else { return filteredPeriodTransactions }
-        return filteredPeriodTransactions.filter { $0.category == selectedCategory }
-    }
-    
-    private var expenseSlices: [CategoryExpenseSlice] {
-        let grouped = Dictionary(grouping: filteredPeriodTransactions.filter { $0.amount < 0 }, by: \.category)
-        return grouped.map { categoryName, transactions in
-            CategoryExpenseSlice(
-                category: categoryName,
-                emoji: categories.first(where: { $0.name == categoryName })?.emoji ?? "💰",
-                amount: transactions.reduce(0) { $0 + abs($1.amount) }
-            )
-        }
-        .filter { $0.amount > 0 }
-        .sorted { lhs, rhs in
-            if lhs.amount != rhs.amount { return lhs.amount > rhs.amount }
-            return lhs.category.localizedStandardCompare(rhs.category) == .orderedAscending
-        }
-    }
-    
-    private var dailyPoints: [FinanceDailyPoint] {
-        let calendar = Calendar.current
-        let grouped = Dictionary(grouping: filteredPeriodTransactions) { transaction in
-            calendar.startOfDay(for: transaction.date)
-        }
-        
-        return periodDays.map { day in
-            let dayTransactions = grouped[day, default: []]
-            let income = dayTransactions.filter { $0.amount > 0 }.reduce(0) { $0 + $1.amount }
-            let expenses = dayTransactions.filter { $0.amount < 0 }.reduce(0) { $0 + abs($1.amount) }
-            return FinanceDailyPoint(date: day, income: income, expenses: expenses)
-        }
-    }
-    
-    private var totalIncome: Double {
-        displayedTransactions.filter { $0.amount > 0 }.reduce(0) { $0 + $1.amount }
-    }
-    
-    private var totalExpenses: Double {
-        displayedTransactions.filter { $0.amount < 0 }.reduce(0) { $0 + abs($1.amount) }
-    }
-    
-    private var balance: Double {
-        totalIncome - totalExpenses
+    private var transactionFilter: FinanceTransactionFilter {
+        FinanceTransactionFilter(
+            startDate: activeInterval.start,
+            endDate: activeInterval.end,
+            searchText: filterState.searchText.trimmingCharacters(in: .whitespacesAndNewlines),
+            transactionType: filterState.transactionType,
+            includedCategories: filterState.includedCategories.sorted(),
+            excludedCategories: filterState.excludedCategories.sorted(),
+            selectedCategory: selectedCategory
+        )
     }
 
-    private var exportTransactions: [FinanceExportTransaction] {
-        displayedTransactions.map { transaction in
-            FinanceExportTransaction(
-                title: transaction.title,
-                amount: transaction.amount,
-                date: transaction.date,
-                category: transaction.category
-            )
-        }
+    private var aggregates: FinanceAggregates {
+        aggregateStore.aggregates
+    }
+
+    private var refreshKey: FinanceAggregateRefreshKey {
+        FinanceAggregateRefreshKey(filter: transactionFilter, revision: dataRevision)
+    }
+
+    private var expenseSlices: [CategoryExpenseSlice] {
+        aggregates.expensesByCategory
+            .map { categoryName, amount in
+                CategoryExpenseSlice(
+                    category: categoryName,
+                    emoji: categories.first(where: { $0.name == categoryName })?.emoji ?? "💰",
+                    amount: amount
+                )
+            }
+            .sorted { lhs, rhs in
+                if lhs.amount != rhs.amount { return lhs.amount > rhs.amount }
+                return lhs.category.localizedStandardCompare(rhs.category) == .orderedAscending
+            }
     }
 
     private var activeFilterSummary: [String] {
@@ -179,19 +125,15 @@ struct FinanceView: View {
                         selectedChart: $selectedChart,
                         selectedCategory: $selectedCategory,
                         selectedPieValue: $selectedPieValue,
-                        periodTransactions: displayedTransactions,
-                        expenseSlices: expenseSlices,
-                        dailyPoints: dailyPoints,
-                        totalIncome: totalIncome,
-                        totalExpenses: totalExpenses,
-                        balance: balance
+                        aggregates: aggregates,
+                        expenseSlices: expenseSlices
                     )
                 }
                 .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                 .listRowBackground(Color(uiColor: .systemGroupedBackground))
                 
                 Section {
-                    if displayedTransactions.isEmpty {
+                    if aggregateStore.hasLoaded && aggregates.transactionCount == 0 {
                         ContentUnavailableView(
                             selectedCategory == nil ? "Keine Buchungen" : "Keine Buchungen in dieser Kategorie",
                             systemImage: "list.bullet.rectangle",
@@ -199,19 +141,18 @@ struct FinanceView: View {
                         )
                         .frame(minHeight: 160)
                     } else {
-                        ForEach(displayedTransactions) { transaction in
-                            Button {
-                                editingTransaction = transaction
-                            } label: {
-                                FinanceTransactionRow(transaction: transaction, categories: categories)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .onDelete(perform: deleteDisplayedTransactions)
+                        FinanceTransactionRows(
+                            filter: transactionFilter,
+                            limit: visibleLimit,
+                            categories: categories,
+                            onSelect: { editingTransaction = $0 },
+                            onDelete: deleteTransactions,
+                            onReachEnd: showMoreTransactions
+                        )
                     }
                 } header: {
                     FinanceTransactionsHeader(
-                        count: displayedTransactions.count,
+                        count: aggregates.transactionCount,
                         selectedCategory: selectedCategory,
                         clearCategory: clearCategoryFilter
                     )
@@ -221,7 +162,7 @@ struct FinanceView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Section("\(displayedTransactions.count) gefilterte Buchungen") {
+                        Section("\(aggregates.transactionCount) gefilterte Buchungen") {
                             ShareLink(
                                 item: csvDocument,
                                 preview: SharePreview(csvDocument.fileName)
@@ -239,7 +180,7 @@ struct FinanceView: View {
                     } label: {
                         Image(systemName: "square.and.arrow.up")
                     }
-                    .disabled(displayedTransactions.isEmpty)
+                    .disabled(aggregates.transactionCount == 0)
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -270,10 +211,10 @@ struct FinanceView: View {
                 .padding(.bottom, 6)
                 .background(.thinMaterial)
             }
-            .sheet(isPresented: $showingAddSheet) {
+            .sheet(isPresented: $showingAddSheet, onDismiss: persistChanges) {
                 AddTransactionView()
             }
-            .sheet(item: $editingTransaction) { transaction in
+            .sheet(item: $editingTransaction, onDismiss: persistChanges) { transaction in
                 AddTransactionView(transaction: transaction)
             }
             .sheet(isPresented: $showingAdvancedFilters) {
@@ -282,6 +223,21 @@ struct FinanceView: View {
                     categories: categories,
                     defaultInterval: selectedPeriodInterval
                 )
+            }
+            .task(id: refreshKey) {
+                aggregateStore.refreshEarliestTransactionDate(revision: dataRevision, context: modelContext)
+                aggregateStore.refresh(
+                    filter: transactionFilter,
+                    interval: activeInterval,
+                    revision: dataRevision,
+                    context: modelContext
+                )
+            }
+            .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+                dataRevision += 1
+            }
+            .onChange(of: transactionFilter) { _, _ in
+                visibleLimit = Self.pageSize
             }
             .onAppear {
                 seedCategoriesIfNeeded()
@@ -299,27 +255,34 @@ struct FinanceView: View {
     private var csvDocument: FinanceCSVDocument {
         FinanceCSVDocument(
             fileName: FinanceExportBuilder.fileName(format: .csv, interval: activeInterval),
-            text: FinanceExportBuilder.csv(exportTransactions)
+            filter: transactionFilter
         )
     }
 
     private var jsonDocument: FinanceJSONDocument {
-        let text = (try? FinanceExportBuilder.json(
-            exportTransactions,
+        FinanceJSONDocument(
+            fileName: FinanceExportBuilder.fileName(format: .json, interval: activeInterval),
+            filter: transactionFilter,
             interval: activeInterval,
             filters: activeFilterSummary
-        )) ?? ""
-
-        return FinanceJSONDocument(
-            fileName: FinanceExportBuilder.fileName(format: .json, interval: activeInterval),
-            text: text
         )
     }
 
-    private func deleteDisplayedTransactions(offsets: IndexSet) {
-        for index in offsets {
-            modelContext.delete(displayedTransactions[index])
+    private func deleteTransactions(_ transactions: [Transaction]) {
+        for transaction in transactions {
+            modelContext.delete(transaction)
         }
+        persistChanges()
+    }
+
+    private func showMoreTransactions() {
+        guard visibleLimit < aggregates.transactionCount else { return }
+        visibleLimit += Self.pageSize
+    }
+
+    private func persistChanges() {
+        try? modelContext.save()
+        dataRevision += 1
     }
     
     private func clearCategoryFilter() {
@@ -345,11 +308,13 @@ struct FinanceView: View {
     }
     
     private func materializeRecurringTransactions() {
+        let descriptor = FetchDescriptor<Transaction>(predicate: #Predicate<Transaction> { $0.recurrenceID != nil })
         RecurringTransactionService().materializeDueTransactions(
             recurringTransactions: recurringTransactions,
-            existingTransactions: transactions,
+            existingTransactions: (try? modelContext.fetch(descriptor)) ?? [],
             in: modelContext
         )
+        persistChanges()
     }
 
     private func rescheduleRecurringTransactionReminders() {
@@ -371,19 +336,15 @@ private struct FinanceOverviewHeader: View {
     
     private var theme: AppTheme { settings.first?.theme ?? .standard }
     
-    let periodTransactions: [Transaction]
+    let aggregates: FinanceAggregates
     let expenseSlices: [CategoryExpenseSlice]
-    let dailyPoints: [FinanceDailyPoint]
-    let totalIncome: Double
-    let totalExpenses: Double
-    let balance: Double
-    
+
     @State private var selectedTrendDate: Date?
-    
+
     private var cumulativePoints: [FinanceCumulativePoint] {
         var runningIncome = 0.0
         var runningExpenses = 0.0
-        return dailyPoints.map { point in
+        return aggregates.trendPoints.map { point in
             runningIncome += point.income
             runningExpenses += point.expenses
             return FinanceCumulativePoint(date: point.date, income: runningIncome, expenses: runningExpenses)
@@ -406,11 +367,11 @@ private struct FinanceOverviewHeader: View {
     }
     
     private var displayedIncome: Double {
-        selectedTrendPoint?.income ?? totalIncome
+        selectedTrendPoint?.income ?? aggregates.income
     }
-    
+
     private var displayedExpenses: Double {
-        selectedTrendPoint?.expenses ?? totalExpenses
+        selectedTrendPoint?.expenses ?? aggregates.expenses
     }
     
     private var displayedBalance: Double {
@@ -449,14 +410,20 @@ private struct FinanceOverviewHeader: View {
                     )
                 case .trend:
                     FinanceIncomeExpenseLineChart(
-                        points: dailyPoints,
+                        points: cumulativePoints,
                         activePoint: activeTrendPoint,
                         selectedDate: $selectedTrendDate
                     )
                 case .weekday:
-                    FinanceWeekdayChart(points: dailyPoints)
+                    FinanceWeekdayChart(
+                        stats: aggregates.weekdayStats,
+                        overallAverage: aggregates.averageDailyExpenses
+                    )
                 case .monthly:
-                    FinanceMonthlyBalanceChart(points: dailyPoints)
+                    FinanceMonthlyBalanceChart(
+                        buckets: aggregates.balanceBuckets,
+                        granularity: aggregates.balanceGranularity
+                    )
                 }
             }
             .frame(height: selectedChart == .categories ? 470 : 340)
@@ -468,7 +435,7 @@ private struct FinanceOverviewHeader: View {
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text("\(periodTransactions.count) Buchungen")
+                Text("\(aggregates.transactionCount) Buchungen")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -1057,24 +1024,14 @@ private extension Array {
 
 private struct FinanceIncomeExpenseLineChart: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
-    let points: [FinanceDailyPoint]
+    let points: [FinanceCumulativePoint]
     let activePoint: FinanceCumulativePoint?
     @Binding var selectedDate: Date?
-    
+
     private var theme: AppTheme { settings.first?.theme ?? .standard }
-    
-    private var cumulativePoints: [FinanceCumulativePoint] {
-        var runningIncome = 0.0
-        var runningExpenses = 0.0
-        return points.map { point in
-            runningIncome += point.income
-            runningExpenses += point.expenses
-            return FinanceCumulativePoint(date: point.date, income: runningIncome, expenses: runningExpenses)
-        }
-    }
-    
+
     var body: some View {
-        let cumulativePoints = cumulativePoints
+        let cumulativePoints = points
         
         VStack(alignment: .leading, spacing: 12) {
             ChartTitle(
@@ -1172,20 +1129,11 @@ private struct FinanceInlineMetric: View {
 
 private struct FinanceWeekdayChart: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
-    let points: [FinanceDailyPoint]
+    let stats: [FinanceWeekdayStat]
+    let overallAverage: Double
     @State private var selectedSymbol: String?
 
     private var theme: AppTheme { settings.first?.theme ?? .standard }
-
-    private var stats: [FinanceWeekdayStat] {
-        FinanceWeekdayStat.build(from: points)
-    }
-
-    private var overallAverage: Double {
-        let days = points.count
-        guard days > 0 else { return 0 }
-        return points.reduce(0) { $0 + $1.expenses } / Double(days)
-    }
 
     private var selectedStat: FinanceWeekdayStat? {
         guard let selectedSymbol else { return nil }
@@ -1197,7 +1145,6 @@ private struct FinanceWeekdayChart: View {
     }
 
     var body: some View {
-        let stats = stats
         let selectedStat = selectedStat
         let peakStat = peakStat
 
@@ -1283,56 +1230,15 @@ private struct FinanceWeekdayChart: View {
     }
 }
 
-private struct FinanceWeekdayStat: Identifiable {
-    static let symbols = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
-    static let fullNames = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
-
-    let index: Int
-    let total: Double
-    let dayCount: Int
-
-    var id: Int { index }
-    var symbol: String { Self.symbols[index] }
-    var fullName: String { Self.fullNames[index] }
-    var average: Double { dayCount > 0 ? total / Double(dayCount) : 0 }
-
-    var subtitle: String {
-        "\(fullName) · \(dayCount)× im Zeitraum · gesamt \(total.formatted(.currency(code: "EUR")))"
-    }
-
-    static func build(from points: [FinanceDailyPoint]) -> [FinanceWeekdayStat] {
-        let calendar = Calendar.current
-        var totals = [Double](repeating: 0, count: 7)
-        var counts = [Int](repeating: 0, count: 7)
-
-        for point in points {
-            // Calendar liefert 1 = Sonntag; hier auf 0 = Montag umrechnen.
-            let weekday = calendar.component(.weekday, from: point.date)
-            let index = (weekday + 5) % 7
-            totals[index] += point.expenses
-            counts[index] += 1
-        }
-
-        return (0..<7).map { FinanceWeekdayStat(index: $0, total: totals[$0], dayCount: counts[$0]) }
-    }
-}
-
 // MARK: - Einnahmen & Ausgaben je Periode
 
 private struct FinanceMonthlyBalanceChart: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
-    let points: [FinanceDailyPoint]
+    let buckets: [FinanceBalanceBucket]
+    let granularity: FinanceBalanceGranularity
     @State private var selectedDate: Date?
 
     private var theme: AppTheme { settings.first?.theme ?? .standard }
-
-    private var granularity: FinanceBalanceGranularity {
-        FinanceBalanceGranularity.forDayCount(points.count)
-    }
-
-    private var buckets: [FinanceBalanceBucket] {
-        granularity.buckets(from: points)
-    }
 
     private func selectedBucket(in buckets: [FinanceBalanceBucket]) -> FinanceBalanceBucket? {
         guard let selectedDate else { return nil }
@@ -1341,7 +1247,6 @@ private struct FinanceMonthlyBalanceChart: View {
     }
 
     var body: some View {
-        let buckets = buckets
         let selected = selectedBucket(in: buckets)
 
         // Gesamtsummen stehen bereits in der Kopfzeile darüber, daher hier der Durchschnitt.
@@ -1403,95 +1308,6 @@ private struct FinanceMonthlyBalanceChart: View {
     }
 }
 
-private struct FinanceBalanceBucket: Identifiable {
-    let start: Date
-    let end: Date
-    let income: Double
-    let expenses: Double
-    let granularity: FinanceBalanceGranularity
-
-    var id: Date { start }
-
-    var title: String {
-        switch granularity {
-        case .week:
-            let weekOfYear = Calendar.current.component(.weekOfYear, from: start)
-            return "KW \(weekOfYear) · ab \(start.formatted(.dateTime.day().month().locale(Locale(identifier: "de_DE"))))"
-        case .month:
-            return start.formatted(.dateTime.month(.wide).year().locale(Locale(identifier: "de_DE")))
-        }
-    }
-}
-
-private enum FinanceBalanceGranularity {
-    case week
-    case month
-
-    /// Kurze Zeiträume würden als Monatsbalken nur ein bis zwei Säulen ergeben.
-    static func forDayCount(_ dayCount: Int) -> Self {
-        dayCount > 70 ? .month : .week
-    }
-
-    var unitName: String {
-        switch self {
-        case .week: "Woche"
-        case .month: "Monat"
-        }
-    }
-
-    var pluralName: String {
-        switch self {
-        case .week: "Wochen"
-        case .month: "Monate"
-        }
-    }
-
-    var calendarComponent: Calendar.Component {
-        switch self {
-        case .week: .weekOfYear
-        case .month: .month
-        }
-    }
-
-    func buckets(from points: [FinanceDailyPoint]) -> [FinanceBalanceBucket] {
-        let calendar = Calendar.current
-        let grouped = Dictionary(grouping: points) { point in
-            start(for: point.date, calendar: calendar)
-        }
-
-        return grouped.keys.sorted().map { start in
-            let bucketPoints = grouped[start, default: []]
-            return FinanceBalanceBucket(
-                start: start,
-                end: end(for: start, calendar: calendar),
-                income: bucketPoints.reduce(0) { $0 + $1.income },
-                expenses: bucketPoints.reduce(0) { $0 + $1.expenses },
-                granularity: self
-            )
-        }
-    }
-
-    private func start(for date: Date, calendar: Calendar) -> Date {
-        switch self {
-        case .week:
-            let components = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
-            return calendar.date(from: components).map { calendar.startOfDay(for: $0) } ?? calendar.startOfDay(for: date)
-        case .month:
-            let components = calendar.dateComponents([.year, .month], from: date)
-            return calendar.date(from: components).map { calendar.startOfDay(for: $0) } ?? calendar.startOfDay(for: date)
-        }
-    }
-
-    private func end(for start: Date, calendar: Calendar) -> Date {
-        switch self {
-        case .week:
-            return calendar.date(byAdding: .day, value: 7, to: start) ?? start
-        case .month:
-            return calendar.date(byAdding: .month, value: 1, to: start) ?? start
-        }
-    }
-}
-
 private struct ChartTitle: View {
     let title: String
     let subtitle: String
@@ -1503,6 +1319,54 @@ private struct ChartTitle: View {
             Text(subtitle)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct FinanceAggregateRefreshKey: Hashable {
+    let filter: FinanceTransactionFilter
+    let revision: Int
+}
+
+private struct FinanceTransactionRows: View {
+    @Query private var transactions: [Transaction]
+
+    let categories: [TransactionCategory]
+    let onSelect: (Transaction) -> Void
+    let onDelete: ([Transaction]) -> Void
+    let onReachEnd: () -> Void
+
+    init(
+        filter: FinanceTransactionFilter,
+        limit: Int,
+        categories: [TransactionCategory],
+        onSelect: @escaping (Transaction) -> Void,
+        onDelete: @escaping ([Transaction]) -> Void,
+        onReachEnd: @escaping () -> Void
+    ) {
+        _transactions = Query(filter.descriptor(limit: limit))
+        self.categories = categories
+        self.onSelect = onSelect
+        self.onDelete = onDelete
+        self.onReachEnd = onReachEnd
+    }
+
+    var body: some View {
+        ForEach(transactions) { transaction in
+            Button {
+                onSelect(transaction)
+            } label: {
+                FinanceTransactionRow(transaction: transaction, categories: categories)
+            }
+            .buttonStyle(.plain)
+            .onAppear {
+                if transaction.persistentModelID == transactions.last?.persistentModelID {
+                    onReachEnd()
+                }
+            }
+        }
+        .onDelete { offsets in
+            onDelete(offsets.compactMap { transactions.indices.contains($0) ? transactions[$0] : nil })
         }
     }
 }
@@ -1578,15 +1442,6 @@ private struct CategoryExpenseSlice: Identifiable {
     var scaleValue: String { category }
 }
 
-private struct FinanceDailyPoint: Identifiable {
-    let date: Date
-    let income: Double
-    let expenses: Double
-    
-    var id: Date { date }
-    var balance: Double { income - expenses }
-}
-
 private struct FinanceCumulativePoint: Identifiable {
     let date: Date
     let income: Double
@@ -1618,6 +1473,10 @@ private struct FinanceFilterState: Equatable {
     var includedCategories: Set<String> {
         Set(categoryStates.compactMap { key, value in value == .included ? key : nil })
     }
+
+    var excludedCategories: Set<String> {
+        Set(categoryStates.compactMap { key, value in value == .excluded ? key : nil })
+    }
     
     var isActive: Bool {
         usesCustomDateRange
@@ -1644,38 +1503,6 @@ private struct FinanceFilterState: Equatable {
         }
         
         return copy
-    }
-}
-
-private enum FinanceTransactionTypeFilter: String, CaseIterable, Identifiable {
-    case all
-    case income
-    case expenses
-    
-    var id: Self { self }
-    
-    var title: String {
-        switch self {
-        case .all: "Alle"
-        case .income: "Einnahmen"
-        case .expenses: "Ausgaben"
-        }
-    }
-    
-    var systemImage: String {
-        switch self {
-        case .all: "arrow.up.arrow.down"
-        case .income: "arrow.down.circle"
-        case .expenses: "arrow.up.circle"
-        }
-    }
-    
-    func includes(_ transaction: Transaction) -> Bool {
-        switch self {
-        case .all: true
-        case .income: transaction.amount > 0
-        case .expenses: transaction.amount < 0
-        }
     }
 }
 
@@ -1796,21 +1623,4 @@ private enum FinancePeriod: String, CaseIterable, Identifiable {
         }
     }
     
-    var days: [Date] {
-        Self.days(in: dateInterval)
-    }
-    
-    static func days(in interval: DateInterval) -> [Date] {
-        let calendar = Calendar.current
-        var result: [Date] = []
-        var day = calendar.startOfDay(for: interval.start)
-        
-        while day < interval.end {
-            result.append(day)
-            guard let nextDay = calendar.date(byAdding: .day, value: 1, to: day) else { break }
-            day = nextDay
-        }
-        
-        return result
-    }
 }

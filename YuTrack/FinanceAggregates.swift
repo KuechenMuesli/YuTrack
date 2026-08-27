@@ -17,6 +17,20 @@ nonisolated enum FinanceDayIndex {
     static func mondayBasedWeekday(forIndex dayIndex: Int) -> Int {
         ((dayIndex % 7) + 7) % 7
     }
+
+    static func days(in interval: DateInterval) -> [Date] {
+        let calendar = Calendar.current
+        var result: [Date] = []
+        var day = calendar.startOfDay(for: interval.start)
+
+        while day < interval.end {
+            result.append(day)
+            guard let nextDay = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+            day = nextDay
+        }
+
+        return result
+    }
 }
 
 nonisolated struct FinanceDailyPoint: Identifiable, Hashable {
@@ -47,6 +61,7 @@ nonisolated struct FinanceWeekdayStat: Identifiable, Hashable {
 }
 
 nonisolated enum FinanceBalanceGranularity {
+    case day
     case week
     case month
 
@@ -55,8 +70,16 @@ nonisolated enum FinanceBalanceGranularity {
         dayCount > 70 ? .month : .week
     }
 
+    /// Im PDF darf es feiner werden als im Diagramm, dort ist mehr Platz pro Balken.
+    static func forReportDayCount(_ dayCount: Int) -> Self {
+        if dayCount > 182 { return .month }
+        if dayCount > 35 { return .week }
+        return .day
+    }
+
     var unitName: String {
         switch self {
+        case .day: "Tag"
         case .week: "Woche"
         case .month: "Monat"
         }
@@ -64,6 +87,7 @@ nonisolated enum FinanceBalanceGranularity {
 
     var pluralName: String {
         switch self {
+        case .day: "Tage"
         case .week: "Wochen"
         case .month: "Monate"
         }
@@ -71,6 +95,7 @@ nonisolated enum FinanceBalanceGranularity {
 
     var calendarComponent: Calendar.Component {
         switch self {
+        case .day: .day
         case .week: .weekOfYear
         case .month: .month
         }
@@ -123,6 +148,8 @@ nonisolated enum FinanceBalanceGranularity {
 
     private func start(for date: Date, calendar: Calendar) -> Date {
         switch self {
+        case .day:
+            return calendar.startOfDay(for: date)
         case .week:
             let components = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
             return calendar.date(from: components).map { calendar.startOfDay(for: $0) } ?? calendar.startOfDay(for: date)
@@ -134,6 +161,8 @@ nonisolated enum FinanceBalanceGranularity {
 
     private func end(for start: Date, calendar: Calendar) -> Date {
         switch self {
+        case .day:
+            return calendar.date(byAdding: .day, value: 1, to: start) ?? start
         case .week:
             return calendar.date(byAdding: .day, value: 7, to: start) ?? start
         case .month:
@@ -151,8 +180,21 @@ nonisolated struct FinanceBalanceBucket: Identifiable, Hashable {
 
     var id: Date { start }
 
+    var shortLabel: String {
+        switch granularity {
+        case .day:
+            return start.formatted(.dateTime.day().month(.twoDigits).locale(Locale(identifier: "de_DE")))
+        case .week:
+            return "KW \(Calendar.current.component(.weekOfYear, from: start))"
+        case .month:
+            return start.formatted(.dateTime.month(.abbreviated).year(.twoDigits).locale(Locale(identifier: "de_DE")))
+        }
+    }
+
     var title: String {
         switch granularity {
+        case .day:
+            return start.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "de_DE")))
         case .week:
             let weekOfYear = Calendar.current.component(.weekOfYear, from: start)
             return "KW \(weekOfYear) · ab \(start.formatted(.dateTime.day().month().locale(Locale(identifier: "de_DE"))))"
@@ -416,19 +458,6 @@ nonisolated struct FinanceTransactionFilter: Hashable, Sendable {
         return descriptor
     }
 
-    static func days(in interval: DateInterval) -> [Date] {
-        let calendar = Calendar.current
-        var result: [Date] = []
-        var day = calendar.startOfDay(for: interval.start)
-
-        while day < interval.end {
-            result.append(day)
-            guard let nextDay = calendar.date(byAdding: .day, value: 1, to: day) else { break }
-            day = nextDay
-        }
-
-        return result
-    }
 }
 
 @Observable
@@ -455,7 +484,7 @@ final class FinanceAggregateStore {
         loadedFilter = filter
         loadedRevision = revision
 
-        var builder = FinanceAggregateBuilder(days: FinanceTransactionFilter.days(in: interval))
+        var builder = FinanceAggregateBuilder(days: FinanceDayIndex.days(in: interval))
 
         do {
             try context.enumerate(filter.descriptor(), batchSize: 2000) { transaction in

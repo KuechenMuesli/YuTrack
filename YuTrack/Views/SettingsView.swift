@@ -25,7 +25,7 @@ struct SettingsView: View {
     @State private var selectedFinanceDeletionPeriod: FinanceDeletionPeriod = .last30Days
     @State private var showingDeleteFinanceTransactionsConfirmation = false
     @State private var selectedNutritionImportSource: NutritionImportSource = .macroFactor
-    @State private var selectedFinanceImportSource: FinanceImportSource = .monee
+    @State private var selectedFinanceImportSource: FinanceImportSource = .yuTrack
 
     private let healthProfileService = HealthProfileService()
     private let targetCalculator = NutritionTargetCalculator()
@@ -257,7 +257,7 @@ struct SettingsView: View {
                         NavigationLink {
                             Form {
                                 Section("Datenimport") {
-                                    Picker("Anbieter", selection: $selectedFinanceImportSource) {
+                                    Picker("Quelle", selection: $selectedFinanceImportSource) {
                                         ForEach(FinanceImportSource.allCases) { source in
                                             Text(source.rawValue).tag(source)
                                         }
@@ -952,7 +952,8 @@ private extension UTType {
     static let macroFactorWorkbook = UTType(filenameExtension: "xlsx") ?? UTType(importedAs: "org.openxmlformats.spreadsheetml.sheet")
     static let financeImportFile: [UTType] = [
         UTType(filenameExtension: "xlsx") ?? UTType(importedAs: "org.openxmlformats.spreadsheetml.sheet"),
-        UTType(filenameExtension: "csv") ?? .commaSeparatedText
+        UTType(filenameExtension: "csv") ?? .commaSeparatedText,
+        .json
     ]
 }
 

@@ -1,7 +1,5 @@
-import CoreTransferable
 import Foundation
 import SwiftData
-import UniformTypeIdentifiers
 
 struct FinanceExportTransaction: Sendable {
     let title: String
@@ -11,6 +9,7 @@ struct FinanceExportTransaction: Sendable {
 }
 
 nonisolated enum FinanceExportFormat: String, CaseIterable, Identifiable, Sendable {
+    case pdf = "PDF"
     case csv = "CSV"
     case json = "JSON"
 
@@ -18,6 +17,7 @@ nonisolated enum FinanceExportFormat: String, CaseIterable, Identifiable, Sendab
 
     var fileExtension: String {
         switch self {
+        case .pdf: "pdf"
         case .csv: "csv"
         case .json: "json"
         }
@@ -25,6 +25,7 @@ nonisolated enum FinanceExportFormat: String, CaseIterable, Identifiable, Sendab
 
     var menuTitle: String {
         switch self {
+        case .pdf: "Als PDF exportieren"
         case .csv: "Als CSV exportieren"
         case .json: "Als JSON exportieren"
         }
@@ -32,6 +33,7 @@ nonisolated enum FinanceExportFormat: String, CaseIterable, Identifiable, Sendab
 
     var systemImageName: String {
         switch self {
+        case .pdf: "doc.richtext"
         case .csv: "tablecells"
         case .json: "curlybraces"
         }
@@ -99,8 +101,12 @@ nonisolated enum FinanceExportBuilder {
     }
 
     static func temporaryFileURL(fileName: String, contents: String) throws -> URL {
+        try temporaryFileURL(fileName: fileName, data: Data(contents.utf8))
+    }
+
+    static func temporaryFileURL(fileName: String, data: Data) throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
-        try Data(contents.utf8).write(to: url, options: .atomic)
+        try data.write(to: url, options: .atomic)
         return url
     }
 
@@ -190,42 +196,56 @@ enum FinanceExportLoader {
     }
 }
 
-nonisolated struct FinanceCSVDocument: Transferable {
-    let fileName: String
-    let filter: FinanceTransactionFilter
-
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .commaSeparatedText) { document in
-            let transactions = await FinanceExportLoader.transactions(for: document.filter)
-            return SentTransferredFile(
-                try FinanceExportBuilder.temporaryFileURL(
-                    fileName: document.fileName,
-                    contents: FinanceExportBuilder.csv(transactions)
-                )
-            )
-        }
-    }
-}
-
-nonisolated struct FinanceJSONDocument: Transferable {
+nonisolated struct FinanceExportRequest: Sendable {
+    let format: FinanceExportFormat
     let fileName: String
     let filter: FinanceTransactionFilter
     let interval: DateInterval
     let filters: [String]
+    let palette: FinancePDFPalette
+}
 
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .json) { document in
-            let transactions = await FinanceExportLoader.transactions(for: document.filter)
-            return SentTransferredFile(
-                try FinanceExportBuilder.temporaryFileURL(
-                    fileName: document.fileName,
-                    contents: try FinanceExportBuilder.json(
-                        transactions,
-                        interval: document.interval,
-                        filters: document.filters
-                    )
-                )
+@MainActor
+enum FinanceExportPreparer {
+    static func prepare(_ request: FinanceExportRequest) async throws -> URL {
+        let rows = FinanceExportLoader.transactions(for: request.filter)
+
+        switch request.format {
+        case .pdf:
+            let report = FinancePDFReport(
+                interval: request.interval,
+                filters: request.filters,
+                transactions: rows,
+                palette: request.palette
             )
+
+            guard let data = await FinancePDFRenderer.data(for: report) else {
+                throw FinanceExportError.renderingFailed
+            }
+            return try FinanceExportBuilder.temporaryFileURL(fileName: request.fileName, data: data)
+
+        case .csv:
+            let text = await Task.detached { FinanceExportBuilder.csv(rows) }.value
+            return try FinanceExportBuilder.temporaryFileURL(fileName: request.fileName, contents: text)
+
+        case .json:
+            let interval = request.interval
+            let filters = request.filters
+            let text = try await Task.detached {
+                try FinanceExportBuilder.json(rows, interval: interval, filters: filters)
+            }.value
+            return try FinanceExportBuilder.temporaryFileURL(fileName: request.fileName, contents: text)
+        }
+    }
+}
+
+nonisolated enum FinanceExportError: LocalizedError {
+    case renderingFailed
+
+    var errorDescription: String? {
+        switch self {
+        case .renderingFailed:
+            "Das PDF konnte nicht erzeugt werden."
         }
     }
 }

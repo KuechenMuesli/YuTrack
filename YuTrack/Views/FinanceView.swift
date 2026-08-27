@@ -22,6 +22,9 @@ struct FinanceView: View {
     @State private var aggregateStore = FinanceAggregateStore()
     @State private var dataRevision = 0
     @State private var visibleLimit = FinanceView.pageSize
+    @State private var preparingExport: FinanceExportFormat?
+    @State private var preparedExport: FinancePreparedExport?
+    @State private var exportErrorMessage: String?
 
     private static let pageSize = 60
 
@@ -170,26 +173,25 @@ struct FinanceView: View {
             .navigationTitle("Finanzen")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Section("\(displayedTotals.count) gefilterte Buchungen") {
-                            ShareLink(
-                                item: csvDocument,
-                                preview: SharePreview(csvDocument.fileName)
-                            ) {
-                                Label(FinanceExportFormat.csv.menuTitle, systemImage: FinanceExportFormat.csv.systemImageName)
+                    if let preparingExport {
+                        ProgressView()
+                            .accessibilityLabel("\(preparingExport.rawValue)-Export wird vorbereitet")
+                    } else {
+                        Menu {
+                            Section("\(displayedTotals.count) gefilterte Buchungen") {
+                                ForEach(FinanceExportFormat.allCases) { format in
+                                    Button {
+                                        startExport(format)
+                                    } label: {
+                                        Label(format.menuTitle, systemImage: format.systemImageName)
+                                    }
+                                }
                             }
-
-                            ShareLink(
-                                item: jsonDocument,
-                                preview: SharePreview(jsonDocument.fileName)
-                            ) {
-                                Label(FinanceExportFormat.json.menuTitle, systemImage: FinanceExportFormat.json.systemImageName)
-                            }
+                        } label: {
+                            Image(systemName: "square.and.arrow.up")
                         }
-                    } label: {
-                        Image(systemName: "square.and.arrow.up")
+                        .disabled(displayedTotals.count == 0)
                     }
-                    .disabled(displayedTotals.count == 0)
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -226,6 +228,14 @@ struct FinanceView: View {
             .sheet(item: $editingTransaction, onDismiss: persistChanges) { transaction in
                 AddTransactionView(transaction: transaction)
             }
+            .sheet(item: $preparedExport) { export in
+                FinanceShareSheet(url: export.url)
+            }
+            .alert("Export fehlgeschlagen", isPresented: exportErrorBinding) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(exportErrorMessage ?? "")
+            }
             .sheet(isPresented: $showingAdvancedFilters) {
                 FinanceAdvancedFilterView(
                     filterState: $filterState,
@@ -261,19 +271,42 @@ struct FinanceView: View {
         }
     }
     
-    private var csvDocument: FinanceCSVDocument {
-        FinanceCSVDocument(
-            fileName: FinanceExportBuilder.fileName(format: .csv, interval: activeInterval),
-            filter: transactionFilter
+    private func exportRequest(for format: FinanceExportFormat) -> FinanceExportRequest {
+        FinanceExportRequest(
+            format: format,
+            fileName: FinanceExportBuilder.fileName(format: format, interval: activeInterval),
+            filter: transactionFilter,
+            interval: activeInterval,
+            filters: activeFilterSummary,
+            palette: FinancePDFPalette(
+                accent: theme.primaryAccent,
+                income: theme.incomeColor,
+                expense: theme.expenseColor
+            )
         )
     }
 
-    private var jsonDocument: FinanceJSONDocument {
-        FinanceJSONDocument(
-            fileName: FinanceExportBuilder.fileName(format: .json, interval: activeInterval),
-            filter: transactionFilter,
-            interval: activeInterval,
-            filters: activeFilterSummary
+    private func startExport(_ format: FinanceExportFormat) {
+        guard preparingExport == nil else { return }
+        preparingExport = format
+        let request = exportRequest(for: format)
+
+        Task {
+            do {
+                let url = try await FinanceExportPreparer.prepare(request)
+                UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 1.0)
+                preparedExport = FinancePreparedExport(url: url)
+            } catch {
+                exportErrorMessage = error.localizedDescription
+            }
+            preparingExport = nil
+        }
+    }
+
+    private var exportErrorBinding: Binding<Bool> {
+        Binding(
+            get: { exportErrorMessage != nil },
+            set: { if !$0 { exportErrorMessage = nil } }
         )
     }
 
@@ -1381,6 +1414,21 @@ private struct ChartTitle: View {
                 .foregroundStyle(.secondary)
         }
     }
+}
+
+private struct FinancePreparedExport: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
+private struct FinanceShareSheet: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
 private struct FinanceAggregateRefreshKey: Hashable {

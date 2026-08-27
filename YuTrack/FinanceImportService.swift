@@ -18,6 +18,7 @@ struct FinanceImportResult: Sendable {
 }
 
 enum FinanceImportSource: String, CaseIterable, Identifiable, Sendable {
+    case yuTrack = "YuTrack"
     case monee = "Monee"
     case ynab = "YNAB"
     case genericCSV = "CSV Allgemein"
@@ -26,6 +27,8 @@ enum FinanceImportSource: String, CaseIterable, Identifiable, Sendable {
 
     var supportedFileDescription: String {
         switch self {
+        case .yuTrack:
+            "Eigener Export aus der Finanzen-Ansicht als CSV oder JSON."
         case .monee:
             "Monee Excel-Export (.xlsx) oder CSV mit Datum, Betrag, Beschreibung und Kategorie."
         case .ynab:
@@ -38,6 +41,7 @@ enum FinanceImportSource: String, CaseIterable, Identifiable, Sendable {
 
 enum FinanceImportError: LocalizedError {
     case invalidWorkbook
+    case invalidJSONStructure
     case unsupportedCompression
     case missingWorksheet
     case missingRequiredColumns
@@ -48,6 +52,8 @@ enum FinanceImportError: LocalizedError {
         switch self {
         case .invalidWorkbook:
             "Die Datei konnte nicht als Excel-Arbeitsmappe gelesen werden."
+        case .invalidJSONStructure:
+            "Die JSON-Datei enthaelt keine erkennbare Liste von Buchungen."
         case .unsupportedCompression:
             "Die Excel-Datei nutzt ein nicht unterstuetztes Kompressionsformat."
         case .missingWorksheet:
@@ -70,6 +76,10 @@ struct FinanceImportService: Sendable {
         let transactions: [ImportedFinanceTransaction]
 
         switch (source, fileExtension) {
+        case (.yuTrack, "csv"):
+            transactions = try FinanceCSVParser(profile: .generic).parse(url: url)
+        case (.yuTrack, "json"):
+            transactions = try FinanceJSONParser().parse(url: url)
         case (.monee, "xlsx"):
             transactions = try MoneeWorkbookParser().parse(url: url)
         case (.monee, "csv"):
@@ -376,6 +386,16 @@ private struct FinanceRowParser {
     }
 
     private static func date(from value: String, calendar: Calendar) -> Date? {
+        FinanceValueParser.date(from: value, calendar: calendar)
+    }
+
+    private static func number(from value: String?) -> Double? {
+        FinanceValueParser.number(from: value)
+    }
+}
+
+nonisolated enum FinanceValueParser {
+    static func date(from value: String, calendar: Calendar) -> Date? {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         if let serialNumber = Double(trimmed) {
             var components = DateComponents()
@@ -410,7 +430,7 @@ private struct FinanceRowParser {
         return nil
     }
 
-    private static func number(from value: String?) -> Double? {
+    static func number(from value: String?) -> Double? {
         guard var value else { return nil }
         value = value
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -483,6 +503,108 @@ private struct FinanceImportColumns {
     }
 }
 
+private struct FinanceJSONParser {
+    private static let dateKeys = ["datum", "date", "buchungstag"]
+    private static let titleKeys = ["beschreibung", "titel", "title", "description", "payee", "verwendungszweck"]
+    private static let categoryKeys = ["kategorie", "category"]
+    private static let amountKeys = ["betrag", "amount", "wert", "value"]
+    private static let collectionKeys = ["buchungen", "transactions", "items", "data", "eintraege"]
+
+    func parse(url: URL) throws -> [ImportedFinanceTransaction] {
+        let data = try Data(contentsOf: url)
+
+        guard let root = try? JSONSerialization.jsonObject(with: data) else {
+            throw FinanceImportError.invalidJSONStructure
+        }
+
+        let rows = Self.rows(in: root)
+        guard !rows.isEmpty else {
+            throw FinanceImportError.invalidJSONStructure
+        }
+
+        let calendar = Calendar.current
+        return rows.compactMap { row in
+            guard let rawDate = Self.string(in: row, keys: Self.dateKeys),
+                  let date = FinanceValueParser.date(from: rawDate, calendar: calendar),
+                  let amount = Self.amount(in: row) else {
+                return nil
+            }
+
+            let title = Self.string(in: row, keys: Self.titleKeys) ?? ""
+            guard !title.isEmpty else { return nil }
+
+            return ImportedFinanceTransaction(
+                title: title,
+                amount: amount,
+                date: calendar.startOfDay(for: date),
+                sourceCategory: Self.string(in: row, keys: Self.categoryKeys)
+            )
+        }
+    }
+
+    private static func rows(in root: Any) -> [[String: Any]] {
+        if let array = root as? [[String: Any]] {
+            return array
+        }
+
+        guard let object = root as? [String: Any] else { return [] }
+
+        for key in collectionKeys {
+            if let match = object.first(where: { normalized($0.key) == key })?.value as? [[String: Any]] {
+                return match
+            }
+        }
+
+        return []
+    }
+
+    private static func amount(in row: [String: Any]) -> Double? {
+        guard let value = value(in: row, keys: amountKeys) else { return nil }
+
+        if let number = value as? NSNumber {
+            return number.doubleValue
+        }
+        if let text = value as? String {
+            return FinanceValueParser.number(from: text)
+        }
+        return nil
+    }
+
+    private static func string(in row: [String: Any], keys: [String]) -> String? {
+        guard let value = value(in: row, keys: keys) else { return nil }
+
+        let text: String
+        if let stringValue = value as? String {
+            text = stringValue
+        } else if let number = value as? NSNumber {
+            text = number.stringValue
+        } else {
+            return nil
+        }
+
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    private static func value(in row: [String: Any], keys: [String]) -> Any? {
+        let normalizedRow = Dictionary(row.map { (normalized($0.key), $0.value) }, uniquingKeysWith: { first, _ in first })
+        for key in keys {
+            if let value = normalizedRow[key], !(value is NSNull) {
+                return value
+            }
+        }
+        return nil
+    }
+
+    private static func normalized(_ value: String) -> String {
+        value
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+            .joined()
+    }
+}
+
 private struct CSVRecordParser {
     let text: String
 
@@ -508,12 +630,13 @@ private struct CSVRecordParser {
             } else if character == delimiter && !isQuoted {
                 record.append(field)
                 field = ""
-            } else if character == "\n" && !isQuoted {
+            } else if character.isNewline && !isQuoted {
+                // "\r\n" ist ein einzelnes Character und damit weder "\n" noch "\r".
                 record.append(field)
                 records.append(record)
                 record = []
                 field = ""
-            } else if character != "\r" {
+            } else {
                 field.append(character)
             }
 

@@ -8,6 +8,7 @@ struct AddTransactionView: View {
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
     @Query private var transactions: [Transaction]
     @Query private var recurringTransactions: [RecurringTransaction]
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     
     @State private var cents: Int
     @State private var title: String
@@ -22,7 +23,7 @@ struct AddTransactionView: View {
     @State private var customRecurrenceUnit: RecurringTransactionIntervalUnit = .month
     @State private var reminderEnabled = false
     @State private var reminderLeadTime: RecurringTransactionReminderLeadTime = .oneDay
-    @FocusState private var focusedField: Field?
+    @State private var titleHistory: [FinanceTitleSuggestion] = []
     
     private let transaction: Transaction?
     
@@ -44,6 +45,23 @@ struct AddTransactionView: View {
         transaction == nil ? "Neue Buchung" : "Buchung bearbeiten"
     }
     
+    private var accent: Color {
+        settings.first?.theme.primaryAccent ?? .blue
+    }
+
+    private var matchedTitleSuggestions: [InputSuggestion] {
+        SuggestionMatcher.matches(
+            titleHistory.map { suggestion in
+                InputSuggestion(
+                    id: SuggestionMatcher.normalized(suggestion.title),
+                    title: suggestion.title,
+                    detail: suggestion.category
+                )
+            },
+            query: title
+        )
+    }
+
     private var categoryColumns: [GridItem] {
         [GridItem(.adaptive(minimum: 86, maximum: 96), spacing: 12)]
     }
@@ -84,9 +102,14 @@ struct AddTransactionView: View {
                 
                 Form {
                     Section {
-                        TextField("Beschreibung", text: $title)
-                            .focused($focusedField, equals: .description)
-                            .submitLabel(.done)
+                        SuggestionTextField(
+                            placeholder: "Beschreibung",
+                            text: $title,
+                            suggestions: matchedTitleSuggestions,
+                            accent: accent,
+                            onSelect: applySuggestion,
+                            onSubmit: {}
+                        )
                         
                         DatePicker("Datum", selection: $date, displayedComponents: .date)
                     }
@@ -160,10 +183,35 @@ struct AddTransactionView: View {
                 if selectedCategory == nil {
                     selectedCategory = sortedCategories.first { $0.name == transaction?.category } ?? sortedCategories.first
                 }
+                titleHistory = FinanceSuggestionBuilder.build(transactions: transactions)
+            }
+            .onChange(of: transactions.count) { _, _ in
+                titleHistory = FinanceSuggestionBuilder.build(transactions: transactions)
             }
         }
     }
     
+    private func applySuggestion(_ selection: InputSuggestion) {
+        guard let suggestion = titleHistory.first(where: {
+            SuggestionMatcher.normalized($0.title) == selection.id
+        }) else {
+            return
+        }
+
+        title = suggestion.title
+
+        if let category = categories.first(where: { $0.name == suggestion.category }) {
+            selectedCategory = category
+        }
+
+        if cents == 0 {
+            cents = Int((abs(suggestion.amount) * 100).rounded())
+            transactionType = suggestion.amount >= 0 ? .income : .expense
+        }
+
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
+    }
+
     private func saveTransaction() {
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         
@@ -222,10 +270,6 @@ struct AddTransactionView: View {
             return (max(1, customRecurrenceValue), customRecurrenceUnit)
         }
     }
-}
-
-private enum Field: Hashable {
-    case description
 }
 
 private enum TransactionType: String, CaseIterable, Identifiable {

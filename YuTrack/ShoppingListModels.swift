@@ -189,6 +189,8 @@ class ShoppingCategoryRule {
     var displayName: String = ""
     var categoryName: String
     var preferredUnit: String = ""
+    var preferredQuantity: Double = 0
+    var usageCount: Int = 0
     var updatedAt: Date
 
     var layout: ShoppingLayout?
@@ -198,6 +200,8 @@ class ShoppingCategoryRule {
         displayName: String = "",
         categoryName: String,
         preferredUnit: String = "",
+        preferredQuantity: Double = 0,
+        usageCount: Int = 0,
         layout: ShoppingLayout? = nil,
         updatedAt: Date = Date()
     ) {
@@ -205,6 +209,8 @@ class ShoppingCategoryRule {
         self.displayName = displayName
         self.categoryName = categoryName
         self.preferredUnit = preferredUnit
+        self.preferredQuantity = preferredQuantity
+        self.usageCount = usageCount
         self.layout = layout
         self.updatedAt = updatedAt
     }

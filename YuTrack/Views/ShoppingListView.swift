@@ -310,6 +310,7 @@ struct ShoppingListView: View {
                 itemName: $itemName,
                 quantity: $quantity,
                 selectedUnit: $selectedUnit,
+                suggestions: shoppingSuggestions,
                 canAdd: !trimmedItemName.isEmpty && !isResolvingCategory,
                 onAdd: addItem,
                 onVoiceInput: { showingVoiceInput = true }
@@ -375,6 +376,10 @@ struct ShoppingListView: View {
         ShoppingKnownItemBuilder.build(items: allItems, categoryRules: allCategoryRules)
     }
 
+    private var shoppingSuggestions: [ShoppingSuggestion] {
+        ShoppingSuggestionBuilder.build(items: allItems, categoryRules: allCategoryRules)
+    }
+
     @MainActor
     private func addSingleItem(name: String, quantity: Double, unit: String) async {
         seedDefaultCategoriesIfNeeded()
@@ -394,6 +399,7 @@ struct ShoppingListView: View {
             showCategoryToast(for: resolution.categoryName, itemID: newItem.id)
         }
         rememberPreferredUnit(unit, for: name, categoryName: resolution.categoryName)
+        rememberUsage(quantity: quantity, for: name)
     }
 
     @MainActor
@@ -603,6 +609,21 @@ struct ShoppingListView: View {
                 )
             )
         }
+    }
+
+    private func rememberUsage(quantity: Double, for itemName: String) {
+        let normalizedName = ShoppingCategoryDefaults.normalized(itemName)
+        guard !normalizedName.isEmpty,
+              let rule = allCategoryRules.first(where: { $0.normalizedItemName == normalizedName }) else {
+            return
+        }
+
+        if rule.displayName.isEmpty {
+            rule.displayName = itemName.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        rule.preferredQuantity = quantity
+        rule.usageCount += 1
+        rule.updatedAt = Date()
     }
 
     private func rememberCategory(_ categoryName: String, for itemName: String) {
@@ -859,6 +880,7 @@ private struct ShoppingInputBar: View {
     @Binding var quantity: Double?
     @Binding var selectedUnit: String
 
+    let suggestions: [ShoppingSuggestion]
     let canAdd: Bool
     let onAdd: () -> Void
     let onVoiceInput: () -> Void
@@ -867,6 +889,45 @@ private struct ShoppingInputBar: View {
 
     private var trimmedName: String {
         itemName.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var accent: Color {
+        settings.first?.theme.primaryAccent ?? .blue
+    }
+
+    private var suggestionsByID: [String: ShoppingSuggestion] {
+        Dictionary(
+            suggestions.map { (SuggestionMatcher.normalized($0.name), $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+    }
+
+    private var matchedSuggestions: [InputSuggestion] {
+        SuggestionMatcher.matches(
+            suggestions.map { suggestion in
+                InputSuggestion(
+                    id: SuggestionMatcher.normalized(suggestion.name),
+                    title: suggestion.name,
+                    detail: detail(for: suggestion)
+                )
+            },
+            query: itemName
+        )
+    }
+
+    private func detail(for suggestion: ShoppingSuggestion) -> String? {
+        guard suggestion.quantity != 1 || suggestion.unit != ShoppingUnit.defaultUnit else { return nil }
+        return "\(suggestion.quantity.formattedForShopping) \(suggestion.unit)"
+    }
+
+    private func applySuggestion(_ selection: InputSuggestion) {
+        guard let suggestion = suggestionsByID[selection.id] else { return }
+        withAnimation(nil) {
+            itemName = suggestion.name
+            quantity = suggestion.quantity
+            selectedUnit = suggestion.unit
+        }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
     }
 
     private var primaryAction: ShoppingInputBarAction {
@@ -893,6 +954,11 @@ private struct ShoppingInputBar: View {
                         borderStyle: .none,
                         selectsAllOnFocus: false,
                         font: Self.nameFont,
+                        suggestions: matchedSuggestions,
+                        suggestionAccent: accent,
+                        suggestionBackground: .systemGroupedBackground,
+                        suppressesSystemSuggestions: true,
+                        onSelectSuggestion: applySuggestion,
                         onSubmit: {
                             if canAdd {
                                 onAdd()
@@ -972,7 +1038,8 @@ private struct ShoppingInputBar: View {
             .padding(12)
             .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .padding(.horizontal)
-            .padding(.vertical, 12)
+            .padding(.top, 12)
+            .padding(.bottom, 6)
     }
 }
 
@@ -989,6 +1056,7 @@ private struct ShoppingBottomBar: View {
     @Binding var itemName: String
     @Binding var quantity: Double?
     @Binding var selectedUnit: String
+    let suggestions: [ShoppingSuggestion]
     let canAdd: Bool
     let onAdd: () -> Void
     let onVoiceInput: () -> Void
@@ -1011,6 +1079,7 @@ private struct ShoppingBottomBar: View {
                 itemName: $itemName,
                 quantity: $quantity,
                 selectedUnit: $selectedUnit,
+                suggestions: suggestions,
                 canAdd: canAdd,
                 onAdd: onAdd,
                 onVoiceInput: onVoiceInput
@@ -1171,6 +1240,11 @@ private struct SelectAllShoppingTextField: UIViewRepresentable {
     var borderStyle: UITextField.BorderStyle = .roundedRect
     var selectsAllOnFocus: Bool = true
     var font: UIFont = .preferredFont(forTextStyle: .body)
+    var suggestions: [InputSuggestion] = []
+    var suggestionAccent: Color = .accentColor
+    var suggestionBackground: UIColor?
+    var suppressesSystemSuggestions: Bool = false
+    var onSelectSuggestion: (InputSuggestion) -> Void = { _ in }
     let onSubmit: () -> Void
 
     func makeUIView(context: Context) -> UITextField {
@@ -1180,6 +1254,11 @@ private struct SelectAllShoppingTextField: UIViewRepresentable {
         textField.returnKeyType = returnKeyType
         textField.font = font
         textField.adjustsFontForContentSizeCategory = true
+        if suppressesSystemSuggestions {
+            textField.autocorrectionType = .no
+            textField.spellCheckingType = .no
+            textField.inlinePredictionType = .no
+        }
         textField.delegate = context.coordinator
         textField.addTarget(context.coordinator, action: #selector(Coordinator.textDidChange(_:)), for: .editingChanged)
         textField.setContentHuggingPriority(.defaultHigh, for: .vertical)
@@ -1192,6 +1271,14 @@ private struct SelectAllShoppingTextField: UIViewRepresentable {
         if uiView.text != text {
             uiView.text = text
         }
+
+        context.coordinator.accessory.apply(
+            suggestions: suggestions,
+            accent: suggestionAccent,
+            background: suggestionBackground,
+            to: uiView,
+            onSelect: onSelectSuggestion
+        )
 
         if focusedField == field, !uiView.isFirstResponder {
             uiView.becomeFirstResponder()
@@ -1206,6 +1293,7 @@ private struct SelectAllShoppingTextField: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: SelectAllShoppingTextField
+        let accessory = SuggestionAccessoryController()
 
         init(parent: SelectAllShoppingTextField) {
             self.parent = parent

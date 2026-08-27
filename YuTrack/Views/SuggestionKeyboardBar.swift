@@ -27,8 +27,6 @@ nonisolated enum SuggestionMatcher {
             .joined(separator: " ")
     }
 
-    private static let minimumSubstringQueryLength = 3
-
     static func matches(
         _ candidates: [InputSuggestion],
         query: String,
@@ -57,7 +55,6 @@ nonisolated enum SuggestionMatcher {
         if candidate == query { return 0 }
         if candidate.hasPrefix(query) { return 1 }
         if candidate.split(separator: " ").contains(where: { $0.hasPrefix(query) }) { return 2 }
-        guard query.count >= minimumSubstringQueryLength else { return nil }
         if candidate.contains(query) { return 3 }
         return nil
     }

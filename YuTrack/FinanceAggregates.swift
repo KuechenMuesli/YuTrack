@@ -223,6 +223,11 @@ nonisolated enum FinanceTrendResolution {
     }
 }
 
+nonisolated struct FinanceChartDateSelection: Hashable, Sendable {
+    let interval: DateInterval
+    let label: String
+}
+
 nonisolated struct FinanceCategoryTotals: Hashable {
     var income: Double = 0
     var expenses: Double = 0
@@ -269,6 +274,36 @@ nonisolated struct FinanceAggregates {
     }
 
     static let empty = FinanceAggregates()
+
+    func bucketSelection(at date: Date) -> FinanceChartDateSelection? {
+        guard let bucket = balanceBuckets.first(where: { $0.start <= date && date < $0.end }) else { return nil }
+        return FinanceChartDateSelection(
+            interval: DateInterval(start: bucket.start, end: bucket.end),
+            label: bucket.title
+        )
+    }
+
+    /// Über 180 Tage sind die Trendpunkte zusammengefasst; ein Punkt deckt dann die Tage seit dem
+    /// vorherigen Punkt ab, sonst genau einen Tag.
+    func trendSelection(at date: Date, periodStart: Date, calendar: Calendar = .current) -> FinanceChartDateSelection? {
+        guard let index = trendPoints.indices.min(by: {
+            abs(trendPoints[$0].date.timeIntervalSince(date)) < abs(trendPoints[$1].date.timeIntervalSince(date))
+        }) else { return nil }
+
+        let lastDay = calendar.startOfDay(for: trendPoints[index].date)
+        let end = calendar.date(byAdding: .day, value: 1, to: lastDay) ?? lastDay
+        let previousEnd = index > 0
+            ? calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: trendPoints[index - 1].date))
+            : calendar.startOfDay(for: periodStart)
+        let start = min(previousEnd ?? lastDay, lastDay)
+
+        return FinanceChartDateSelection(
+            interval: DateInterval(start: start, end: end),
+            label: start == lastDay
+                ? lastDay.formatted(.dateTime.day().month().year())
+                : "\(start.formatted(.dateTime.day().month())) – \(lastDay.formatted(.dateTime.day().month().year()))"
+        )
+    }
 }
 
 nonisolated struct FinanceAggregateBuilder {
@@ -383,11 +418,25 @@ nonisolated struct FinanceTransactionFilter: Hashable, Sendable {
     var includedCategories: [String] = []
     var excludedCategories: [String] = []
     var selectedCategory: String?
+    var selectedInterval: DateInterval?
 
-    var withoutSelectedCategory: FinanceTransactionFilter {
+    // Die Diagramme laufen über diesen Filter. Was der Nutzer *im* Diagramm auswählt, darf hier
+    // nicht ankommen -- sonst schrumpft die Datenquelle auf die eigene Auswahl zusammen.
+    var withoutChartSelection: FinanceTransactionFilter {
         var copy = self
         copy.selectedCategory = nil
+        copy.selectedInterval = nil
         return copy
+    }
+
+    var effectiveStartDate: Date {
+        guard let selectedInterval else { return startDate }
+        return max(startDate, selectedInterval.start)
+    }
+
+    var effectiveEndDate: Date {
+        guard let selectedInterval else { return endDate }
+        return min(endDate, selectedInterval.end)
     }
 
     private var effectiveIncludedCategories: [String] {
@@ -396,6 +445,7 @@ nonisolated struct FinanceTransactionFilter: Hashable, Sendable {
     }
 
     private var matchesNothing: Bool {
+        if effectiveStartDate >= effectiveEndDate { return true }
         guard let selectedCategory else { return false }
         return excludedCategories.contains(selectedCategory)
     }
@@ -405,8 +455,8 @@ nonisolated struct FinanceTransactionFilter: Hashable, Sendable {
     // `categoryStates` nie beides zugleich sein.
     @MainActor
     var predicate: Predicate<Transaction> {
-        let start: Date = startDate
-        let end: Date = endDate
+        let start: Date = effectiveStartDate
+        let end: Date = effectiveEndDate
         let search: String = searchText
         let included: [String] = effectiveIncludedCategories
         let excluded: [String] = excludedCategories
@@ -467,10 +517,22 @@ final class FinanceAggregateStore {
     private(set) var aggregates = FinanceAggregates.empty
     private(set) var earliestTransactionDate: Date?
     private(set) var hasLoaded = false
+    private(set) var matchingTransactionCount = 0
 
     private var loadedFilter: FinanceTransactionFilter?
     private var loadedRevision = -1
     private var loadedEarliestRevision = -1
+    private var countedFilter: FinanceTransactionFilter?
+    private var countedRevision = -1
+
+    // Die Aggregate kennen die Diagramm-Auswahl bewusst nicht, liefern also auch keine Anzahl für
+    // die gefilterte Liste. Die kommt deshalb direkt aus dem Store.
+    func refreshMatchingCount(filter: FinanceTransactionFilter, revision: Int, context: ModelContext) {
+        guard countedFilter != filter || countedRevision != revision else { return }
+        countedFilter = filter
+        countedRevision = revision
+        matchingTransactionCount = (try? context.fetchCount(filter.descriptor())) ?? 0
+    }
 
     func refreshEarliestTransactionDate(revision: Int, context: ModelContext) {
         guard loadedEarliestRevision != revision else { return }

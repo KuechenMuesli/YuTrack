@@ -17,6 +17,8 @@ struct FinanceView: View {
     @State private var selectedChart: FinanceChartKind = .categories
     @State private var selectedCategory: String?
     @State private var selectedPieValue: Double?
+    @State private var selectedTrendDate: Date?
+    @State private var selectedBucketDate: Date?
     @State private var showingAdvancedFilters = false
     @State private var filterState = FinanceFilterState()
     @State private var aggregateStore = FinanceAggregateStore()
@@ -54,12 +56,34 @@ struct FinanceView: View {
             transactionType: filterState.transactionType,
             includedCategories: filterState.includedCategories.sorted(),
             excludedCategories: filterState.excludedCategories.sorted(),
-            selectedCategory: selectedCategory
+            selectedCategory: selectedCategory,
+            selectedInterval: chartDateSelection?.interval
         )
     }
 
+    // Auflösung der Diagramm-Auswahl in einen Zeitraum. Bewusst hier und nicht im Diagramm: die
+    // Auswahl muss den Filter der Liste ergänzen, ohne in `chartFilter` zurückzufließen.
+    private var chartDateSelection: FinanceChartDateSelection? {
+        switch selectedChart {
+        case .categories:
+            return nil
+        case .trend:
+            return trendDateSelection
+        case .fixedVsVariable, .monthly:
+            return bucketDateSelection
+        }
+    }
+
+    private var bucketDateSelection: FinanceChartDateSelection? {
+        selectedBucketDate.flatMap(aggregates.bucketSelection(at:))
+    }
+
+    private var trendDateSelection: FinanceChartDateSelection? {
+        selectedTrendDate.flatMap { aggregates.trendSelection(at: $0, periodStart: activeInterval.start) }
+    }
+
     private var chartFilter: FinanceTransactionFilter {
-        transactionFilter.withoutSelectedCategory
+        transactionFilter.withoutChartSelection
     }
 
     private var aggregates: FinanceAggregates {
@@ -68,6 +92,10 @@ struct FinanceView: View {
 
     private var displayedTotals: FinanceCategoryTotals {
         aggregates.totals(for: selectedCategory)
+    }
+
+    private var displayedCount: Int {
+        chartDateSelection == nil ? displayedTotals.count : aggregateStore.matchingTransactionCount
     }
 
     private var refreshKey: FinanceAggregateRefreshKey {
@@ -137,6 +165,8 @@ struct FinanceView: View {
                         selectedChart: $selectedChart,
                         selectedCategory: $selectedCategory,
                         selectedPieValue: $selectedPieValue,
+                        selectedTrendDate: $selectedTrendDate,
+                        selectedBucketDate: $selectedBucketDate,
                         aggregates: aggregates,
                         expenseSlices: expenseSlices
                     )
@@ -145,7 +175,7 @@ struct FinanceView: View {
                 .listRowBackground(Color(uiColor: .systemGroupedBackground))
                 
                 Section {
-                    if aggregateStore.hasLoaded && displayedTotals.count == 0 {
+                    if aggregateStore.hasLoaded && displayedCount == 0 {
                         ContentUnavailableView(
                             selectedCategory == nil ? "Keine Buchungen" : "Keine Buchungen in dieser Kategorie",
                             systemImage: "list.bullet.rectangle",
@@ -164,9 +194,11 @@ struct FinanceView: View {
                     }
                 } header: {
                     FinanceTransactionsHeader(
-                        count: displayedTotals.count,
+                        count: displayedCount,
                         selectedCategory: selectedCategory,
-                        clearCategory: clearCategoryFilter
+                        selectedDateLabel: chartDateSelection?.label,
+                        clearCategory: clearCategoryFilter,
+                        clearDate: clearChartDateSelection
                     )
                 }
             }
@@ -178,7 +210,7 @@ struct FinanceView: View {
                             .accessibilityLabel("\(preparingExport.rawValue)-Export wird vorbereitet")
                     } else {
                         Menu {
-                            Section("\(displayedTotals.count) gefilterte Buchungen") {
+                            Section("\(displayedCount) gefilterte Buchungen") {
                                 ForEach(FinanceExportFormat.allCases) { format in
                                     Button {
                                         startExport(format)
@@ -190,7 +222,7 @@ struct FinanceView: View {
                         } label: {
                             Image(systemName: "square.and.arrow.up")
                         }
-                        .disabled(displayedTotals.count == 0)
+                        .disabled(displayedCount == 0)
                     }
                 }
             }
@@ -252,6 +284,13 @@ struct FinanceView: View {
                     context: modelContext
                 )
             }
+            .task(id: FinanceAggregateRefreshKey(filter: transactionFilter, revision: dataRevision)) {
+                aggregateStore.refreshMatchingCount(
+                    filter: transactionFilter,
+                    revision: dataRevision,
+                    context: modelContext
+                )
+            }
             .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
                 dataRevision += 1
             }
@@ -265,8 +304,15 @@ struct FinanceView: View {
             }
             .onChange(of: selectedPeriod) { _, _ in
                 clearCategoryFilter()
+                clearChartDateSelection()
                 filterState.customStartDate = nil
                 filterState.customEndDate = nil
+            }
+            .onChange(of: selectedChart) { _, _ in
+                clearChartDateSelection()
+            }
+            .onChange(of: filterState) { _, _ in
+                clearChartDateSelection()
             }
         }
     }
@@ -318,7 +364,7 @@ struct FinanceView: View {
     }
 
     private func showMoreTransactions() {
-        guard visibleLimit < displayedTotals.count else { return }
+        guard visibleLimit < displayedCount else { return }
         visibleLimit += Self.pageSize
     }
 
@@ -330,6 +376,11 @@ struct FinanceView: View {
     private func clearCategoryFilter() {
         selectedCategory = nil
         selectedPieValue = nil
+    }
+
+    private func clearChartDateSelection() {
+        selectedTrendDate = nil
+        selectedBucketDate = nil
     }
     
     private func seedCategoriesIfNeeded() {
@@ -375,13 +426,14 @@ private struct FinanceOverviewHeader: View {
     @Binding var selectedChart: FinanceChartKind
     @Binding var selectedCategory: String?
     @Binding var selectedPieValue: Double?
+    @Binding var selectedTrendDate: Date?
+    @Binding var selectedBucketDate: Date?
     
     private var theme: AppTheme { settings.first?.theme ?? .standard }
     
     let aggregates: FinanceAggregates
     let expenseSlices: [CategoryExpenseSlice]
 
-    @State private var selectedTrendDate: Date?
 
     private var cumulativePoints: [FinanceCumulativePoint] {
         var runningIncome = 0.0
@@ -462,6 +514,7 @@ private struct FinanceOverviewHeader: View {
                     )
                 case .fixedVsVariable:
                     FinanceFixedVariableChart(
+                        selectedDate: $selectedBucketDate,
                         buckets: aggregates.balanceBuckets,
                         granularity: aggregates.balanceGranularity,
                         totalFixed: aggregates.fixedExpenses,
@@ -471,6 +524,7 @@ private struct FinanceOverviewHeader: View {
                     )
                 case .monthly:
                     FinanceMonthlyBalanceChart(
+                        selectedDate: $selectedBucketDate,
                         buckets: aggregates.balanceBuckets,
                         granularity: aggregates.balanceGranularity
                     )
@@ -489,14 +543,6 @@ private struct FinanceOverviewHeader: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-        }
-        .onChange(of: selectedChart) { _, newValue in
-            if newValue != .trend {
-                selectedTrendDate = nil
-            }
-        }
-        .onChange(of: selectedPeriod) { _, _ in
-            selectedTrendDate = nil
         }
     }
 }
@@ -1232,13 +1278,13 @@ private enum FixedVariableSeriesLabel {
 
 private struct FinanceFixedVariableChart: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Binding var selectedDate: Date?
     let buckets: [FinanceBalanceBucket]
     let granularity: FinanceBalanceGranularity
     let totalFixed: Double
     let totalVariable: Double
     let fixedShare: Double
     let averageDailyVariable: Double
-    @State private var selectedDate: Date?
 
     private var theme: AppTheme { settings.first?.theme ?? .standard }
 
@@ -1323,9 +1369,9 @@ private struct FinanceFixedVariableChart: View {
 
 private struct FinanceMonthlyBalanceChart: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Binding var selectedDate: Date?
     let buckets: [FinanceBalanceBucket]
     let granularity: FinanceBalanceGranularity
-    @State private var selectedDate: Date?
 
     private var theme: AppTheme { settings.first?.theme ?? .standard }
 
@@ -1483,14 +1529,23 @@ private struct FinanceTransactionRows: View {
 private struct FinanceTransactionsHeader: View {
     let count: Int
     let selectedCategory: String?
+    let selectedDateLabel: String?
     let clearCategory: () -> Void
-    
+    let clearDate: () -> Void
+
     var body: some View {
         HStack {
             Text("Buchungen")
             Text("\(count)")
                 .foregroundStyle(.secondary)
             Spacer()
+            if let selectedDateLabel {
+                Button(action: clearDate) {
+                    Label(selectedDateLabel, systemImage: "xmark.circle.fill")
+                        .font(.caption.weight(.medium))
+                }
+                .buttonStyle(.plain)
+            }
             if let selectedCategory {
                 Button(action: clearCategory) {
                     Label(selectedCategory, systemImage: "xmark.circle.fill")
@@ -1499,6 +1554,7 @@ private struct FinanceTransactionsHeader: View {
                 .buttonStyle(.plain)
             }
         }
+        .lineLimit(1)
     }
 }
 

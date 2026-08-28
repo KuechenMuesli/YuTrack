@@ -308,6 +308,28 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   geliefert hatte. Ein nachgelagerter Schritt mit weniger Wissen darf die bessere Quelle nicht
   überstimmen. Mehrwortige Produktnamen sind Sache des Modells (samt `knownItems` im Prompt) und im
   Zweifel des Prüf-Dialogs.
+  **Eine unplausible Modellantwort wird verworfen, nicht repariert.** Neben der Wortfolge prüft
+  `verifiedSegments` deshalb, dass jedes Segment überhaupt einen Namensanteil hat: „Kleine Pringles
+  Dose" kam als `["Kleine", "Pringles", "Dose"]` zurück, und „Dose" allein ist nie ein Artikel,
+  sondern eine Einheit. Fällt die Antwort durch, übernimmt der Regel-Pfad – der segmentiert diesen
+  Fall besser als jede Reparatur der kaputten Antwort.
+- **Der Regel-Pfad segmentiert an bekannten Artikeln** (`ShoppingKnownItemSegmenter`), weil er ohne
+  Modellantwort sonst „Snack Tomaten Gurke" zu *einem* Artikel verklebt. Zwei Bedingungen halten ihn
+  von der oben beschriebenen Regression fern und dürfen nicht wegfallen:
+  1. **Längster Treffer zuerst** – „Coca Cola" gewinnt gegen „Cola", „Snack Tomaten" gegen „Tomaten".
+  2. **Nur ein noch leerer Puffer darf einen Artikel beginnen.** Sobald ein unbekanntes Wort kam,
+     klebt der Rest des Abschnitts zusammen. Damit bleibt „Snack Tomaten" heil, auch wenn nur
+     „Tomaten" bekannt ist – während „Tomaten Snacks" korrekt in zwei Artikel zerfällt.
+  Der Vergleich ist **exakt** (normalisiert), nicht per Levenshtein: unscharfe Treffer würden hier
+  zu viel trennen. Die Namenskorrektur läuft weiterhin danach.
+- **Eine nachgestellte Einheit ohne Menge gehört nicht in den Namen**: „Kleine Pringles Dose" ist
+  1 Dose „Kleine Pringles". Das greift erst ab drei Tokens – bei „Schoko Riegel" bliebe sonst nur
+  „Schoko" als Name übrig. `Result.unitFollowsName` merkt sich, ob Menge/Einheit vorn oder hinten
+  standen; beim Segmentieren hängen sie entsprechend am ersten oder am letzten Artikel
+  („eine Dose Bier Milch" vs. „Milch Butter Kleine Pringles Dose").
+- **Wo ein Limit gilt, kommen mehrwortige Artikel zuerst** (`ShoppingKnownItemBuilder.prioritized`):
+  `contextualStrings` der Erkennung (100) und das Prompt-Vokabular (60). Einwortige Artikel findet
+  beides ohnehin, mehrwortige sind der eigentliche Anhaltspunkt.
   3. `ShoppingItemParser` ist derselbe Parser wie der Textimport, kein zweiter Pfad. Änderungen gegen
      `parse(_:)` **und** `parseList(_:)` prüfen, isoliert per `swift` gegen Beispielsätze.
 - **Der Textimport nutzt dieselbe Kette**: `ShoppingListImportView` reicht den **ganzen** Text an

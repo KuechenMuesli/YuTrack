@@ -65,7 +65,7 @@ struct ShoppingVoiceInputView: View {
             }
             .task {
                 guard !isReviewing else { return }
-                recognizer.vocabulary = knownItems.map(\.name)
+                recognizer.vocabulary = ShoppingKnownItemBuilder.prioritized(knownItems).map(\.name)
                 await recognizer.start()
                 isPulsing = true
             }

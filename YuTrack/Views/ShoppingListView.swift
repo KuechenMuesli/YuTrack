@@ -2069,6 +2069,7 @@ nonisolated struct ShoppingItemParser {
         var name: String
         var quantity: Double
         var unit: String
+        var unitFollowsName: Bool = false
 
         static func == (lhs: Result, rhs: Result) -> Bool {
             lhs.name == rhs.name && lhs.quantity == rhs.quantity && lhs.unit == rhs.unit
@@ -2117,6 +2118,10 @@ nonisolated struct ShoppingItemParser {
 
     static func isFillerWord(_ token: String) -> Bool {
         noiseWords.contains(normalized(token))
+    }
+
+    static func containsNameToken(_ text: String) -> Bool {
+        tokens(in: text).contains(where: isNameToken)
     }
 
     static func parse(_ line: String) -> Result {
@@ -2206,6 +2211,7 @@ nonisolated struct ShoppingItemParser {
 
         var quantity: Double?
         var unit: String?
+        var unitFollowsName = false
 
         if let leadingQuantity = number(from: tokens[0]) {
             quantity = leadingQuantity
@@ -2223,9 +2229,17 @@ nonisolated struct ShoppingItemParser {
                   let trailingQuantity = number(from: tokens[tokens.count - 2]) {
             quantity = trailingQuantity
             unit = trailingUnit
+            unitFollowsName = true
             tokens.removeLast(2)
         } else if tokens.count >= 2, let trailingQuantity = number(from: tokens[tokens.count - 1]) {
             quantity = trailingQuantity
+            unitFollowsName = true
+            tokens.removeLast()
+        } else if tokens.count >= 3, let trailingUnit = ShoppingUnit.recognizedUnit(tokens[tokens.count - 1]) {
+            // "Kleine Pringles Dose" -> 1 Dose "Kleine Pringles". Only from three tokens up: with a
+            // single name token left it is far more likely a compound name ("Schoko Riegel").
+            unit = trailingUnit
+            unitFollowsName = true
             tokens.removeLast()
         }
 
@@ -2236,7 +2250,8 @@ nonisolated struct ShoppingItemParser {
         return Result(
             name: name,
             quantity: max(quantity ?? 1, 0.1),
-            unit: unit ?? ShoppingUnit.defaultUnit
+            unit: unit ?? ShoppingUnit.defaultUnit,
+            unitFollowsName: unitFollowsName
         )
     }
 

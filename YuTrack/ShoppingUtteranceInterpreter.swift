@@ -22,9 +22,31 @@ nonisolated enum ShoppingUtteranceInterpreter {
         }
 
         return applyKnownItems(
-            to: ShoppingItemParser.parseList(trimmed),
+            to: splitAtKnownItems(ShoppingItemParser.parseList(trimmed), knownItems: knownItems),
             knownItems: knownItems
         )
+    }
+
+    // Deliberately only on the rule path. The model's own segmentation must never be taken apart
+    // again -- see the "Segmentierung des Modells" note in CLAUDE.md.
+    private static func splitAtKnownItems(
+        _ items: [ShoppingItemParser.Result],
+        knownItems: [ShoppingKnownItem]
+    ) -> [ShoppingItemParser.Result] {
+        guard !knownItems.isEmpty else { return items }
+
+        return items.flatMap { item -> [ShoppingItemParser.Result] in
+            let segments = ShoppingKnownItemSegmenter.segments(in: item.name, knownItems: knownItems)
+            guard segments.count > 1 else { return [item] }
+
+            let carrier = item.unitFollowsName ? segments.count - 1 : 0
+
+            return segments.enumerated().map { index, segment in
+                index == carrier
+                    ? ShoppingItemParser.Result(name: segment, quantity: item.quantity, unit: item.unit)
+                    : ShoppingItemParser.Result(name: segment, quantity: 1, unit: ShoppingUnit.defaultUnit)
+            }
+        }
     }
 
     private static func shouldAskModel(_ transcript: String) -> Bool {
@@ -63,6 +85,10 @@ nonisolated enum ShoppingUtteranceInterpreter {
         let produced = cleaned.flatMap { comparableWords(in: $0) }
         guard expected == produced else { return nil }
 
+        // A segment made purely of units or numbers ("Dose") is never an article. The whole answer
+        // is discarded rather than patched -- the rule path plus known items segments it better.
+        guard cleaned.allSatisfy(ShoppingItemParser.containsNameToken) else { return nil }
+
         return cleaned
     }
 
@@ -90,7 +116,7 @@ nonisolated enum ShoppingUtteranceInterpreter {
 
     #if canImport(FoundationModels)
     private static func instructions(knownItems: [ShoppingKnownItem]) -> String {
-        let vocabulary = knownItems
+        let vocabulary = ShoppingKnownItemBuilder.prioritized(knownItems)
             .prefix(60)
             .map(\.name)
             .joined(separator: ", ")

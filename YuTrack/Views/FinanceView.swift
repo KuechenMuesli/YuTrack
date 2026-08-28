@@ -61,6 +61,19 @@ struct FinanceView: View {
         )
     }
 
+    // chartXSelection ist eine Geste und meldet beim Loslassen wieder nil. Der Filter soll aber
+    // stehen bleiben, also werden nur echte Werte übernommen; aufgehoben wird ausschließlich
+    // absichtlich (Chip, Diagrammwechsel, Periodenwechsel, neuer Filter).
+    private func sticky(_ date: Binding<Date?>) -> Binding<Date?> {
+        Binding(
+            get: { date.wrappedValue },
+            set: { newValue in
+                guard let newValue else { return }
+                date.wrappedValue = newValue
+            }
+        )
+    }
+
     // Auflösung der Diagramm-Auswahl in einen Zeitraum. Bewusst hier und nicht im Diagramm: die
     // Auswahl muss den Filter der Liste ergänzen, ohne in `chartFilter` zurückzufließen.
     private var chartDateSelection: FinanceChartDateSelection? {
@@ -165,8 +178,8 @@ struct FinanceView: View {
                         selectedChart: $selectedChart,
                         selectedCategory: $selectedCategory,
                         selectedPieValue: $selectedPieValue,
-                        selectedTrendDate: $selectedTrendDate,
-                        selectedBucketDate: $selectedBucketDate,
+                        selectedTrendDate: sticky($selectedTrendDate),
+                        selectedBucketDate: sticky($selectedBucketDate),
                         aggregates: aggregates,
                         expenseSlices: expenseSlices
                     )

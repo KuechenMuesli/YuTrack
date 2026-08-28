@@ -58,7 +58,7 @@ struct AddFinanceTransactionIntent: AppIntent {
         try context.save()
 
         let formattedAmount = normalizedAmount.formatted(.currency(code: Locale.current.currency?.identifier ?? "EUR"))
-        let typeText = isIncome ? "Einnahme" : "Ausgabe"
+        let typeText = isIncome ? String(localized: "Einnahme") : String(localized: "Ausgabe")
         return .result(dialog: IntentDialog("\(trimmedDescription) wurde als \(typeText) mit \(formattedAmount) in \(trimmedCategory) gespeichert."))
     }
 

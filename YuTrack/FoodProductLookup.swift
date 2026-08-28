@@ -171,15 +171,15 @@ enum FoodProductLookupError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidBarcode:
-            return "Der Barcode ist ungültig."
+            return String(localized: "Der Barcode ist ungültig.")
         case .invalidSearchTerm:
-            return "Der Suchbegriff ist leer."
+            return String(localized: "Der Suchbegriff ist leer.")
         case .productNotFound:
-            return "Für diese Suche wurde kein Produkt gefunden."
+            return String(localized: "Für diese Suche wurde kein Produkt gefunden.")
         case .missingCalories:
-            return "Für dieses Produkt fehlen Kalorienangaben. Du kannst den Eintrag manuell ergänzen."
+            return String(localized: "Für dieses Produkt fehlen Kalorienangaben. Du kannst den Eintrag manuell ergänzen.")
         case .invalidProductData:
-            return "Die Produktdaten konnten nicht gelesen werden. Du kannst den Eintrag manuell ergänzen."
+            return String(localized: "Die Produktdaten konnten nicht gelesen werden. Du kannst den Eintrag manuell ergänzen.")
         }
     }
 }

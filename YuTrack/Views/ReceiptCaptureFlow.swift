@@ -34,7 +34,7 @@ struct ReceiptCaptureModifier: ViewModifier {
             .confirmationDialog("Bon hinzufügen?", isPresented: $isPresented, titleVisibility: .visible) {
                 ForEach(ReceiptSourceOption.allCases) { option in
                     if option.isAvailable {
-                        Button(option.rawValue) { select(option) }
+                        Button(option.displayName) { select(option) }
                     }
                 }
                 Button("Nicht jetzt", role: .cancel) { }

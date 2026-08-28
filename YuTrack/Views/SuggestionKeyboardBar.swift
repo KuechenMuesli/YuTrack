@@ -176,7 +176,7 @@ final class SuggestionAccessoryController {
 }
 
 struct SuggestionTextField: UIViewRepresentable {
-    let placeholder: String
+    let placeholder: LocalizedStringResource
     @Binding var text: String
     let suggestions: [InputSuggestion]
     let accent: Color
@@ -185,7 +185,7 @@ struct SuggestionTextField: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UITextField {
         let textField = UITextField()
-        textField.placeholder = placeholder
+        textField.placeholder = String(localized: placeholder)
         textField.borderStyle = .none
         textField.returnKeyType = .done
         textField.font = .preferredFont(forTextStyle: .body)

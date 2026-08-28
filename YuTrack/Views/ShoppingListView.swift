@@ -124,7 +124,7 @@ struct ShoppingListView: View {
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(list.layout?.name ?? "Layout wählen")
+            .navigationTitle(list.layout?.name ?? String(localized: "Layout wählen"))
             .navigationBarTitleDisplayMode(.inline)
             // Everything layout-related hangs off the title dropdown, so the
             // title reads as "which layout am I shopping with" and owns
@@ -410,7 +410,7 @@ struct ShoppingListView: View {
         categoryToastID = toastID
         categoryToastItemID = itemID
         withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
-            categoryToastMessage = "Zu \(categoryName) hinzugefügt"
+            categoryToastMessage = String(localized: "Zu \(categoryName) hinzugefügt")
         }
 
         Task { @MainActor in
@@ -1225,8 +1225,8 @@ private enum ShoppingInputBarAction: Equatable {
 
     var accessibilityLabel: String {
         switch self {
-        case .add, .disabled: "Artikel hinzufügen"
-        case .voiceInput: "Artikel diktieren"
+        case .add, .disabled: String(localized: "Artikel hinzufügen")
+        case .voiceInput: String(localized: "Artikel diktieren")
         }
     }
 
@@ -1239,7 +1239,7 @@ private enum ShoppingInputBarAction: Equatable {
 }
 
 private struct SelectAllShoppingTextField: UIViewRepresentable {
-    let placeholder: String
+    let placeholder: LocalizedStringResource
     @Binding var text: String
     @Binding var focusedField: ShoppingInputField?
     let field: ShoppingInputField
@@ -1256,7 +1256,7 @@ private struct SelectAllShoppingTextField: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UITextField {
         let textField = UITextField()
-        textField.placeholder = placeholder
+        textField.placeholder = String(localized: placeholder)
         textField.borderStyle = borderStyle
         textField.returnKeyType = returnKeyType
         textField.font = font
@@ -1332,7 +1332,7 @@ private struct SelectAllShoppingTextField: UIViewRepresentable {
 }
 
 private struct SelectAllShoppingDecimalField: UIViewRepresentable {
-    let placeholder: String
+    let placeholder: LocalizedStringResource
     @Binding var value: Double?
     @Binding var focusedField: ShoppingInputField?
     let field: ShoppingInputField
@@ -1340,7 +1340,7 @@ private struct SelectAllShoppingDecimalField: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UITextField {
         let textField = UITextField()
-        textField.placeholder = placeholder
+        textField.placeholder = String(localized: placeholder)
         textField.borderStyle = .none // Modern: No old-school borders
         textField.backgroundColor = .clear
         textField.keyboardType = .decimalPad
@@ -2354,7 +2354,7 @@ struct ShoppingLayoutsView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(layout.name)
                                 if !layout.lists.isEmpty {
-                                    Text("Verwendet von \(layout.lists.count == 1 ? "1 Liste" : "\(layout.lists.count) Listen")")
+                                    Text(layout.lists.count == 1 ? "Verwendet von 1 Liste" : "Verwendet von \(layout.lists.count) Listen")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
@@ -2407,12 +2407,12 @@ struct ShoppingLayoutsView: View {
             let layout = ordered[index]
 
             guard layouts.count > 1 else {
-                blockedDeletionMessage = "Es muss mindestens ein Layout vorhanden sein."
+                blockedDeletionMessage = String(localized: "Es muss mindestens ein Layout vorhanden sein.")
                 continue
             }
             guard layout.lists.isEmpty else {
                 let names = layout.lists.map(\.name).joined(separator: ", ")
-                blockedDeletionMessage = "\"\(layout.name)\" wird noch von folgenden Listen verwendet: \(names). Weise diesen Listen zuerst ein anderes Layout zu (unter \"Listen verwalten\")."
+                blockedDeletionMessage = String(localized: "\"\(layout.name)\" wird noch von folgenden Listen verwendet: \(names). Weise diesen Listen zuerst ein anderes Layout zu (unter \"Listen verwalten\").")
                 continue
             }
             modelContext.delete(layout)
@@ -2746,7 +2746,7 @@ struct ShoppingListsHomeView: View {
     private func deleteLists(offsets: IndexSet) {
         for index in offsets {
             guard lists.count > 1 else {
-                blockedDeletionMessage = "Es muss mindestens eine Liste vorhanden sein."
+                blockedDeletionMessage = String(localized: "Es muss mindestens eine Liste vorhanden sein.")
                 continue
             }
             let list = lists[index]

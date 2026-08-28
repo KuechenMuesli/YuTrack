@@ -25,15 +25,15 @@ enum NutritionImportError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidWorkbook:
-            return "Die Datei konnte nicht als Excel-Arbeitsmappe gelesen werden."
+            return String(localized: "Die Datei konnte nicht als Excel-Arbeitsmappe gelesen werden.")
         case .unsupportedCompression:
-            return "Die Excel-Datei nutzt ein nicht unterstütztes Kompressionsformat."
+            return String(localized: "Die Excel-Datei nutzt ein nicht unterstütztes Kompressionsformat.")
         case .missingWorksheet:
-            return "In der Datei wurde kein Tabellenblatt mit MacroFactor-Daten gefunden."
+            return String(localized: "In der Datei wurde kein Tabellenblatt mit MacroFactor-Daten gefunden.")
         case .missingRequiredColumns:
-            return "Die MacroFactor-Datei enthält nicht die erwarteten Spalten."
+            return String(localized: "Die MacroFactor-Datei enthält nicht die erwarteten Spalten.")
         case .noImportableRows:
-            return "In der Datei wurden keine importierbaren Tageswerte gefunden."
+            return String(localized: "In der Datei wurden keine importierbaren Tageswerte gefunden.")
         }
     }
 }

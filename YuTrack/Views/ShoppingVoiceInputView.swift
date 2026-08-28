@@ -104,7 +104,7 @@ struct ShoppingVoiceInputView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
 
-                Text(recognizer.transcript.isEmpty ? "„Tomaten, Gurken 3 Stück, 4 Bananen…“" : recognizer.transcript)
+                Text(recognizer.transcript.isEmpty ? String(localized: "„Tomaten, Gurken 3 Stück, 4 Bananen…“") : recognizer.transcript)
                     .font(.title3.weight(.medium))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(recognizer.transcript.isEmpty ? .secondary : .primary)
@@ -151,14 +151,14 @@ struct ShoppingVoiceInputView: View {
 
     private var statusText: String {
         if isInterpreting {
-            return "Artikel werden erkannt…"
+            return String(localized: "Artikel werden erkannt…")
         }
 
         switch recognizer.state {
-        case .preparing: return "Mikrofon wird vorbereitet…"
-        case .recording: return "Sprich jetzt – Denkpausen sind kein Problem"
-        case .finishing: return "Wird ausgewertet…"
-        case .idle, .unavailable: return "Aufnahme beendet"
+        case .preparing: return String(localized: "Mikrofon wird vorbereitet…")
+        case .recording: return String(localized: "Sprich jetzt – Denkpausen sind kein Problem")
+        case .finishing: return String(localized: "Wird ausgewertet…")
+        case .idle, .unavailable: return String(localized: "Aufnahme beendet")
         }
     }
 

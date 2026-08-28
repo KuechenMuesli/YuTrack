@@ -25,16 +25,25 @@ enum FinanceImportSource: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
+    var displayName: String {
+        switch self {
+        case .yuTrack: "YuTrack"
+        case .monee: "Monee"
+        case .ynab: "YNAB"
+        case .genericCSV: String(localized: "CSV Allgemein")
+        }
+    }
+
     var supportedFileDescription: String {
         switch self {
         case .yuTrack:
-            "Eigener Export aus der Finanzen-Ansicht als CSV oder JSON."
+            String(localized: "Eigener Export aus der Finanzen-Ansicht als CSV oder JSON.")
         case .monee:
-            "Monee Excel-Export (.xlsx) oder CSV mit Datum, Betrag, Beschreibung und Kategorie."
+            String(localized: "Monee Excel-Export (.xlsx) oder CSV mit Datum, Betrag, Beschreibung und Kategorie.")
         case .ynab:
-            "YNAB CSV mit Date, Payee, Memo und entweder Amount oder Outflow/Inflow."
+            String(localized: "YNAB CSV mit Date, Payee, Memo und entweder Amount oder Outflow/Inflow.")
         case .genericCSV:
-            "CSV mit erkennbaren Spalten fuer Datum, Beschreibung, Betrag und optional Kategorie."
+            String(localized: "CSV mit erkennbaren Spalten fuer Datum, Beschreibung, Betrag und optional Kategorie.")
         }
     }
 }
@@ -51,19 +60,19 @@ enum FinanceImportError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidWorkbook:
-            "Die Datei konnte nicht als Excel-Arbeitsmappe gelesen werden."
+            String(localized: "Die Datei konnte nicht als Excel-Arbeitsmappe gelesen werden.")
         case .invalidJSONStructure:
-            "Die JSON-Datei enthaelt keine erkennbare Liste von Buchungen."
+            String(localized: "Die JSON-Datei enthaelt keine erkennbare Liste von Buchungen.")
         case .unsupportedCompression:
-            "Die Excel-Datei nutzt ein nicht unterstuetztes Kompressionsformat."
+            String(localized: "Die Excel-Datei nutzt ein nicht unterstuetztes Kompressionsformat.")
         case .missingWorksheet:
-            "In der Datei wurde kein Tabellenblatt mit Finanzdaten gefunden."
+            String(localized: "In der Datei wurde kein Tabellenblatt mit Finanzdaten gefunden.")
         case .missingRequiredColumns:
-            "Die Datei enthaelt nicht die erwarteten Spalten fuer den gewaehlten Anbieter."
+            String(localized: "Die Datei enthaelt nicht die erwarteten Spalten fuer den gewaehlten Anbieter.")
         case .unsupportedFileType:
-            "Dieser Dateityp wird fuer den gewaehlten Anbieter nicht unterstuetzt."
+            String(localized: "Dieser Dateityp wird fuer den gewaehlten Anbieter nicht unterstuetzt.")
         case .noImportableRows:
-            "In der Datei wurden keine importierbaren Buchungen gefunden."
+            String(localized: "In der Datei wurden keine importierbaren Buchungen gefunden.")
         }
     }
 }

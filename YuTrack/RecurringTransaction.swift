@@ -45,14 +45,14 @@ class RecurringTransaction {
         if intervalValue == 1 {
             intervalUnit.singularTitle
         } else {
-            "Alle \(intervalValue) \(intervalUnit.title)"
+            String(localized: "Alle \(intervalValue) \(intervalUnit.title)")
         }
     }
 
     var reminderDescription: String {
         guard let reminderLeadTimeMinutes,
               let leadTime = RecurringTransactionReminderLeadTime(minutes: reminderLeadTimeMinutes) else {
-            return "Keine Erinnerung"
+            return String(localized: "Keine Erinnerung")
         }
 
         return leadTime.title
@@ -75,11 +75,11 @@ enum RecurringTransactionReminderLeadTime: Int, CaseIterable, Identifiable, Coda
 
     var title: String {
         switch self {
-        case .oneHour: "1 Stunde vorher"
-        case .threeHours: "3 Stunden vorher"
-        case .oneDay: "1 Tag vorher"
-        case .threeDays: "3 Tage vorher"
-        case .oneWeek: "1 Woche vorher"
+        case .oneHour: String(localized: "1 Stunde vorher")
+        case .threeHours: String(localized: "3 Stunden vorher")
+        case .oneDay: String(localized: "1 Tag vorher")
+        case .threeDays: String(localized: "3 Tage vorher")
+        case .oneWeek: String(localized: "1 Woche vorher")
         }
     }
 }
@@ -94,19 +94,19 @@ enum RecurringTransactionIntervalUnit: String, CaseIterable, Identifiable, Codab
     
     var title: String {
         switch self {
-        case .day: "Tage"
-        case .week: "Wochen"
-        case .month: "Monate"
-        case .year: "Jahre"
+        case .day: String(localized: "Tage")
+        case .week: String(localized: "Wochen")
+        case .month: String(localized: "Monate")
+        case .year: String(localized: "Jahre")
         }
     }
     
     var singularTitle: String {
         switch self {
-        case .day: "Täglich"
-        case .week: "Wöchentlich"
-        case .month: "Monatlich"
-        case .year: "Jährlich"
+        case .day: String(localized: "Täglich")
+        case .week: String(localized: "Wöchentlich")
+        case .month: String(localized: "Monatlich")
+        case .year: String(localized: "Jährlich")
         }
     }
     

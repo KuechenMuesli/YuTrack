@@ -97,12 +97,12 @@ struct FinanceView: View {
             summary.append("Eigener Zeitraum")
         }
         if filterState.transactionType != .all {
-            summary.append("Typ: \(filterState.transactionType.title)")
+            summary.append(String(localized: "Typ: \(filterState.transactionType.title)"))
         }
 
         let searchText = filterState.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !searchText.isEmpty {
-            summary.append("Suche: \(searchText)")
+            summary.append(String(localized: "Suche: \(searchText)"))
         }
 
         let included = filterState.categoryStates
@@ -110,7 +110,7 @@ struct FinanceView: View {
             .keys
             .sorted()
         if !included.isEmpty {
-            summary.append("Nur Kategorien: \(included.joined(separator: ", "))")
+            summary.append(String(localized: "Nur Kategorien: \(included.joined(separator: ", "))"))
         }
 
         let excluded = filterState.categoryStates
@@ -118,11 +118,11 @@ struct FinanceView: View {
             .keys
             .sorted()
         if !excluded.isEmpty {
-            summary.append("Ohne Kategorien: \(excluded.joined(separator: ", "))")
+            summary.append(String(localized: "Ohne Kategorien: \(excluded.joined(separator: ", "))"))
         }
 
         if let selectedCategory {
-            summary.append("Ausgewählte Kategorie: \(selectedCategory)")
+            summary.append(String(localized: "Ausgewählte Kategorie: \(selectedCategory)"))
         }
 
         return summary
@@ -670,7 +670,6 @@ private struct FinanceDatePickerRow: View {
             DatePicker(title, selection: $selection, displayedComponents: .date)
                 .datePickerStyle(.compact)
                 .labelsHidden()
-                .environment(\.locale, Locale(identifier: "de_DE"))
         }
         .padding(.vertical, 2)
     }
@@ -763,7 +762,7 @@ private struct FinanceCategoryPieChart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ChartTitle(title: "Ausgaben nach Kategorie", subtitle: subtitle)
+            ChartTitle(title: "Ausgaben nach Kategorie", subtitle: "\(subtitle)")
 
             if slices.isEmpty {
                 ContentUnavailableView("Keine Ausgaben", systemImage: "chart.pie")
@@ -780,11 +779,11 @@ private struct FinanceCategoryPieChart: View {
 
     private var subtitle: String {
         if selectedCategory != nil {
-            return "Nochmal tippen, um den Filter aufzuheben"
+            return String(localized: "Nochmal tippen, um den Filter aufzuheben")
         }
         return canCollapse && !isExpanded
-            ? "Top \(Self.maxVisibleSlices) – tippe eine Kategorie zum Filtern"
-            : "Tippe eine Kategorie zum Filtern"
+            ? String(localized: "Top \(Self.maxVisibleSlices) – tippe eine Kategorie zum Filtern")
+            : String(localized: "Tippe eine Kategorie zum Filtern")
     }
 
     // MARK: - Donut
@@ -981,7 +980,7 @@ private struct FinanceCategoryPieChart: View {
             .contentShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(slice.isOther ? "Sonstige, \(hiddenSliceCount) weitere Kategorien" : slice.category)
+        .accessibilityLabel(slice.isOther ? String(localized: "Sonstige, \(hiddenSliceCount) weitere Kategorien") : slice.category)
         .accessibilityValue("\(slice.amount.formatted(.currency(code: "EUR"))), \(percentText(for: slice.amount))")
         .accessibilityHint(slice.isOther ? "Tippen zum Aufklappen" : (isSelected ? "Tippen, um Filter aufzuheben" : "Tippen zum Filtern"))
     }
@@ -1129,7 +1128,7 @@ private struct FinanceIncomeExpenseLineChart: View {
         VStack(alignment: .leading, spacing: 12) {
             ChartTitle(
                 title: "Einnahmen & Ausgaben",
-                subtitle: activePoint?.date.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "de_DE"))) ?? "Kumuliert im gewählten Zeitraum"
+                subtitle: "\(activePoint?.date.formatted(.dateTime.day().month(.wide).year()) ?? String(localized: "Kumuliert im gewählten Zeitraum"))"
             )
             
             if cumulativePoints.allSatisfy({ $0.income == 0 && $0.expenses == 0 }) {
@@ -1141,7 +1140,7 @@ private struct FinanceIncomeExpenseLineChart: View {
                         LineMark(
                             x: .value("Tag", point.date),
                             y: .value("Betrag", point.income),
-                            series: .value("Typ", "Einnahmen")
+                            series: .value("Typ", FinanceSeriesLabel.income)
                         )
                         .foregroundStyle(theme.incomeColor)
                         .interpolationMethod(.linear)
@@ -1149,7 +1148,7 @@ private struct FinanceIncomeExpenseLineChart: View {
                         LineMark(
                             x: .value("Tag", point.date),
                             y: .value("Betrag", point.expenses),
-                            series: .value("Typ", "Ausgaben")
+                            series: .value("Typ", FinanceSeriesLabel.expenses)
                         )
                         .foregroundStyle(theme.expenseColor)
                         .interpolationMethod(.linear)
@@ -1198,7 +1197,7 @@ private struct FinanceIncomeExpenseLineChart: View {
 
 /// Kompakte Kennzahl ohne eigenen Hintergrund – für die Zeile innerhalb einer Chart-Karte.
 private struct FinanceInlineMetric: View {
-    let title: String
+    let title: LocalizedStringResource
     let amount: Double
     let color: Color
 
@@ -1244,12 +1243,12 @@ private struct FinanceWeekdayChart: View {
         VStack(alignment: .leading, spacing: 12) {
             ChartTitle(
                 title: "Ausgaben nach Wochentag",
-                subtitle: selectedStat?.subtitle ?? "Ø pro Wochentag im gewählten Zeitraum"
+                subtitle: selectedStat.map { "\($0.subtitle)" } ?? "Ø pro Wochentag im gewählten Zeitraum"
             )
 
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(selectedStat?.fullName ?? "Teuerster Tag")
+                    Text(selectedStat?.fullName ?? String(localized: "Teuerster Tag"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -1347,18 +1346,18 @@ private struct FinanceMonthlyBalanceChart: View {
         let income = selected?.income ?? buckets.reduce(0) { $0 + $1.income } / divisor
         let expenses = selected?.expenses ?? buckets.reduce(0) { $0 + $1.expenses } / divisor
         let balance = income - expenses
-        let prefix = selected == nil ? "Ø " : ""
+        let isAverage = selected == nil
 
         VStack(alignment: .leading, spacing: 12) {
             ChartTitle(
                 title: "Einnahmen & Ausgaben",
-                subtitle: selected?.title ?? "Ø pro \(granularity.unitName) · \(buckets.count) \(buckets.count == 1 ? granularity.unitName : granularity.pluralName)"
+                subtitle: selected.map { "\($0.title)" } ?? "Ø pro \(granularity.unitName) · \(buckets.count) \(buckets.count == 1 ? granularity.unitName : granularity.pluralName)"
             )
 
             HStack(spacing: 16) {
-                FinanceInlineMetric(title: prefix + "Einnahmen", amount: income, color: theme.incomeColor)
-                FinanceInlineMetric(title: prefix + "Ausgaben", amount: expenses, color: theme.expenseColor)
-                FinanceInlineMetric(title: prefix + "Saldo", amount: balance, color: balance >= 0 ? theme.incomeColor : theme.expenseColor)
+                FinanceInlineMetric(title: isAverage ? "Ø Einnahmen" : "Einnahmen", amount: income, color: theme.incomeColor)
+                FinanceInlineMetric(title: isAverage ? "Ø Ausgaben" : "Ausgaben", amount: expenses, color: theme.expenseColor)
+                FinanceInlineMetric(title: isAverage ? "Ø Saldo" : "Saldo", amount: balance, color: balance >= 0 ? theme.incomeColor : theme.expenseColor)
             }
 
             if buckets.allSatisfy({ $0.income == 0 && $0.expenses == 0 }) {
@@ -1371,8 +1370,8 @@ private struct FinanceMonthlyBalanceChart: View {
                             x: .value("Zeitraum", bucket.start, unit: granularity.calendarComponent),
                             y: .value("Betrag", bucket.income)
                         )
-                        .foregroundStyle(by: .value("Typ", "Einnahmen"))
-                        .position(by: .value("Typ", "Einnahmen"))
+                        .foregroundStyle(by: .value("Typ", FinanceSeriesLabel.income))
+                        .position(by: .value("Typ", FinanceSeriesLabel.income))
                         .cornerRadius(3)
                         .opacity(selected == nil || selected?.id == bucket.id ? 1 : 0.35)
 
@@ -1380,15 +1379,15 @@ private struct FinanceMonthlyBalanceChart: View {
                             x: .value("Zeitraum", bucket.start, unit: granularity.calendarComponent),
                             y: .value("Betrag", bucket.expenses)
                         )
-                        .foregroundStyle(by: .value("Typ", "Ausgaben"))
-                        .position(by: .value("Typ", "Ausgaben"))
+                        .foregroundStyle(by: .value("Typ", FinanceSeriesLabel.expenses))
+                        .position(by: .value("Typ", FinanceSeriesLabel.expenses))
                         .cornerRadius(3)
                         .opacity(selected == nil || selected?.id == bucket.id ? 1 : 0.35)
                     }
                 }
                 .chartForegroundStyleScale([
-                    "Einnahmen": theme.incomeColor,
-                    "Ausgaben": theme.expenseColor
+                    FinanceSeriesLabel.income: theme.incomeColor,
+                    FinanceSeriesLabel.expenses: theme.expenseColor
                 ])
                 .chartXSelection(value: $selectedDate)
                 .chartYAxis {
@@ -1401,9 +1400,14 @@ private struct FinanceMonthlyBalanceChart: View {
     }
 }
 
+private enum FinanceSeriesLabel {
+    static let income = String(localized: "Einnahmen")
+    static let expenses = String(localized: "Ausgaben")
+}
+
 private struct ChartTitle: View {
-    let title: String
-    let subtitle: String
+    let title: LocalizedStringResource
+    let subtitle: LocalizedStringResource
     
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -1662,19 +1666,19 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .categories: "Kategorien"
-        case .trend: "Verlauf"
-        case .weekday: "Ausgaben nach Wochentag"
-        case .monthly: "Einnahmen & Ausgaben je Periode"
+        case .categories: String(localized: "Kategorien")
+        case .trend: String(localized: "Verlauf")
+        case .weekday: String(localized: "Ausgaben nach Wochentag")
+        case .monthly: String(localized: "Einnahmen & Ausgaben je Periode")
         }
     }
 
     var shortTitle: String {
         switch self {
-        case .categories: "Kreis"
-        case .trend: "Verlauf"
-        case .weekday: "Woche"
-        case .monthly: "Monat"
+        case .categories: String(localized: "Kreis")
+        case .trend: String(localized: "Verlauf")
+        case .weekday: String(localized: "Woche")
+        case .monthly: String(localized: "Monat")
         }
     }
 
@@ -1699,11 +1703,11 @@ private enum FinancePeriod: String, CaseIterable, Identifiable {
     
     var title: String {
         switch self {
-        case .last7Days: "7T"
-        case .last30Days: "30T"
-        case .currentMonth: "Monat"
-        case .currentYear: "Jahr"
-        case .max: "Max"
+        case .last7Days: String(localized: "7T")
+        case .last30Days: String(localized: "30T")
+        case .currentMonth: String(localized: "Monat")
+        case .currentYear: String(localized: "Jahr")
+        case .max: String(localized: "Max")
         }
     }
     

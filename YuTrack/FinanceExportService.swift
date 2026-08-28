@@ -245,7 +245,7 @@ nonisolated enum FinanceExportError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .renderingFailed:
-            "Das PDF konnte nicht erzeugt werden."
+            String(localized: "Das PDF konnte nicht erzeugt werden.")
         }
     }
 }

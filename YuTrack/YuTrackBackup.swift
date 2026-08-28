@@ -25,9 +25,9 @@ enum YuTrackBackupError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .encodingFailed:
-            "Die Sicherung konnte nicht kodiert werden."
+            String(localized: "Die Sicherung konnte nicht kodiert werden.")
         case .writeFailed(let reason):
-            "Die Sicherung konnte nicht geschrieben werden: \(reason)"
+            String(localized: "Die Sicherung konnte nicht geschrieben werden: \(reason)")
         }
     }
 }
@@ -47,23 +47,23 @@ enum YuTrackBackupBuilder {
         let archive = YuTrackArchive(
             formatVersion: formatVersion,
             exportedAt: Date(),
-            transactions: fetch(Transaction.self, "Buchungen").map(TransactionRecord.init),
-            transactionAttachments: fetch(TransactionAttachment.self, "Anhänge").map(AttachmentRecord.init),
-            transactionCategories: fetch(TransactionCategory.self, "Finanzkategorien").map(TransactionCategoryRecord.init),
-            recurringTransactions: fetch(RecurringTransaction.self, "Wiederkehrende Buchungen").map(RecurringTransactionRecord.init),
-            foodLogs: fetch(FoodLog.self, "Mahlzeiten").map(FoodLogRecord.init),
-            foodIconRules: fetch(FoodIconRule.self, "Icon-Regeln").map(FoodIconRuleRecord.init),
-            foodServingRules: fetch(FoodServingRule.self, "Portions-Regeln").map(FoodServingRuleRecord.init),
-            foodLogDayStatuses: fetch(FoodLogDayStatus.self, "Tagesstatus").map(FoodLogDayStatusRecord.init),
-            customFoodRecipes: fetch(CustomFoodRecipe.self, "Rezepte").map(CustomFoodRecipeRecord.init),
-            dailyCalorieTargets: fetch(DailyCalorieTargetLog.self, "Kalorienziele").map(DailyCalorieTargetRecord.init),
-            weightLogs: fetch(WeightLog.self, "Gewicht").map(WeightLogRecord.init),
-            shoppingLayouts: fetch(ShoppingLayout.self, "Layouts").map(ShoppingLayoutRecord.init),
-            shoppingCategories: fetch(ShoppingCategory.self, "Einkaufskategorien").map(ShoppingCategoryRecord.init),
-            shoppingLists: fetch(ShoppingList.self, "Listen").map(ShoppingListRecord.init),
-            shoppingListItems: fetch(ShoppingListItem.self, "Artikel").map(ShoppingListItemRecord.init),
-            shoppingCategoryRules: fetch(ShoppingCategoryRule.self, "Gelernte Regeln").map(ShoppingCategoryRuleRecord.init),
-            userSettings: fetch(UserSettings.self, "Einstellungen").map(UserSettingsRecord.init)
+            transactions: fetch(Transaction.self, String(localized: "Buchungen")).map(TransactionRecord.init),
+            transactionAttachments: fetch(TransactionAttachment.self, String(localized: "Anhänge")).map(AttachmentRecord.init),
+            transactionCategories: fetch(TransactionCategory.self, String(localized: "Finanzkategorien")).map(TransactionCategoryRecord.init),
+            recurringTransactions: fetch(RecurringTransaction.self, String(localized: "Wiederkehrende Buchungen")).map(RecurringTransactionRecord.init),
+            foodLogs: fetch(FoodLog.self, String(localized: "Mahlzeiten")).map(FoodLogRecord.init),
+            foodIconRules: fetch(FoodIconRule.self, String(localized: "Icon-Regeln")).map(FoodIconRuleRecord.init),
+            foodServingRules: fetch(FoodServingRule.self, String(localized: "Portions-Regeln")).map(FoodServingRuleRecord.init),
+            foodLogDayStatuses: fetch(FoodLogDayStatus.self, String(localized: "Tagesstatus")).map(FoodLogDayStatusRecord.init),
+            customFoodRecipes: fetch(CustomFoodRecipe.self, String(localized: "Rezepte")).map(CustomFoodRecipeRecord.init),
+            dailyCalorieTargets: fetch(DailyCalorieTargetLog.self, String(localized: "Kalorienziele")).map(DailyCalorieTargetRecord.init),
+            weightLogs: fetch(WeightLog.self, String(localized: "Gewicht")).map(WeightLogRecord.init),
+            shoppingLayouts: fetch(ShoppingLayout.self, String(localized: "Layouts")).map(ShoppingLayoutRecord.init),
+            shoppingCategories: fetch(ShoppingCategory.self, String(localized: "Einkaufskategorien")).map(ShoppingCategoryRecord.init),
+            shoppingLists: fetch(ShoppingList.self, String(localized: "Listen")).map(ShoppingListRecord.init),
+            shoppingListItems: fetch(ShoppingListItem.self, String(localized: "Artikel")).map(ShoppingListItemRecord.init),
+            shoppingCategoryRules: fetch(ShoppingCategoryRule.self, String(localized: "Gelernte Regeln")).map(ShoppingCategoryRuleRecord.init),
+            userSettings: fetch(UserSettings.self, String(localized: "Einstellungen")).map(UserSettingsRecord.init)
         )
 
         let encoder = JSONEncoder()

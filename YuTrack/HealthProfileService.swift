@@ -22,11 +22,11 @@ enum HealthProfileError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unavailable:
-            return "Health-Daten sind auf diesem Geraet nicht verfuegbar."
+            return String(localized: "Health-Daten sind auf diesem Geraet nicht verfuegbar.")
         case .missingConfiguration:
-            return "HealthKit ist im Target noch nicht vollstaendig konfiguriert. Aktiviere HealthKit und setze NSHealthShareUsageDescription."
+            return String(localized: "HealthKit ist im Target noch nicht vollstaendig konfiguriert. Aktiviere HealthKit und setze NSHealthShareUsageDescription.")
         case .noReadableData:
-            return "Es konnten keine Health-Daten gelesen werden. Pruefe die Health-Berechtigungen."
+            return String(localized: "Es konnten keine Health-Daten gelesen werden. Pruefe die Health-Berechtigungen.")
         }
     }
 }

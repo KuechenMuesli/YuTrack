@@ -189,7 +189,7 @@ nonisolated enum FinancePDFLayout {
 }
 
 nonisolated enum FinancePDFFormatter {
-    static let locale = Locale(identifier: "de_DE")
+    static let locale = Locale.autoupdatingCurrent
 
     static func currency(_ value: Double) -> String {
         value.formatted(.currency(code: "EUR").locale(locale))
@@ -217,7 +217,7 @@ nonisolated enum FinancePDFFormatter {
     private static let dayFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = locale
-        formatter.dateFormat = "dd.MM.yyyy"
+        formatter.setLocalizedDateFormatFromTemplate("ddMMyyyy")
         return formatter
     }()
 }
@@ -251,7 +251,7 @@ struct FinancePDFPage: View {
                 if plan.showsSummary {
                     Spacer().frame(height: FinancePDFLayout.blockSpacing)
                 }
-                sectionHeading("Buchungen", detail: "\(report.transactions.count) gesamt")
+                sectionHeading(String(localized: "Buchungen"), detail: String(localized: "\(report.transactions.count) gesamt"))
             }
 
             if !plan.range.isEmpty {
@@ -301,10 +301,10 @@ struct FinancePDFPage: View {
 
     private var summaryCards: some View {
         HStack(spacing: 10) {
-            summaryCard(title: "Einnahmen", value: report.income, color: report.palette.income)
-            summaryCard(title: "Ausgaben", value: report.expenses, color: report.palette.expense)
+            summaryCard(title: String(localized: "Einnahmen"), value: report.income, color: report.palette.income)
+            summaryCard(title: String(localized: "Ausgaben"), value: report.expenses, color: report.palette.expense)
             summaryCard(
-                title: "Saldo",
+                title: String(localized: "Saldo"),
                 value: report.balance,
                 color: report.balance >= 0 ? report.palette.income : report.palette.expense
             )
@@ -332,20 +332,20 @@ struct FinancePDFPage: View {
 
     private var statsRow: some View {
         HStack(spacing: 0) {
-            inlineStat("Ø Ausgaben je Tag", FinancePDFFormatter.currency(report.averageDailyExpenses))
+            inlineStat(String(localized: "Ø Ausgaben je Tag"), FinancePDFFormatter.currency(report.averageDailyExpenses))
 
             if let largestExpense = report.largestExpense {
                 inlineStat(
-                    "Größte Ausgabe",
+                    String(localized: "Größte Ausgabe"),
                     "\(FinancePDFFormatter.currency(-largestExpense.amount)) · \(largestExpense.category)"
                 )
             }
 
             if let savingsRate = report.savingsRate {
-                inlineStat("Sparquote", FinancePDFFormatter.share(savingsRate))
+                inlineStat(String(localized: "Sparquote"), FinancePDFFormatter.share(savingsRate))
             }
 
-            inlineStat("Zeitraum", "\(report.dayCount) Tage")
+            inlineStat(String(localized: "Zeitraum"), String(localized: "\(report.dayCount) Tage"))
         }
         .frame(height: FinancePDFLayout.statsRowHeight, alignment: .center)
     }
@@ -385,16 +385,16 @@ struct FinancePDFPage: View {
         if report.showsPeriodChart {
             Spacer().frame(height: FinancePDFLayout.blockSpacing)
 
-            sectionHeading("Ausgaben je \(report.periodGranularity.unitName)", detail: chartDetail)
+            sectionHeading(String(localized: "Ausgaben je \(report.periodGranularity.unitName)"), detail: chartDetail)
             periodChart
             periodLabels
         }
     }
 
     private var chartDetail: String {
-        let average = "Ø \(FinancePDFFormatter.currency(chartAverage))"
+        let average = String(localized: "Ø \(FinancePDFFormatter.currency(chartAverage))")
         guard report.hiddenPeriodCount > 0 else { return average }
-        return "letzte \(report.periodBuckets.count) \(report.periodGranularity.pluralName) · \(average)"
+        return String(localized: "letzte \(report.periodBuckets.count) \(report.periodGranularity.pluralName) · \(average)")
     }
 
     private var chartMaximum: Double {
@@ -496,7 +496,7 @@ struct FinancePDFPage: View {
         let lines = Array(report.categories.prefix(FinancePDFLayout.maximumCategoryLines))
         if !lines.isEmpty {
             Spacer().frame(height: FinancePDFLayout.blockSpacing)
-            sectionHeading("Ausgaben nach Kategorie", detail: hiddenCategoryDetail)
+            sectionHeading(String(localized: "Ausgaben nach Kategorie"), detail: hiddenCategoryDetail)
             VStack(spacing: 0) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     categoryRow(line)
@@ -507,7 +507,7 @@ struct FinancePDFPage: View {
 
     private var hiddenCategoryDetail: String? {
         let hidden = report.categories.count - FinancePDFLayout.maximumCategoryLines
-        return hidden > 0 ? "+\(hidden) weitere" : nil
+        return hidden > 0 ? String(localized: "+\(hidden) weitere") : nil
     }
 
     private func categoryRow(_ line: FinancePDFCategoryLine) -> some View {

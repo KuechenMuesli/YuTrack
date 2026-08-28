@@ -362,14 +362,14 @@ struct CalorieView: View {
         for log in selectedLogs {
             modelContext.insert(log.copy(at: date))
         }
-        finishLogSelection(message: "\(selectedLogs.count) Einträge kopiert.")
+        finishLogSelection(message: String(localized: "\(selectedLogs.count) Einträge kopiert."))
     }
 
     private func moveSelectedLogs(to date: Date) {
         for log in selectedLogs {
             log.date = date
         }
-        finishLogSelection(message: "\(selectedLogs.count) Einträge verschoben.")
+        finishLogSelection(message: String(localized: "\(selectedLogs.count) Einträge verschoben."))
     }
 
     private func deleteSelectedLogs() {
@@ -377,7 +377,7 @@ struct CalorieView: View {
         for log in selectedLogs {
             modelContext.delete(log)
         }
-        finishLogSelection(message: "\(count) Einträge gelöscht.")
+        finishLogSelection(message: String(localized: "\(count) Einträge gelöscht."))
     }
 
     private func createRecipe(name: String, unitName: String) {
@@ -395,7 +395,7 @@ struct CalorieView: View {
                 ingredients: recipeLogs.map { FoodRecipeIngredient(log: $0) }
             )
         )
-        finishLogSelection(message: "Rezept gespeichert.")
+        finishLogSelection(message: String(localized: "Rezept gespeichert."))
     }
 
     private func finishLogSelection(message: String) {
@@ -550,7 +550,7 @@ struct CalorieView: View {
 
     private func requestScannerAccess() {
         guard Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") != nil else {
-            alertMessage = "Der Kamera-Hinweis fehlt in den Target-Einstellungen. Füge NSCameraUsageDescription hinzu, bevor der Scanner auf einem echten Gerät gestartet wird."
+            alertMessage = String(localized: "Der Kamera-Hinweis fehlt in den Target-Einstellungen. Füge NSCameraUsageDescription hinzu, bevor der Scanner auf einem echten Gerät gestartet wird.")
             return
         }
 
@@ -565,14 +565,14 @@ struct CalorieView: View {
                     if granted {
                         showingScanner = true
                     } else {
-                        alertMessage = "YuTrack darf die Kamera nicht verwenden. Erlaube den Zugriff in den iOS-Einstellungen, um Barcodes zu scannen."
+                        alertMessage = String(localized: "YuTrack darf die Kamera nicht verwenden. Erlaube den Zugriff in den iOS-Einstellungen, um Barcodes zu scannen.")
                     }
                 }
             }
         case .denied, .restricted:
-            alertMessage = "YuTrack darf die Kamera nicht verwenden. Erlaube den Zugriff in den iOS-Einstellungen, um Barcodes zu scannen."
+            alertMessage = String(localized: "YuTrack darf die Kamera nicht verwenden. Erlaube den Zugriff in den iOS-Einstellungen, um Barcodes zu scannen.")
         @unknown default:
-            alertMessage = "Der Kamerazugriff ist auf diesem Gerät nicht verfügbar."
+            alertMessage = String(localized: "Der Kamerazugriff ist auf diesem Gerät nicht verfügbar.")
         }
     }
 
@@ -603,7 +603,7 @@ struct CalorieView: View {
                         nutritionPer100g: FoodNutrition(calories: nil, proteinGrams: nil, fatGrams: nil, carbohydrateGrams: nil),
                         servingOptions: Self.manualServingOptions
                     )
-                    alertMessage = "Produkt nicht gefunden. Du kannst die Makros manuell eintragen."
+                    alertMessage = String(localized: "Produkt nicht gefunden. Du kannst die Makros manuell eintragen.")
                 }
             }
         }
@@ -1509,9 +1509,9 @@ private struct CalorieIntakePoint: Identifiable {
 
     var title: String {
         if Calendar.current.isDate(date, inSameDayAs: displayEndDate) {
-            return date.formatted(.dateTime.day().month().year().locale(Locale(identifier: "de_DE")))
+            return date.formatted(.dateTime.day().month().year())
         }
-        return "\(date.formatted(.dateTime.day().month().year().locale(Locale(identifier: "de_DE")))) bis \(displayEndDate.formatted(.dateTime.day().month().year().locale(Locale(identifier: "de_DE"))))"
+        return String(localized: "\(date.formatted(.dateTime.day().month().year())) bis \(displayEndDate.formatted(.dateTime.day().month().year()))")
     }
 }
 
@@ -2103,20 +2103,20 @@ private struct DailyNutritionSummary: View {
     private var dateTitle: String {
         let calendar = Calendar.current
         if calendar.isDateInToday(date) {
-            return "Heute"
+            return String(localized: "Heute")
         }
         if calendar.isDateInYesterday(date) {
-            return "Gestern"
+            return String(localized: "Gestern")
         }
         if calendar.isDateInTomorrow(date) {
-            return "Morgen"
+            return String(localized: "Morgen")
         }
         return date.formatted(
             .dateTime
                 .day()
                 .month(.wide)
                 .year()
-                .locale(Locale(identifier: "de_DE"))
+                
         )
     }
 
@@ -2181,9 +2181,9 @@ private enum CalorieSummaryMode: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .consumed:
-            return "Verbraucht"
+            return String(localized: "Verbraucht")
         case .remaining:
-            return "Übrig"
+            return String(localized: "Übrig")
         }
     }
 }
@@ -2216,9 +2216,9 @@ private struct CalorieGoalRing: View {
     private var displayedLabel: String {
         switch mode {
         case .consumed:
-            return "verbraucht"
+            return String(localized: "verbraucht")
         case .remaining:
-            return isOverGoal ? "drüber" : "übrig"
+            return isOverGoal ? String(localized: "drüber") : String(localized: "übrig")
         }
     }
 
@@ -2265,9 +2265,9 @@ private struct CalorieGoalRing: View {
     private var leadingMetricTitle: String {
         switch mode {
         case .consumed:
-            return isOverGoal ? "Drüber" : "Übrig"
+            return isOverGoal ? String(localized: "Drüber") : String(localized: "Übrig")
         case .remaining:
-            return "Verbraucht"
+            return String(localized: "Verbraucht")
         }
     }
 
@@ -2454,8 +2454,8 @@ private struct MacroSummaryPill: View {
             return String(format: "%.1f / %.0f g", displayedValue, goal)
         case .remaining:
             return isOverGoal
-                ? String(format: "%.1f g drüber", displayedValue)
-                : String(format: "%.1f g übrig", displayedValue)
+                ? String(format: String(localized: "%.1f g drüber"), displayedValue)
+                : String(format: String(localized: "%.1f g übrig"), displayedValue)
         }
     }
 
@@ -2740,8 +2740,8 @@ private struct FoodProductSearchModifier: ViewModifier {
 private struct ProductSearchResultsPanel: View {
     @Query(sort: \FoodIconRule.updatedAt, order: .reverse) private var foodIconRules: [FoodIconRule]
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
-    let title: String
-    let emptyMessage: String
+    let title: LocalizedStringResource
+    let emptyMessage: LocalizedStringResource
     let localProducts: [ScannedFoodProduct]
     let remoteProducts: [ScannedFoodProduct]
     let isSearching: Bool
@@ -2975,14 +2975,14 @@ private struct MacroValueChip: View {
 }
 
 struct SelectAllSearchField: UIViewRepresentable {
-    let placeholder: String
+    let placeholder: LocalizedStringResource
     @Binding var text: String
     @Binding var isFocused: Bool
     let onSubmit: () -> Void
 
     func makeUIView(context: Context) -> UITextField {
         let textField = UITextField()
-        textField.placeholder = placeholder
+        textField.placeholder = String(localized: placeholder)
         textField.autocapitalizationType = .none
         textField.autocorrectionType = .no
         textField.returnKeyType = .search
@@ -3265,14 +3265,14 @@ private struct RecipeIngredientInputRow: View {
 }
 
 struct SelectAllDecimalField: UIViewRepresentable {
-    let placeholder: String
+    let placeholder: LocalizedStringResource
     @Binding var value: Double?
     let isFocused: Binding<Bool>?
     var textAlignment: NSTextAlignment = .right
     let onValueChange: () -> Void
 
     init(
-        placeholder: String,
+        placeholder: LocalizedStringResource,
         value: Binding<Double?>,
         isFocused: Binding<Bool>? = nil,
         textAlignment: NSTextAlignment = .right,
@@ -3287,7 +3287,7 @@ struct SelectAllDecimalField: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UITextField {
         let textField = UITextField()
-        textField.placeholder = placeholder
+        textField.placeholder = String(localized: placeholder)
         textField.keyboardType = .decimalPad
         textField.textAlignment = textAlignment
         textField.font = UIFont.preferredFont(forTextStyle: .body)
@@ -3632,7 +3632,7 @@ private struct FoodMacroDetailView: View {
 
         options.append(FoodServingOption(
             id: "new_custom",
-            title: "+ Neue Portion...",
+            title: String(localized: "+ Neue Portion..."),
             defaultQuantity: 1.0,
             unit: "Portion",
             gramEquivalent: nil,
@@ -4083,7 +4083,7 @@ private struct FoodMacroDetailView: View {
         let toastID = UUID()
         shoppingCategoryToastID = toastID
         withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
-            shoppingCategoryToastMessage = "Zu \(categoryName) hinzugefügt"
+            shoppingCategoryToastMessage = String(localized: "Zu \(categoryName) hinzugefügt")
         }
 
         Task { @MainActor in

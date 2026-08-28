@@ -57,12 +57,12 @@ final class ShoppingVoiceRecognizer {
         state = .preparing
 
         guard let recognizer, recognizer.isAvailable else {
-            state = .unavailable("Spracherkennung ist auf diesem Gerät gerade nicht verfügbar.")
+            state = .unavailable(String(localized: "Spracherkennung ist auf diesem Gerät gerade nicht verfügbar."))
             return
         }
 
         guard await isAuthorized() else {
-            state = .unavailable("YuTrack darf Mikrofon oder Spracherkennung nicht verwenden. Erlaube den Zugriff in den iOS-Einstellungen.")
+            state = .unavailable(String(localized: "YuTrack darf Mikrofon oder Spracherkennung nicht verwenden. Erlaube den Zugriff in den iOS-Einstellungen."))
             return
         }
 
@@ -72,7 +72,7 @@ final class ShoppingVoiceRecognizer {
         guard beginSession(with: recognizer) else {
             isListening = false
             stopAudio(deactivatingSession: true)
-            state = .unavailable("Die Aufnahme konnte nicht gestartet werden.")
+            state = .unavailable(String(localized: "Die Aufnahme konnte nicht gestartet werden."))
             return
         }
 

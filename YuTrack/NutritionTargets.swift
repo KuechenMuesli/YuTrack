@@ -24,9 +24,9 @@ enum ProfileSex: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .female: "Weiblich"
-        case .male: "Männlich"
-        case .other: "Andere"
+        case .female: String(localized: "Weiblich")
+        case .male: String(localized: "Männlich")
+        case .other: String(localized: "Andere")
         }
     }
 }
@@ -52,21 +52,21 @@ enum ActivityLevel: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .sedentary: "Sitzend"
-        case .light: "Leicht aktiv"
-        case .moderate: "Mäßig aktiv"
-        case .high: "Sehr aktiv"
-        case .veryHigh: "Extrem aktiv"
+        case .sedentary: String(localized: "Sitzend")
+        case .light: String(localized: "Leicht aktiv")
+        case .moderate: String(localized: "Mäßig aktiv")
+        case .high: String(localized: "Sehr aktiv")
+        case .veryHigh: String(localized: "Extrem aktiv")
         }
     }
 
     var subtitle: String {
         switch self {
-        case .sedentary: "Bürojob, kaum Sport"
-        case .light: "1-3 Trainings pro Woche"
-        case .moderate: "3-5 Trainings pro Woche"
-        case .high: "6-7 Trainings pro Woche"
-        case .veryHigh: "Körperliche Arbeit oder zweimal täglich Training"
+        case .sedentary: String(localized: "Bürojob, kaum Sport")
+        case .light: String(localized: "1-3 Trainings pro Woche")
+        case .moderate: String(localized: "3-5 Trainings pro Woche")
+        case .high: String(localized: "6-7 Trainings pro Woche")
+        case .veryHigh: String(localized: "Körperliche Arbeit oder zweimal täglich Training")
         }
     }
 
@@ -187,7 +187,7 @@ struct NutritionTargets {
         currentTrendWeight: nil,
         weeklyWeightTrend: nil,
         direction: .maintain,
-        explanation: "Standardziel, bis Profil und Gewichtshistorie gepflegt sind."
+        explanation: String(localized: "Standardziel, bis Profil und Gewichtshistorie gepflegt sind.")
     )
 }
 
@@ -466,7 +466,7 @@ struct NutritionTargetCalculator {
             let average = days.reduce(0) { $0 + $1.calories } / Double(days.count)
             weightedAverage += average * window.weight
             totalWeight += window.weight
-            usedWindowDescriptions.append("\(window.days) Tage")
+            usedWindowDescriptions.append(String(localized: "\(window.days) Tage"))
         }
 
         let average = totalWeight > 0 ? weightedAverage / totalWeight : nil
@@ -529,23 +529,23 @@ struct NutritionTargetCalculator {
         let base: String
         if let inferredMaintenance {
             let windows = calorieHistory.usedWindowDescriptions.joined(separator: ", ")
-            base = "Geschätzter Verbrauch: \(Int(inferredMaintenance.rounded())) kcal aus vollständigen Logging-Tagen (\(windows)) und Gewichtsverlauf."
+            base = String(localized: "Geschätzter Verbrauch: \(Int(inferredMaintenance.rounded())) kcal aus vollständigen Logging-Tagen (\(windows)) und Gewichtsverlauf.")
         } else if calorieHistory.averageCalories != nil {
             let windows = calorieHistory.usedWindowDescriptions.joined(separator: ", ")
-            base = "Berechnet aus vollständigen Logging-Tagen (\(windows)); 0-kcal- und unvollständige Tage werden ignoriert."
+            base = String(localized: "Berechnet aus vollständigen Logging-Tagen (\(windows)); 0-kcal- und unvollständige Tage werden ignoriert.")
         } else {
-            base = "Berechnet aus Profil-Grundumsatz; noch zu wenige vollständige Logging-Tage und Gewichtsdaten."
+            base = String(localized: "Berechnet aus Profil-Grundumsatz; noch zu wenige vollständige Logging-Tage und Gewichtsdaten.")
         }
 
         guard let trend else { return base }
 
         switch direction {
         case .gain where trend <= 0.1:
-            return "\(base) Trend steigt nicht, daher +150 kcal."
+            return String(localized: "\(base) Trend steigt nicht, daher +150 kcal.")
         case .lose where trend >= -0.1:
-            return "\(base) Trend faellt nicht, daher -150 kcal."
+            return String(localized: "\(base) Trend faellt nicht, daher -150 kcal.")
         case .maintain where abs(trend) > 0.1:
-            return "\(base) Trend weicht vom Halten ab, Ziel wurde korrigiert."
+            return String(localized: "\(base) Trend weicht vom Halten ab, Ziel wurde korrigiert.")
         default:
             return base
         }

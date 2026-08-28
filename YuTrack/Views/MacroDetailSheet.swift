@@ -66,14 +66,13 @@ struct MacroDetailSheet: View {
     private var selectedDayTitle: String {
         let calendar = Calendar.current
         if calendar.isDateInToday(selectedDate) {
-            return "Heute"
+            return String(localized: "Heute")
         }
         if calendar.isDateInYesterday(selectedDate) {
-            return "Gestern"
+            return String(localized: "Gestern")
         }
         return selectedDate.formatted(
             .dateTime.weekday(.abbreviated).day().month(.abbreviated)
-                .locale(Locale(identifier: "de_DE"))
         )
     }
 

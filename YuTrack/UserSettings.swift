@@ -8,7 +8,15 @@ enum AppAppearance: String, CaseIterable, Codable, Identifiable {
     case dark = "Dunkel"
     
     var id: String { rawValue }
-    
+
+    var displayName: String {
+        switch self {
+        case .system: String(localized: "System")
+        case .light: String(localized: "Hell")
+        case .dark: String(localized: "Dunkel")
+        }
+    }
+
     var colorScheme: ColorScheme? {
         switch self {
         case .system: return nil
@@ -24,7 +32,15 @@ enum AppTheme: String, CaseIterable, Codable, Identifiable {
     case lavender = "Lavendel"
     
     var id: String { rawValue }
-    
+
+    var displayName: String {
+        switch self {
+        case .standard: String(localized: "Standard")
+        case .monochrome: String(localized: "Schwarz/Weiß")
+        case .lavender: String(localized: "Lavendel")
+        }
+    }
+
     var primaryAccent: Color {
         switch self {
         case .standard: return .orange

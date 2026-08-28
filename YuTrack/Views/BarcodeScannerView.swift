@@ -61,25 +61,25 @@ final class BarcodeScannerViewController: UIViewController, AVCaptureMetadataOut
         sessionQueue.async { [weak self] in
             guard let self else { return }
             guard let device = AVCaptureDevice.default(for: .video) else {
-                self.reportError("Keine Kamera verfügbar.")
+                self.reportError(String(localized: "Keine Kamera verfügbar."))
                 return
             }
 
             do {
                 let input = try AVCaptureDeviceInput(device: device)
                 guard self.captureSession.canAddInput(input) else {
-                    self.reportError("Die Kamera konnte nicht gestartet werden.")
+                    self.reportError(String(localized: "Die Kamera konnte nicht gestartet werden."))
                     return
                 }
                 self.captureSession.addInput(input)
             } catch {
-                self.reportError("Die Kamera konnte nicht geöffnet werden.")
+                self.reportError(String(localized: "Die Kamera konnte nicht geöffnet werden."))
                 return
             }
 
             let metadataOutput = AVCaptureMetadataOutput()
             guard self.captureSession.canAddOutput(metadataOutput) else {
-                self.reportError("Barcodes können auf diesem Gerät nicht gelesen werden.")
+                self.reportError(String(localized: "Barcodes können auf diesem Gerät nicht gelesen werden."))
                 return
             }
 

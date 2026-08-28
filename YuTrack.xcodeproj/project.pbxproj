@@ -364,9 +364,10 @@
 				};
 			};
 			buildConfigurationList = DAC77A9B2FD31330006D6696 /* Build configuration list for PBXProject "YuTrack" */;
-			developmentRegion = en;
+			developmentRegion = de;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				de,
 				en,
 				Base,
 			);

@@ -1,0 +1,89 @@
+{
+  "sourceLanguage": "de",
+  "strings": {
+    "Erstelle eine Finanzbuchung in ${applicationName}": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "de": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Erstelle eine Finanzbuchung in ${applicationName}",
+              "Neue Buchung in ${applicationName}",
+              "Finanzbuchung in ${applicationName}"
+            ]
+          }
+        },
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Create a transaction in ${applicationName}",
+              "New transaction in ${applicationName}",
+              "Add a transaction in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Hole Finanzkategorien aus ${applicationName}": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "de": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Hole Finanzkategorien aus ${applicationName}",
+              "Finanzkategorien in ${applicationName}",
+              "Kategorien aus ${applicationName}"
+            ]
+          }
+        },
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Get finance categories from ${applicationName}",
+              "Finance categories in ${applicationName}",
+              "Categories from ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Setze etwas auf meine Einkaufsliste in ${applicationName}": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "de": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Setze etwas auf meine Einkaufsliste in ${applicationName}",
+              "Füge einen Artikel zur Einkaufsliste in ${applicationName} hinzu",
+              "Einkaufsliste in ${applicationName}",
+              "Neuer Artikel in ${applicationName}",
+              "Setze etwas auf ${list} in ${applicationName}",
+              "Artikel auf ${list} in ${applicationName}",
+              "Füge etwas zu ${list} in ${applicationName} hinzu"
+            ]
+          }
+        },
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Put something on my shopping list in ${applicationName}",
+              "Add an item to the shopping list in ${applicationName}",
+              "Shopping list in ${applicationName}",
+              "New item in ${applicationName}",
+              "Put something on ${list} in ${applicationName}",
+              "Item on ${list} in ${applicationName}",
+              "Add something to ${list} in ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

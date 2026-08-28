@@ -6,7 +6,7 @@ nonisolated struct ReceiptScan: Equatable {
 
     var suggestedTitle: String? {
         guard let merchant, !merchant.isEmpty else { return nil }
-        return "Einkauf bei \(merchant)"
+        return String(localized: "Einkauf bei \(merchant)")
     }
 }
 

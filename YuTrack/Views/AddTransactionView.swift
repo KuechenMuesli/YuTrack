@@ -67,7 +67,7 @@ struct AddTransactionView: View {
     }
     
     private var navigationTitle: String {
-        transaction == nil ? "Neue Buchung" : "Buchung bearbeiten"
+        transaction == nil ? String(localized: "Neue Buchung") : String(localized: "Buchung bearbeiten")
     }
     
     private var accent: Color {
@@ -426,8 +426,15 @@ struct AddTransactionView: View {
 private enum TransactionType: String, CaseIterable, Identifiable {
     case expense = "Ausgabe"
     case income = "Einnahme"
-    
+
     var id: Self { self }
+
+    var displayName: String {
+        switch self {
+        case .expense: String(localized: "Ausgabe")
+        case .income: String(localized: "Einnahme")
+        }
+    }
 }
 
 private enum RecurrencePreset: String, CaseIterable, Identifiable {
@@ -436,8 +443,18 @@ private enum RecurrencePreset: String, CaseIterable, Identifiable {
     case monthly = "Monatlich"
     case yearly = "Jährlich"
     case custom = "Eigene Regel"
-    
+
     var id: Self { self }
+
+    var displayName: String {
+        switch self {
+        case .daily: String(localized: "Täglich")
+        case .weekly: String(localized: "Wöchentlich")
+        case .monthly: String(localized: "Monatlich")
+        case .yearly: String(localized: "Jährlich")
+        case .custom: String(localized: "Eigene Regel")
+        }
+    }
 }
 
 private struct TransactionTypePicker: View {
@@ -446,7 +463,7 @@ private struct TransactionTypePicker: View {
     var body: some View {
         Picker("Buchungsart", selection: $selection) {
             ForEach(TransactionType.allCases) { type in
-                Label(type.rawValue, systemImage: type == .income ? "arrow.down.circle" : "arrow.up.circle")
+                Label(type.displayName, systemImage: type == .income ? "arrow.down.circle" : "arrow.up.circle")
                     .tag(type)
             }
         }
@@ -466,7 +483,7 @@ private struct RecurrenceEditor: View {
         VStack(alignment: .leading, spacing: 12) {
             Picker("Wiederholung", selection: $preset) {
                 ForEach(RecurrencePreset.allCases) { preset in
-                    Text(preset.rawValue).tag(preset)
+                    Text(preset.displayName).tag(preset)
                 }
             }
             .pickerStyle(.menu)
@@ -584,11 +601,11 @@ struct AddTransactionCategoryView: View {
     }
     
     private var navigationTitle: String {
-        category == nil ? "Kategorie erstellen" : "Kategorie bearbeiten"
+        category == nil ? String(localized: "Kategorie erstellen") : String(localized: "Kategorie bearbeiten")
     }
     
     private var saveTitle: String {
-        category == nil ? "Hinzufügen" : "Speichern"
+        category == nil ? String(localized: "Hinzufügen") : String(localized: "Speichern")
     }
     
     var body: some View {

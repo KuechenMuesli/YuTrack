@@ -17,6 +17,14 @@ enum ReceiptSourceOption: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    var displayName: String {
+        switch self {
+        case .scanner: String(localized: "Bon scannen")
+        case .photos: String(localized: "Aus Fotos wählen")
+        case .files: String(localized: "Datei wählen")
+        }
+    }
+
     var systemImageName: String {
         switch self {
         case .scanner: "doc.viewfinder"

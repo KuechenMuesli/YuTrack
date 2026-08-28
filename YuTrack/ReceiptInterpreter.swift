@@ -11,7 +11,7 @@ nonisolated struct ReceiptSuggestion: Sendable {
 
     var title: String? {
         guard let merchant, !merchant.isEmpty else { return nil }
-        return "Einkauf bei \(merchant)"
+        return String(localized: "Einkauf bei \(merchant)")
     }
 }
 

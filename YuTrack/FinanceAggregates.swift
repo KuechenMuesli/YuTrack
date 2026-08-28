@@ -43,8 +43,18 @@ nonisolated struct FinanceDailyPoint: Identifiable, Hashable {
 }
 
 nonisolated struct FinanceWeekdayStat: Identifiable, Hashable {
-    static let symbols = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
-    static let fullNames = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+    static var symbols: [String] {
+        mondayFirst(Calendar.current.shortStandaloneWeekdaySymbols)
+    }
+
+    static var fullNames: [String] {
+        mondayFirst(Calendar.current.standaloneWeekdaySymbols)
+    }
+
+    private static func mondayFirst(_ sundayFirst: [String]) -> [String] {
+        guard sundayFirst.count == 7 else { return sundayFirst }
+        return (0..<7).map { sundayFirst[($0 + 1) % 7] }
+    }
 
     let index: Int
     let total: Double
@@ -56,7 +66,7 @@ nonisolated struct FinanceWeekdayStat: Identifiable, Hashable {
     var average: Double { dayCount > 0 ? total / Double(dayCount) : 0 }
 
     var subtitle: String {
-        "\(fullName) · \(dayCount)× im Zeitraum · gesamt \(total.formatted(.currency(code: "EUR")))"
+        String(localized: "\(fullName) · \(dayCount)× im Zeitraum · gesamt \(total.formatted(.currency(code: "EUR")))")
     }
 }
 
@@ -79,17 +89,17 @@ nonisolated enum FinanceBalanceGranularity {
 
     var unitName: String {
         switch self {
-        case .day: "Tag"
-        case .week: "Woche"
-        case .month: "Monat"
+        case .day: String(localized: "Tag")
+        case .week: String(localized: "Woche")
+        case .month: String(localized: "Monat")
         }
     }
 
     var pluralName: String {
         switch self {
-        case .day: "Tage"
-        case .week: "Wochen"
-        case .month: "Monate"
+        case .day: String(localized: "Tage")
+        case .week: String(localized: "Wochen")
+        case .month: String(localized: "Monate")
         }
     }
 
@@ -183,23 +193,23 @@ nonisolated struct FinanceBalanceBucket: Identifiable, Hashable {
     var shortLabel: String {
         switch granularity {
         case .day:
-            return start.formatted(.dateTime.day().month(.twoDigits).locale(Locale(identifier: "de_DE")))
+            return start.formatted(.dateTime.day().month(.twoDigits))
         case .week:
-            return "KW \(Calendar.current.component(.weekOfYear, from: start))"
+            return String(localized: "KW \(Calendar.current.component(.weekOfYear, from: start))")
         case .month:
-            return start.formatted(.dateTime.month(.abbreviated).year(.twoDigits).locale(Locale(identifier: "de_DE")))
+            return start.formatted(.dateTime.month(.abbreviated).year(.twoDigits))
         }
     }
 
     var title: String {
         switch granularity {
         case .day:
-            return start.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "de_DE")))
+            return start.formatted(.dateTime.day().month(.wide).year())
         case .week:
             let weekOfYear = Calendar.current.component(.weekOfYear, from: start)
-            return "KW \(weekOfYear) · ab \(start.formatted(.dateTime.day().month().locale(Locale(identifier: "de_DE"))))"
+            return String(localized: "KW \(weekOfYear) · ab \(start.formatted(.dateTime.day().month()))")
         case .month:
-            return start.formatted(.dateTime.month(.wide).year().locale(Locale(identifier: "de_DE")))
+            return start.formatted(.dateTime.month(.wide).year())
         }
     }
 }
@@ -358,9 +368,9 @@ nonisolated enum FinanceTransactionTypeFilter: String, CaseIterable, Identifiabl
 
     var title: String {
         switch self {
-        case .all: "Alle"
-        case .income: "Einnahmen"
-        case .expenses: "Ausgaben"
+        case .all: String(localized: "Alle")
+        case .income: String(localized: "Einnahmen")
+        case .expenses: String(localized: "Ausgaben")
         }
     }
 

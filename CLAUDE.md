@@ -154,6 +154,58 @@ Kaskade in `ShoppingCategoryResolver.resolve`:
 Beide Modell-Pfade sind optional verfügbar – Code muss ohne sie funktionieren (`#if canImport(FoundationModels)`,
 `guard model.isAvailable`).
 
+### Lokalisierung
+
+Quellsprache ist **Deutsch** (`developmentRegion = de`), Zielsprache Englisch. Übersetzt wird über
+String Catalogs, der deutsche Text ist gleichzeitig der Key:
+
+| Datei | Inhalt |
+|---|---|
+| `YuTrack/Localizable.xcstrings` | alle UI-Strings der App |
+| `YuTrack/InfoPlist.xcstrings` | Kamera-, Mikrofon-, Health-, Spracherkennungs-Hinweise |
+| `YuTrack/AppShortcuts.xcstrings` | Siri-Phrasen aus `AppShortcutsProvider` |
+| `YuTrackWidgets/Localizable.xcstrings` | Widget und Live Activity |
+
+**Neue Strings brauchen keinen Handgriff, solange sie an einer Stelle stehen, die Xcode extrahiert** –
+also `Text`, `Label`, `Button`, `.navigationTitle`, `LocalizedStringResource`, `IntentDialog`. Xcode
+trägt sie beim Bauen selbst in den Katalog ein; dort fehlt dann nur noch die englische Spalte.
+
+Extrahiert wird **nicht**, was als `String` durchgereicht wird. Diese Fälle brauchen `String(localized:)`:
+
+- `errorDescription` und andere `String`-Rückgaben (`title`, `displayName`, `subtitle`)
+- Werte, die in `@State`-Variablen für Alerts oder Toasts landen
+- `String(format:)` – dann den Formatstring wrappen: `String(format: String(localized: "%.1f g übrig"), v)`
+- Ternäre, bei denen ein Zweig eine Variable ist: `Text(a.isEmpty ? String(localized: "…") : a)`
+
+Eigene Views nehmen für Beschriftungen `LocalizedStringResource` statt `String` (`placeholder`,
+`title`, `emptyMessage`) – dann extrahiert Xcode am Aufrufer. Vorbilder: `SelectAllShoppingTextField`,
+`ChartTitle`, `ProductSearchResultsPanel`.
+
+`rawValue` eines persistierten Enums ist **kein** Anzeigetext. Wer ein `case foo = "Täglich"` im UI
+zeigt, ergänzt ein `displayName` mit `String(localized:)` und lässt den rawValue in Ruhe – sonst
+verschiebt sich beim Übersetzen die gespeicherte Kennung (`AppTheme`, `TransactionType`,
+`ReceiptSourceOption`).
+
+Domains von `chartForegroundStyleScale` müssen mit den `.value(…)`-Labels identisch bleiben. Deshalb
+kommen übersetzte Serien-Namen aus **einer** Konstante (`FinanceSeriesLabel`), nie aus zwei Literalen.
+
+**Anzeigeformate folgen dem Gerät.** Kein `Locale(identifier: "de_DE")` mehr in Datums- oder
+Zahlenausgaben; Wochentagsnamen kommen aus `Calendar` (`FinanceWeekdayStat`). `en_US_POSIX` bleibt für
+Parsing und Dateiformate richtig.
+
+**Deutsch bleibt bewusst hart verdrahtet**, wo es Daten und nicht Oberfläche ist – eine Übersetzung
+würde dort etwas kaputt machen:
+
+- Spracheingabe komplett: `SFSpeechRecognizer(locale: "de-DE")`, die deutschen Instruktionen in
+  `ShoppingUtteranceInterpreter`, Füllwörter und Trenner in `ShoppingItemParser`
+- Einheiten-Vokabular (`ShoppingUnit`, `FoodServingOption.title`, `servingDescription`) – es wird
+  gespeichert und wieder geparst
+- Seed-Daten (`ShoppingCategoryDefaults.names`, „Meine Liste") – sie werden zu Nutzerdaten
+- CSV-Export (Spaltenköpfe, `dd.MM.yyyy`) – Gegenstück zum Importer, muss stabil bleiben
+
+Ebenfalls offen: `ParameterPresentation`-`Summary` in `AddShoppingListItemIntent` wird von der
+String-Extraktion nicht erfasst.
+
 ### Externe Dienste
 
 Einzige Netzwerkabhängigkeit: **OpenFoodFacts** in [FoodProductLookup.swift](YuTrack/FoodProductLookup.swift).
@@ -161,7 +213,8 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
 
 ## Code-Konventionen
 
-- **UI-Strings deutsch**, Bezeichner englisch.
+- **UI-Strings deutsch**, Bezeichner englisch. Deutsch ist zugleich der Katalog-Key, die
+  englische Übersetzung gehört in denselben Commit – siehe [Lokalisierung](#lokalisierung).
 - **Keine Kommentare schreiben.** Weder `//`-Zeilen noch `///`-Doc-Comments, auch nicht „zur
   Sicherheit" oder als Zusammenfassung einer Funktion. Der Code soll durch Benennung und Struktur
   selbst erklären, was er tut. Absolute Ausnahme: eine Stelle, die ohne Kommentar zwangsläufig

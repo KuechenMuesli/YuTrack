@@ -159,7 +159,7 @@ struct SettingsView: View {
                                     }
 
                                     Stepper(value: $bindableSettings.ageYears, in: 0...120) {
-                                        LabeledContent("Alter", value: bindableSettings.ageYears > 0 ? "\(bindableSettings.ageYears) Jahre" : "Nicht gesetzt")
+                                        LabeledContent("Alter", value: bindableSettings.ageYears > 0 ? String(localized: "\(bindableSettings.ageYears) Jahre") : String(localized: "Nicht gesetzt"))
                                     }
 
                                     Picker("Geschlecht", selection: selectedSex) {
@@ -245,7 +245,7 @@ struct SettingsView: View {
                                     }
 
                                     if let weeklyTrend = previewTargets.weeklyWeightTrend {
-                                        LabeledContent("Trend", value: String(format: "%+.2f kg/Woche", weeklyTrend))
+                                        LabeledContent("Trend", value: String(format: String(localized: "%+.2f kg/Woche"), weeklyTrend))
                                     }
 
                                     Text(previewTargets.explanation)
@@ -272,7 +272,7 @@ struct SettingsView: View {
                                 Section("Datenimport") {
                                     Picker("Quelle", selection: $selectedFinanceImportSource) {
                                         ForEach(FinanceImportSource.allCases) { source in
-                                            Text(source.rawValue).tag(source)
+                                            Text(source.displayName).tag(source)
                                         }
                                     }
 
@@ -351,13 +351,13 @@ struct SettingsView: View {
                                 Section("Design") {
                                     Picker("Erscheinungsbild", selection: $bindableSettings.appearance) {
                                         ForEach(AppAppearance.allCases) { appearance in
-                                            Text(appearance.rawValue).tag(appearance)
+                                            Text(appearance.displayName).tag(appearance)
                                         }
                                     }
 
                                     Picker("Farb-Schema", selection: $bindableSettings.theme) {
                                         ForEach(AppTheme.allCases) { theme in
-                                            Text(theme.rawValue).tag(theme)
+                                            Text(theme.displayName).tag(theme)
                                         }
                                     }
                                 }
@@ -455,7 +455,7 @@ struct SettingsView: View {
     private func saveCurrentWeight() {
         guard let currentWeightInput, currentWeightInput > 0 else { return }
         modelContext.insert(WeightLog(weightKilograms: currentWeightInput, source: "Manuell"))
-        alertMessage = "Gewicht gespeichert."
+        alertMessage = String(localized: "Gewicht gespeichert.")
     }
 
     private func importHealthProfile(userSettings: UserSettings) {
@@ -517,7 +517,7 @@ struct SettingsView: View {
                 let importedDays = try NutritionImportService().importDays(from: url, source: source)
                 apply(importedDays, source: source)
                 isImportingNutrition = false
-                alertMessage = "\(importedDays.count) Tage aus \(source.rawValue) importiert."
+                alertMessage = String(localized: "\(importedDays.count) Tage aus \(source.rawValue) importiert.")
             } catch {
                 await MainActor.run {
                     isImportingNutrition = false
@@ -542,7 +542,7 @@ struct SettingsView: View {
         for importedDay in importedDays {
             modelContext.insert(
                 FoodLog(
-                    name: "Import von \(source.rawValue)",
+                    name: String(localized: "Import von \(source.rawValue)"),
                     calories: importedDay.calories,
                     date: calendar.startOfDay(for: importedDay.date),
                     servingDescription: "Tagesimport",
@@ -578,7 +578,7 @@ struct SettingsView: View {
                 let result = try FinanceImportService().importTransactions(from: url, source: source)
                 let summary = await apply(result.transactions)
                 isImportingFinance = false
-                alertMessage = "\(summary.insertedCount) Buchungen aus \(source.rawValue) importiert. \(summary.skippedDuplicateCount) Duplikate uebersprungen."
+                alertMessage = String(localized: "\(summary.insertedCount) Buchungen aus \(source.rawValue) importiert. \(summary.skippedDuplicateCount) Duplikate uebersprungen.")
             } catch {
                 await MainActor.run {
                     isImportingFinance = false
@@ -646,7 +646,7 @@ struct SettingsView: View {
         for transaction in financeTransactionsToDelete {
             modelContext.delete(transaction)
         }
-        alertMessage = "\(deleteCount) Buchungen gelöscht."
+        alertMessage = String(localized: "\(deleteCount) Buchungen gelöscht.")
     }
 
     private func ensureDefaultTransactionCategoriesIfNeeded() {
@@ -798,7 +798,7 @@ private struct RecurringTransactionSettingsRow: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     if let nextOccurrence {
-                        Text("Nächste Buchung: \(nextOccurrence.formatted(.dateTime.day().month().year().locale(Locale(identifier: "de_DE"))))")
+                        Text("Nächste Buchung: \(nextOccurrence.formatted(.dateTime.day().month().year()))")
                             .font(.caption2)
                             .foregroundStyle(.tertiary)
                     }
@@ -961,11 +961,11 @@ private enum FinanceDeletionPeriod: String, CaseIterable, Identifiable {
     
     var title: String {
         switch self {
-        case .last7Days: "Letzte 7 Tage"
-        case .last30Days: "Letzte 30 Tage"
-        case .currentMonth: "Laufender Monat"
-        case .currentYear: "Laufendes Jahr"
-        case .all: "Alle Buchungen"
+        case .last7Days: String(localized: "Letzte 7 Tage")
+        case .last30Days: String(localized: "Letzte 30 Tage")
+        case .currentMonth: String(localized: "Laufender Monat")
+        case .currentYear: String(localized: "Laufendes Jahr")
+        case .all: String(localized: "Alle Buchungen")
         }
     }
     

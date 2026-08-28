@@ -40,7 +40,7 @@ enum ShoppingLiveActivityController {
 
         do {
             _ = try Activity.request(
-                attributes: ShoppingLiveActivityAttributes(title: "Einkauf"),
+                attributes: ShoppingLiveActivityAttributes(title: String(localized: "Einkauf")),
                 content: ActivityContent(state: state, staleDate: nil)
             )
         } catch {

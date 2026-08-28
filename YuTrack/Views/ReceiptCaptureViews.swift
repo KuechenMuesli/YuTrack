@@ -1,0 +1,108 @@
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+import VisionKit
+
+nonisolated struct PendingReceiptAttachment: Identifiable, Sendable {
+    let id = UUID()
+    let data: Data
+    let fileName: String
+    let typeIdentifier: String
+}
+
+enum ReceiptSourceOption: String, CaseIterable, Identifiable {
+    case scanner = "Bon scannen"
+    case photos = "Aus Fotos wählen"
+    case files = "Datei wählen"
+
+    var id: String { rawValue }
+
+    var systemImageName: String {
+        switch self {
+        case .scanner: "doc.viewfinder"
+        case .photos: "photo.on.rectangle"
+        case .files: "folder"
+        }
+    }
+
+    var isAvailable: Bool {
+        self != .scanner || VNDocumentCameraViewController.isSupported
+    }
+}
+
+struct ReceiptDocumentScanner: UIViewControllerRepresentable {
+    let onScan: (Data) -> Void
+    let onCancel: () -> Void
+
+    func makeUIViewController(context: Context) -> VNDocumentCameraViewController {
+        let controller = VNDocumentCameraViewController()
+        controller.delegate = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ controller: VNDocumentCameraViewController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onScan: onScan, onCancel: onCancel)
+    }
+
+    final class Coordinator: NSObject, VNDocumentCameraViewControllerDelegate {
+        private let onScan: (Data) -> Void
+        private let onCancel: () -> Void
+
+        init(onScan: @escaping (Data) -> Void, onCancel: @escaping () -> Void) {
+            self.onScan = onScan
+            self.onCancel = onCancel
+        }
+
+        func documentCameraViewController(
+            _ controller: VNDocumentCameraViewController,
+            didFinishWith scan: VNDocumentCameraScan
+        ) {
+            guard scan.pageCount > 0,
+                  let data = scan.imageOfPage(at: 0).jpegData(compressionQuality: 0.85) else {
+                onCancel()
+                return
+            }
+            onScan(data)
+        }
+
+        func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {
+            onCancel()
+        }
+
+        func documentCameraViewController(
+            _ controller: VNDocumentCameraViewController,
+            didFailWithError error: Error
+        ) {
+            onCancel()
+        }
+    }
+}
+
+struct ReceiptAttachmentThumbnail: View {
+    let typeIdentifier: String
+    let data: Data?
+
+    private var image: UIImage? {
+        guard let data, UTType(typeIdentifier)?.conforms(to: .pdf) != true else { return nil }
+        return UIImage(data: data)
+    }
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Image(systemName: "doc.richtext")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: 44, height: 44)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 6))
+    }
+}

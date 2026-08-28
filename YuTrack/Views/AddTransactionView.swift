@@ -1,6 +1,8 @@
 import SwiftUI
 import SwiftData
+import PhotosUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct AddTransactionView: View {
     @Environment(\.modelContext) private var modelContext
@@ -9,6 +11,7 @@ struct AddTransactionView: View {
     @Query private var transactions: [Transaction]
     @Query private var recurringTransactions: [RecurringTransaction]
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Query private var merchantRules: [ReceiptMerchantRule]
     
     @State private var cents: Int
     @State private var title: String
@@ -24,16 +27,38 @@ struct AddTransactionView: View {
     @State private var reminderEnabled = false
     @State private var reminderLeadTime: RecurringTransactionReminderLeadTime = .oneDay
     @State private var titleHistory: [FinanceTitleSuggestion] = []
-    
+    @State private var notes: String
+    @State private var pendingAttachments: [PendingReceiptAttachment]
+    @State private var showingScanner = false
+    @State private var showingFileImporter = false
+    @State private var showingPhotoPicker = false
+    @State private var selectedPhoto: PhotosPickerItem?
+
     private let transaction: Transaction?
-    
-    init(transaction: Transaction? = nil) {
+    private let receiptMerchant: String?
+    private let receiptCategoryName: String?
+
+    init(transaction: Transaction? = nil, receipt: ReceiptDraft? = nil) {
         self.transaction = transaction
-        _cents = State(initialValue: Int((abs(transaction?.amount ?? 0) * 100).rounded()))
-        _title = State(initialValue: transaction?.title ?? "")
+        self.receiptMerchant = receipt?.suggestion.merchant
+        self.receiptCategoryName = receipt?.suggestion.categoryName
+
+        let initialAmount = receipt?.suggestion.amount ?? transaction?.amount ?? 0
+        _cents = State(initialValue: Int((abs(initialAmount) * 100).rounded()))
+        _title = State(initialValue: receipt?.suggestion.title ?? transaction?.title ?? "")
         _date = State(initialValue: transaction?.date ?? Date())
         _transactionType = State(initialValue: (transaction?.amount ?? -1) >= 0 ? .income : .expense)
         _isRecurring = State(initialValue: false)
+        _notes = State(initialValue: transaction?.notes ?? "")
+        _pendingAttachments = State(
+            initialValue: receipt.map {
+                [PendingReceiptAttachment(data: $0.data, fileName: $0.fileName, typeIdentifier: $0.typeIdentifier)]
+            } ?? []
+        )
+    }
+
+    private var existingAttachments: [TransactionAttachment] {
+        (transaction?.attachments ?? []).sorted { $0.createdAt < $1.createdAt }
     }
     
     private var amount: Double {
@@ -112,7 +137,17 @@ struct AddTransactionView: View {
                         )
                         
                         DatePicker("Datum", selection: $date, displayedComponents: .date)
+
+                        TextField("Notizen", text: $notes, axis: .vertical)
+                            .lineLimit(1...4)
                     }
+
+                    ReceiptAttachmentsSection(
+                        existing: existingAttachments,
+                        pending: $pendingAttachments,
+                        onDeleteExisting: deleteExistingAttachments,
+                        onSelectSource: handleSourceSelection
+                    )
                     
                     if transaction == nil {
                         Section {
@@ -173,6 +208,28 @@ struct AddTransactionView: View {
                     .disabled(cents == 0 || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
+            .sheet(isPresented: $showingScanner) {
+                ReceiptDocumentScanner(
+                    onScan: { data in
+                        showingScanner = false
+                        appendAttachment(data: data, typeIdentifier: UTType.jpeg.identifier, fileName: "Bon.jpg")
+                    },
+                    onCancel: { showingScanner = false }
+                )
+                .ignoresSafeArea()
+            }
+            .fileImporter(
+                isPresented: $showingFileImporter,
+                allowedContentTypes: [.pdf, .image],
+                allowsMultipleSelection: false,
+                onCompletion: handleFileSelection
+            )
+            .photosPicker(isPresented: $showingPhotoPicker, selection: $selectedPhoto, matching: .images)
+            .onChange(of: selectedPhoto) { _, item in
+                guard let item else { return }
+                selectedPhoto = nil
+                Task { await appendPickedPhoto(item) }
+            }
             .sheet(isPresented: $showingAddCategory) {
                 AddTransactionCategoryView()
             }
@@ -181,7 +238,9 @@ struct AddTransactionView: View {
             }
             .onAppear {
                 if selectedCategory == nil {
-                    selectedCategory = sortedCategories.first { $0.name == transaction?.category } ?? sortedCategories.first
+                    selectedCategory = sortedCategories.first { $0.name == receiptCategoryName }
+                        ?? sortedCategories.first { $0.name == transaction?.category }
+                        ?? sortedCategories.first
                 }
                 titleHistory = FinanceSuggestionBuilder.build(transactions: transactions)
             }
@@ -191,6 +250,89 @@ struct AddTransactionView: View {
         }
     }
     
+    private func handleSourceSelection(_ option: ReceiptSourceOption) {
+        switch option {
+        case .scanner: showingScanner = true
+        case .photos: showingPhotoPicker = true
+        case .files: showingFileImporter = true
+        }
+    }
+
+    private func handleFileSelection(_ result: Result<[URL], Error>) {
+        guard case .success(let urls) = result, let url = urls.first else { return }
+        guard url.startAccessingSecurityScopedResource() else { return }
+        defer { url.stopAccessingSecurityScopedResource() }
+
+        guard let data = try? Data(contentsOf: url) else { return }
+        let typeIdentifier = UTType(filenameExtension: url.pathExtension)?.identifier ?? UTType.data.identifier
+        appendAttachment(data: data, typeIdentifier: typeIdentifier, fileName: url.lastPathComponent)
+    }
+
+    private func appendPickedPhoto(_ item: PhotosPickerItem) async {
+        guard let data = try? await item.loadTransferable(type: Data.self) else { return }
+        appendAttachment(data: data, typeIdentifier: UTType.jpeg.identifier, fileName: "Bon.jpg")
+    }
+
+    private func appendAttachment(data: Data, typeIdentifier: String, fileName: String) {
+        let prepared = ReceiptImportService.prepare(
+            data: data,
+            typeIdentifier: typeIdentifier,
+            fileName: fileName
+        )
+        pendingAttachments.append(
+            PendingReceiptAttachment(
+                data: prepared.data,
+                fileName: prepared.fileName,
+                typeIdentifier: prepared.typeIdentifier
+            )
+        )
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
+    }
+
+    private func deleteExistingAttachments(_ offsets: IndexSet) {
+        let attachments = existingAttachments
+        for index in offsets where attachments.indices.contains(index) {
+            modelContext.delete(attachments[index])
+        }
+    }
+
+    private func rememberMerchant(categoryName: String) {
+        guard let receiptMerchant, !receiptMerchant.isEmpty else { return }
+
+        let key = ReceiptParser.merchantKey(receiptMerchant)
+        guard !key.isEmpty else { return }
+
+        if let existing = merchantRules.first(where: { $0.normalizedMerchant == key }) {
+            existing.categoryName = categoryName
+            existing.displayName = receiptMerchant
+            existing.usageCount += 1
+            existing.updatedAt = Date()
+        } else {
+            modelContext.insert(
+                ReceiptMerchantRule(
+                    normalizedMerchant: key,
+                    displayName: receiptMerchant,
+                    categoryName: categoryName,
+                    usageCount: 1
+                )
+            )
+        }
+    }
+
+    private func attachPending(to target: Transaction) {
+        for pending in pendingAttachments {
+            modelContext.insert(
+                TransactionAttachment(
+                    fileName: pending.fileName,
+                    typeIdentifier: pending.typeIdentifier,
+                    data: pending.data,
+                    transaction: target
+                )
+            )
+        }
+        pendingAttachments = []
+    }
+
     private func applySuggestion(_ selection: InputSuggestion) {
         guard let suggestion = titleHistory.first(where: {
             SuggestionMatcher.normalized($0.title) == selection.id
@@ -215,11 +357,17 @@ struct AddTransactionView: View {
     private func saveTransaction() {
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         
+        let categoryName = selectedCategory?.name ?? "Sonstiges"
+        let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+
         if let transaction {
             transaction.title = trimmedTitle
             transaction.amount = amount
             transaction.date = date
-            transaction.category = selectedCategory?.name ?? "Sonstiges"
+            transaction.category = categoryName
+            transaction.notes = trimmedNotes
+            attachPending(to: transaction)
+            rememberMerchant(categoryName: categoryName)
         } else {
             let recurrenceID = isRecurring ? UUID() : nil
             let transaction = Transaction(
@@ -229,8 +377,11 @@ struct AddTransactionView: View {
                 category: selectedCategory?.name ?? "Sonstiges",
                 recurrenceID: recurrenceID
             )
+            transaction.notes = trimmedNotes
             modelContext.insert(transaction)
-            
+            attachPending(to: transaction)
+            rememberMerchant(categoryName: categoryName)
+
             if isRecurring, let recurrenceID {
                 let recurrence = recurrenceSettings
                 let recurringTransaction = RecurringTransaction(
@@ -565,4 +716,70 @@ private struct EmojiKeyboardTextField: UIViewRepresentable {
 
 private extension UIKeyboardType {
     static let emoji = UIKeyboardType(rawValue: 124) ?? .default
+}
+
+
+private struct ReceiptAttachmentsSection: View {
+    let existing: [TransactionAttachment]
+    @Binding var pending: [PendingReceiptAttachment]
+    let onDeleteExisting: (IndexSet) -> Void
+    let onSelectSource: (ReceiptSourceOption) -> Void
+
+    var body: some View {
+        Section("Beleg") {
+            ForEach(existing) { attachment in
+                ReceiptAttachmentRow(
+                    typeIdentifier: attachment.typeIdentifier,
+                    data: attachment.data,
+                    fileName: attachment.fileName
+                )
+            }
+            .onDelete(perform: onDeleteExisting)
+
+            ForEach(pending) { attachment in
+                ReceiptAttachmentRow(
+                    typeIdentifier: attachment.typeIdentifier,
+                    data: attachment.data,
+                    fileName: attachment.fileName
+                )
+            }
+            .onDelete { pending.remove(atOffsets: $0) }
+
+            Menu {
+                ForEach(ReceiptSourceOption.allCases) { option in
+                    if option.isAvailable {
+                        Button {
+                            onSelectSource(option)
+                        } label: {
+                            Label(option.rawValue, systemImage: option.systemImageName)
+                        }
+                    }
+                }
+            } label: {
+                Label("Beleg hinzufügen", systemImage: "paperclip")
+            }
+        }
+    }
+}
+
+private struct ReceiptAttachmentRow: View {
+    let typeIdentifier: String
+    let data: Data?
+    let fileName: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ReceiptAttachmentThumbnail(typeIdentifier: typeIdentifier, data: data)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(fileName)
+                    .lineLimit(1)
+                if let data {
+                    Text(data.count.formatted(.byteCount(style: .file)))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
 }

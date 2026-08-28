@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
@@ -9,6 +10,8 @@ struct ContentView: View {
     @State private var selectedTab: AppTab = .shopping
     @State private var shoppingScrollTargetItemID: UUID?
     @State private var isSyncingHealth = false
+    @State private var incomingReceipt: ReceiptFileRequest?
+    @State private var showingReceiptPrompt = false
 
     private let healthProfileService = HealthProfileService()
 
@@ -52,10 +55,35 @@ struct ContentView: View {
                     await syncHealthDataIfPossible(settings: settings)
                 }
             }
+            .receiptCapture(isPresented: $showingReceiptPrompt, incomingFile: $incomingReceipt)
             .onOpenURL { url in
+                if url.isFileURL {
+                    acceptIncomingReceipt(at: url)
+                    return
+                }
                 guard url.scheme == "yutrack", url.host == "shopping" else { return }
                 selectedTab = .shopping
             }
+        }
+    }
+
+    private func acceptIncomingReceipt(at url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+
+        guard let data = try? Data(contentsOf: url) else { return }
+
+        selectedTab = .finance
+        incomingReceipt = ReceiptFileRequest(
+            data: data,
+            fileName: url.lastPathComponent,
+            typeIdentifier: UTType(filenameExtension: url.pathExtension)?.identifier ?? UTType.data.identifier
+        )
+
+        // Die Datei liegt als Kopie im Inbox-Ordner der App; die Bytes sind gelesen,
+        // sonst sammeln sich dort mit jedem Import weitere Kopien an.
+        if url.path(percentEncoded: false).contains("/Inbox/") {
+            try? FileManager.default.removeItem(at: url)
         }
     }
 

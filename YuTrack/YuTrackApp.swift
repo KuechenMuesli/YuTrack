@@ -32,6 +32,7 @@ enum YuTrackModelContainer {
     static let shared: ModelContainer = {
         let schema = Schema([
             Transaction.self,
+            TransactionAttachment.self,
             RecurringTransaction.self,
             FoodLog.self,
             FoodIconRule.self,
@@ -46,20 +47,56 @@ enum YuTrackModelContainer {
             WeightLog.self,
             UserSettings.self,
             TransactionCategory.self,
+            ReceiptMerchantRule.self,
             FoodServingRule.self
         ])
-        let modelConfiguration = ModelConfiguration(
-            schema: schema,
-            isStoredInMemoryOnly: false
-            // Um iCloud/CloudKit spaeter zu aktivieren:
-            // 1. iCloud Capability in Xcode hinzufügen
-            // 2. cloudKitDatabase: .private("iCloud.Paul-Simon.YuTrack") hier wieder einfuegen
-        )
-
         do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
+            return try ModelContainer(for: schema, configurations: [configuration(for: schema)])
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
         }
     }()
+
+    static let appGroupIdentifier = "group.Paul-Simon.YuTrack"
+
+    static var sharedStoreURL: URL? {
+        FileManager.default
+            .containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier)?
+            .appending(path: "YuTrack.store")
+    }
+
+    static var isRunningInExtension: Bool {
+        Bundle.main.bundleURL.pathExtension == "appex"
+    }
+
+    private static func configuration(for schema: Schema) -> ModelConfiguration {
+        // Um iCloud/CloudKit spaeter zu aktivieren:
+        // 1. iCloud Capability in Xcode hinzufügen
+        // 2. cloudKitDatabase: .private("iCloud.Paul-Simon.YuTrack") hier wieder einfuegen
+        //
+        // Der Pfad steht ausgeschrieben, weil `groupContainer: .automatic` seit der
+        // App-Group-Berechtigung in den Gruppen-Container aufloest statt nach
+        // Application Support -- und damit am vorhandenen Store vorbeizeigt.
+        let localURL = localStoreURL
+        reportStoreLocations(local: localURL)
+        return ModelConfiguration(schema: schema, url: localURL)
+    }
+
+    static var localStoreURL: URL {
+        URL.applicationSupportDirectory.appending(path: "default.store")
+    }
+
+    private static func reportStoreLocations(local: URL) {
+        print("[YuTrack] Lokaler Store:  \(describe(local))")
+        print("[YuTrack] Gruppen-Store:  \(sharedStoreURL.map(describe) ?? "Gruppe nicht verfuegbar")")
+    }
+
+    private static func describe(_ url: URL) -> String {
+        let path = url.path(percentEncoded: false)
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
+              let size = attributes[.size] as? Int else {
+            return "fehlt  <- \(path)"
+        }
+        return "\(size) Bytes  <- \(path)"
+    }
 }

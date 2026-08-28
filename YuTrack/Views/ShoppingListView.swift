@@ -58,6 +58,7 @@ struct ShoppingListView: View {
     @State private var showingShareSheet = false
     @State private var isMovingItem = false
     @State private var movingItemResetTask: Task<Void, Never>?
+    @State private var showingReceiptPrompt = false
 
     private var activeCategories: [ShoppingCategory] {
         if categories.isEmpty {
@@ -149,6 +150,7 @@ struct ShoppingListView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) { bottomBar }
+            .receiptCapture(isPresented: $showingReceiptPrompt)
             .sheet(isPresented: $showingCategoryEditor) {
                 if let layout = selectedLayout {
                     ShoppingCategoryEditor(layout: layout)
@@ -491,11 +493,16 @@ struct ShoppingListView: View {
     }
 
     private func finishShoppingMode() {
+        let boughtSomething = !completedItems.isEmpty
+
         for item in completedItems {
             modelContext.delete(item)
         }
         isShoppingMode = false
         endShoppingLiveActivity()
+
+        guard boughtSomething else { return }
+        showingReceiptPrompt = true
     }
 
     private var liveActivitySnapshot: [String] {

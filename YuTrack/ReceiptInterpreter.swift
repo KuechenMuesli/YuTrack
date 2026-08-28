@@ -1,0 +1,145 @@
+import Foundation
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
+
+nonisolated struct ReceiptSuggestion: Sendable {
+    let merchant: String?
+    let amount: Double?
+    let categoryName: String?
+    let shouldRememberCategory: Bool
+
+    var title: String? {
+        guard let merchant, !merchant.isEmpty else { return nil }
+        return "Einkauf bei \(merchant)"
+    }
+}
+
+nonisolated enum ReceiptInterpreter {
+    static let fallbackCategoryName = "Sonstiges"
+
+    static func interpret(
+        text: String,
+        categoryNames: [String],
+        knownMerchants: [ReceiptKnownMerchant]
+    ) async -> ReceiptSuggestion {
+        let scan = ReceiptParser.parse(text)
+        let merchant = await refinedMerchant(scan.merchant, in: text) ?? scan.merchant
+
+        guard let merchant, !merchant.isEmpty else {
+            return ReceiptSuggestion(
+                merchant: nil,
+                amount: scan.amount,
+                categoryName: nil,
+                shouldRememberCategory: false
+            )
+        }
+
+        let key = ReceiptParser.merchantKey(merchant)
+
+        if let learned = knownMerchants.first(where: { $0.normalizedName == key }),
+           categoryNames.contains(learned.categoryName) {
+            return ReceiptSuggestion(
+                merchant: learned.displayName,
+                amount: scan.amount,
+                categoryName: learned.categoryName,
+                shouldRememberCategory: false
+            )
+        }
+
+        let fallback = categoryNames.first { $0 == fallbackCategoryName } ?? categoryNames.first
+
+        guard let modelCategory = await classify(merchant: merchant, categoryNames: categoryNames) else {
+            return ReceiptSuggestion(
+                merchant: merchant,
+                amount: scan.amount,
+                categoryName: fallback,
+                shouldRememberCategory: false
+            )
+        }
+
+        return ReceiptSuggestion(
+            merchant: merchant,
+            amount: scan.amount,
+            categoryName: modelCategory,
+            shouldRememberCategory: modelCategory != fallback
+        )
+    }
+
+    #if canImport(FoundationModels)
+    private static func refinedMerchant(_ candidate: String?, in text: String) async -> String? {
+        guard let candidate, !candidate.isEmpty, SystemLanguageModel.default.isAvailable else { return nil }
+
+        let instructions = """
+        Du erkennst den Namen des Geschaefts oder Restaurants auf einem Kassenbon.
+        Antworte ausschliesslich mit dem gelaeufigen Markennamen, ohne Rechtsform,
+        ohne Filialnummer, ohne Adresse. Zum Beispiel "Rewe", "Edeka", "McDonald's",
+        "Shell". Wenn du dir nicht sicher bist, wiederhole den Vorschlag unveraendert.
+        """
+        let prompt = """
+        Vorschlag aus dem Bon-Kopf: \(candidate)
+
+        Anfang des Bons:
+        \(text.prefix(400))
+        """
+
+        do {
+            let session = LanguageModelSession(instructions: instructions)
+            let response = try await session.respond(to: prompt)
+            let name = response.content
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .trimmingCharacters(in: CharacterSet(charactersIn: "\".,"))
+
+            return verified(name, against: text, candidate: candidate)
+        } catch {
+            return nil
+        }
+    }
+
+    private static func classify(merchant: String, categoryNames: [String]) async -> String? {
+        guard !categoryNames.isEmpty, SystemLanguageModel.default.isAvailable else { return nil }
+
+        let allowed = categoryNames.joined(separator: "\n- ")
+        let fallback = categoryNames.first { $0 == fallbackCategoryName } ?? categoryNames[0]
+        let instructions = """
+        Du ordnest eine Ausgabe bei einem Geschaeft genau einer vorhandenen Kategorie zu.
+        Antworte ausschliesslich mit einem exakten Kategorienamen aus der Liste.
+        Wenn keine Kategorie eindeutig passt, antworte mit \(fallback).
+        """
+        let prompt = """
+        Geschaeft: \(merchant)
+
+        Vorhandene Kategorien:
+        - \(allowed)
+        """
+
+        do {
+            let session = LanguageModelSession(instructions: instructions)
+            let response = try await session.respond(to: prompt)
+            let name = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            return categoryNames.contains(name) ? name : nil
+        } catch {
+            return nil
+        }
+    }
+    #else
+    private static func refinedMerchant(_ candidate: String?, in text: String) async -> String? { nil }
+    private static func classify(merchant: String, categoryNames: [String]) async -> String? { nil }
+    #endif
+
+    // Der Name muss im erkannten Bontext vorkommen. Damit faellt jede Erfindung des
+    // Modells heraus, waehrend ein echtes Kuerzen von "REWE Markt GmbH" auf "Rewe"
+    // durchgeht -- pruefbar zu machen, was das Modell tut, ist hier der ganze Punkt.
+    static func verified(_ name: String, against text: String, candidate: String) -> String? {
+        guard !name.isEmpty, name.count <= 40 else { return nil }
+
+        let key = ReceiptParser.merchantKey(name)
+        guard !key.isEmpty else { return nil }
+
+        let haystack = ReceiptParser.merchantKey(text)
+        let candidateKey = ReceiptParser.merchantKey(candidate)
+
+        guard haystack.contains(key) || candidateKey.contains(key) else { return nil }
+        return name
+    }
+}

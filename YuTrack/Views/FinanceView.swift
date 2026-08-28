@@ -1666,7 +1666,7 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
         case .categories: String(localized: "Kategorien")
         case .trend: String(localized: "Verlauf")
         case .fixedVsVariable: String(localized: "Fixkosten & variable Ausgaben")
-        case .monthly: String(localized: "Einnahmen & Ausgaben je Periode")
+        case .monthly: String(localized: "Einnahmen & Ausgaben je Zeitraum")
         }
     }
 
@@ -1675,7 +1675,7 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
         case .categories: String(localized: "Kreis")
         case .trend: String(localized: "Verlauf")
         case .fixedVsVariable: String(localized: "Fix")
-        case .monthly: String(localized: "Monat")
+        case .monthly: String(localized: "Zeiträume")
         }
     }
 

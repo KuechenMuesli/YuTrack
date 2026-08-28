@@ -43,9 +43,12 @@ nonisolated enum FinanceBalanceGranularity {
     case week
     case month
 
-    /// Kurze Zeiträume würden als Monatsbalken nur ein bis zwei Säulen ergeben.
+    /// Die Balken sollen den gewählten Zeitraum abbilden, nicht eine feste Einheit: eine Woche als
+    /// Wochenbalken wäre eine einzige Säule, ein Jahr als Tagesbalken unlesbar.
     static func forDayCount(_ dayCount: Int) -> Self {
-        dayCount > 70 ? .month : .week
+        if dayCount > 70 { return .month }
+        if dayCount > 16 { return .week }
+        return .day
     }
 
     /// Im PDF darf es feiner werden als im Diagramm, dort ist mehr Platz pro Balken.

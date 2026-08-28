@@ -12,12 +12,6 @@ nonisolated enum FinanceDayIndex {
         return Int((localSeconds / secondsPerDay).rounded(.down))
     }
 
-    // Tagesindex 0 ist der 01.01.2001, ein Montag – daher liefert der Rest modulo 7 direkt den
-    // Wochentag mit 0 = Montag, ohne Calendar pro Tag zu befragen.
-    static func mondayBasedWeekday(forIndex dayIndex: Int) -> Int {
-        ((dayIndex % 7) + 7) % 7
-    }
-
     static func days(in interval: DateInterval) -> [Date] {
         let calendar = Calendar.current
         var result: [Date] = []
@@ -37,37 +31,11 @@ nonisolated struct FinanceDailyPoint: Identifiable, Hashable {
     let date: Date
     let income: Double
     let expenses: Double
+    let fixedExpenses: Double
 
     var id: Date { date }
     var balance: Double { income - expenses }
-}
-
-nonisolated struct FinanceWeekdayStat: Identifiable, Hashable {
-    static var symbols: [String] {
-        mondayFirst(Calendar.current.shortStandaloneWeekdaySymbols)
-    }
-
-    static var fullNames: [String] {
-        mondayFirst(Calendar.current.standaloneWeekdaySymbols)
-    }
-
-    private static func mondayFirst(_ sundayFirst: [String]) -> [String] {
-        guard sundayFirst.count == 7 else { return sundayFirst }
-        return (0..<7).map { sundayFirst[($0 + 1) % 7] }
-    }
-
-    let index: Int
-    let total: Double
-    let dayCount: Int
-
-    var id: Int { index }
-    var symbol: String { Self.symbols[index] }
-    var fullName: String { Self.fullNames[index] }
-    var average: Double { dayCount > 0 ? total / Double(dayCount) : 0 }
-
-    var subtitle: String {
-        String(localized: "\(fullName) · \(dayCount)× im Zeitraum · gesamt \(total.formatted(.currency(code: "EUR")))")
-    }
+    var variableExpenses: Double { max(expenses - fixedExpenses, 0) }
 }
 
 nonisolated enum FinanceBalanceGranularity {
@@ -121,6 +89,7 @@ nonisolated enum FinanceBalanceGranularity {
         var bucketEnd = end(for: bucketStart, calendar: calendar)
         var income: Double = 0
         var expenses: Double = 0
+        var fixedExpenses: Double = 0
 
         for point in points {
             if point.date >= bucketEnd {
@@ -130,6 +99,7 @@ nonisolated enum FinanceBalanceGranularity {
                         end: bucketEnd,
                         income: income,
                         expenses: expenses,
+                        fixedExpenses: fixedExpenses,
                         granularity: self
                     )
                 )
@@ -137,10 +107,12 @@ nonisolated enum FinanceBalanceGranularity {
                 bucketEnd = end(for: bucketStart, calendar: calendar)
                 income = 0
                 expenses = 0
+                fixedExpenses = 0
             }
 
             income += point.income
             expenses += point.expenses
+            fixedExpenses += point.fixedExpenses
         }
 
         result.append(
@@ -149,6 +121,7 @@ nonisolated enum FinanceBalanceGranularity {
                 end: bucketEnd,
                 income: income,
                 expenses: expenses,
+                fixedExpenses: fixedExpenses,
                 granularity: self
             )
         )
@@ -186,9 +159,11 @@ nonisolated struct FinanceBalanceBucket: Identifiable, Hashable {
     let end: Date
     let income: Double
     let expenses: Double
+    let fixedExpenses: Double
     let granularity: FinanceBalanceGranularity
 
     var id: Date { start }
+    var variableExpenses: Double { max(expenses - fixedExpenses, 0) }
 
     var shortLabel: String {
         switch granularity {
@@ -234,7 +209,8 @@ nonisolated enum FinanceTrendResolution {
                 FinanceDailyPoint(
                     date: last.date,
                     income: bucket.reduce(0) { $0 + $1.income },
-                    expenses: bucket.reduce(0) { $0 + $1.expenses }
+                    expenses: bucket.reduce(0) { $0 + $1.expenses },
+                    fixedExpenses: bucket.reduce(0) { $0 + $1.fixedExpenses }
                 )
             )
             index = upperBound
@@ -254,10 +230,10 @@ nonisolated struct FinanceAggregates {
     var transactionCount = 0
     var income: Double = 0
     var expenses: Double = 0
+    var fixedExpenses: Double = 0
     var categoryTotals: [String: FinanceCategoryTotals] = [:]
     var dailyPoints: [FinanceDailyPoint] = []
     var trendPoints: [FinanceDailyPoint] = []
-    var weekdayStats: [FinanceWeekdayStat] = []
     var balanceBuckets: [FinanceBalanceBucket] = []
     var balanceGranularity: FinanceBalanceGranularity = .week
 
@@ -277,6 +253,18 @@ nonisolated struct FinanceAggregates {
         return expenses / Double(dayCount)
     }
 
+    var variableExpenses: Double { max(expenses - fixedExpenses, 0) }
+
+    var averageDailyVariableExpenses: Double {
+        guard dayCount > 0 else { return 0 }
+        return variableExpenses / Double(dayCount)
+    }
+
+    var fixedExpenseShare: Double {
+        guard expenses > 0 else { return 0 }
+        return fixedExpenses / expenses
+    }
+
     static let empty = FinanceAggregates()
 }
 
@@ -288,9 +276,11 @@ nonisolated struct FinanceAggregateBuilder {
     private var transactionCount = 0
     private var income: Double = 0
     private var expenses: Double = 0
+    private var fixedExpenses: Double = 0
     private var categoryTotals: [String: FinanceCategoryTotals] = [:]
     private var dailyIncome: [Double]
     private var dailyExpenses: [Double]
+    private var dailyFixedExpenses: [Double]
 
     init(days: [Date], timeZone: TimeZone = .current) {
         self.days = days
@@ -298,9 +288,10 @@ nonisolated struct FinanceAggregateBuilder {
         self.baseDayIndex = days.first.map { FinanceDayIndex.index(for: $0, timeZone: timeZone) } ?? 0
         self.dailyIncome = Array(repeating: 0, count: days.count)
         self.dailyExpenses = Array(repeating: 0, count: days.count)
+        self.dailyFixedExpenses = Array(repeating: 0, count: days.count)
     }
 
-    mutating func add(amount: Double, date: Date, category: String) {
+    mutating func add(amount: Double, date: Date, category: String, isRecurring: Bool) {
         transactionCount += 1
 
         let slot = FinanceDayIndex.index(for: date, timeZone: timeZone) - baseDayIndex
@@ -320,6 +311,12 @@ nonisolated struct FinanceAggregateBuilder {
             if dailyExpenses.indices.contains(slot) {
                 dailyExpenses[slot] += magnitude
             }
+            if isRecurring {
+                fixedExpenses += magnitude
+                if dailyFixedExpenses.indices.contains(slot) {
+                    dailyFixedExpenses[slot] += magnitude
+                }
+            }
         }
 
         categoryTotals[category] = totals
@@ -327,7 +324,12 @@ nonisolated struct FinanceAggregateBuilder {
 
     func finish() -> FinanceAggregates {
         let points = days.indices.map { index in
-            FinanceDailyPoint(date: days[index], income: dailyIncome[index], expenses: dailyExpenses[index])
+            FinanceDailyPoint(
+                date: days[index],
+                income: dailyIncome[index],
+                expenses: dailyExpenses[index],
+                fixedExpenses: dailyFixedExpenses[index]
+            )
         }
 
         let granularity = FinanceBalanceGranularity.forDayCount(points.count)
@@ -336,26 +338,13 @@ nonisolated struct FinanceAggregateBuilder {
             transactionCount: transactionCount,
             income: income,
             expenses: expenses,
+            fixedExpenses: fixedExpenses,
             categoryTotals: categoryTotals,
             dailyPoints: points,
             trendPoints: FinanceTrendResolution.downsampled(points),
-            weekdayStats: weekdayStats(),
             balanceBuckets: granularity.buckets(from: points),
             balanceGranularity: granularity
         )
-    }
-
-    private func weekdayStats() -> [FinanceWeekdayStat] {
-        var totals = [Double](repeating: 0, count: 7)
-        var counts = [Int](repeating: 0, count: 7)
-
-        for offset in days.indices {
-            let weekday = FinanceDayIndex.mondayBasedWeekday(forIndex: baseDayIndex + offset)
-            totals[weekday] += dailyExpenses[offset]
-            counts[weekday] += 1
-        }
-
-        return (0..<7).map { FinanceWeekdayStat(index: $0, total: totals[$0], dayCount: counts[$0]) }
     }
 }
 
@@ -498,7 +487,12 @@ final class FinanceAggregateStore {
 
         do {
             try context.enumerate(filter.descriptor(), batchSize: 2000) { transaction in
-                builder.add(amount: transaction.amount, date: transaction.date, category: transaction.category)
+                builder.add(
+                    amount: transaction.amount,
+                    date: transaction.date,
+                    category: transaction.category,
+                    isRecurring: transaction.recurrenceID != nil
+                )
             }
         } catch {
             aggregates = .empty

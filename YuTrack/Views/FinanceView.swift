@@ -460,10 +460,14 @@ private struct FinanceOverviewHeader: View {
                         activePoint: activeTrendPoint,
                         selectedDate: $selectedTrendDate
                     )
-                case .weekday:
-                    FinanceWeekdayChart(
-                        stats: aggregates.weekdayStats,
-                        overallAverage: aggregates.averageDailyExpenses
+                case .fixedVsVariable:
+                    FinanceFixedVariableChart(
+                        buckets: aggregates.balanceBuckets,
+                        granularity: aggregates.balanceGranularity,
+                        totalFixed: aggregates.fixedExpenses,
+                        totalVariable: aggregates.variableExpenses,
+                        fixedShare: aggregates.fixedExpenseShare,
+                        averageDailyVariable: aggregates.averageDailyVariableExpenses
                     )
                 case .monthly:
                     FinanceMonthlyBalanceChart(
@@ -1219,108 +1223,99 @@ private struct FinanceInlineMetric: View {
     }
 }
 
-// MARK: - Wochentags-Muster
+// MARK: - Fixkosten & variable Ausgaben
 
-private struct FinanceWeekdayChart: View {
+private enum FixedVariableSeriesLabel {
+    static let fixed = String(localized: "Fixkosten")
+    static let variable = String(localized: "Variabel")
+}
+
+private struct FinanceFixedVariableChart: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
-    let stats: [FinanceWeekdayStat]
-    let overallAverage: Double
-    @State private var selectedSymbol: String?
+    let buckets: [FinanceBalanceBucket]
+    let granularity: FinanceBalanceGranularity
+    let totalFixed: Double
+    let totalVariable: Double
+    let fixedShare: Double
+    let averageDailyVariable: Double
+    @State private var selectedDate: Date?
 
     private var theme: AppTheme { settings.first?.theme ?? .standard }
 
-    private var selectedStat: FinanceWeekdayStat? {
-        guard let selectedSymbol else { return nil }
-        return stats.first { $0.symbol == selectedSymbol }
+    private var selectedBucket: FinanceBalanceBucket? {
+        guard let selectedDate else { return nil }
+        return buckets.first { $0.start <= selectedDate && selectedDate < $0.end }
     }
 
-    private var peakStat: FinanceWeekdayStat? {
-        stats.max { $0.average < $1.average }
+    private var subtitle: LocalizedStringResource {
+        if let selectedBucket {
+            return "\(selectedBucket.title)"
+        }
+        guard totalFixed + totalVariable > 0 else {
+            return "Anteil an den Ausgaben im gewählten Zeitraum"
+        }
+        return "Fixkosten binden \(fixedShare.formatted(.percent.precision(.fractionLength(0)))) deiner Ausgaben"
     }
 
     var body: some View {
-        let selectedStat = selectedStat
-        let peakStat = peakStat
+        let selected = selectedBucket
 
         VStack(alignment: .leading, spacing: 12) {
-            ChartTitle(
-                title: "Ausgaben nach Wochentag",
-                subtitle: selectedStat.map { "\($0.subtitle)" } ?? "Ø pro Wochentag im gewählten Zeitraum"
-            )
+            ChartTitle(title: "Fixkosten & variable Ausgaben", subtitle: subtitle)
 
             HStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(selectedStat?.fullName ?? String(localized: "Teuerster Tag"))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Text(weekdayHeadline(selected: selectedStat, peak: peakStat))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(theme.expenseColor)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Ø pro Tag")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    Text(overallAverage, format: .currency(code: "EUR"))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
+                FinanceInlineMetric(
+                    title: "Fixkosten",
+                    amount: selected?.fixedExpenses ?? totalFixed,
+                    color: .secondary
+                )
+                FinanceInlineMetric(
+                    title: "Variabel",
+                    amount: selected?.variableExpenses ?? totalVariable,
+                    color: theme.expenseColor
+                )
+                FinanceInlineMetric(
+                    title: "Ø variabel pro Tag",
+                    amount: averageDailyVariable,
+                    color: .secondary
+                )
             }
 
-            if stats.allSatisfy({ $0.average == 0 }) {
-                ContentUnavailableView("Keine Ausgaben", systemImage: "calendar")
+            if buckets.allSatisfy({ $0.expenses == 0 }) {
+                ContentUnavailableView("Keine Ausgaben", systemImage: "lock.rectangle.stack")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Chart {
-                    ForEach(stats) { stat in
+                    ForEach(buckets) { bucket in
                         BarMark(
-                            x: .value("Wochentag", stat.symbol),
-                            y: .value("Ø Ausgaben", stat.average)
+                            x: .value("Zeitraum", bucket.start, unit: granularity.calendarComponent),
+                            y: .value("Betrag", bucket.fixedExpenses)
                         )
-                        .foregroundStyle(barColor(for: stat, selected: selectedStat, peak: peakStat))
-                        .cornerRadius(4)
-                    }
+                        .foregroundStyle(by: .value("Art", FixedVariableSeriesLabel.fixed))
+                        .cornerRadius(3)
+                        .opacity(selected == nil || selected?.id == bucket.id ? 1 : 0.35)
 
-                    if overallAverage > 0 {
-                        RuleMark(y: .value("Ø gesamt", overallAverage))
-                            .foregroundStyle(.secondary.opacity(0.65))
-                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                            .annotation(position: .top, alignment: .trailing) {
-                                Text("Ø")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
+                        BarMark(
+                            x: .value("Zeitraum", bucket.start, unit: granularity.calendarComponent),
+                            y: .value("Betrag", bucket.variableExpenses)
+                        )
+                        .foregroundStyle(by: .value("Art", FixedVariableSeriesLabel.variable))
+                        .cornerRadius(3)
+                        .opacity(selected == nil || selected?.id == bucket.id ? 1 : 0.35)
                     }
                 }
-                .chartXScale(domain: FinanceWeekdayStat.symbols)
-                .chartXSelection(value: $selectedSymbol)
+                .chartForegroundStyleScale([
+                    FixedVariableSeriesLabel.fixed: Color.secondary,
+                    FixedVariableSeriesLabel.variable: theme.expenseColor
+                ])
+                .chartXSelection(value: $selectedDate)
                 .chartYAxis {
                     AxisMarks(position: .leading)
                 }
+                .chartLegend(position: .bottom, alignment: .center, spacing: 8)
                 .frame(maxHeight: .infinity)
             }
         }
-    }
-
-    private func weekdayHeadline(selected: FinanceWeekdayStat?, peak: FinanceWeekdayStat?) -> String {
-        if let selected {
-            return selected.average.formatted(.currency(code: "EUR"))
-        }
-        guard let peak, peak.average > 0 else { return "–" }
-        return "\(peak.fullName) · \(peak.average.formatted(.currency(code: "EUR")))"
-    }
-
-    private func barColor(for stat: FinanceWeekdayStat, selected: FinanceWeekdayStat?, peak: FinanceWeekdayStat?) -> Color {
-        if let selected {
-            return stat.id == selected.id ? theme.expenseColor : theme.expenseColor.opacity(0.3)
-        }
-        return stat.id == peak?.id ? theme.expenseColor : theme.expenseColor.opacity(0.62)
     }
 }
 
@@ -1661,7 +1656,7 @@ private enum FinanceCategoryFilterState: Equatable {
 private enum FinanceChartKind: Int, CaseIterable, Identifiable {
     case categories
     case trend
-    case weekday
+    case fixedVsVariable
     case monthly
 
     var id: Self { self }
@@ -1670,7 +1665,7 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
         switch self {
         case .categories: String(localized: "Kategorien")
         case .trend: String(localized: "Verlauf")
-        case .weekday: String(localized: "Ausgaben nach Wochentag")
+        case .fixedVsVariable: String(localized: "Fixkosten & variable Ausgaben")
         case .monthly: String(localized: "Einnahmen & Ausgaben je Periode")
         }
     }
@@ -1679,7 +1674,7 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
         switch self {
         case .categories: String(localized: "Kreis")
         case .trend: String(localized: "Verlauf")
-        case .weekday: String(localized: "Woche")
+        case .fixedVsVariable: String(localized: "Fix")
         case .monthly: String(localized: "Monat")
         }
     }
@@ -1688,7 +1683,7 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
         switch self {
         case .categories: "chart.pie.fill"
         case .trend: "chart.xyaxis.line"
-        case .weekday: "calendar"
+        case .fixedVsVariable: "lock.rectangle.stack"
         case .monthly: "chart.bar.xaxis"
         }
     }

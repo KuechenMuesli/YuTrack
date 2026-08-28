@@ -62,7 +62,12 @@ nonisolated struct FinancePDFReport: Sendable {
         let days = FinanceDayIndex.days(in: interval)
         var builder = FinanceAggregateBuilder(days: days)
         for transaction in transactions {
-            builder.add(amount: transaction.amount, date: transaction.date, category: transaction.category)
+            builder.add(
+                amount: transaction.amount,
+                date: transaction.date,
+                category: transaction.category,
+                isRecurring: transaction.isRecurring
+            )
         }
         let aggregates = builder.finish()
 

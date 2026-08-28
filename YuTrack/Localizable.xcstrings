@@ -166,22 +166,6 @@
         }
       }
     },
-    "%@ · %lld× im Zeitraum · gesamt %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$lld× im Zeitraum · gesamt %3$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %lld× in period · total %@"
-          }
-        }
-      }
-    },
     "%@, %@" : {
       "shouldTranslate" : false
     },
@@ -842,6 +826,16 @@
         }
       }
     },
+    "Anteil an den Ausgaben im gewählten Zeitraum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share of expenses in the selected period"
+          }
+        }
+      }
+    },
     "Anwenden" : {
       "localizations" : {
         "en" : {
@@ -858,6 +852,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "App"
+          }
+        }
+      }
+    },
+    "Art" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kind"
           }
         }
       }
@@ -1028,16 +1032,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Expenses by category"
-          }
-        }
-      }
-    },
-    "Ausgaben nach Wochentag" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Expenses by weekday"
           }
         }
       }
@@ -2228,6 +2222,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Get finance categories"
+          }
+        }
+      }
+    },
+    "Fix" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed"
+          }
+        }
+      }
+    },
+    "Fixkosten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed costs"
+          }
+        }
+      }
+    },
+    "Fixkosten & variable Ausgaben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed costs & variable spending"
+          }
+        }
+      }
+    },
+    "Fixkosten binden %@ deiner Ausgaben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed costs tie up %@ of your spending"
           }
         }
       }
@@ -4150,16 +4184,6 @@
         }
       }
     },
-    "Teuerster Tag" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Most expensive day"
-          }
-        }
-      }
-    },
     "Tippe eine Kategorie zum Filtern" : {
       "localizations" : {
         "en" : {
@@ -4286,6 +4310,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unknown product"
+          }
+        }
+      }
+    },
+    "Variabel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Variable"
           }
         }
       }
@@ -4580,16 +4614,6 @@
         }
       }
     },
-    "Wochentag" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weekday"
-          }
-        }
-      }
-    },
     "Wöchentlich" : {
       "localizations" : {
         "en" : {
@@ -4828,9 +4852,6 @@
         }
       }
     },
-    "Ø" : {
-      "shouldTranslate" : false
-    },
     "Ø %.0f g" : {
       "localizations" : {
         "en" : {
@@ -4901,16 +4922,6 @@
         }
       }
     },
-    "Ø gesamt" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ø total"
-          }
-        }
-      }
-    },
     "Ø pro %@ · %lld %@" : {
       "localizations" : {
         "de" : {
@@ -4927,22 +4938,12 @@
         }
       }
     },
-    "Ø pro Tag" : {
+    "Ø variabel pro Tag" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ø per day"
-          }
-        }
-      }
-    },
-    "Ø pro Wochentag im gewählten Zeitraum" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ø per weekday in the selected period"
+            "value" : "Ø variable per day"
           }
         }
       }

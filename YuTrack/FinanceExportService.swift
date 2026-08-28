@@ -6,6 +6,7 @@ struct FinanceExportTransaction: Sendable {
     let amount: Double
     let date: Date
     let category: String
+    let isRecurring: Bool
 }
 
 nonisolated enum FinanceExportFormat: String, CaseIterable, Identifiable, Sendable {
@@ -190,7 +191,8 @@ enum FinanceExportLoader {
                 title: transaction.title,
                 amount: transaction.amount,
                 date: transaction.date,
-                category: transaction.category
+                category: transaction.category,
+                isRecurring: transaction.recurrenceID != nil
             )
         }
     }

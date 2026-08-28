@@ -2656,7 +2656,7 @@ struct ShoppingListsHomeView: View {
                     NavigationLink(value: list) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(list.name)
-                            Text(list.layout?.name ?? "Kein Layout")
+                            Text(list.layout?.name ?? String(localized: "Kein Layout"))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }

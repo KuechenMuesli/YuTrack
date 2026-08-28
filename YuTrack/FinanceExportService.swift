@@ -25,9 +25,9 @@ nonisolated enum FinanceExportFormat: String, CaseIterable, Identifiable, Sendab
 
     var menuTitle: String {
         switch self {
-        case .pdf: "Als PDF exportieren"
-        case .csv: "Als CSV exportieren"
-        case .json: "Als JSON exportieren"
+        case .pdf: String(localized: "Als PDF exportieren")
+        case .csv: String(localized: "Als CSV exportieren")
+        case .json: String(localized: "Als JSON exportieren")
         }
     }
 

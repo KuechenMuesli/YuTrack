@@ -182,7 +182,7 @@ final class BarcodeScannerViewController: UIViewController, AVCaptureMetadataOut
     private func addOverlay() {
         let label = UILabel()
         label.translatesAutoresizingMaskIntoConstraints = false
-        label.text = "Barcode in den Rahmen halten"
+        label.text = String(localized: "Barcode in den Rahmen halten")
         label.textColor = .white
         label.font = .preferredFont(forTextStyle: .headline)
         label.textAlignment = .center

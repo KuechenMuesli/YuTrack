@@ -112,7 +112,7 @@ struct SettingsView: View {
                             Form {
                                 Section("Ziel") {
                                     LabeledContent("Aktuelles Gewicht") {
-                                        Text(latestWeight.map { String(format: "%.1f kg", $0.weightKilograms) } ?? "Nicht gesetzt")
+                                        Text(latestWeight.map { String(format: "%.1f kg", $0.weightKilograms) } ?? String(localized: "Nicht gesetzt"))
                                             .foregroundStyle(.secondary)
                                     }
 
@@ -482,7 +482,7 @@ struct SettingsView: View {
                         userSettings.profileSex = sex.rawValue
                     }
                     isImportingHealth = false
-                    alertMessage = "Health-Daten importiert."
+                    alertMessage = String(localized: "Health-Daten importiert.")
                 }
             } catch {
                 await MainActor.run {
@@ -944,8 +944,8 @@ private enum RecurringTransactionType: CaseIterable, Identifiable {
     
     var title: String {
         switch self {
-        case .expense: "Ausgabe"
-        case .income: "Einnahme"
+        case .expense: String(localized: "Ausgabe")
+        case .income: String(localized: "Einnahme")
         }
     }
 }

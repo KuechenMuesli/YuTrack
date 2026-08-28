@@ -294,7 +294,7 @@ final class ShoppingVoiceRecognizer {
         stopAudio(deactivatingSession: true)
 
         if didFail, transcript.isEmpty {
-            state = .unavailable("Es wurde nichts verstanden. Versuch es noch einmal.")
+            state = .unavailable(String(localized: "Es wurde nichts verstanden. Versuch es noch einmal."))
         } else {
             state = .idle
         }

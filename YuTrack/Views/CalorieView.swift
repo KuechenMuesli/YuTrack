@@ -591,7 +591,7 @@ struct CalorieView: View {
             } catch {
                 await MainActor.run {
                     selectedProduct = ScannedFoodProduct(
-                        name: "Unbekanntes Produkt",
+                        name: String(localized: "Unbekanntes Produkt"),
                         barcode: code,
                         brand: nil,
                         calories: 0,
@@ -798,7 +798,7 @@ private struct WeightTrendChartContent: View {
                         x: .value("Datum", point.date),
                         y: .value("Gewicht", point.weight)
                     )
-                    .foregroundStyle(by: .value("Reihe", "Gewicht"))
+                    .foregroundStyle(by: .value("Reihe", WeightSeriesLabel.measured))
                     .interpolationMethod(.catmullRom)
                 }
 
@@ -808,7 +808,7 @@ private struct WeightTrendChartContent: View {
                             x: .value("Datum", point.date),
                             y: .value("Gewicht", point.weight)
                         )
-                        .foregroundStyle(by: .value("Reihe", "Gewicht"))
+                        .foregroundStyle(by: .value("Reihe", WeightSeriesLabel.measured))
                     }
                 }
 
@@ -817,7 +817,7 @@ private struct WeightTrendChartContent: View {
                         x: .value("Datum", point.date),
                         y: .value("Trendgewicht", point.weight)
                     )
-                    .foregroundStyle(by: .value("Reihe", "Trendgewicht"))
+                    .foregroundStyle(by: .value("Reihe", WeightSeriesLabel.trend))
                     .lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 4]))
                     .opacity(settings.first?.theme == .monochrome ? 0.5 : 1.0)
                 }
@@ -847,8 +847,8 @@ private struct WeightTrendChartContent: View {
             .frame(height: 210)
             .chartYScale(domain: chartData.yDomain)
             .chartForegroundStyleScale([
-                "Gewicht": settings.first?.theme.primaryAccent ?? .blue,
-                "Trendgewicht": settings.first?.theme.proteinColor ?? .orange
+                WeightSeriesLabel.measured: settings.first?.theme.primaryAccent ?? .blue,
+                WeightSeriesLabel.trend: settings.first?.theme.proteinColor ?? .orange
             ])
             .chartXSelection(value: $selectedDate)
             .chartXAxis {
@@ -1583,15 +1583,15 @@ private enum WeightChartRange: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .week:
-            return "1W"
+            return String(localized: "1W")
         case .month:
-            return "1M"
+            return String(localized: "1M")
         case .threeMonths:
-            return "3M"
+            return String(localized: "3M")
         case .year:
-            return "1J"
+            return String(localized: "1J")
         case .max:
-            return "Max"
+            return String(localized: "Max")
         }
     }
 
@@ -1682,19 +1682,19 @@ enum MacroKind: Hashable, Identifiable {
     var title: String {
         switch self {
         case .protein:
-            return "Protein"
+            return String(localized: "Protein")
         case .fat:
-            return "Fett"
+            return String(localized: "Fett")
         case .carbohydrates:
-            return "Kohlenhydrate"
+            return String(localized: "Kohlenhydrate")
         }
     }
 
     var shortTitle: String {
         switch self {
-        case .protein: return "P"
-        case .fat: return "F"
-        case .carbohydrates: return "K"
+        case .protein: return String(localized: "P")
+        case .fat: return String(localized: "F")
+        case .carbohydrates: return String(localized: "K")
         }
     }
 
@@ -1934,7 +1934,7 @@ private struct MealJournalHourGroup: Identifiable {
     var id: Int { hour }
 
     var title: String {
-        String(format: "%02d Uhr", hour)
+        String(format: String(localized: "%02d Uhr"), hour)
     }
 
     var calories: Int {
@@ -2283,7 +2283,7 @@ private struct CalorieGoalRing: View {
             HStack(alignment: .center, spacing: 6) {
                 CalorieSideMetric(
                     value: leadingMetricValue,
-                    title: leadingMetricTitle,
+                    title: "\(leadingMetricTitle)",
                     width: sideWidth,
                     valueColor: leadingMetricColor
                 )
@@ -2328,9 +2328,14 @@ private struct CalorieGoalRing: View {
     }
 }
 
+private enum WeightSeriesLabel {
+    static let measured = String(localized: "Gewicht")
+    static let trend = String(localized: "Trendgewicht")
+}
+
 private struct CalorieSideMetric: View {
     let value: Int
-    let title: String
+    let title: LocalizedStringResource
     let width: CGFloat
     var valueColor: Color?
 
@@ -3347,7 +3352,7 @@ struct SelectAllDecimalField: UIViewRepresentable {
             toolbar.sizeToFit()
             toolbar.items = [
                 UIBarButtonItem(systemItem: .flexibleSpace),
-                UIBarButtonItem(title: "Fertig", style: .plain, target: self, action: #selector(doneTapped))
+                UIBarButtonItem(title: String(localized: "Fertig"), style: .plain, target: self, action: #selector(doneTapped))
             ]
             return toolbar
         }

@@ -91,10 +91,10 @@ struct FinanceView: View {
     }
 
     private var activeFilterSummary: [String] {
-        var summary = ["Zeitraum: \(selectedPeriod.title)"]
+        var summary = [String(localized: "Zeitraum: \(selectedPeriod.title)")]
 
         if filterState.usesCustomDateRange {
-            summary.append("Eigener Zeitraum")
+            summary.append(String(localized: "Eigener Zeitraum"))
         }
         if filterState.transactionType != .all {
             summary.append(String(localized: "Typ: \(filterState.transactionType.title)"))
@@ -654,7 +654,7 @@ private struct FinanceFilterCategoryTile: View {
 }
 
 private struct FinanceDatePickerRow: View {
-    let title: String
+    let title: LocalizedStringResource
     let systemImage: String
     @Binding var selection: Date
     
@@ -667,7 +667,9 @@ private struct FinanceDatePickerRow: View {
             Text(title)
                 .foregroundStyle(.primary)
             Spacer()
-            DatePicker(title, selection: $selection, displayedComponents: .date)
+            DatePicker(selection: $selection, displayedComponents: .date) {
+                Text(title)
+            }
                 .datePickerStyle(.compact)
                 .labelsHidden()
         }
@@ -676,7 +678,7 @@ private struct FinanceDatePickerRow: View {
 }
 
 private struct FinanceMetric: View {
-    let title: String
+    let title: LocalizedStringResource
     let amount: Double
     let color: Color
     
@@ -922,7 +924,7 @@ private struct FinanceCategoryPieChart: View {
                     Text(slice.emoji)
                         .font(.footnote)
 
-                    Text(slice.isOther ? "Sonstige" : slice.category)
+                    Text(slice.isOther ? String(localized: "Sonstige") : slice.category)
                         .font(.subheadline)
                         .lineLimit(1)
                         .foregroundStyle(.primary)

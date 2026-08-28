@@ -176,6 +176,13 @@ Extrahiert wird **nicht**, was als `String` durchgereicht wird. Diese Fälle bra
 - Werte, die in `@State`-Variablen für Alerts oder Toasts landen
 - `String(format:)` – dann den Formatstring wrappen: `String(format: String(localized: "%.1f g übrig"), v)`
 - Ternäre, bei denen ein Zweig eine Variable ist: `Text(a.isEmpty ? String(localized: "…") : a)`
+- **UIKit-Beschriftungen** in den `UIViewRepresentable`s: `label.text`, `UIBarButtonItem(title:)`
+
+**Ein Argument namens `title:` sagt nichts darüber, ob übersetzt wird** – entscheidend ist der Typ der
+Property, die es entgegennimmt. `ChartTitle(title:)` nimmt `LocalizedStringResource` und extrahiert;
+`FinanceMetric(title:)` nahm `String` und tat es nicht – die Chips „Einnahmen/Ausgaben/Saldo" blieben
+deshalb deutsch. Beim Suchen nach vergessenen Strings also nicht dem Parameternamen trauen, sondern
+der Deklaration folgen.
 
 Eigene Views nehmen für Beschriftungen `LocalizedStringResource` statt `String` (`placeholder`,
 `title`, `emptyMessage`) – dann extrahiert Xcode am Aufrufer. Vorbilder: `SelectAllShoppingTextField`,
@@ -187,7 +194,9 @@ verschiebt sich beim Übersetzen die gespeicherte Kennung (`AppTheme`, `Transact
 `ReceiptSourceOption`).
 
 Domains von `chartForegroundStyleScale` müssen mit den `.value(…)`-Labels identisch bleiben. Deshalb
-kommen übersetzte Serien-Namen aus **einer** Konstante (`FinanceSeriesLabel`), nie aus zwei Literalen.
+kommen übersetzte Serien-Namen aus **einer** Konstante (`FinanceSeriesLabel`, `WeightSeriesLabel`),
+nie aus zwei Literalen. Das *erste* Argument von `.value(…)` ist dagegen ein `LocalizedStringKey` und
+wird von selbst extrahiert.
 
 **Anzeigeformate folgen dem Gerät.** Kein `Locale(identifier: "de_DE")` mehr in Datums- oder
 Zahlenausgaben; Wochentagsnamen kommen aus `Calendar` (`FinanceWeekdayStat`). `en_US_POSIX` bleibt für

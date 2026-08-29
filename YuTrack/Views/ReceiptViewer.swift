@@ -137,80 +137,94 @@ private struct ReceiptPDFView: UIViewRepresentable {
 private struct ReceiptZoomableImage: UIViewRepresentable {
     let image: UIImage
 
-    func makeCoordinator() -> Coordinator {
-        Coordinator()
+    func makeUIView(context: Context) -> ReceiptZoomableImageView {
+        ReceiptZoomableImageView(image: image)
     }
 
-    func makeUIView(context: Context) -> UIScrollView {
-        let imageView = UIImageView(image: image)
+    func updateUIView(_ view: ReceiptZoomableImageView, context: Context) {
+        view.setImage(image)
+    }
+}
+
+// Eingepasst wird in `layoutSubviews`, nicht beim Erzeugen: zu diesem Zeitpunkt steht die
+// endgueltige Groesse noch nicht fest, und ohne erneutes Einpassen bleibt das Bild vergroessert.
+final class ReceiptZoomableImageView: UIScrollView, UIScrollViewDelegate {
+    private let imageView = UIImageView()
+    private var fittedSize: CGSize = .zero
+
+    init(image: UIImage) {
+        super.init(frame: .zero)
+
+        imageView.image = image
         imageView.contentMode = .scaleAspectFit
-        context.coordinator.imageView = imageView
+        addSubview(imageView)
 
-        let scrollView = UIScrollView()
-        scrollView.delegate = context.coordinator
-        scrollView.minimumZoomScale = 1
-        scrollView.maximumZoomScale = 6
-        scrollView.showsHorizontalScrollIndicator = false
-        scrollView.showsVerticalScrollIndicator = false
-        scrollView.backgroundColor = .systemGroupedBackground
-        scrollView.addSubview(imageView)
+        delegate = self
+        minimumZoomScale = 1
+        maximumZoomScale = 6
+        showsHorizontalScrollIndicator = false
+        showsVerticalScrollIndicator = false
+        backgroundColor = .systemGroupedBackground
+        contentInsetAdjustmentBehavior = .never
 
-        let doubleTap = UITapGestureRecognizer(
-            target: context.coordinator,
-            action: #selector(Coordinator.handleDoubleTap(_:))
-        )
+        let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap))
         doubleTap.numberOfTapsRequired = 2
-        scrollView.addGestureRecognizer(doubleTap)
-
-        return scrollView
+        addGestureRecognizer(doubleTap)
     }
 
-    func updateUIView(_ scrollView: UIScrollView, context: Context) {
-        let imageView = context.coordinator.imageView
-        if imageView?.image !== image {
-            imageView?.image = image
-            scrollView.zoomScale = 1
-        }
-        context.coordinator.layout(in: scrollView)
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) wird nicht verwendet")
     }
 
-    final class Coordinator: NSObject, UIScrollViewDelegate {
-        var imageView: UIImageView?
+    func setImage(_ image: UIImage) {
+        guard imageView.image !== image else { return }
+        imageView.image = image
+        fittedSize = .zero
+        setNeedsLayout()
+    }
 
-        func viewForZooming(in scrollView: UIScrollView) -> UIView? {
-            imageView
+    override func layoutSubviews() {
+        super.layoutSubviews()
+
+        if bounds.size != fittedSize {
+            fittedSize = bounds.size
+            fitImage()
         }
+        centerImage()
+    }
 
-        func scrollViewDidZoom(_ scrollView: UIScrollView) {
-            centerImage(in: scrollView)
-        }
+    private func fitImage() {
+        guard let image = imageView.image,
+              bounds.width > 0, bounds.height > 0,
+              image.size.width > 0, image.size.height > 0 else { return }
 
-        @objc func handleDoubleTap(_ recognizer: UITapGestureRecognizer) {
-            guard let scrollView = recognizer.view as? UIScrollView else { return }
-            let targetScale = scrollView.zoomScale > scrollView.minimumZoomScale ? scrollView.minimumZoomScale : 3
-            scrollView.setZoomScale(targetScale, animated: true)
-        }
+        zoomScale = 1
 
-        func layout(in scrollView: UIScrollView) {
-            guard let imageView, let image = imageView.image else { return }
-            let bounds = scrollView.bounds.size
-            guard bounds.width > 0, bounds.height > 0 else { return }
+        let scale = min(bounds.width / image.size.width, bounds.height / image.size.height)
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
 
-            let scale = min(bounds.width / image.size.width, bounds.height / image.size.height)
-            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        imageView.frame = CGRect(origin: .zero, size: size)
+        contentSize = size
+    }
 
-            imageView.frame = CGRect(origin: .zero, size: size)
-            scrollView.contentSize = size
-            centerImage(in: scrollView)
-        }
+    private func centerImage() {
+        guard contentSize.width > 0, contentSize.height > 0 else { return }
+        let horizontal = max(0, (bounds.width - contentSize.width) / 2)
+        let vertical = max(0, (bounds.height - contentSize.height) / 2)
+        contentInset = UIEdgeInsets(top: vertical, left: horizontal, bottom: vertical, right: horizontal)
+    }
 
-        private func centerImage(in scrollView: UIScrollView) {
-            guard let imageView else { return }
-            let bounds = scrollView.bounds.size
-            var frame = imageView.frame
-            frame.origin.x = max(0, (bounds.width - frame.width) / 2)
-            frame.origin.y = max(0, (bounds.height - frame.height) / 2)
-            imageView.frame = frame
-        }
+    func viewForZooming(in scrollView: UIScrollView) -> UIView? {
+        imageView
+    }
+
+    func scrollViewDidZoom(_ scrollView: UIScrollView) {
+        centerImage()
+    }
+
+    @objc private func handleDoubleTap(_ recognizer: UITapGestureRecognizer) {
+        let target = zoomScale > minimumZoomScale ? minimumZoomScale : 3
+        setZoomScale(target, animated: true)
     }
 }

@@ -1192,7 +1192,9 @@ private struct FinanceCategoryPieChart: View {
 }
 
 private extension Color {
-    /// Hue-Versatz statt reiner Transparenz, damit Wiederholungen der Basispalette unterscheidbar bleiben.
+    /// Helligkeitsstufe statt Farbton-Versatz: eine gedrehte Basisfarbe wird als andere Farbe
+    /// gelesen (Orange zu Gelb, Pink zu Magenta), eine hellere oder dunklere bleibt erkennbar
+    /// dieselbe Farbe.
     func chartVariant(cycle: Int) -> Color {
         guard cycle > 0 else { return self }
 
@@ -1205,14 +1207,16 @@ private extension Color {
             return opacity(max(0.3, 1.0 - Double(cycle) * 0.25))
         }
 
-        let shiftedHue = (hue + CGFloat(cycle) * 0.07).truncatingRemainder(dividingBy: 1.0)
-        let shiftedSaturation = max(0.42, min(1.0, saturation - CGFloat(cycle) * 0.09))
-        let shiftedBrightness = max(0.34, min(1.0, brightness + (cycle.isMultiple(of: 2) ? -0.14 : 0.07)))
+        let (saturationFactor, brightnessFactor): (CGFloat, CGFloat) = switch cycle % 4 {
+        case 1: (0.58, 0.98)
+        case 2: (1.00, 0.72)
+        default: (0.76, 0.86)
+        }
 
         return Color(
-            hue: Double(shiftedHue),
-            saturation: Double(shiftedSaturation),
-            brightness: Double(shiftedBrightness)
+            hue: Double(hue),
+            saturation: Double(min(1.0, saturation * saturationFactor)),
+            brightness: Double(min(1.0, brightness * brightnessFactor))
         )
     }
 }

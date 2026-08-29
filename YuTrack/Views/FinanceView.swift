@@ -802,6 +802,7 @@ private struct FinanceMetric: View {
 
 private struct FinanceCategoryPieChart: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Query(sort: \TransactionCategory.sortOrder) private var orderedCategories: [TransactionCategory]
     let slices: [CategoryExpenseSlice]
     @Binding var selectedCategory: String?
     @Binding var selectedPieValue: Double?
@@ -815,6 +816,17 @@ private struct FinanceCategoryPieChart: View {
     private static let minCollapsedRemainder = 2
 
     private var theme: AppTheme { settings.first?.theme ?? .standard }
+
+    // Altbestand kann mehrfach sortOrder 0 haben; ohne den Namen als zweites Kriterium waere die
+    // Reihenfolge dort undefiniert und die Farben wechselten zwischen App-Starts.
+    private var categoryOrder: [String] {
+        orderedCategories
+            .sorted { lhs, rhs in
+                if lhs.sortOrder != rhs.sortOrder { return lhs.sortOrder < rhs.sortOrder }
+                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+            }
+            .map(\.name)
+    }
 
     private var total: Double {
         slices.reduce(0) { $0 + $1.amount }
@@ -851,11 +863,7 @@ private struct FinanceCategoryPieChart: View {
     }
 
     private var donutColors: [Color] {
-        palette(for: donutSlices)
-    }
-
-    private var listColors: [Color] {
-        palette(for: listSlices)
+        donutSlices.map(color(for:))
     }
 
     private var selectedSlice: CategoryExpenseSlice? {
@@ -990,8 +998,8 @@ private struct FinanceCategoryPieChart: View {
 
     private var categoryList: some View {
         VStack(spacing: 2) {
-            ForEach(Array(listSlices.enumerated()), id: \.element.id) { index, slice in
-                categoryRow(slice: slice, color: listColors[safe: index] ?? theme.primaryAccent)
+            ForEach(listSlices) { slice in
+                categoryRow(slice: slice, color: color(for: slice))
             }
 
             if canCollapse && isExpanded {
@@ -1159,8 +1167,18 @@ private struct FinanceCategoryPieChart: View {
 
     // MARK: - Farben
 
-    private func palette(for slices: [CategoryExpenseSlice]) -> [Color] {
-        guard !slices.isEmpty else { return [] }
+    // Der Slot ersetzt bewusst die Position im aktuellen Datensatz: nach dem Betrag vergeben
+    // tauschen zwei Kategorien ihre Farbe, sobald ein Zeitraumwechsel ihre Reihenfolge dreht.
+    private func color(for slice: CategoryExpenseSlice) -> Color {
+        guard !slice.isOther else { return Color.secondary.opacity(0.55) }
+
+        let slot = FinanceCategoryColorSlot.slot(for: slice.category, in: categoryOrder)
+
+        if theme == .monochrome {
+            // Ohne Farbton bleibt nur eine Helligkeitsleiter zur Unterscheidung.
+            let step = Double(slot % 6)
+            return Color.primary.opacity(1.0 - step * 0.15)
+        }
 
         let baseColors: [Color] = [
             theme.primaryAccent,
@@ -1168,20 +1186,8 @@ private struct FinanceCategoryPieChart: View {
             theme.carbColor,
             theme.fatColor
         ]
-
-        return slices.enumerated().map { (index, slice) -> Color in
-            if slice.isOther { return Color.secondary.opacity(0.55) }
-
-            if theme == .monochrome {
-                // Ohne Farbton bleibt nur eine Helligkeitsleiter zur Unterscheidung.
-                let step = Double(index % 6)
-                return Color.primary.opacity(1.0 - step * 0.15)
-            }
-
-            let baseColor = baseColors[index % baseColors.count]
-            let cycle = index / baseColors.count
-            return baseColor.chartVariant(cycle: cycle)
-        }
+        let baseColor = baseColors[FinanceCategoryColorSlot.baseColorIndex(forSlot: slot)]
+        return baseColor.chartVariant(cycle: FinanceCategoryColorSlot.cycle(forSlot: slot))
     }
 }
 
@@ -1199,21 +1205,15 @@ private extension Color {
             return opacity(max(0.3, 1.0 - Double(cycle) * 0.25))
         }
 
-        let shiftedHue = (hue + CGFloat(cycle) * 0.06).truncatingRemainder(dividingBy: 1.0)
-        let shiftedSaturation = max(0.32, saturation - CGFloat(cycle) * 0.14)
-        let shiftedBrightness = min(1.0, brightness + CGFloat(cycle) * 0.08)
+        let shiftedHue = (hue + CGFloat(cycle) * 0.07).truncatingRemainder(dividingBy: 1.0)
+        let shiftedSaturation = max(0.42, min(1.0, saturation - CGFloat(cycle) * 0.09))
+        let shiftedBrightness = max(0.34, min(1.0, brightness + (cycle.isMultiple(of: 2) ? -0.14 : 0.07)))
 
         return Color(
             hue: Double(shiftedHue),
             saturation: Double(shiftedSaturation),
             brightness: Double(shiftedBrightness)
         )
-    }
-}
-
-private extension Array {
-    subscript(safe index: Int) -> Element? {
-        indices.contains(index) ? self[index] : nil
     }
 }
 

@@ -136,6 +136,7 @@ struct AddTransactionView: View {
                     CentAmountInput(
                         cents: $cents,
                         autoFocus: initialCents == 0,
+                        accent: accent,
                         onNext: { isTitleFocused = true }
                     )
                     .foregroundStyle(transactionType == .income ? .green : .primary)

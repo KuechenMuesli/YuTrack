@@ -836,6 +836,7 @@ private struct RecurringTransactionSettingsRow: View {
 private struct EditRecurringTransactionView: View {
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     
     @Bindable var recurringTransaction: RecurringTransaction
     @State private var cents: Int
@@ -865,7 +866,7 @@ private struct EditRecurringTransactionView: View {
                     }
                     .pickerStyle(.segmented)
                     
-                    CentAmountInput(cents: $cents)
+                    CentAmountInput(cents: $cents, accent: settings.first?.theme.primaryAccent ?? .blue)
                     
                     TextField("Beschreibung", text: $recurringTransaction.title)
                     DatePicker("Startdatum", selection: $recurringTransaction.startDate, displayedComponents: .date)

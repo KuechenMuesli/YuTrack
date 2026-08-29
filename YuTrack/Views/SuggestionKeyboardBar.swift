@@ -178,6 +178,7 @@ final class SuggestionAccessoryController {
 struct SuggestionTextField: UIViewRepresentable {
     let placeholder: LocalizedStringResource
     @Binding var text: String
+    let isFocused: Binding<Bool>?
     let suggestions: [InputSuggestion]
     let accent: Color
     let onSelect: (InputSuggestion) -> Void
@@ -219,6 +220,16 @@ struct SuggestionTextField: UIViewRepresentable {
             to: uiView,
             onSelect: onSelect
         )
+
+        guard let isFocused else { return }
+
+        if isFocused.wrappedValue, !uiView.isFirstResponder {
+            DispatchQueue.main.async {
+                uiView.becomeFirstResponder()
+            }
+        } else if !isFocused.wrappedValue, uiView.isFirstResponder {
+            uiView.resignFirstResponder()
+        }
     }
 
     func makeCoordinator() -> Coordinator {
@@ -234,8 +245,17 @@ struct SuggestionTextField: UIViewRepresentable {
         }
 
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            textField.resignFirstResponder()
             parent.onSubmit()
             return false
+        }
+
+        func textFieldDidBeginEditing(_ textField: UITextField) {
+            parent.isFocused?.wrappedValue = true
+        }
+
+        func textFieldDidEndEditing(_ textField: UITextField) {
+            parent.isFocused?.wrappedValue = false
         }
 
         @objc func textDidChange(_ textField: UITextField) {

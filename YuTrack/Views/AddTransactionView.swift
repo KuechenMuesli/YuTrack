@@ -36,6 +36,7 @@ struct AddTransactionView: View {
     @State private var openedReceipt: ReceiptDocument?
     @State private var hasUserPickedCategory = false
     @State private var isReadingReceipt = false
+    @State private var isTitleFocused = false
 
     private let transaction: Transaction?
     private let receiptMerchant: String?
@@ -132,8 +133,12 @@ struct AddTransactionView: View {
                 VStack(spacing: 16) {
                     TransactionTypePicker(selection: $transactionType)
                     
-                    CentAmountInput(cents: $cents, autoFocus: initialCents == 0)
-                        .foregroundStyle(transactionType == .income ? .green : .primary)
+                    CentAmountInput(
+                        cents: $cents,
+                        autoFocus: initialCents == 0,
+                        onNext: { isTitleFocused = true }
+                    )
+                    .foregroundStyle(transactionType == .income ? .green : .primary)
                 }
                 .padding(.vertical, 32)
                 .padding(.horizontal)
@@ -145,6 +150,7 @@ struct AddTransactionView: View {
                         SuggestionTextField(
                             placeholder: "Beschreibung",
                             text: $title,
+                            isFocused: $isTitleFocused,
                             suggestions: matchedTitleSuggestions,
                             accent: accent,
                             onSelect: applySuggestion,

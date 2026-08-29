@@ -4784,6 +4784,16 @@
         }
       }
     },
+    "Weiter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next"
+          }
+        }
+      }
+    },
     "Weiter aufnehmen" : {
       "localizations" : {
         "en" : {

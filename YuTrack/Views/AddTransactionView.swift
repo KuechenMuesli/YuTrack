@@ -33,6 +33,7 @@ struct AddTransactionView: View {
     @State private var showingFileImporter = false
     @State private var showingPhotoPicker = false
     @State private var selectedPhoto: PhotosPickerItem?
+    @State private var openedReceipt: ReceiptDocument?
 
     private let transaction: Transaction?
     private let receiptMerchant: String?
@@ -146,7 +147,8 @@ struct AddTransactionView: View {
                         existing: existingAttachments,
                         pending: $pendingAttachments,
                         onDeleteExisting: deleteExistingAttachments,
-                        onSelectSource: handleSourceSelection
+                        onSelectSource: handleSourceSelection,
+                        onOpenDocument: { openedReceipt = $0 }
                     )
                     
                     if transaction == nil {
@@ -230,6 +232,9 @@ struct AddTransactionView: View {
                 selectedPhoto = nil
                 Task { await appendPickedPhoto(item) }
             }
+            .sheet(item: $openedReceipt) { document in
+                ReceiptViewer(documents: receiptDocuments, initialSelection: document.id)
+            }
             .sheet(isPresented: $showingAddCategory) {
                 AddTransactionCategoryView()
             }
@@ -287,6 +292,17 @@ struct AddTransactionView: View {
             )
         )
         UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
+    }
+
+    private var receiptDocuments: [ReceiptDocument] {
+        existingAttachments.compactMap(ReceiptDocument.init) + pendingAttachments.map {
+            ReceiptDocument(
+                id: $0.id,
+                fileName: $0.fileName,
+                typeIdentifier: $0.typeIdentifier,
+                data: $0.data
+            )
+        }
     }
 
     private func deleteExistingAttachments(_ offsets: IndexSet) {
@@ -750,19 +766,7 @@ private struct ReceiptAttachmentsSection: View {
     @Binding var pending: [PendingReceiptAttachment]
     let onDeleteExisting: (IndexSet) -> Void
     let onSelectSource: (ReceiptSourceOption) -> Void
-
-    @State private var openedDocument: ReceiptDocument?
-
-    private var documents: [ReceiptDocument] {
-        existing.compactMap(ReceiptDocument.init) + pending.map {
-            ReceiptDocument(
-                id: $0.id,
-                fileName: $0.fileName,
-                typeIdentifier: $0.typeIdentifier,
-                data: $0.data
-            )
-        }
-    }
+    let onOpenDocument: (ReceiptDocument) -> Void
 
     var body: some View {
         Section("Beleg") {
@@ -771,7 +775,9 @@ private struct ReceiptAttachmentsSection: View {
                     typeIdentifier: attachment.typeIdentifier,
                     data: attachment.data,
                     fileName: attachment.fileName,
-                    onOpen: { openedDocument = ReceiptDocument(attachment) }
+                    onOpen: {
+                        if let document = ReceiptDocument(attachment) { onOpenDocument(document) }
+                    }
                 )
             }
             .onDelete(perform: onDeleteExisting)
@@ -782,11 +788,13 @@ private struct ReceiptAttachmentsSection: View {
                     data: attachment.data,
                     fileName: attachment.fileName,
                     onOpen: {
-                        openedDocument = ReceiptDocument(
-                            id: attachment.id,
-                            fileName: attachment.fileName,
-                            typeIdentifier: attachment.typeIdentifier,
-                            data: attachment.data
+                        onOpenDocument(
+                            ReceiptDocument(
+                                id: attachment.id,
+                                fileName: attachment.fileName,
+                                typeIdentifier: attachment.typeIdentifier,
+                                data: attachment.data
+                            )
                         )
                     }
                 )
@@ -806,9 +814,6 @@ private struct ReceiptAttachmentsSection: View {
             } label: {
                 Label("Beleg hinzufügen", systemImage: "paperclip")
             }
-        }
-        .sheet(item: $openedDocument) { document in
-            ReceiptViewer(documents: documents, initialSelection: document.id)
         }
     }
 }

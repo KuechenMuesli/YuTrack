@@ -134,16 +134,23 @@ nonisolated enum ShoppingUnit {
         "stangen": "Stange"
     ]
 
-    static func recognizedUnit(_ rawUnit: String) -> String? {
+    static func recognizedUnit(
+        _ rawUnit: String,
+        language: ShoppingVoiceLanguage = .current
+    ) -> String? {
         let trimmed = rawUnit.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
-        return canonicalByVariant[variantKey(trimmed)]
+        let key = variantKey(trimmed)
+        return canonicalByVariant[key] ?? language.unitVariants[key]
     }
 
-    static func canonical(_ rawUnit: String) -> String {
+    static func canonical(
+        _ rawUnit: String,
+        language: ShoppingVoiceLanguage = .current
+    ) -> String {
         let trimmed = rawUnit.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return defaultUnit }
-        return canonicalByVariant[variantKey(trimmed)] ?? trimmed
+        return recognizedUnit(trimmed, language: language) ?? trimmed
     }
 
     private static func variantKey(_ unit: String) -> String {

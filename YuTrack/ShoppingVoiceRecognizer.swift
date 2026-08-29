@@ -21,7 +21,7 @@ final class ShoppingVoiceRecognizer {
 
     private static let maximumVocabularyEntries = 100
 
-    private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "de-DE"))
+    private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: ShoppingVoiceLanguage.current.speechLocaleIdentifier))
     private let audioEngine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?

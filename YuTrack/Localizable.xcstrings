@@ -1280,6 +1280,26 @@
         }
       }
     },
+    "Bild" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image"
+          }
+        }
+      }
+    },
+    "Bild entfernen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove image"
+          }
+        }
+      }
+    },
     "Bis" : {
       "localizations" : {
         "en" : {
@@ -2370,6 +2390,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fixed costs tie up %@ of your spending"
+          }
+        }
+      }
+    },
+    "Foto aufnehmen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take photo"
           }
         }
       }
@@ -4660,6 +4690,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Consumed"
+          }
+        }
+      }
+    },
+    "Vergrößern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlarge"
           }
         }
       }

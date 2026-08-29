@@ -167,6 +167,8 @@ class ShoppingListItem {
     var categoryName: String
     var isCompleted: Bool
     var createdAt: Date
+    @Attribute(.externalStorage) var imageData: Data?
+    var imageThumbnailData: Data?
     
     var list: ShoppingList?
 

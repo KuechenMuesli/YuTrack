@@ -1,4 +1,5 @@
 import AppIntents
+import PhotosUI
 import SwiftData
 import SwiftUI
 import NaturalLanguage
@@ -50,6 +51,7 @@ struct ShoppingListView: View {
     @State private var showingVoiceInput = false
     @State private var sharedImportText: String = ""
     @State private var editingItem: ShoppingListItem?
+    @State private var previewedImageItem: ShoppingListItem?
     @State private var isShoppingMode = false
     @State private var isResolvingCategory = false
     @State private var categoryToastMessage: String?
@@ -174,6 +176,9 @@ struct ShoppingListView: View {
             .sheet(item: $editingItem) { item in
                 ShoppingItemEditor(item: item)
             }
+            .sheet(item: $previewedImageItem) { item in
+                ShoppingItemImageViewer(item: item)
+            }
             .alert("Neues Layout", isPresented: $showingNewLayoutAlert) {
                 TextField("Layoutname", text: $newLayoutName)
                 Button("Abbrechen", role: .cancel) { newLayoutName = "" }
@@ -217,6 +222,7 @@ struct ShoppingListView: View {
                             items: categoryItems,
                             isShoppingMode: isShoppingMode,
                             onEdit: { editingItem = $0 },
+                            onShowImage: { previewedImageItem = $0 },
                             onDelete: deleteItem,
                             onMoveStarted: startMovingItem,
                             onDrop: { ids in
@@ -229,6 +235,7 @@ struct ShoppingListView: View {
                 if isShoppingMode && !completedItems.isEmpty {
                     ShoppingCompletedSection(
                         items: completedItems,
+                        onShowImage: { previewedImageItem = $0 },
                         onDelete: deleteItem,
                         onUncomplete: uncompleteItem
                     )
@@ -691,6 +698,7 @@ private struct ShoppingCategorySection: View {
     let items: [ShoppingListItem]
     let isShoppingMode: Bool
     let onEdit: (ShoppingListItem) -> Void
+    let onShowImage: (ShoppingListItem) -> Void
     let onDelete: (ShoppingListItem) -> Void
     let onMoveStarted: () -> Void
     let onDrop: ([String]) -> Bool
@@ -726,7 +734,11 @@ private struct ShoppingCategorySection: View {
                             SwipeToDeleteView(isEnabled: !isShoppingMode, action: {
                                 onDelete(item)
                             }) {
-                                ShoppingItemRow(item: item, isShoppingMode: isShoppingMode)
+                                ShoppingItemRow(
+                                    item: item,
+                                    isShoppingMode: isShoppingMode,
+                                    onShowImage: { onShowImage(item) }
+                                )
                                     .padding()
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .background(Color(uiColor: .secondarySystemGroupedBackground))
@@ -1201,6 +1213,7 @@ private struct ShoppingBottomBar: View {
 
 private struct ShoppingCompletedSection: View {
     let items: [ShoppingListItem]
+    let onShowImage: (ShoppingListItem) -> Void
     let onDelete: (ShoppingListItem) -> Void
     let onUncomplete: (ShoppingListItem) -> Void
 
@@ -1229,7 +1242,11 @@ private struct ShoppingCompletedSection: View {
 
     private func row(for item: ShoppingListItem) -> some View {
         SwipeToDeleteView(action: { onDelete(item) }) {
-            ShoppingItemRow(item: item, isShoppingMode: true)
+            ShoppingItemRow(
+                item: item,
+                isShoppingMode: true,
+                onShowImage: { onShowImage(item) }
+            )
                 .padding()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color(uiColor: .secondarySystemGroupedBackground))
@@ -1243,6 +1260,7 @@ private struct ShoppingItemRow: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     @Bindable var item: ShoppingListItem
     let isShoppingMode: Bool
+    let onShowImage: () -> Void
 
     private var themeAccent: Color {
         settings.first?.theme.primaryAccent ?? .orange
@@ -1254,6 +1272,11 @@ private struct ShoppingItemRow: View {
                 Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
                     .foregroundStyle(item.isCompleted ? themeAccent : .secondary)
+            }
+
+            if let thumbnail = item.imageThumbnailData {
+                ShoppingItemThumbnail(data: thumbnail, size: 34)
+                    .onTapGesture(perform: onShowImage)
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -1280,6 +1303,32 @@ private struct ShoppingItemRow: View {
             Spacer()
         }
         .padding(.vertical, 2)
+    }
+}
+
+private struct ShoppingItemThumbnail: View {
+    let data: Data
+    let size: CGFloat
+
+    @State private var image: UIImage?
+
+    private var cornerRadius: CGFloat { size / 5.5 }
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: cornerRadius)
+            .fill(Color(uiColor: .tertiarySystemFill))
+            .frame(width: size, height: size)
+            .overlay {
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .task(id: data.count) {
+                image = UIImage(data: data)
+            }
     }
 }
 
@@ -1709,6 +1758,9 @@ private struct ShoppingItemEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var item: ShoppingListItem
     @State private var focusedField: ShoppingInputField?
+    @State private var showingCamera = false
+    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var showingImage = false
     
     private var availableUnits: [String] {
         var units = ShoppingUnit.quickUnits
@@ -1759,6 +1811,43 @@ private struct ShoppingItemEditor: View {
                     }
                     .pickerStyle(.navigationLink)
                 }
+
+                Section("Bild") {
+                    if let thumbnail = item.imageThumbnailData {
+                        Button {
+                            showingImage = true
+                        } label: {
+                            HStack(spacing: 12) {
+                                ShoppingItemThumbnail(data: thumbnail, size: 64)
+
+                                Text("Vergrößern")
+                                    .foregroundStyle(.primary)
+
+                                Spacer()
+
+                                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+
+                        Button("Bild entfernen", role: .destructive) {
+                            item.imageData = nil
+                            item.imageThumbnailData = nil
+                        }
+                    } else {
+                        if CameraPhotoPicker.isAvailable {
+                            Button {
+                                showingCamera = true
+                            } label: {
+                                Label("Foto aufnehmen", systemImage: "camera")
+                            }
+                        }
+
+                        PhotosPicker(selection: $selectedPhoto, matching: .images) {
+                            Label("Aus Fotos wählen", systemImage: "photo.on.rectangle")
+                        }
+                    }
+                }
             }
             .navigationTitle("Artikel bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
@@ -1767,7 +1856,55 @@ private struct ShoppingItemEditor: View {
                     Button("Fertig") { dismiss() }
                 }
             }
+            .fullScreenCover(isPresented: $showingCamera) {
+                CameraPhotoPicker(
+                    onCapture: { data in
+                        showingCamera = false
+                        attachImage(data)
+                    },
+                    onCancel: { showingCamera = false }
+                )
+                .ignoresSafeArea()
+            }
+            .sheet(isPresented: $showingImage) {
+                ShoppingItemImageViewer(item: item)
+            }
+            .onChange(of: selectedPhoto) { _, photo in
+                guard let photo else { return }
+                selectedPhoto = nil
+                Task {
+                    guard let data = try? await photo.loadTransferable(type: Data.self) else { return }
+                    attachImage(data)
+                }
+            }
         }
+    }
+
+    private func attachImage(_ data: Data) {
+        guard let prepared = ShoppingItemImage.prepare(data) else { return }
+        item.imageData = prepared.full
+        item.imageThumbnailData = prepared.thumbnail
+        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+    }
+}
+
+private struct ShoppingItemImageViewer: View {
+    let item: ShoppingListItem
+
+    private var documents: [ReceiptDocument] {
+        guard let data = item.imageData else { return [] }
+        return [
+            ReceiptDocument(
+                id: item.id,
+                fileName: item.name,
+                typeIdentifier: UTType.jpeg.identifier,
+                data: data
+            )
+        ]
+    }
+
+    var body: some View {
+        ReceiptViewer(documents: documents)
     }
 }
 

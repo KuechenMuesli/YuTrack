@@ -24,13 +24,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "YuTrack nutzt die Kamera, um Barcodes von Produkten zu scannen und Bons abzufotografieren."
+            "value" : "YuTrack nutzt die Kamera, um Barcodes von Produkten zu scannen, Bons abzufotografieren und Fotos zu Artikeln der Einkaufsliste aufzunehmen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "YuTrack uses the camera to scan product barcodes and photograph receipts."
+            "value" : "YuTrack uses the camera to scan product barcodes, photograph receipts and take pictures of shopping list items."
           }
         }
       }

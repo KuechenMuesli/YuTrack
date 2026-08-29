@@ -150,7 +150,7 @@ struct ShoppingListView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) { bottomBar }
-            .receiptCapture(isPresented: $showingReceiptPrompt)
+            .receiptCapture(isPresented: $showingReceiptPrompt, bookingPrefill: bookingPrefill)
             .sheet(isPresented: $showingCategoryEditor) {
                 if let layout = selectedLayout {
                     ShoppingCategoryEditor(layout: layout)
@@ -318,6 +318,16 @@ struct ShoppingListView: View {
                 onVoiceInput: { showingVoiceInput = true }
             )
         }
+    }
+
+    // Der Titel nennt das Marktlayout, nicht die Liste: "Einkauf - Rewe" sagt mehr als
+    // "Einkauf - Wocheneinkauf".
+    private var bookingPrefill: TransactionPrefill {
+        let place = list.layout?.name ?? list.name
+        return TransactionPrefill(
+            title: String(localized: "Einkauf - \(place)"),
+            categoryName: list.defaultFinanceCategoryName
+        )
     }
 
     private func itemsForCategory(_ categoryName: String) -> [ShoppingListItem] {
@@ -2476,12 +2486,14 @@ struct ShoppingListEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \ShoppingLayout.createdAt) private var layouts: [ShoppingLayout]
     @Query(sort: \ShoppingList.createdAt) private var allLists: [ShoppingList]
+    @Query(sort: \TransactionCategory.sortOrder) private var financeCategories: [TransactionCategory]
 
     let mode: ShoppingListEditorMode
     var onSave: (UUID) -> Void = { _ in }
 
     @State private var name: String
     @State private var selectedLayoutID: UUID?
+    @State private var selectedFinanceCategoryName: String?
     @State private var showingNewLayoutAlert = false
     @State private var newLayoutName = ""
     @State private var showingDeleteConfirmation = false
@@ -2493,9 +2505,11 @@ struct ShoppingListEditorView: View {
         case .create:
             _name = State(initialValue: "")
             _selectedLayoutID = State(initialValue: nil)
+            _selectedFinanceCategoryName = State(initialValue: nil)
         case .edit(let list):
             _name = State(initialValue: list.name)
             _selectedLayoutID = State(initialValue: list.layout?.id)
+            _selectedFinanceCategoryName = State(initialValue: list.defaultFinanceCategoryName)
         }
     }
 
@@ -2535,6 +2549,17 @@ struct ShoppingListEditorView: View {
                     }
                 } footer: {
                     Text("Legt fest, welche Kategorien und deren Reihenfolge diese Liste verwendet.")
+                }
+
+                Section {
+                    Picker("Finanzkategorie", selection: $selectedFinanceCategoryName) {
+                        Text("Keine").tag(String?.none)
+                        ForEach(financeCategories) { category in
+                            Text("\(category.emoji) \(category.name)").tag(Optional(category.name))
+                        }
+                    }
+                } footer: {
+                    Text("Wird vorgeschlagen, wenn du nach einem Einkauf eine Buchung anlegst.")
                 }
 
                 if isEditing {
@@ -2602,11 +2627,16 @@ struct ShoppingListEditorView: View {
 
         switch mode {
         case .create:
-            let newList = ShoppingList(name: trimmedName, layout: resolvedLayout)
+            let newList = ShoppingList(
+                name: trimmedName,
+                layout: resolvedLayout,
+                defaultFinanceCategoryName: selectedFinanceCategoryName
+            )
             modelContext.insert(newList)
             onSave(newList.id)
         case .edit(let list):
             list.name = trimmedName
+            list.defaultFinanceCategoryName = selectedFinanceCategoryName
             let previousLayoutID = list.layout?.id
             list.layout = resolvedLayout
             // Same rule as the layout dropdown on the list screen: changing a

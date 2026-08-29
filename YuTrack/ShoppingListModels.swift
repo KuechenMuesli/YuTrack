@@ -29,14 +29,21 @@ class ShoppingList {
     var createdAt: Date = Date()
     
     var layout: ShoppingLayout?
+    var defaultFinanceCategoryName: String?
     
     @Relationship(deleteRule: .cascade, inverse: \ShoppingListItem.list)
     var items: [ShoppingListItem] = []
     
-    init(name: String, layout: ShoppingLayout? = nil, createdAt: Date = Date()) {
+    init(
+        name: String,
+        layout: ShoppingLayout? = nil,
+        createdAt: Date = Date(),
+        defaultFinanceCategoryName: String? = nil
+    ) {
         self.name = name
         self.layout = layout
         self.createdAt = createdAt
+        self.defaultFinanceCategoryName = defaultFinanceCategoryName
     }
 }
 

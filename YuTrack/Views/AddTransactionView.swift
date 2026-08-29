@@ -38,15 +38,21 @@ struct AddTransactionView: View {
     private let transaction: Transaction?
     private let receiptMerchant: String?
     private let receiptCategoryName: String?
+    private let prefilledCategoryName: String?
 
-    init(transaction: Transaction? = nil, receipt: ReceiptDraft? = nil) {
+    init(
+        transaction: Transaction? = nil,
+        receipt: ReceiptDraft? = nil,
+        prefill: TransactionPrefill? = nil
+    ) {
         self.transaction = transaction
         self.receiptMerchant = receipt?.suggestion.merchant
         self.receiptCategoryName = receipt?.suggestion.categoryName
+        self.prefilledCategoryName = prefill?.categoryName
 
         let initialAmount = receipt?.suggestion.amount ?? transaction?.amount ?? 0
         _cents = State(initialValue: Int((abs(initialAmount) * 100).rounded()))
-        _title = State(initialValue: receipt?.suggestion.title ?? transaction?.title ?? "")
+        _title = State(initialValue: receipt?.suggestion.title ?? transaction?.title ?? prefill?.title ?? "")
         _date = State(initialValue: transaction?.date ?? Date())
         _transactionType = State(initialValue: (transaction?.amount ?? -1) >= 0 ? .income : .expense)
         _isRecurring = State(initialValue: false)
@@ -245,6 +251,7 @@ struct AddTransactionView: View {
                 if selectedCategory == nil {
                     selectedCategory = sortedCategories.first { $0.name == receiptCategoryName }
                         ?? sortedCategories.first { $0.name == transaction?.category }
+                        ?? sortedCategories.first { $0.name == prefilledCategoryName }
                         ?? sortedCategories.first
                 }
                 titleHistory = FinanceSuggestionBuilder.build(transactions: transactions)

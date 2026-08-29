@@ -744,13 +744,27 @@ private struct ReceiptAttachmentsSection: View {
     let onDeleteExisting: (IndexSet) -> Void
     let onSelectSource: (ReceiptSourceOption) -> Void
 
+    @State private var openedDocument: ReceiptDocument?
+
+    private var documents: [ReceiptDocument] {
+        existing.compactMap(ReceiptDocument.init) + pending.map {
+            ReceiptDocument(
+                id: $0.id,
+                fileName: $0.fileName,
+                typeIdentifier: $0.typeIdentifier,
+                data: $0.data
+            )
+        }
+    }
+
     var body: some View {
         Section("Beleg") {
             ForEach(existing) { attachment in
                 ReceiptAttachmentRow(
                     typeIdentifier: attachment.typeIdentifier,
                     data: attachment.data,
-                    fileName: attachment.fileName
+                    fileName: attachment.fileName,
+                    onOpen: { openedDocument = ReceiptDocument(attachment) }
                 )
             }
             .onDelete(perform: onDeleteExisting)
@@ -759,7 +773,15 @@ private struct ReceiptAttachmentsSection: View {
                 ReceiptAttachmentRow(
                     typeIdentifier: attachment.typeIdentifier,
                     data: attachment.data,
-                    fileName: attachment.fileName
+                    fileName: attachment.fileName,
+                    onOpen: {
+                        openedDocument = ReceiptDocument(
+                            id: attachment.id,
+                            fileName: attachment.fileName,
+                            typeIdentifier: attachment.typeIdentifier,
+                            data: attachment.data
+                        )
+                    }
                 )
             }
             .onDelete { pending.remove(atOffsets: $0) }
@@ -778,6 +800,9 @@ private struct ReceiptAttachmentsSection: View {
                 Label("Beleg hinzufügen", systemImage: "paperclip")
             }
         }
+        .sheet(item: $openedDocument) { document in
+            ReceiptViewer(documents: documents, initialSelection: document.id)
+        }
     }
 }
 
@@ -785,20 +810,33 @@ private struct ReceiptAttachmentRow: View {
     let typeIdentifier: String
     let data: Data?
     let fileName: String
+    let onOpen: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            ReceiptAttachmentThumbnail(typeIdentifier: typeIdentifier, data: data)
+        Button(action: onOpen) {
+            HStack(spacing: 12) {
+                ReceiptAttachmentThumbnail(typeIdentifier: typeIdentifier, data: data)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(fileName)
-                    .lineLimit(1)
-                if let data {
-                    Text(data.count.formatted(.byteCount(style: .file)))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(fileName)
+                        .lineLimit(1)
+                        .foregroundStyle(.primary)
+                    if let data {
+                        Text(data.count.formatted(.byteCount(style: .file)))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
+
+                Spacer(minLength: 8)
+
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .disabled(data == nil)
     }
 }

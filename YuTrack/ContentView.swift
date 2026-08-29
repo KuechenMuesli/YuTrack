@@ -11,7 +11,6 @@ struct ContentView: View {
     @State private var shoppingScrollTargetItemID: UUID?
     @State private var isSyncingHealth = false
     @State private var incomingReceipt: ReceiptFileRequest?
-    @State private var showingReceiptPrompt = false
 
     private let healthProfileService = HealthProfileService()
 
@@ -55,7 +54,7 @@ struct ContentView: View {
                     await syncHealthDataIfPossible(settings: settings)
                 }
             }
-            .receiptCapture(isPresented: $showingReceiptPrompt, incomingFile: $incomingReceipt)
+            .receiptCapture(incomingFile: $incomingReceipt)
             .onOpenURL { url in
                 if url.isFileURL {
                     acceptIncomingReceipt(at: url)

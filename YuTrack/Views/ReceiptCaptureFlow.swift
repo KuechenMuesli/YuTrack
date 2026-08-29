@@ -16,7 +16,7 @@ private struct ReceiptDraftBox: Identifiable {
 }
 
 struct ReceiptCaptureModifier: ViewModifier {
-    @Binding var isPresented: Bool
+    @Binding var requestedSource: ReceiptSourceOption?
     @Binding var incomingFile: ReceiptFileRequest?
     @Binding var pendingBooking: TransactionPrefill?
 
@@ -32,13 +32,10 @@ struct ReceiptCaptureModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .confirmationDialog("Beleg hinzufügen", isPresented: $isPresented, titleVisibility: .visible) {
-                ForEach(ReceiptSourceOption.allCases) { option in
-                    if option.isAvailable {
-                        Button(option.displayName) { select(option) }
-                    }
-                }
-                Button("Abbrechen", role: .cancel) { }
+            .onChange(of: requestedSource) { _, option in
+                guard let option else { return }
+                requestedSource = nil
+                select(option)
             }
             .sheet(isPresented: $showingScanner) {
                 ReceiptDocumentScanner(
@@ -152,13 +149,13 @@ private struct ReceiptReadingOverlay: View {
 
 extension View {
     func receiptCapture(
-        isPresented: Binding<Bool>,
+        requestedSource: Binding<ReceiptSourceOption?> = .constant(nil),
         incomingFile: Binding<ReceiptFileRequest?> = .constant(nil),
         pendingBooking: Binding<TransactionPrefill?> = .constant(nil)
     ) -> some View {
         modifier(
             ReceiptCaptureModifier(
-                isPresented: isPresented,
+                requestedSource: requestedSource,
                 incomingFile: incomingFile,
                 pendingBooking: pendingBooking
             )

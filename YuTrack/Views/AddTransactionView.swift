@@ -132,7 +132,7 @@ struct AddTransactionView: View {
                 VStack(spacing: 16) {
                     TransactionTypePicker(selection: $transactionType)
                     
-                    CentAmountInput(cents: $cents)
+                    CentAmountInput(cents: $cents, autoFocus: initialCents == 0)
                         .foregroundStyle(transactionType == .income ? .green : .primary)
                 }
                 .padding(.vertical, 32)
@@ -340,6 +340,10 @@ struct AddTransactionView: View {
         }
     }
 
+    private func dismissAmountKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+
     private var isAmountPristine: Bool { cents == initialCents }
     private var isTitlePristine: Bool { title == initialTitle }
     private var isCategoryPristine: Bool { !hasUserPickedCategory }
@@ -347,9 +351,11 @@ struct AddTransactionView: View {
     private func fillPristineFields(from suggestion: ReceiptSuggestion) {
         var changed = false
 
+        var amountFilled = false
         if isAmountPristine, let amount = suggestion.amount, amount > 0 {
             cents = Int((abs(amount) * 100).rounded())
             changed = true
+            amountFilled = true
         }
         if isTitlePristine, let suggestedTitle = suggestion.title, !suggestedTitle.isEmpty {
             title = suggestedTitle
@@ -364,6 +370,9 @@ struct AddTransactionView: View {
 
         if changed {
             UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 0.8)
+        }
+        if amountFilled {
+            dismissAmountKeyboard()
         }
     }
 

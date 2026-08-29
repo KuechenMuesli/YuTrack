@@ -3,6 +3,8 @@ import SwiftUI
 struct CentAmountInput: View {
     @Binding var cents: Int
     var fontSize: CGFloat = 48
+    // Steht schon ein Betrag da - etwa aus einem gelesenen Beleg - waere die Tastatur nur im Weg.
+    var autoFocus: Bool = true
     @FocusState private var isFocused: Bool
     
     private var formattedAmount: String {
@@ -31,7 +33,9 @@ struct CentAmountInput: View {
                 }
         }
         .onAppear {
-            isFocused = true
+            if autoFocus {
+                isFocused = true
+            }
         }
     }
 }

@@ -4,6 +4,9 @@
     "" : {
       "shouldTranslate" : false
     },
+    "-" : {
+      "shouldTranslate" : false
+    },
     "\"%@\" wird noch von folgenden Listen verwendet: %@. Weise diesen Listen zuerst ein anderes Layout zu (unter \"Listen verwalten\")." : {
       "localizations" : {
         "de" : {
@@ -20,12 +23,12 @@
         }
       }
     },
-    "%+.2f kg/Woche" : {
+    "„Tomaten, Gurken 3 Stück, 4 Bananen…“" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%+.2f kg/week"
+            "value" : "“Tomatoes, cucumbers 3 pieces, 4 bananas…”"
           }
         }
       }
@@ -56,51 +59,11 @@
     "%.1f kg" : {
       "shouldTranslate" : false
     },
-    "%02d Uhr" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%02d:00"
-          }
-        }
-      }
-    },
     "%@" : {
       "shouldTranslate" : false
     },
     "%@ %@" : {
       "shouldTranslate" : false
-    },
-    "%@ Trend faellt nicht, daher -150 kcal." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Trend is not falling, so -150 kcal."
-          }
-        }
-      }
-    },
-    "%@ Trend steigt nicht, daher +150 kcal." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Trend is not rising, so +150 kcal."
-          }
-        }
-      }
-    },
-    "%@ Trend weicht vom Halten ab, Ziel wurde korrigiert." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Trend deviates from maintenance, target adjusted."
-          }
-        }
-      }
     },
     "%@ bis %@" : {
       "localizations" : {
@@ -130,6 +93,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ is on %@."
+          }
+        }
+      }
+    },
+    "%@ Trend faellt nicht, daher -150 kcal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Trend is not falling, so -150 kcal."
+          }
+        }
+      }
+    },
+    "%@ Trend steigt nicht, daher +150 kcal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Trend is not rising, so +150 kcal."
+          }
+        }
+      }
+    },
+    "%@ Trend weicht vom Halten ab, Ziel wurde korrigiert." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Trend deviates from maintenance, target adjusted."
           }
         }
       }
@@ -166,15 +159,35 @@
         }
       }
     },
-    "%@, %@" : {
-      "shouldTranslate" : false
-    },
     "%@-Export wird vorbereitet" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Preparing %@ export"
+          }
+        }
+      }
+    },
+    "%@, %@" : {
+      "shouldTranslate" : false
+    },
+    "%+.2f kg/Woche" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%+.2f kg/week"
+          }
+        }
+      }
+    },
+    "%02d Uhr" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%02d:00"
           }
         }
       }
@@ -304,6 +317,26 @@
         }
       }
     },
+    "%lld gefilterte Buchungen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld filtered transactions"
+          }
+        }
+      }
+    },
+    "%lld gesamt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld total"
+          }
+        }
+      }
+    },
     "%lld Jahre" : {
       "localizations" : {
         "en" : {
@@ -334,6 +367,25 @@
         }
       }
     },
+    "%lld kcal" : {
+      "shouldTranslate" : false
+    },
+    "%lld kcal pro %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld kcal pro %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld kcal per %@"
+          }
+        }
+      }
+    },
     "%lld Kilokalorien %@, Ziel %lld Kilokalorien" : {
       "localizations" : {
         "de" : {
@@ -346,6 +398,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld kilocalories %@, target %lld kilocalories"
+          }
+        }
+      }
+    },
+    "%lld offen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld open"
           }
         }
       }
@@ -372,55 +434,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Imported %lld days from %@."
-          }
-        }
-      }
-    },
-    "%lld gefilterte Buchungen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld filtered transactions"
-          }
-        }
-      }
-    },
-    "%lld gesamt" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld total"
-          }
-        }
-      }
-    },
-    "%lld kcal" : {
-      "shouldTranslate" : false
-    },
-    "%lld kcal pro %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld kcal pro %2$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld kcal per %@"
-          }
-        }
-      }
-    },
-    "%lld offen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld open"
           }
         }
       }
@@ -454,6 +467,9 @@
     "%lld/%lld" : {
       "shouldTranslate" : false
     },
+    "•" : {
+      "shouldTranslate" : false
+    },
     "+ Neue Portion..." : {
       "localizations" : {
         "en" : {
@@ -473,9 +489,6 @@
           }
         }
       }
-    },
-    "-" : {
-      "shouldTranslate" : false
     },
     "0" : {
       "shouldTranslate" : false
@@ -600,16 +613,6 @@
         }
       }
     },
-    "30T" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "30D"
-          }
-        }
-      }
-    },
     "3M" : {
       "localizations" : {
         "en" : {
@@ -636,6 +639,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "7D"
+          }
+        }
+      }
+    },
+    "30T" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30D"
           }
         }
       }
@@ -996,22 +1009,23 @@
         }
       }
     },
+    "Aus dem Beleg werden Betrag, Geschäft und Kategorie gelesen." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount, merchant and category are read from the receipt."
+          }
+        }
+      }
+    },
     "Aus Fotos wählen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose from Photos"
-          }
-        }
-      }
-    },
-    "Aus dem Beleg werden Betrag, Geschäft und Kategorie gelesen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Amount, merchant and category are read from the receipt."
           }
         }
       }
@@ -1277,6 +1291,7 @@
       }
     },
     "Bon hinzufügen?" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1385,6 +1400,9 @@
           }
         }
       }
+    },
+    "cm" : {
+      "shouldTranslate" : false
     },
     "CSV Allgemein" : {
       "localizations" : {
@@ -1616,22 +1634,22 @@
         }
       }
     },
+    "Die gespeicherte Datei konnte nicht geöffnet werden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The stored file could not be opened."
+          }
+        }
+      }
+    },
     "Die JSON-Datei enthaelt keine erkennbare Liste von Buchungen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The JSON file does not contain a recognizable list of transactions."
-          }
-        }
-      }
-    },
-    "Die Kamera konnte nicht gestartet werden." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The camera could not be started."
           }
         }
       }
@@ -1646,12 +1664,32 @@
         }
       }
     },
+    "Die Kamera konnte nicht gestartet werden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The camera could not be started."
+          }
+        }
+      }
+    },
     "Die Kategorie darf nicht leer sein." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The category must not be empty."
+          }
+        }
+      }
+    },
+    "Die letzte verbleibende Liste kann nicht gelöscht werden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last remaining list cannot be deleted."
           }
         }
       }
@@ -1696,26 +1734,6 @@
         }
       }
     },
-    "Die gespeicherte Datei konnte nicht geöffnet werden." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The stored file could not be opened."
-          }
-        }
-      }
-    },
-    "Die letzte verbleibende Liste kann nicht gelöscht werden." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The last remaining list cannot be deleted."
-          }
-        }
-      }
-    },
     "Diese Aktion kann nicht rückgängig gemacht werden." : {
       "localizations" : {
         "en" : {
@@ -1752,6 +1770,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dictate"
+          }
+        }
+      }
+    },
+    "drüber" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "over"
           }
         }
       }
@@ -2416,6 +2444,9 @@
         }
       }
     },
+    "g" : {
+      "shouldTranslate" : false
+    },
     "Gegessen" : {
       "localizations" : {
         "en" : {
@@ -2456,16 +2487,6 @@
         }
       }
     },
-    "Geschlecht" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sex"
-          }
-        }
-      }
-    },
     "Geschätzter Verbrauch: %lld kcal aus vollständigen Logging-Tagen (%@) und Gewichtsverlauf." : {
       "localizations" : {
         "de" : {
@@ -2478,6 +2499,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Estimated expenditure: %lld kcal from fully logged days (%@) and weight history."
+          }
+        }
+      }
+    },
+    "Geschlecht" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sex"
           }
         }
       }
@@ -2762,32 +2793,6 @@
         }
       }
     },
-    "KW %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "W %lld"
-          }
-        }
-      }
-    },
-    "KW %lld · ab %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KW %1$lld · ab %2$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "W %lld · from %@"
-          }
-        }
-      }
-    },
     "Kalorien" : {
       "localizations" : {
         "en" : {
@@ -3068,12 +3073,45 @@
         }
       }
     },
+    "kg" : {
+      "shouldTranslate" : false
+    },
+    "kg Ziel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kg target"
+          }
+        }
+      }
+    },
     "Kohlenhydrate" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carbohydrates"
+          }
+        }
+      }
+    },
+    "Körpergröße" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Height"
+          }
+        }
+      }
+    },
+    "Körperliche Arbeit oder zweimal täglich Training" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Physical work or training twice a day"
           }
         }
       }
@@ -3098,22 +3136,28 @@
         }
       }
     },
-    "Körpergröße" : {
+    "KW %lld" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Height"
+            "value" : "W %lld"
           }
         }
       }
     },
-    "Körperliche Arbeit oder zweimal täglich Training" : {
+    "KW %lld · ab %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KW %1$lld · ab %2$@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Physical work or training twice a day"
+            "value" : "W %lld · from %@"
           }
         }
       }
@@ -3148,22 +3192,22 @@
         }
       }
     },
-    "Layout Name" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Layout name"
-          }
-        }
-      }
-    },
     "Layout kann nicht gelöscht werden" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Layout cannot be deleted"
+          }
+        }
+      }
+    },
+    "Layout Name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layout name"
           }
         }
       }
@@ -3238,12 +3282,18 @@
         }
       }
     },
-    "Letzte 30 Tage" : {
+    "letzte %lld %@ · %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "letzte %1$lld %2$@ · %3$@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last 30 days"
+            "value" : "last %lld %@ · %@"
           }
         }
       }
@@ -3254,6 +3304,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Last 7 days"
+          }
+        }
+      }
+    },
+    "Letzte 30 Tage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last 30 days"
           }
         }
       }
@@ -3398,6 +3458,16 @@
         }
       }
     },
+    "Männlich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Male"
+          }
+        }
+      }
+    },
     "Manuell hinzufügen" : {
       "localizations" : {
         "en" : {
@@ -3428,12 +3498,32 @@
         }
       }
     },
+    "Mäßig aktiv" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moderately active"
+          }
+        }
+      }
+    },
     "Max" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Max"
+          }
+        }
+      }
+    },
+    "max %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "max %@"
           }
         }
       }
@@ -3467,6 +3557,9 @@
           }
         }
       }
+    },
+    "ml" : {
+      "shouldTranslate" : false
     },
     "Monat" : {
       "localizations" : {
@@ -3518,22 +3611,22 @@
         }
       }
     },
-    "Männlich" : {
+    "Nächste Buchung: %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Male"
+            "value" : "Next transaction: %@"
           }
         }
       }
     },
-    "Mäßig aktiv" : {
+    "Nächster Tag" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moderately active"
+            "value" : "Next day"
           }
         }
       }
@@ -3659,6 +3752,7 @@
       }
     },
     "Nicht jetzt" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3748,32 +3842,98 @@
         }
       }
     },
-    "Nächste Buchung: %@" : {
+    "Ø %.0f g" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Next transaction: %@"
+            "value" : "Ø %.0f g"
           }
         }
       }
     },
-    "Nächster Tag" : {
+    "Ø %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Next day"
+            "value" : "Ø %@"
           }
         }
       }
     },
-    "OK" : {
+    "Ø Ausgaben" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OK"
+            "value" : "Ø Expenses"
+          }
+        }
+      }
+    },
+    "Ø Ausgaben je Tag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ø Expenses per day"
+          }
+        }
+      }
+    },
+    "Ø Einnahmen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ø Income"
+          }
+        }
+      }
+    },
+    "Ø gegessen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ø eaten"
+          }
+        }
+      }
+    },
+    "Ø pro %@ · %lld %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ø pro %1$@ · %2$lld %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ø per %@ · %lld %@"
+          }
+        }
+      }
+    },
+    "Ø Saldo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ø Balance"
+          }
+        }
+      }
+    },
+    "Ø variabel pro Tag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ø variable per day"
           }
         }
       }
@@ -3784,6 +3944,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Excluding categories: %@"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
           }
         }
       }
@@ -4284,6 +4454,16 @@
         }
       }
     },
+    "Täglich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily"
+          }
+        }
+      }
+    },
     "Teller" : {
       "localizations" : {
         "en" : {
@@ -4404,12 +4584,32 @@
         }
       }
     },
-    "Täglich" : {
+    "Über YuTrack" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Daily"
+            "value" : "About YuTrack"
+          }
+        }
+      }
+    },
+    "übrig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "left"
+          }
+        }
+      }
+    },
+    "Übrig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left"
           }
         }
       }
@@ -4440,6 +4640,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Expenditure"
+          }
+        }
+      }
+    },
+    "verbraucht" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "consumed"
           }
         }
       }
@@ -4754,12 +4964,12 @@
         }
       }
     },
-    "YuTrack darf Mikrofon oder Spracherkennung nicht verwenden. Erlaube den Zugriff in den iOS-Einstellungen." : {
+    "YuTrack · erstellt am %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "YuTrack is not allowed to use the microphone or speech recognition. Allow access in iOS Settings."
+            "value" : "YuTrack · created on %@"
           }
         }
       }
@@ -4774,12 +4984,12 @@
         }
       }
     },
-    "YuTrack · erstellt am %@" : {
+    "YuTrack darf Mikrofon oder Spracherkennung nicht verwenden. Erlaube den Zugriff in den iOS-Einstellungen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "YuTrack · created on %@"
+            "value" : "YuTrack is not allowed to use the microphone or speech recognition. Allow access in iOS Settings."
           }
         }
       }
@@ -4864,6 +5074,16 @@
         }
       }
     },
+    "Zu dieser Buchung ist kein Beleg gespeichert." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No receipt is stored for this transaction."
+          }
+        }
+      }
+    },
     "Zu Zeitpunkt kopieren" : {
       "localizations" : {
         "en" : {
@@ -4880,16 +5100,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Move to time"
-          }
-        }
-      }
-    },
-    "Zu dieser Buchung ist kein Beleg gespeichert." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No receipt is stored for this transaction."
           }
         }
       }
@@ -4923,213 +5133,6 @@
           }
         }
       }
-    },
-    "cm" : {
-      "shouldTranslate" : false
-    },
-    "drüber" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "over"
-          }
-        }
-      }
-    },
-    "g" : {
-      "shouldTranslate" : false
-    },
-    "kg" : {
-      "shouldTranslate" : false
-    },
-    "kg Ziel" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "kg target"
-          }
-        }
-      }
-    },
-    "letzte %lld %@ · %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "letzte %1$lld %2$@ · %3$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "last %lld %@ · %@"
-          }
-        }
-      }
-    },
-    "max %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "max %@"
-          }
-        }
-      }
-    },
-    "ml" : {
-      "shouldTranslate" : false
-    },
-    "verbraucht" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "consumed"
-          }
-        }
-      }
-    },
-    "Ø %.0f g" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ø %.0f g"
-          }
-        }
-      }
-    },
-    "Ø %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ø %@"
-          }
-        }
-      }
-    },
-    "Ø Ausgaben" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ø Expenses"
-          }
-        }
-      }
-    },
-    "Ø Ausgaben je Tag" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ø Expenses per day"
-          }
-        }
-      }
-    },
-    "Ø Einnahmen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ø Income"
-          }
-        }
-      }
-    },
-    "Ø Saldo" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ø Balance"
-          }
-        }
-      }
-    },
-    "Ø gegessen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ø eaten"
-          }
-        }
-      }
-    },
-    "Ø pro %@ · %lld %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ø pro %1$@ · %2$lld %3$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ø per %@ · %lld %@"
-          }
-        }
-      }
-    },
-    "Ø variabel pro Tag" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ø variable per day"
-          }
-        }
-      }
-    },
-    "Über YuTrack" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "About YuTrack"
-          }
-        }
-      }
-    },
-    "Übrig" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Left"
-          }
-        }
-      }
-    },
-    "übrig" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "left"
-          }
-        }
-      }
-    },
-    "„Tomaten, Gurken 3 Stück, 4 Bananen…“" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“Tomatoes, cucumbers 3 pieces, 4 bananas…”"
-          }
-        }
-      }
-    },
-    "•" : {
-      "shouldTranslate" : false
     }
   },
   "version" : "1.0"

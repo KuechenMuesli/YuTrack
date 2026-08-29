@@ -58,7 +58,7 @@ struct ShoppingListView: View {
     @State private var showingShareSheet = false
     @State private var isMovingItem = false
     @State private var movingItemResetTask: Task<Void, Never>?
-    @State private var showingReceiptPrompt = false
+    @State private var requestedReceiptSource: ReceiptSourceOption?
     @State private var showingBookingPrompt = false
     @State private var pendingBooking: TransactionPrefill?
 
@@ -152,7 +152,7 @@ struct ShoppingListView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) { bottomBar }
-            .receiptCapture(isPresented: $showingReceiptPrompt, pendingBooking: $pendingBooking)
+            .receiptCapture(requestedSource: $requestedReceiptSource, pendingBooking: $pendingBooking)
             .sheet(isPresented: $showingCategoryEditor) {
                 if let layout = selectedLayout {
                     ShoppingCategoryEditor(layout: layout)
@@ -319,9 +319,9 @@ struct ShoppingListView: View {
                 onAdd: addItem,
                 onVoiceInput: { showingVoiceInput = true },
                 showsBookingPrompt: showingBookingPrompt,
-                onAddReceipt: {
+                onPickReceiptSource: { option in
                     dismissBookingPrompt()
-                    showingReceiptPrompt = true
+                    requestedReceiptSource = option
                 },
                 onBookAmount: {
                     dismissBookingPrompt()
@@ -774,7 +774,7 @@ private struct ShoppingCategorySection: View {
 // nach dem Einkauf aufspringt, unterbricht und gehoert strukturell zu nichts.
 private struct ShoppingBookingBar: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
-    let onAddReceipt: () -> Void
+    let onPickReceiptSource: (ReceiptSourceOption) -> Void
     let onBookAmount: () -> Void
     let onDismiss: () -> Void
 
@@ -789,12 +789,21 @@ private struct ShoppingBookingBar: View {
 
             Spacer(minLength: 4)
 
-            Button(action: onAddReceipt) {
+            Menu {
+                ForEach(ReceiptSourceOption.allCases) { option in
+                    if option.isAvailable {
+                        Button {
+                            onPickReceiptSource(option)
+                        } label: {
+                            Label(option.displayName, systemImage: option.systemImageName)
+                        }
+                    }
+                }
+            } label: {
                 Label("Beleg", systemImage: "doc.viewfinder")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(accent)
             }
-            .buttonStyle(.plain)
 
             Button(action: onBookAmount) {
                 Label("Betrag", systemImage: "eurosign")
@@ -1147,7 +1156,7 @@ private struct ShoppingBottomBar: View {
     let onVoiceInput: () -> Void
 
     var showsBookingPrompt: Bool = false
-    var onAddReceipt: () -> Void = {}
+    var onPickReceiptSource: (ReceiptSourceOption) -> Void = { _ in }
     var onBookAmount: () -> Void = {}
     var onDismissBooking: () -> Void = {}
 
@@ -1157,7 +1166,7 @@ private struct ShoppingBottomBar: View {
 
             if showsBookingPrompt {
                 ShoppingBookingBar(
-                    onAddReceipt: onAddReceipt,
+                    onPickReceiptSource: onPickReceiptSource,
                     onBookAmount: onBookAmount,
                     onDismiss: onDismissBooking
                 )

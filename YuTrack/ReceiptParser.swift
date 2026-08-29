@@ -26,7 +26,7 @@ nonisolated enum ReceiptParser {
     private static let totalKeywordTiers: [[String]] = [
         ["zu zahlen", "zahlbetrag", "gesamtbetrag", "endbetrag", "summe", "gesamt", "total"],
         ["betrag", "brutto", "rechnungsbetrag"],
-        ["ec", "girocard", "kartenzahlung", "visa", "mastercard", "kreditkarte", "bar"]
+        ["ec", "girocard", "kartenzahlung", "zahlung", "visa", "mastercard", "kreditkarte", "bar"]
     ]
 
     private static let amountExclusions = [
@@ -87,14 +87,29 @@ nonisolated enum ReceiptParser {
         return nil
     }
 
+    // Die Summe steht auf einem Bon meist mehrfach: als Summe, als gezahlter Betrag und als
+    // Bruttowert in der Steuertabelle. Die groesste Zahl ist dagegen oft ein Nebenwert.
     private static func largestAmount(in lines: [String]) -> Double? {
-        lines
+        let candidates = lines
             .filter { line in
                 let key = wordKey(line)
                 return !amountExclusions.contains(where: { containsWord($0, in: key) })
             }
             .flatMap(amounts(in:))
-            .max()
+            .filter { $0 > 0 }
+
+        guard !candidates.isEmpty else { return nil }
+
+        var occurrences: [Double: Int] = [:]
+        for value in candidates {
+            occurrences[value, default: 0] += 1
+        }
+
+        return occurrences
+            .max { lhs, rhs in
+                lhs.value != rhs.value ? lhs.value < rhs.value : lhs.key < rhs.key
+            }?
+            .key
     }
 
     private static func amounts(in line: String) -> [Double] {
@@ -114,12 +129,26 @@ nonisolated enum ReceiptParser {
                 index += 1
             }
 
+            // Der Mehrwertsteuersatz steht auf jedem Bon und ist die groesste Zahl darauf, sobald
+            // der Einkauf unter 19 Euro liegt. Als Betrag gelesen gewinnt er jede Schaetzung.
+            if isPercentage(followingIndex: index, in: characters) {
+                continue
+            }
+
             if let value = currencyValue(of: String(characters[start..<index])) {
                 values.append(value)
             }
         }
 
         return values
+    }
+
+    private static func isPercentage(followingIndex index: Int, in characters: [Character]) -> Bool {
+        var next = index
+        while next < characters.count, characters[next] == " " {
+            next += 1
+        }
+        return next < characters.count && characters[next] == "%"
     }
 
     private static func currencyValue(of token: String) -> Double? {

@@ -19,6 +19,8 @@ struct FinanceView: View {
     @State private var selectedPieValue: Double?
     @State private var selectedTrendDate: Date?
     @State private var selectedBucketDate: Date?
+    @State private var chartGestureEnded = true
+    @State private var deselectedInGesture: FinanceChartDateSelection?
     @State private var showingAdvancedFilters = false
     @State private var filterState = FinanceFilterState()
     @State private var aggregateStore = FinanceAggregateStore()
@@ -61,14 +63,44 @@ struct FinanceView: View {
         )
     }
 
-    // chartXSelection ist eine Geste und meldet beim Loslassen wieder nil. Der Filter soll aber
-    // stehen bleiben, also werden nur echte Werte übernommen; aufgehoben wird ausschließlich
-    // absichtlich (Chip, Diagrammwechsel, Periodenwechsel, neuer Filter).
-    private func sticky(_ date: Binding<Date?>) -> Binding<Date?> {
+    // chartXSelection ist eine Geste, kein Zustand: beim Loslassen meldet sie wieder nil. Genau
+    // dieses nil ist hier das Signal für das Ende einer Geste – die Auswahl selbst bleibt stehen.
+    // Trifft die *erste* Meldung einer neuen Geste denselben Eintrag, ist das ein zweiter Druck
+    // darauf und hebt die Auswahl auf. Innerhalb einer laufenden Geste wird nie umgeschaltet,
+    // sonst würde das Ziehen über einen bereits gewählten Balken flackern.
+    private func chartSelectionBinding(
+        _ date: Binding<Date?>,
+        resolve: @escaping (Date) -> FinanceChartDateSelection?
+    ) -> Binding<Date?> {
         Binding(
             get: { date.wrappedValue },
             set: { newValue in
-                guard let newValue else { return }
+                guard let newValue else {
+                    chartGestureEnded = true
+                    deselectedInGesture = nil
+                    return
+                }
+
+                let startsNewGesture = chartGestureEnded
+                chartGestureEnded = false
+                let incoming = resolve(newValue)
+
+                if startsNewGesture,
+                   let current = date.wrappedValue.flatMap(resolve),
+                   let incoming,
+                   current == incoming {
+                    date.wrappedValue = nil
+                    deselectedInGesture = incoming
+                    return
+                }
+
+                // Ein langer Druck meldet fortlaufend denselben Eintrag. Ohne diese Sperre würde
+                // die zweite Meldung sofort neu auswählen, was das Abwählen wirkungslos macht.
+                if let deselectedInGesture, deselectedInGesture == incoming {
+                    return
+                }
+
+                deselectedInGesture = nil
                 date.wrappedValue = newValue
             }
         )
@@ -178,8 +210,12 @@ struct FinanceView: View {
                         selectedChart: $selectedChart,
                         selectedCategory: $selectedCategory,
                         selectedPieValue: $selectedPieValue,
-                        selectedTrendDate: sticky($selectedTrendDate),
-                        selectedBucketDate: sticky($selectedBucketDate),
+                        selectedTrendDate: chartSelectionBinding($selectedTrendDate) {
+                            aggregates.trendSelection(at: $0, periodStart: activeInterval.start)
+                        },
+                        selectedBucketDate: chartSelectionBinding($selectedBucketDate) {
+                            aggregates.bucketSelection(at: $0)
+                        },
                         aggregates: aggregates,
                         expenseSlices: expenseSlices
                     )
@@ -394,6 +430,8 @@ struct FinanceView: View {
     private func clearChartDateSelection() {
         selectedTrendDate = nil
         selectedBucketDate = nil
+        chartGestureEnded = true
+        deselectedInGesture = nil
     }
     
     private func seedCategoriesIfNeeded() {

@@ -586,6 +586,7 @@ struct AddTransactionCategoryView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @Query private var transactions: [Transaction]
+    @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
     
     @State private var name: String
     @State private var emoji: String
@@ -649,7 +650,8 @@ struct AddTransactionCategoryView: View {
             category.name = trimmedName
             category.emoji = emoji
         } else {
-            let newCat = TransactionCategory(name: trimmedName, emoji: emoji)
+            let nextSortOrder = (categories.map(\.sortOrder).max() ?? -1) + 1
+            let newCat = TransactionCategory(name: trimmedName, emoji: emoji, sortOrder: nextSortOrder)
             modelContext.insert(newCat)
         }
         

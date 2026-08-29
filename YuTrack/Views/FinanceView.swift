@@ -802,6 +802,7 @@ private struct FinanceMetric: View {
 
 private struct FinanceCategoryPieChart: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Query(sort: \TransactionCategory.sortOrder) private var orderedCategories: [TransactionCategory]
     let slices: [CategoryExpenseSlice]
     @Binding var selectedCategory: String?
     @Binding var selectedPieValue: Double?
@@ -815,6 +816,17 @@ private struct FinanceCategoryPieChart: View {
     private static let minCollapsedRemainder = 2
 
     private var theme: AppTheme { settings.first?.theme ?? .standard }
+
+    // Altbestand kann mehrfach sortOrder 0 haben; ohne den Namen als zweites Kriterium waere die
+    // Reihenfolge dort undefiniert und die Farben wechselten zwischen App-Starts.
+    private var categoryOrder: [String] {
+        orderedCategories
+            .sorted { lhs, rhs in
+                if lhs.sortOrder != rhs.sortOrder { return lhs.sortOrder < rhs.sortOrder }
+                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+            }
+            .map(\.name)
+    }
 
     private var total: Double {
         slices.reduce(0) { $0 + $1.amount }
@@ -851,11 +863,7 @@ private struct FinanceCategoryPieChart: View {
     }
 
     private var donutColors: [Color] {
-        palette(for: donutSlices)
-    }
-
-    private var listColors: [Color] {
-        palette(for: listSlices)
+        donutSlices.map(color(for:))
     }
 
     private var selectedSlice: CategoryExpenseSlice? {
@@ -990,8 +998,8 @@ private struct FinanceCategoryPieChart: View {
 
     private var categoryList: some View {
         VStack(spacing: 2) {
-            ForEach(Array(listSlices.enumerated()), id: \.element.id) { index, slice in
-                categoryRow(slice: slice, color: listColors[safe: index] ?? theme.primaryAccent)
+            ForEach(listSlices) { slice in
+                categoryRow(slice: slice, color: color(for: slice))
             }
 
             if canCollapse && isExpanded {
@@ -1159,61 +1167,53 @@ private struct FinanceCategoryPieChart: View {
 
     // MARK: - Farben
 
-    private func palette(for slices: [CategoryExpenseSlice]) -> [Color] {
-        guard !slices.isEmpty else { return [] }
+    // Der Slot ersetzt bewusst die Position im aktuellen Datensatz: nach dem Betrag vergeben
+    // tauschen zwei Kategorien ihre Farbe, sobald ein Zeitraumwechsel ihre Reihenfolge dreht.
+    private func color(for slice: CategoryExpenseSlice) -> Color {
+        guard !slice.isOther else { return Color.secondary.opacity(0.55) }
 
-        let baseColors: [Color] = [
-            theme.primaryAccent,
-            theme.proteinColor,
-            theme.carbColor,
-            theme.fatColor
-        ]
+        let slot = FinanceCategoryColorSlot.slot(for: slice.category, in: categoryOrder)
 
-        return slices.enumerated().map { (index, slice) -> Color in
-            if slice.isOther { return Color.secondary.opacity(0.55) }
-
-            if theme == .monochrome {
-                // Ohne Farbton bleibt nur eine Helligkeitsleiter zur Unterscheidung.
-                let step = Double(index % 6)
-                return Color.primary.opacity(1.0 - step * 0.15)
-            }
-
-            let baseColor = baseColors[index % baseColors.count]
-            let cycle = index / baseColors.count
-            return baseColor.chartVariant(cycle: cycle)
+        guard let anchorHue = paletteAnchorHue else {
+            // Ohne Farbton bleibt nur eine Helligkeitsleiter zur Unterscheidung.
+            let step = Double(slot % 6)
+            return Color.primary.opacity(1.0 - step * 0.15)
         }
+
+        return Color(uiColor: UIColor { traits in
+            let lightness = traits.userInterfaceStyle == .dark
+                ? Self.darkLightness
+                : Self.lightLightness
+            let rgb = FinanceCategoryPalette.components(
+                forSlot: slot,
+                anchorHue: anchorHue,
+                lightness: lightness
+            )
+            return UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
+        })
     }
+
+    private var paletteAnchorHue: Double? {
+        theme.primaryAccent.categoryPaletteHue
+    }
+
+    private static let darkLightness = 0.72
+    private static let lightLightness = 0.62
 }
 
 private extension Color {
-    /// Hue-Versatz statt reiner Transparenz, damit Wiederholungen der Basispalette unterscheidbar bleiben.
-    func chartVariant(cycle: Int) -> Color {
-        guard cycle > 0 else { return self }
-
-        var hue: CGFloat = 0
-        var saturation: CGFloat = 0
-        var brightness: CGFloat = 0
+    /// Ankerfarbton der Kategorie-Palette. `nil` bei unbunten Akzentfarben (monochromes Theme),
+    /// wo eine Farbkreis-Drehung nichts hergibt.
+    var categoryPaletteHue: Double? {
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
         var alpha: CGFloat = 0
 
-        guard UIColor(self).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha) else {
-            return opacity(max(0.3, 1.0 - Double(cycle) * 0.25))
-        }
+        let resolved = UIColor(self).resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
+        guard resolved.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return nil }
 
-        let shiftedHue = (hue + CGFloat(cycle) * 0.06).truncatingRemainder(dividingBy: 1.0)
-        let shiftedSaturation = max(0.32, saturation - CGFloat(cycle) * 0.14)
-        let shiftedBrightness = min(1.0, brightness + CGFloat(cycle) * 0.08)
-
-        return Color(
-            hue: Double(shiftedHue),
-            saturation: Double(shiftedSaturation),
-            brightness: Double(shiftedBrightness)
-        )
-    }
-}
-
-private extension Array {
-    subscript(safe index: Int) -> Element? {
-        indices.contains(index) ? self[index] : nil
+        return FinanceCategoryPalette.hue(ofRed: Double(red), green: Double(green), blue: Double(blue))
     }
 }
 

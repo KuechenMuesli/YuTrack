@@ -146,6 +146,24 @@ extension ScannedFoodProduct {
         )
     }
 
+    var hasCompleteMacros: Bool {
+        nutritionPer100g.proteinGrams != nil
+            && nutritionPer100g.fatGrams != nil
+            && nutritionPer100g.carbohydrateGrams != nil
+    }
+
+    var hasPlausibleNutrition: Bool {
+        let macroGrams = [
+            nutritionPer100g.proteinGrams,
+            nutritionPer100g.fatGrams,
+            nutritionPer100g.carbohydrateGrams
+        ].compactMap { $0 }
+
+        guard macroGrams.allSatisfy({ $0 >= 0 }), macroGrams.reduce(0, +) <= 105 else { return false }
+        guard let caloriesPer100g = nutritionPer100g.calories else { return true }
+        return caloriesPer100g >= 0 && caloriesPer100g <= 950
+    }
+
     var needsServingEnrichment: Bool {
         guard source == .openFoodFacts, barcode?.isEmpty == false else { return false }
         return servingOptions.allSatisfy { option in
@@ -219,49 +237,40 @@ struct FoodProductLookupService {
             throw FoodProductLookupError.invalidSearchTerm
         }
 
-        let products = Self.filteredAndSorted(
-            (try? await searchProductsWithV2API(matching: cleanedSearchTerm)) ?? [],
+        let localizedProducts = Self.filteredAndSorted(
+            (try? await searchProductsWithSearchAPI(
+                matching: cleanedSearchTerm,
+                languageCode: Self.preferredLanguageCode
+            )) ?? [],
             for: cleanedSearchTerm
         )
-        if !products.isEmpty {
-            return products
+        if !localizedProducts.isEmpty {
+            return localizedProducts
         }
 
         return Self.filteredAndSorted(
-            try await searchProductsWithSearchAPI(matching: cleanedSearchTerm),
+            try await searchProductsWithSearchAPI(matching: cleanedSearchTerm, languageCode: nil),
             for: cleanedSearchTerm
         )
     }
 
-    private func searchProductsWithV2API(matching searchTerm: String) async throws -> [ScannedFoodProduct] {
-        var components = URLComponents(string: "https://world.openfoodfacts.org/api/v2/search")
-        components?.queryItems = [
-            URLQueryItem(name: "search_terms", value: searchTerm),
-            URLQueryItem(name: "page_size", value: "12"),
-            URLQueryItem(name: "fields", value: "code,product_name,product_name_de,brands,nutriments,serving_quantity,serving_size")
-        ]
-
-        guard let url = components?.url else {
-            throw FoodProductLookupError.invalidSearchTerm
-        }
-
-        let (data, response) = try await URLSession.shared.data(for: Self.request(for: url))
-        try Self.validateJSONResponse(response)
-        let result = try JSONDecoder().decode(OpenFoodFactsSearchResponse.self, from: data)
-
-        let products = result.products.compactMap { product in
-            try? product.scannedProduct(fallbackBarcode: nil)
-        }
-
-        return await enrichedServingProducts(products)
+    private static var preferredLanguageCode: String? {
+        Locale.current.language.languageCode?.identifier
     }
 
-    private func searchProductsWithSearchAPI(matching searchTerm: String) async throws -> [ScannedFoodProduct] {
+    private func searchProductsWithSearchAPI(
+        matching searchTerm: String,
+        languageCode: String?
+    ) async throws -> [ScannedFoodProduct] {
         var components = URLComponents(string: "https://search.openfoodfacts.org/search")
-        components?.queryItems = [
+        var queryItems = [
             URLQueryItem(name: "q", value: searchTerm),
             URLQueryItem(name: "page_size", value: "12")
         ]
+        if let languageCode {
+            queryItems.append(URLQueryItem(name: "langs", value: languageCode))
+        }
+        components?.queryItems = queryItems
 
         guard let url = components?.url else {
             throw FoodProductLookupError.invalidSearchTerm
@@ -325,6 +334,8 @@ struct FoodProductLookupService {
                 return nil
             }
 
+            guard product.hasPlausibleNutrition else { return nil }
+
             var score = 0
             if normalizedName == normalizedSearch { score += 1000 }
             if normalizedName.hasPrefix(normalizedSearch) { score += 500 }
@@ -332,6 +343,9 @@ struct FoodProductLookupService {
             if brandContainsSearch { score += 120 }
             if allTokensMatch { score += 100 }
             if barcodeContainsSearch { score += 80 }
+            // Zum Tracken taugt nur, was auch Makros mitbringt - ein Treffer mit blossen Kalorien
+            // zwingt zum Nachtragen von Hand.
+            if product.hasCompleteMacros { score += 90 }
             score -= min(normalizedName.count, 200)
 
             return (product, score)
@@ -386,10 +400,6 @@ struct FoodProductLookupService {
 private struct OpenFoodFactsBarcodeResponse: Decodable {
     let status: Int
     let product: OpenFoodFactsProduct?
-}
-
-private struct OpenFoodFactsSearchResponse: Decodable {
-    let products: [OpenFoodFactsProduct]
 }
 
 private struct OpenFoodFactsSearchFallbackResponse: Decodable {
@@ -681,6 +691,8 @@ private struct ParsedServingOption {
 private struct OpenFoodFactsNutriments: Decodable {
     let energyKcal100g: Double?
     let energyKcalServing: Double?
+    let energyKj100g: Double?
+    let energyKjServing: Double?
     let protein100g: Double?
     let proteinServing: Double?
     let fat100g: Double?
@@ -688,9 +700,21 @@ private struct OpenFoodFactsNutriments: Decodable {
     let carbohydrates100g: Double?
     let carbohydratesServing: Double?
 
+    private static let kilojoulesPerKilocalorie = 4.184
+
+    // Rund ein Viertel der Treffer fuehrt nur die Kilojoule-Angabe; ohne Umrechnung fielen sie
+    // mangels Kalorien komplett aus der Suche.
+    var caloriesPer100g: Double? {
+        energyKcal100g ?? energyKj100g.map { $0 / Self.kilojoulesPerKilocalorie }
+    }
+
+    var caloriesPerServing: Double? {
+        energyKcalServing ?? energyKjServing.map { $0 / Self.kilojoulesPerKilocalorie }
+    }
+
     var nutritionPer100g: FoodNutrition {
         FoodNutrition(
-            calories: energyKcal100g,
+            calories: caloriesPer100g,
             proteinGrams: protein100g,
             fatGrams: fat100g,
             carbohydrateGrams: carbohydrates100g
@@ -698,12 +722,12 @@ private struct OpenFoodFactsNutriments: Decodable {
     }
 
     var nutritionPerServing: FoodNutrition? {
-        guard energyKcalServing != nil || proteinServing != nil || fatServing != nil || carbohydratesServing != nil else {
+        guard caloriesPerServing != nil || proteinServing != nil || fatServing != nil || carbohydratesServing != nil else {
             return nil
         }
 
         return FoodNutrition(
-            calories: energyKcalServing,
+            calories: caloriesPerServing,
             proteinGrams: proteinServing,
             fatGrams: fatServing,
             carbohydrateGrams: carbohydratesServing
@@ -713,6 +737,8 @@ private struct OpenFoodFactsNutriments: Decodable {
     init(
         energyKcal100g: Double? = nil,
         energyKcalServing: Double? = nil,
+        energyKj100g: Double? = nil,
+        energyKjServing: Double? = nil,
         protein100g: Double? = nil,
         proteinServing: Double? = nil,
         fat100g: Double? = nil,
@@ -722,6 +748,8 @@ private struct OpenFoodFactsNutriments: Decodable {
     ) {
         self.energyKcal100g = energyKcal100g
         self.energyKcalServing = energyKcalServing
+        self.energyKj100g = energyKj100g
+        self.energyKjServing = energyKjServing
         self.protein100g = protein100g
         self.proteinServing = proteinServing
         self.fat100g = fat100g
@@ -733,6 +761,10 @@ private struct OpenFoodFactsNutriments: Decodable {
     enum CodingKeys: String, CodingKey {
         case energyKcal100g = "energy-kcal_100g"
         case energyKcalServing = "energy-kcal_serving"
+        case energyKj100g = "energy-kj_100g"
+        case energyKjServing = "energy-kj_serving"
+        case energy100g = "energy_100g"
+        case energyServing = "energy_serving"
         case protein100g = "proteins_100g"
         case proteinServing = "proteins_serving"
         case fat100g = "fat_100g"
@@ -745,6 +777,10 @@ private struct OpenFoodFactsNutriments: Decodable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         energyKcal100g = try container.decodeFlexibleDoubleIfPresent(forKey: .energyKcal100g)
         energyKcalServing = try container.decodeFlexibleDoubleIfPresent(forKey: .energyKcalServing)
+        energyKj100g = try container.decodeFlexibleDoubleIfPresent(forKey: .energyKj100g)
+            ?? container.decodeFlexibleDoubleIfPresent(forKey: .energy100g)
+        energyKjServing = try container.decodeFlexibleDoubleIfPresent(forKey: .energyKjServing)
+            ?? container.decodeFlexibleDoubleIfPresent(forKey: .energyServing)
         protein100g = try container.decodeFlexibleDoubleIfPresent(forKey: .protein100g)
         proteinServing = try container.decodeFlexibleDoubleIfPresent(forKey: .proteinServing)
         fat100g = try container.decodeFlexibleDoubleIfPresent(forKey: .fat100g)

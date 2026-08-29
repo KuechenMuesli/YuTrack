@@ -1174,50 +1174,46 @@ private struct FinanceCategoryPieChart: View {
 
         let slot = FinanceCategoryColorSlot.slot(for: slice.category, in: categoryOrder)
 
-        if theme == .monochrome {
+        guard let anchorHue = paletteAnchorHue else {
             // Ohne Farbton bleibt nur eine Helligkeitsleiter zur Unterscheidung.
             let step = Double(slot % 6)
             return Color.primary.opacity(1.0 - step * 0.15)
         }
 
-        let baseColors: [Color] = [
-            theme.primaryAccent,
-            theme.proteinColor,
-            theme.carbColor,
-            theme.fatColor
-        ]
-        let baseColor = baseColors[FinanceCategoryColorSlot.baseColorIndex(forSlot: slot)]
-        return baseColor.chartVariant(cycle: FinanceCategoryColorSlot.cycle(forSlot: slot))
+        return Color(uiColor: UIColor { traits in
+            let lightness = traits.userInterfaceStyle == .dark
+                ? Self.darkLightness
+                : Self.lightLightness
+            let rgb = FinanceCategoryPalette.components(
+                forSlot: slot,
+                anchorHue: anchorHue,
+                lightness: lightness
+            )
+            return UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
+        })
     }
+
+    private var paletteAnchorHue: Double? {
+        theme.primaryAccent.categoryPaletteHue
+    }
+
+    private static let darkLightness = 0.72
+    private static let lightLightness = 0.62
 }
 
 private extension Color {
-    /// Helligkeitsstufe statt Farbton-Versatz: eine gedrehte Basisfarbe wird als andere Farbe
-    /// gelesen (Orange zu Gelb, Pink zu Magenta), eine hellere oder dunklere bleibt erkennbar
-    /// dieselbe Farbe.
-    func chartVariant(cycle: Int) -> Color {
-        guard cycle > 0 else { return self }
-
-        var hue: CGFloat = 0
-        var saturation: CGFloat = 0
-        var brightness: CGFloat = 0
+    /// Ankerfarbton der Kategorie-Palette. `nil` bei unbunten Akzentfarben (monochromes Theme),
+    /// wo eine Farbkreis-Drehung nichts hergibt.
+    var categoryPaletteHue: Double? {
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
         var alpha: CGFloat = 0
 
-        guard UIColor(self).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha) else {
-            return opacity(max(0.3, 1.0 - Double(cycle) * 0.25))
-        }
+        let resolved = UIColor(self).resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
+        guard resolved.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return nil }
 
-        let (saturationFactor, brightnessFactor): (CGFloat, CGFloat) = switch cycle % 4 {
-        case 1: (0.58, 0.98)
-        case 2: (1.00, 0.72)
-        default: (0.76, 0.86)
-        }
-
-        return Color(
-            hue: Double(hue),
-            saturation: Double(min(1.0, saturation * saturationFactor)),
-            brightness: Double(min(1.0, brightness * brightnessFactor))
-        )
+        return FinanceCategoryPalette.hue(ofRed: Double(red), green: Double(green), blue: Double(blue))
     }
 }
 

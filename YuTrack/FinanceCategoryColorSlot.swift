@@ -1,8 +1,7 @@
 import Foundation
 
 nonisolated enum FinanceCategoryColorSlot {
-    static let slotCount = 16
-    static let baseColorCount = 4
+    static let slotCount = FinanceCategoryPalette.slotCount
 
     static func slot(for categoryName: String, in order: [String]) -> Int {
         let key = normalized(categoryName)
@@ -11,14 +10,6 @@ nonisolated enum FinanceCategoryColorSlot {
         }
         let offset = Int(stableHash(key) % UInt64(slotCount))
         return (order.count + offset) % slotCount
-    }
-
-    static func baseColorIndex(forSlot slot: Int) -> Int {
-        slot % baseColorCount
-    }
-
-    static func cycle(forSlot slot: Int) -> Int {
-        (slot / baseColorCount) % (slotCount / baseColorCount)
     }
 
     private static func normalized(_ name: String) -> String {

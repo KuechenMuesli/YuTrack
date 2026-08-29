@@ -296,24 +296,31 @@ struct AddTransactionView: View {
         }
     }
 
+    // Bestaetigt ist eine Zuordnung nur, wenn der Nutzer vom Vorschlag abgewichen ist. Ein
+    // unveraendert durchgewinkter Vorschlag ist keine Entscheidung -- so wurde eine geratene
+    // Kategorie fruher dauerhaft zur Regel.
     private func rememberMerchant(categoryName: String) {
         guard let receiptMerchant, !receiptMerchant.isEmpty else { return }
 
         let key = ReceiptParser.merchantKey(receiptMerchant)
         guard !key.isEmpty else { return }
 
+        let confirmed = categoryName != receiptCategoryName
+
         if let existing = merchantRules.first(where: { $0.normalizedMerchant == key }) {
             existing.categoryName = categoryName
             existing.displayName = receiptMerchant
             existing.usageCount += 1
             existing.updatedAt = Date()
+            existing.isConfirmed = existing.isConfirmed || confirmed
         } else {
             modelContext.insert(
                 ReceiptMerchantRule(
                     normalizedMerchant: key,
                     displayName: receiptMerchant,
                     categoryName: categoryName,
-                    usageCount: 1
+                    usageCount: 1,
+                    isConfirmed: confirmed
                 )
             )
         }

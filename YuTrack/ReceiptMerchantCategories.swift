@@ -38,20 +38,66 @@ nonisolated enum ReceiptMerchantCategories {
         }
     }
 
-    static func kind(forMerchant merchant: String) -> Kind? {
+    struct Match {
+        let displayName: String
+        let kind: Kind
+    }
+
+    static func match(forMerchant merchant: String) -> Match? {
         let key = ReceiptParser.merchantKey(merchant)
         let words = Set(key.components(separatedBy: " ").filter { !$0.isEmpty })
         guard !words.isEmpty else { return nil }
 
-        for (token, kind) in merchantTokens {
-            if token.contains(" ") {
-                if key.contains(token) { return kind }
-            } else if words.contains(token) {
-                return kind
-            }
+        for entry in merchantTokens {
+            let hit = entry.token.contains(" ") ? key.contains(entry.token) : words.contains(entry.token)
+            if hit { return Match(displayName: entry.display, kind: entry.kind) }
+        }
+        return nil
+    }
+
+    // Digitale Bons tragen im Kopf oft nur die Adresse; der Markenname steht dann irgendwo im
+    // Fliesstext ("REWE Markt GmbH", "Deine REWE Bonus-Vorteile"). Deshalb wird der ganze Text
+    // durchsucht, aber nur ein eindeutiges Ergebnis akzeptiert - Werbung auf einem Bon nennt
+    // durchaus fremde Marken.
+    static func match(inReceiptText text: String) -> Match? {
+        let key = ReceiptParser.merchantKey(text)
+        let words = key.components(separatedBy: " ").filter { !$0.isEmpty }
+        guard !words.isEmpty else { return nil }
+
+        var counts: [String: (match: Match, count: Int)] = [:]
+        for entry in merchantTokens where !entry.isReceiptTerm {
+            let count = entry.token.contains(" ")
+                ? occurrences(of: entry.token, in: key)
+                : words.count { $0 == entry.token }
+            guard count > 0 else { continue }
+
+            let existing = counts[entry.display]?.count ?? 0
+            counts[entry.display] = (Match(displayName: entry.display, kind: entry.kind), existing + count)
         }
 
-        return nil
+        guard let best = counts.values.max(by: { $0.count < $1.count }) else { return nil }
+        guard counts.count > 1 else { return best.match }
+
+        // Werbung nennt fremde Marken. Nur ein deutlich haeufigerer Name ist der Haendler;
+        // bei Gleichstand entscheidet das Modell.
+        let ranked = counts.values.map(\.count).sorted(by: >)
+        let runnerUp = ranked[1]
+        return best.count >= max(2, runnerUp * 2) ? best.match : nil
+    }
+
+    private static func occurrences(of needle: String, in haystack: String) -> Int {
+        guard !needle.isEmpty else { return 0 }
+        var count = 0
+        var range = haystack.startIndex..<haystack.endIndex
+        while let found = haystack.range(of: needle, range: range) {
+            count += 1
+            range = found.upperBound..<haystack.endIndex
+        }
+        return count
+    }
+
+    static func kind(forMerchant merchant: String) -> Kind? {
+        match(forMerchant: merchant)?.kind
     }
 
     static func categoryName(forMerchant merchant: String, in categoryNames: [String]) -> String? {
@@ -79,51 +125,111 @@ nonisolated enum ReceiptMerchantCategories {
 
     // Mehrwortige Eintraege werden als Teilzeichenkette geprueft, einwortige nur als ganzes Wort:
     // "dm" oder "jet" wuerden sonst in beliebigen Haendlernamen mitten im Wort anschlagen.
-    private static let merchantTokens: [(String, Kind)] = [
-        ("rewe", .groceries), ("edeka", .groceries), ("aldi", .groceries), ("lidl", .groceries),
-        ("netto", .groceries), ("penny", .groceries), ("kaufland", .groceries), ("norma", .groceries),
-        ("tegut", .groceries), ("famila", .groceries), ("marktkauf", .groceries), ("globus", .groceries),
-        ("nahkauf", .groceries), ("alnatura", .groceries), ("denns", .groceries), ("bio company", .groceries),
-        ("spar", .groceries), ("hofer", .groceries), ("billa", .groceries), ("migros", .groceries),
-        ("coop", .groceries), ("famila", .groceries), ("combi", .groceries), ("wasgau", .groceries),
-        ("frischemarkt", .groceries), ("getraenkemarkt", .groceries), ("baecker", .groceries),
-        ("baeckerei", .groceries), ("metzgerei", .groceries), ("fleischerei", .groceries),
+    private struct Entry {
+        let token: String
+        let kind: Kind
+        let display: String
+        // "Netto" steht auf jedem Bon in der Steuertabelle, "Total" in mancher Summenzeile. Solche
+        // Namen zaehlen nur, wenn sie als Haendlername auftreten, nicht bei der Suche im Fliesstext.
+        let isReceiptTerm: Bool
 
-        ("dm", .drugstore), ("rossmann", .drugstore), ("budni", .drugstore), ("douglas", .drugstore),
-        ("mueller", .drugstore),
+        init(_ token: String, _ kind: Kind, _ display: String, isReceiptTerm: Bool = false) {
+            self.token = token
+            self.kind = kind
+            self.display = display
+            self.isReceiptTerm = isReceiptTerm
+        }
+    }
 
-        ("mcdonalds", .restaurant), ("burger king", .restaurant), ("subway", .restaurant),
-        ("kfc", .restaurant), ("starbucks", .restaurant), ("vapiano", .restaurant),
-        ("nordsee", .restaurant), ("five guys", .restaurant), ("dominos", .restaurant),
-        ("osteria", .restaurant), ("dean david", .restaurant), ("hans im glueck", .restaurant),
-        ("lieferando", .restaurant), ("wolt", .restaurant), ("uber eats", .restaurant),
-        ("restaurant", .restaurant), ("pizzeria", .restaurant), ("cafe", .restaurant),
-        ("kebap", .restaurant), ("kebab", .restaurant), ("imbiss", .restaurant),
-
-        ("shell", .fuel), ("aral", .fuel), ("esso", .fuel), ("jet", .fuel), ("total", .fuel),
-        ("agip", .fuel), ("orlen", .fuel), ("tankstelle", .fuel),
-
-        ("deutsche bahn", .transport), ("db vertrieb", .transport), ("bvg", .transport),
-        ("flixbus", .transport), ("uber", .transport), ("bolt", .transport), ("sixt", .transport),
-        ("hertz", .transport),
-
-        ("mediamarkt", .electronics), ("media markt", .electronics), ("saturn", .electronics),
-        ("conrad", .electronics), ("cyberport", .electronics), ("notebooksbilliger", .electronics),
-
-        ("obi", .hardware), ("bauhaus", .hardware), ("hornbach", .hardware), ("toom", .hardware),
-        ("hagebau", .hardware), ("baumarkt", .hardware),
-
-        ("ikea", .furniture), ("hoeffner", .furniture), ("poco", .furniture), ("xxxlutz", .furniture),
-
-        ("apotheke", .pharmacy), ("apotheken", .pharmacy),
-
-        ("mcfit", .fitness), ("fitx", .fitness), ("clever fit", .fitness), ("superfit", .fitness),
-        ("urban sports", .fitness), ("fitnessstudio", .fitness), ("gold gym", .fitness),
-
-        ("zalando", .clothing), ("primark", .clothing), ("uniqlo", .clothing), ("zara", .clothing),
-        ("decathlon", .clothing), ("tk maxx", .clothing), ("snipes", .clothing), ("aboutyou", .clothing),
-
-        ("cinemaxx", .entertainment), ("cinestar", .entertainment), ("uci kinowelt", .entertainment),
-        ("thalia", .entertainment), ("hugendubel", .entertainment), ("steam games", .entertainment),
+    private static let merchantTokens: [Entry] = [
+        Entry("rewe", .groceries, "REWE"),
+        Entry("edeka", .groceries, "EDEKA"),
+        Entry("aldi", .groceries, "ALDI"),
+        Entry("lidl", .groceries, "Lidl"),
+        Entry("netto", .groceries, "Netto", isReceiptTerm: true),
+        Entry("penny", .groceries, "PENNY"),
+        Entry("kaufland", .groceries, "Kaufland"),
+        Entry("norma", .groceries, "NORMA"),
+        Entry("tegut", .groceries, "tegut"),
+        Entry("famila", .groceries, "famila"),
+        Entry("marktkauf", .groceries, "Marktkauf"),
+        Entry("globus", .groceries, "Globus"),
+        Entry("nahkauf", .groceries, "nahkauf"),
+        Entry("alnatura", .groceries, "Alnatura"),
+        Entry("denns", .groceries, "denn's"),
+        Entry("bio company", .groceries, "Bio Company"),
+        Entry("hofer", .groceries, "Hofer"),
+        Entry("billa", .groceries, "BILLA"),
+        Entry("migros", .groceries, "Migros"),
+        Entry("combi", .groceries, "combi", isReceiptTerm: true),
+        Entry("wasgau", .groceries, "Wasgau"),
+        Entry("baeckerei", .groceries, "Bäckerei"),
+        Entry("metzgerei", .groceries, "Metzgerei"),
+        Entry("fleischerei", .groceries, "Fleischerei"),
+        Entry("dm", .drugstore, "dm"),
+        Entry("rossmann", .drugstore, "Rossmann"),
+        Entry("budni", .drugstore, "budni"),
+        Entry("douglas", .drugstore, "Douglas"),
+        Entry("mcdonalds", .restaurant, "McDonald's"),
+        Entry("burger king", .restaurant, "Burger King"),
+        Entry("subway", .restaurant, "Subway"),
+        Entry("kfc", .restaurant, "KFC"),
+        Entry("starbucks", .restaurant, "Starbucks"),
+        Entry("vapiano", .restaurant, "Vapiano"),
+        Entry("nordsee", .restaurant, "Nordsee"),
+        Entry("five guys", .restaurant, "Five Guys"),
+        Entry("dominos", .restaurant, "Domino's"),
+        Entry("osteria", .restaurant, "L'Osteria"),
+        Entry("dean david", .restaurant, "dean&david"),
+        Entry("lieferando", .restaurant, "Lieferando"),
+        Entry("wolt", .restaurant, "Wolt"),
+        Entry("uber eats", .restaurant, "Uber Eats"),
+        Entry("pizzeria", .restaurant, "Pizzeria"),
+        Entry("imbiss", .restaurant, "Imbiss"),
+        Entry("shell", .fuel, "Shell"),
+        Entry("aral", .fuel, "Aral"),
+        Entry("esso", .fuel, "Esso"),
+        Entry("jet", .fuel, "JET", isReceiptTerm: true),
+        Entry("agip", .fuel, "Agip"),
+        Entry("orlen", .fuel, "Orlen"),
+        Entry("tankstelle", .fuel, "Tankstelle"),
+        Entry("deutsche bahn", .transport, "Deutsche Bahn"),
+        Entry("bvg", .transport, "BVG"),
+        Entry("flixbus", .transport, "FlixBus"),
+        Entry("sixt", .transport, "SIXT"),
+        Entry("hertz", .transport, "Hertz"),
+        Entry("mediamarkt", .electronics, "MediaMarkt"),
+        Entry("media markt", .electronics, "MediaMarkt"),
+        Entry("saturn", .electronics, "Saturn"),
+        Entry("conrad", .electronics, "Conrad"),
+        Entry("cyberport", .electronics, "Cyberport"),
+        Entry("notebooksbilliger", .electronics, "notebooksbilliger"),
+        Entry("obi", .hardware, "OBI"),
+        Entry("bauhaus", .hardware, "BAUHAUS"),
+        Entry("hornbach", .hardware, "HORNBACH"),
+        Entry("toom", .hardware, "toom"),
+        Entry("hagebau", .hardware, "hagebau"),
+        Entry("ikea", .furniture, "IKEA"),
+        Entry("hoeffner", .furniture, "Höffner"),
+        Entry("poco", .furniture, "POCO"),
+        Entry("xxxlutz", .furniture, "XXXLutz"),
+        Entry("apotheke", .pharmacy, "Apotheke"),
+        Entry("mcfit", .fitness, "McFIT"),
+        Entry("fitx", .fitness, "FitX"),
+        Entry("clever fit", .fitness, "clever fit"),
+        Entry("superfit", .fitness, "Superfit"),
+        Entry("urban sports", .fitness, "Urban Sports Club"),
+        Entry("fitnessstudio", .fitness, "Fitnessstudio"),
+        Entry("zalando", .clothing, "Zalando"),
+        Entry("primark", .clothing, "Primark"),
+        Entry("uniqlo", .clothing, "UNIQLO"),
+        Entry("zara", .clothing, "ZARA"),
+        Entry("decathlon", .clothing, "Decathlon"),
+        Entry("tk maxx", .clothing, "TK Maxx"),
+        Entry("snipes", .clothing, "SNIPES"),
+        Entry("cinemaxx", .entertainment, "CinemaxX"),
+        Entry("cinestar", .entertainment, "CineStar"),
+        Entry("thalia", .entertainment, "Thalia"),
+        Entry("hugendubel", .entertainment, "Hugendubel"),
     ]
 }

@@ -24,7 +24,17 @@ nonisolated enum ReceiptInterpreter {
         knownMerchants: [ReceiptKnownMerchant]
     ) async -> ReceiptSuggestion {
         let scan = ReceiptParser.parse(text)
-        let merchant = await refinedMerchant(scan.merchant, in: text) ?? scan.merchant
+        // Der Markenname im Text schlaegt den Bon-Kopf: digitale Bons fuehren dort oft nur die
+        // Adresse, aus der sonst ein Haendler namens "Eschengraben 47" wird.
+        let textMatch = ReceiptMerchantCategories.match(inReceiptText: text)
+        let merchant: String?
+        if let textMatch {
+            merchant = textMatch.displayName
+        } else if let refined = await refinedMerchant(scan.merchant, in: text) {
+            merchant = refined
+        } else {
+            merchant = scan.merchant
+        }
 
         guard let merchant, !merchant.isEmpty else {
             return ReceiptSuggestion(
@@ -37,8 +47,37 @@ nonisolated enum ReceiptInterpreter {
 
         let key = ReceiptParser.merchantKey(merchant)
 
-        if let learned = knownMerchants.first(where: { $0.normalizedName == key }),
-           categoryNames.contains(learned.categoryName) {
+        let learned = knownMerchants.first {
+            $0.normalizedName == key && categoryNames.contains($0.categoryName)
+        }
+
+        // Eine vom Nutzer bestaetigte Zuordnung gilt immer -- auch wenn sie der Tabelle widerspricht.
+        if let learned, learned.isConfirmed {
+            return ReceiptSuggestion(
+                merchant: learned.displayName,
+                amount: scan.amount,
+                categoryName: learned.categoryName,
+                shouldRememberCategory: false
+            )
+        }
+
+        // Bekannte Haendler entscheidet die Tabelle, nicht das Modell: dessen Antwort laesst sich
+        // nur gegen die Kategorieliste pruefen, nicht auf Plausibilitaet -- "Rewe" ist so schon als
+        // "Fitness" durchgegangen und wurde als unbestaetigte Regel gespeichert.
+        let tableCategory = textMatch.flatMap {
+            ReceiptMerchantCategories.categoryName(for: $0.kind, in: categoryNames)
+        } ?? ReceiptMerchantCategories.categoryName(forMerchant: merchant, in: categoryNames)
+
+        if let tableCategory {
+            return ReceiptSuggestion(
+                merchant: merchant,
+                amount: scan.amount,
+                categoryName: tableCategory,
+                shouldRememberCategory: false
+            )
+        }
+
+        if let learned {
             return ReceiptSuggestion(
                 merchant: learned.displayName,
                 amount: scan.amount,
@@ -62,7 +101,7 @@ nonisolated enum ReceiptInterpreter {
             merchant: merchant,
             amount: scan.amount,
             categoryName: modelCategory,
-            shouldRememberCategory: modelCategory != fallback
+            shouldRememberCategory: false
         )
     }
 

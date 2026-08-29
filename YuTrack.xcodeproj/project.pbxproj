@@ -13,7 +13,6 @@
 		DA46BB972FD4888300E51BC1 /* YuTrackWidgetsExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = DA46BB812FD4888100E51BC1 /* YuTrackWidgetsExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		DA46BBA22FD4B76D00E51BC1 /* AddShoppingListItemIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA46BBA12FD4B76D00E51BC1 /* AddShoppingListItemIntent.swift */; };
 		DAB354F32FD6A69A00B4A2A9 /* FinanceShortcutIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAB354F22FD6A69A00B4A2A9 /* FinanceShortcutIntents.swift */; };
-		DABB6E643040CAAB00225258 /* YuTrack-share.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = DABB6E5A3040CAAB00225258 /* YuTrack-share.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -23,13 +22,6 @@
 			proxyType = 1;
 			remoteGlobalIDString = DA46BB802FD4888100E51BC1;
 			remoteInfo = YuTrackWidgetsExtension;
-		};
-		DABB6E623040CAAB00225258 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = DAC77A982FD31330006D6696 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = DABB6E593040CAAB00225258;
-			remoteInfo = "YuTrack-share";
 		};
 		DAC77AB02FD31337006D6696 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -54,7 +46,6 @@
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				DABB6E643040CAAB00225258 /* YuTrack-share.appex in Embed Foundation Extensions */,
 				DA46BB972FD4888300E51BC1 /* YuTrackWidgetsExtension.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
@@ -70,7 +61,6 @@
 		DA46BB852FD4888100E51BC1 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		DA46BBA12FD4B76D00E51BC1 /* AddShoppingListItemIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddShoppingListItemIntent.swift; sourceTree = "<group>"; };
 		DAB354F22FD6A69A00B4A2A9 /* FinanceShortcutIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceShortcutIntents.swift; sourceTree = "<group>"; };
-		DABB6E5A3040CAAB00225258 /* YuTrack-share.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "YuTrack-share.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		DAC77AA02FD31330006D6696 /* YuTrack.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = YuTrack.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DAC77AAF2FD31337006D6696 /* YuTrackTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YuTrackTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		DAC77AB92FD31337006D6696 /* YuTrackUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YuTrackUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -91,13 +81,6 @@
 			);
 			target = DA46BB802FD4888100E51BC1 /* YuTrackWidgetsExtension */;
 		};
-		DABB6E683040CAAB00225258 /* Exceptions for "YuTrack-share" folder in "YuTrack-share" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Info.plist,
-			);
-			target = DABB6E593040CAAB00225258 /* YuTrack-share */;
-		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -107,14 +90,6 @@
 				DA46BB9B2FD4888300E51BC1 /* Exceptions for "YuTrackWidgets" folder in "YuTrackWidgetsExtension" target */,
 			);
 			path = YuTrackWidgets;
-			sourceTree = "<group>";
-		};
-		DABB6E5B3040CAAB00225258 /* YuTrack-share */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				DABB6E683040CAAB00225258 /* Exceptions for "YuTrack-share" folder in "YuTrack-share" target */,
-			);
-			path = "YuTrack-share";
 			sourceTree = "<group>";
 		};
 		DAC77AA22FD31330006D6696 /* YuTrack */ = {
@@ -144,13 +119,6 @@
 			files = (
 				DA46BB862FD4888100E51BC1 /* SwiftUI.framework in Frameworks */,
 				DA46BB842FD4888100E51BC1 /* WidgetKit.framework in Frameworks */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		DABB6E573040CAAB00225258 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -187,6 +155,13 @@
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
+		DAC0678E3042D3C8001D8E7C /* Recovered References */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = "Recovered References";
+			sourceTree = "<group>";
+		};
 		DAC77A972FD31330006D6696 = {
 			isa = PBXGroup;
 			children = (
@@ -195,12 +170,12 @@
 				DAC77AB22FD31337006D6696 /* YuTrackTests */,
 				DAC77ABC2FD31337006D6696 /* YuTrackUITests */,
 				DA46BB872FD4888100E51BC1 /* YuTrackWidgets */,
-				DABB6E5B3040CAAB00225258 /* YuTrack-share */,
 				DA46BB822FD4888100E51BC1 /* Frameworks */,
 				DAC77AA12FD31330006D6696 /* Products */,
 				DA20B0192FD4335000228489 /* HealthDataSync.swift */,
 				DA46BBA12FD4B76D00E51BC1 /* AddShoppingListItemIntent.swift */,
 				DAB354F22FD6A69A00B4A2A9 /* FinanceShortcutIntents.swift */,
+				DAC0678E3042D3C8001D8E7C /* Recovered References */,
 			);
 			sourceTree = "<group>";
 		};
@@ -211,7 +186,6 @@
 				DAC77AAF2FD31337006D6696 /* YuTrackTests.xctest */,
 				DAC77AB92FD31337006D6696 /* YuTrackUITests.xctest */,
 				DA46BB812FD4888100E51BC1 /* YuTrackWidgetsExtension.appex */,
-				DABB6E5A3040CAAB00225258 /* YuTrack-share.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -241,28 +215,6 @@
 			productReference = DA46BB812FD4888100E51BC1 /* YuTrackWidgetsExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
-		DABB6E593040CAAB00225258 /* YuTrack-share */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = DABB6E653040CAAB00225258 /* Build configuration list for PBXNativeTarget "YuTrack-share" */;
-			buildPhases = (
-				DABB6E563040CAAB00225258 /* Sources */,
-				DABB6E573040CAAB00225258 /* Frameworks */,
-				DABB6E583040CAAB00225258 /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			fileSystemSynchronizedGroups = (
-				DABB6E5B3040CAAB00225258 /* YuTrack-share */,
-			);
-			name = "YuTrack-share";
-			packageProductDependencies = (
-			);
-			productName = "YuTrack-share";
-			productReference = DABB6E5A3040CAAB00225258 /* YuTrack-share.appex */;
-			productType = "com.apple.product-type.app-extension";
-		};
 		DAC77A9F2FD31330006D6696 /* YuTrack */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = DAC77AC32FD31337006D6696 /* Build configuration list for PBXNativeTarget "YuTrack" */;
@@ -276,7 +228,6 @@
 			);
 			dependencies = (
 				DA46BB962FD4888300E51BC1 /* PBXTargetDependency */,
-				DABB6E633040CAAB00225258 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				DAC77AA22FD31330006D6696 /* YuTrack */,
@@ -347,9 +298,6 @@
 					DA46BB802FD4888100E51BC1 = {
 						CreatedOnToolsVersion = 26.5;
 					};
-					DABB6E593040CAAB00225258 = {
-						CreatedOnToolsVersion = 26.6;
-					};
 					DAC77A9F2FD31330006D6696 = {
 						CreatedOnToolsVersion = 26.5;
 					};
@@ -382,20 +330,12 @@
 				DAC77AAE2FD31337006D6696 /* YuTrackTests */,
 				DAC77AB82FD31337006D6696 /* YuTrackUITests */,
 				DA46BB802FD4888100E51BC1 /* YuTrackWidgetsExtension */,
-				DABB6E593040CAAB00225258 /* YuTrack-share */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		DA46BB7F2FD4888100E51BC1 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		DABB6E583040CAAB00225258 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -433,13 +373,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		DABB6E563040CAAB00225258 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		DAC77A9C2FD31330006D6696 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -471,11 +404,6 @@
 			isa = PBXTargetDependency;
 			target = DA46BB802FD4888100E51BC1 /* YuTrackWidgetsExtension */;
 			targetProxy = DA46BB952FD4888300E51BC1 /* PBXContainerItemProxy */;
-		};
-		DABB6E633040CAAB00225258 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = DABB6E593040CAAB00225258 /* YuTrack-share */;
-			targetProxy = DABB6E623040CAAB00225258 /* PBXContainerItemProxy */;
 		};
 		DAC77AB12FD31337006D6696 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -541,64 +469,6 @@
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "Paul-Simon.YuTrack.YuTrackWidgets";
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SKIP_INSTALL = YES;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Release;
-		};
-		DABB6E663040CAAB00225258 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = "YuTrack-share/YuTrack-share.entitlements";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = A3Y48CQ7A3;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "YuTrack-share/Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "YuTrack-share";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "Paul-Simon.YuTrack.YuTrack-share";
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SKIP_INSTALL = YES;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
-		};
-		DABB6E673040CAAB00225258 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = "YuTrack-share/YuTrack-share.entitlements";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = A3Y48CQ7A3;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "YuTrack-share/Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "YuTrack-share";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "Paul-Simon.YuTrack.YuTrack-share";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -901,15 +771,6 @@
 			buildConfigurations = (
 				DA46BB992FD4888300E51BC1 /* Debug */,
 				DA46BB9A2FD4888300E51BC1 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		DABB6E653040CAAB00225258 /* Build configuration list for PBXNativeTarget "YuTrack-share" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				DABB6E663040CAAB00225258 /* Debug */,
-				DABB6E673040CAAB00225258 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

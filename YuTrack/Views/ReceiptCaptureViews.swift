@@ -1,3 +1,4 @@
+import PDFKit
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -92,8 +93,14 @@ struct ReceiptAttachmentThumbnail: View {
     let typeIdentifier: String
     let data: Data?
 
+    @State private var pdfPreview: UIImage?
+
+    private var isPDF: Bool {
+        UTType(typeIdentifier)?.conforms(to: .pdf) ?? false
+    }
+
     private var image: UIImage? {
-        guard let data, UTType(typeIdentifier)?.conforms(to: .pdf) != true else { return nil }
+        guard let data, !isPDF else { return pdfPreview }
         return UIImage(data: data)
     }
 
@@ -104,7 +111,7 @@ struct ReceiptAttachmentThumbnail: View {
                     .resizable()
                     .scaledToFill()
             } else {
-                Image(systemName: "doc.richtext")
+                Image(systemName: isPDF ? "doc.text" : "doc.richtext")
                     .font(.title3)
                     .foregroundStyle(.secondary)
             }
@@ -112,5 +119,22 @@ struct ReceiptAttachmentThumbnail: View {
         .frame(width: 44, height: 44)
         .clipShape(RoundedRectangle(cornerRadius: 6))
         .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 6))
+        .task(id: data?.count) {
+            guard isPDF, let data else { return }
+            let rendered = await Task.detached(priority: .utility) {
+                ReceiptThumbnailRenderer.firstPagePNG(ofPDF: data, size: CGSize(width: 88, height: 88))
+            }.value
+            guard let rendered else { return }
+            pdfPreview = UIImage(data: rendered)
+        }
+    }
+}
+
+// Gibt PNG-Daten statt eines UIImage zurueck, damit das Ergebnis die Grenze zum Hintergrund-Task
+// als Sendable-Wert passieren kann.
+nonisolated enum ReceiptThumbnailRenderer {
+    static func firstPagePNG(ofPDF data: Data, size: CGSize) -> Data? {
+        guard let page = PDFDocument(data: data)?.page(at: 0) else { return nil }
+        return page.thumbnail(of: size, for: .cropBox).pngData()
     }
 }

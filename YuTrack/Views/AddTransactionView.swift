@@ -33,6 +33,7 @@ struct AddTransactionView: View {
     @State private var showingFileImporter = false
     @State private var showingPhotoPicker = false
     @State private var selectedPhoto: PhotosPickerItem?
+    @State private var openedReceipt: ReceiptDocument?
 
     private let transaction: Transaction?
     private let receiptMerchant: String?
@@ -146,7 +147,8 @@ struct AddTransactionView: View {
                         existing: existingAttachments,
                         pending: $pendingAttachments,
                         onDeleteExisting: deleteExistingAttachments,
-                        onSelectSource: handleSourceSelection
+                        onSelectSource: handleSourceSelection,
+                        onOpenDocument: { openedReceipt = $0 }
                     )
                     
                     if transaction == nil {
@@ -230,6 +232,9 @@ struct AddTransactionView: View {
                 selectedPhoto = nil
                 Task { await appendPickedPhoto(item) }
             }
+            .sheet(item: $openedReceipt) { document in
+                ReceiptViewer(documents: receiptDocuments, initialSelection: document.id)
+            }
             .sheet(isPresented: $showingAddCategory) {
                 AddTransactionCategoryView()
             }
@@ -289,6 +294,17 @@ struct AddTransactionView: View {
         UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
     }
 
+    private var receiptDocuments: [ReceiptDocument] {
+        existingAttachments.compactMap(ReceiptDocument.init) + pendingAttachments.map {
+            ReceiptDocument(
+                id: $0.id,
+                fileName: $0.fileName,
+                typeIdentifier: $0.typeIdentifier,
+                data: $0.data
+            )
+        }
+    }
+
     private func deleteExistingAttachments(_ offsets: IndexSet) {
         let attachments = existingAttachments
         for index in offsets where attachments.indices.contains(index) {
@@ -296,24 +312,31 @@ struct AddTransactionView: View {
         }
     }
 
+    // Bestaetigt ist eine Zuordnung nur, wenn der Nutzer vom Vorschlag abgewichen ist. Ein
+    // unveraendert durchgewinkter Vorschlag ist keine Entscheidung -- so wurde eine geratene
+    // Kategorie fruher dauerhaft zur Regel.
     private func rememberMerchant(categoryName: String) {
         guard let receiptMerchant, !receiptMerchant.isEmpty else { return }
 
         let key = ReceiptParser.merchantKey(receiptMerchant)
         guard !key.isEmpty else { return }
 
+        let confirmed = categoryName != receiptCategoryName
+
         if let existing = merchantRules.first(where: { $0.normalizedMerchant == key }) {
             existing.categoryName = categoryName
             existing.displayName = receiptMerchant
             existing.usageCount += 1
             existing.updatedAt = Date()
+            existing.isConfirmed = existing.isConfirmed || confirmed
         } else {
             modelContext.insert(
                 ReceiptMerchantRule(
                     normalizedMerchant: key,
                     displayName: receiptMerchant,
                     categoryName: categoryName,
-                    usageCount: 1
+                    usageCount: 1,
+                    isConfirmed: confirmed
                 )
             )
         }
@@ -743,6 +766,7 @@ private struct ReceiptAttachmentsSection: View {
     @Binding var pending: [PendingReceiptAttachment]
     let onDeleteExisting: (IndexSet) -> Void
     let onSelectSource: (ReceiptSourceOption) -> Void
+    let onOpenDocument: (ReceiptDocument) -> Void
 
     var body: some View {
         Section("Beleg") {
@@ -750,7 +774,10 @@ private struct ReceiptAttachmentsSection: View {
                 ReceiptAttachmentRow(
                     typeIdentifier: attachment.typeIdentifier,
                     data: attachment.data,
-                    fileName: attachment.fileName
+                    fileName: attachment.fileName,
+                    onOpen: {
+                        if let document = ReceiptDocument(attachment) { onOpenDocument(document) }
+                    }
                 )
             }
             .onDelete(perform: onDeleteExisting)
@@ -759,7 +786,17 @@ private struct ReceiptAttachmentsSection: View {
                 ReceiptAttachmentRow(
                     typeIdentifier: attachment.typeIdentifier,
                     data: attachment.data,
-                    fileName: attachment.fileName
+                    fileName: attachment.fileName,
+                    onOpen: {
+                        onOpenDocument(
+                            ReceiptDocument(
+                                id: attachment.id,
+                                fileName: attachment.fileName,
+                                typeIdentifier: attachment.typeIdentifier,
+                                data: attachment.data
+                            )
+                        )
+                    }
                 )
             }
             .onDelete { pending.remove(atOffsets: $0) }
@@ -785,20 +822,33 @@ private struct ReceiptAttachmentRow: View {
     let typeIdentifier: String
     let data: Data?
     let fileName: String
+    let onOpen: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            ReceiptAttachmentThumbnail(typeIdentifier: typeIdentifier, data: data)
+        Button(action: onOpen) {
+            HStack(spacing: 12) {
+                ReceiptAttachmentThumbnail(typeIdentifier: typeIdentifier, data: data)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(fileName)
-                    .lineLimit(1)
-                if let data {
-                    Text(data.count.formatted(.byteCount(style: .file)))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(fileName)
+                        .lineLimit(1)
+                        .foregroundStyle(.primary)
+                    if let data {
+                        Text(data.count.formatted(.byteCount(style: .file)))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
+
+                Spacer(minLength: 8)
+
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .disabled(data == nil)
     }
 }

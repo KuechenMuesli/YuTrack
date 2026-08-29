@@ -9,19 +9,22 @@ class ReceiptMerchantRule {
     var categoryName: String = ""
     var usageCount: Int = 0
     var updatedAt: Date = Date()
+    var isConfirmed: Bool = false
 
     init(
         normalizedMerchant: String = "",
         displayName: String = "",
         categoryName: String = "",
         usageCount: Int = 0,
-        updatedAt: Date = Date()
+        updatedAt: Date = Date(),
+        isConfirmed: Bool = false
     ) {
         self.normalizedMerchant = normalizedMerchant
         self.displayName = displayName
         self.categoryName = categoryName
         self.usageCount = usageCount
         self.updatedAt = updatedAt
+        self.isConfirmed = isConfirmed
     }
 }
 
@@ -29,6 +32,7 @@ nonisolated struct ReceiptKnownMerchant: Sendable {
     let normalizedName: String
     let displayName: String
     let categoryName: String
+    let isConfirmed: Bool
 }
 
 nonisolated enum ReceiptMerchantBuilder {
@@ -43,7 +47,8 @@ nonisolated enum ReceiptMerchantBuilder {
                 ReceiptKnownMerchant(
                     normalizedName: key,
                     displayName: rule.displayName.isEmpty ? rule.normalizedMerchant : rule.displayName,
-                    categoryName: rule.categoryName
+                    categoryName: rule.categoryName,
+                    isConfirmed: rule.isConfirmed
                 )
             )
         }

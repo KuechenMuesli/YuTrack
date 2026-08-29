@@ -13,6 +13,7 @@ struct FinanceView: View {
     
     @State private var showingAddSheet = false
     @State private var editingTransaction: Transaction?
+    @State private var shownReceipts: ReceiptViewerRequest?
     @State private var selectedPeriod: FinancePeriod = .last30Days
     @State private var selectedChart: FinanceChartKind = .categories
     @State private var selectedCategory: String?
@@ -237,6 +238,7 @@ struct FinanceView: View {
                             limit: visibleLimit,
                             categories: categories,
                             onSelect: { editingTransaction = $0 },
+                            onOpenReceipts: showReceipts(for:),
                             onDelete: deleteTransactions,
                             onReachEnd: showMoreTransactions
                         )
@@ -305,6 +307,9 @@ struct FinanceView: View {
             }
             .sheet(isPresented: $showingAddSheet, onDismiss: persistChanges) {
                 AddTransactionView()
+            }
+            .sheet(item: $shownReceipts) { request in
+                ReceiptViewer(documents: request.documents)
             }
             .sheet(item: $editingTransaction, onDismiss: persistChanges) { transaction in
                 AddTransactionView(transaction: transaction)
@@ -410,6 +415,16 @@ struct FinanceView: View {
             modelContext.delete(transaction)
         }
         persistChanges()
+    }
+
+    private func showReceipts(for transaction: Transaction) {
+        let documents = transaction.attachments
+            .sorted { $0.createdAt < $1.createdAt }
+            .compactMap(ReceiptDocument.init)
+        guard !documents.isEmpty else { return }
+
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
+        shownReceipts = ReceiptViewerRequest(documents: documents)
     }
 
     private func showMoreTransactions() {
@@ -1539,6 +1554,7 @@ private struct FinanceTransactionRows: View {
 
     let categories: [TransactionCategory]
     let onSelect: (Transaction) -> Void
+    let onOpenReceipts: (Transaction) -> Void
     let onDelete: ([Transaction]) -> Void
     let onReachEnd: () -> Void
 
@@ -1547,12 +1563,14 @@ private struct FinanceTransactionRows: View {
         limit: Int,
         categories: [TransactionCategory],
         onSelect: @escaping (Transaction) -> Void,
+        onOpenReceipts: @escaping (Transaction) -> Void,
         onDelete: @escaping ([Transaction]) -> Void,
         onReachEnd: @escaping () -> Void
     ) {
         _transactions = Query(filter.descriptor(limit: limit))
         self.categories = categories
         self.onSelect = onSelect
+        self.onOpenReceipts = onOpenReceipts
         self.onDelete = onDelete
         self.onReachEnd = onReachEnd
     }
@@ -1562,7 +1580,11 @@ private struct FinanceTransactionRows: View {
             Button {
                 onSelect(transaction)
             } label: {
-                FinanceTransactionRow(transaction: transaction, categories: categories)
+                FinanceTransactionRow(
+                    transaction: transaction,
+                    categories: categories,
+                    onOpenReceipts: { onOpenReceipts(transaction) }
+                )
             }
             .buttonStyle(.plain)
             .onAppear {
@@ -1613,11 +1635,16 @@ private struct FinanceTransactionRow: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let transaction: Transaction
     let categories: [TransactionCategory]
+    let onOpenReceipts: () -> Void
     
     private var theme: AppTheme { settings.first?.theme ?? .standard }
     
     private var emoji: String {
         categories.first(where: { $0.name == transaction.category })?.emoji ?? "💰"
+    }
+
+    private var receiptCount: Int {
+        transaction.attachments.count
     }
     
     var body: some View {
@@ -1636,6 +1663,26 @@ private struct FinanceTransactionRow: View {
             }
             
             Spacer()
+
+            if receiptCount > 0 {
+                Button(action: onOpenReceipts) {
+                    HStack(spacing: 2) {
+                        Image(systemName: "paperclip")
+                            .font(.caption.weight(.semibold))
+                        if receiptCount > 1 {
+                            Text("\(receiptCount)")
+                                .font(.caption2.weight(.semibold))
+                        }
+                    }
+                    .foregroundStyle(theme.primaryAccent)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .background(theme.primaryAccent.opacity(0.12), in: Capsule())
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(receiptCount > 1 ? String(localized: "\(receiptCount) Belege ansehen") : String(localized: "Beleg ansehen"))
+            }
             
             Text(transaction.amount, format: .currency(code: "EUR"))
                 .font(.body.weight(.semibold))
@@ -1643,6 +1690,11 @@ private struct FinanceTransactionRow: View {
         }
         .padding(.vertical, 4)
     }
+}
+
+private struct ReceiptViewerRequest: Identifiable {
+    let id = UUID()
+    let documents: [ReceiptDocument]
 }
 
 private struct CategoryExpenseSlice: Identifiable {

@@ -192,6 +192,16 @@
         }
       }
     },
+    "%lld Belege ansehen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View %lld receipts"
+          }
+        }
+      }
+    },
     "%lld Buchungen" : {
       "localizations" : {
         "en" : {
@@ -411,6 +421,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld open"
+          }
+        }
+      }
+    },
+    "%lld von %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld"
           }
         }
       }
@@ -1146,12 +1166,32 @@
         }
       }
     },
+    "Beleg ansehen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View receipt"
+          }
+        }
+      }
+    },
     "Beleg hinzufügen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add receipt"
+          }
+        }
+      }
+    },
+    "Beleg nicht lesbar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receipt unreadable"
           }
         }
       }
@@ -1652,6 +1692,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The backup could not be encoded."
+          }
+        }
+      }
+    },
+    "Die gespeicherte Datei konnte nicht geöffnet werden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The stored file could not be opened."
           }
         }
       }
@@ -2814,6 +2864,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edit categories"
+          }
+        }
+      }
+    },
+    "Kein Beleg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No receipt"
           }
         }
       }
@@ -4760,6 +4820,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Move to time"
+          }
+        }
+      }
+    },
+    "Zu dieser Buchung ist kein Beleg gespeichert." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No receipt is stored for this transaction."
           }
         }
       }

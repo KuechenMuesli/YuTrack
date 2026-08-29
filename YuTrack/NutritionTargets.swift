@@ -241,6 +241,10 @@ struct NutritionTargetsFingerprint {
 }
 
 struct NutritionTargetCalculator {
+    static let trendWindowDays = 28
+    static let trendStalenessDays = 14
+    static let minimumEnergyBalanceCoverage = 0.5
+
     func targets(
         profile: NutritionGoalProfile,
         weightLogs: [WeightLog],
@@ -259,7 +263,7 @@ struct NutritionTargetCalculator {
         let maintenanceEstimate = basalMetabolicRate(profile: profile, currentWeight: currentWeight) * profile.activityFactor
         let calorieHistory = loggedCalorieHistory(from: foodLogs, dayStatuses: dayStatuses, now: now)
         let inferredMaintenance = inferredMaintenanceCalories(
-            averageLoggedCalories: calorieHistory.averageCalories,
+            history: calorieHistory,
             weeklyWeightTrend: trend.weeklyChange
         )
 
@@ -470,17 +474,36 @@ struct NutritionTargetCalculator {
         }
 
         let average = totalWeight > 0 ? weightedAverage / totalWeight : nil
+
+        let balanceStart = calendar.date(
+            byAdding: .day,
+            value: -Self.trendWindowDays,
+            to: calendar.startOfDay(for: now)
+        ) ?? now
+        let balanceDays = dailyTotals.filter { $0.date >= balanceStart }
+        let balanceAverage = balanceDays.isEmpty
+            ? nil
+            : balanceDays.reduce(0) { $0 + $1.calories } / Double(balanceDays.count)
+
         return LoggedCalorieHistory(
             averageCalories: average,
             loggedDayCount: dailyTotals.count,
-            usedWindowDescriptions: usedWindowDescriptions
+            usedWindowDescriptions: usedWindowDescriptions,
+            balanceWindowAverage: balanceAverage,
+            balanceWindowCoverage: Double(balanceDays.count) / Double(Self.trendWindowDays)
         )
     }
 
-    private func inferredMaintenanceCalories(averageLoggedCalories: Double?, weeklyWeightTrend: Double?) -> Double? {
-        guard let averageLoggedCalories, let weeklyWeightTrend else { return nil }
+    // Die Bilanzgleichung gilt nur, wenn die gegessenen Kalorien denselben Zeitraum abdecken wie
+    // die Gewichtsaenderung. Fehlen Tage, wuerde eine Zunahme waehrend einer Log-Luecke als
+    // gesunkener Bedarf gedeutet - und das Ziel faellt immer weiter.
+    private func inferredMaintenanceCalories(history: LoggedCalorieHistory, weeklyWeightTrend: Double?) -> Double? {
+        guard let weeklyWeightTrend,
+              let windowAverage = history.balanceWindowAverage,
+              history.balanceWindowCoverage >= Self.minimumEnergyBalanceCoverage else { return nil }
+
         let dailyEnergyBalance = weeklyWeightTrend * 7700 / 7
-        return averageLoggedCalories - dailyEnergyBalance
+        return windowAverage - dailyEnergyBalance
     }
 
     private func weightTrend(from weights: [WeightLog], now: Date) -> (currentWeight: Double?, weeklyChange: Double?) {
@@ -502,22 +525,53 @@ struct NutritionTargetCalculator {
         // Factor 0.1 is standard for weight tracking (e.g. Hacker's Diet)
         let alpha = 0.1
         var currentTrend = dailyWeights.first!.value
-        var previousTrend = currentTrend
-        
+
         let daysCount = calendar.dateComponents([.day], from: firstDate, to: now).day ?? 0
-        
+
         for i in 0...daysCount {
             if let date = calendar.date(byAdding: .day, value: i, to: firstDate),
                let dailyWeight = dailyWeights.first(where: { calendar.isDate($0.key, inSameDayAs: date) })?.value {
-                previousTrend = currentTrend
                 currentTrend = currentTrend + alpha * (dailyWeight - currentTrend)
             }
         }
-        
-        // Estimated weekly change based on the last few days of the trend
-        let weeklyChange = (currentTrend - previousTrend) * 7
-        
-        return (currentTrend, weeklyChange)
+
+        return (currentTrend, weeklyChange(from: dailyWeights, now: now))
+    }
+
+    // Die Steigung kommt aus einer Ausgleichsgeraden ueber die Messungen selbst. Vorher war es die
+    // Differenz zweier aufeinanderfolgender EWMA-Schritte mal sieben - das misst die Aenderung pro
+    // *Messung*, nicht pro Tag, und meldete bei seltenerem Wiegen ein Vielfaches desselben Verlaufs.
+    private func weeklyChange(from dailyWeights: [(key: Date, value: Double)], now: Date) -> Double? {
+        let calendar = Calendar.current
+        let windowStart = calendar.date(
+            byAdding: .day,
+            value: -Self.trendWindowDays,
+            to: calendar.startOfDay(for: now)
+        ) ?? now
+        let window = dailyWeights.filter { $0.key >= windowStart }
+
+        guard window.count >= 3, let lastDate = window.last?.key else { return nil }
+
+        // Ein Trend aus alten Messungen beschreibt nicht die Gegenwart.
+        let daysSinceLastEntry = calendar.dateComponents([.day], from: lastDate, to: now).day ?? 0
+        guard daysSinceLastEntry <= Self.trendStalenessDays else { return nil }
+
+        let spannedDays = calendar.dateComponents([.day], from: window[0].key, to: lastDate).day ?? 0
+        guard spannedDays >= 7 else { return nil }
+
+        let points = window.map { entry -> (x: Double, y: Double) in
+            let day = calendar.dateComponents([.day], from: window[0].key, to: entry.key).day ?? 0
+            return (Double(day), entry.value)
+        }
+
+        let count = Double(points.count)
+        let meanX = points.reduce(0) { $0 + $1.x } / count
+        let meanY = points.reduce(0) { $0 + $1.y } / count
+        let variance = points.reduce(0) { $0 + ($1.x - meanX) * ($1.x - meanX) }
+        guard variance > 0 else { return nil }
+
+        let covariance = points.reduce(0) { $0 + ($1.x - meanX) * ($1.y - meanY) }
+        return covariance / variance * 7
     }
 
     private func explanation(
@@ -560,6 +614,10 @@ private struct LoggedCalorieHistory {
     let averageCalories: Double?
     let loggedDayCount: Int
     let usedWindowDescriptions: [String]
+    // Nur diese Tage liegen im selben Zeitraum wie der Gewichtstrend und taugen fuer die
+    // Energiebilanz; `averageCalories` mittelt bis zu 120 Tage und passt nicht dazu.
+    let balanceWindowAverage: Double?
+    let balanceWindowCoverage: Double
 }
 
 private struct LoggedCalorieDay {

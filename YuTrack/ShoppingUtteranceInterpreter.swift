@@ -87,6 +87,11 @@ nonisolated enum ShoppingUtteranceInterpreter {
         let cleaned = segments
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
+            // Ein Segment aus lauter Fuellwoertern ("and") ist keine kaputte Artikelgrenze, sondern
+            // ein Rest der Aufteilung: der Wortfolgenvergleich laesst diese Woerter ohnehin weg.
+            // Verworfen wird es, nicht die ganze Antwort -- anders als ein Segment aus Einheiten
+            // oder Zahlen, das eine echte Fehlsegmentierung anzeigt.
+            .filter { !comparableWords(in: $0, language: language).isEmpty }
         guard !cleaned.isEmpty else { return nil }
 
         let expected = comparableWords(in: transcript, language: language)

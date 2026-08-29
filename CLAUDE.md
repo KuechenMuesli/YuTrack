@@ -331,6 +331,13 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   Dose" kam als `["Kleine", "Pringles", "Dose"]` zurück, und „Dose" allein ist nie ein Artikel,
   sondern eine Einheit. Fällt die Antwort durch, übernimmt der Regel-Pfad – der segmentiert diesen
   Fall besser als jede Reparatur der kaputten Antwort.
+  **Ein Segment aus lauter Füllwörtern ist davon ausgenommen** und wird einzeln weggeworfen, nicht
+  mitsamt der Antwort: Das Modell gibt „Kaffee Brot Gurken und Tomaten" als
+  `["Kaffee", "Brot", "Gurken", "und", "Tomaten"]` zurück – die Artikelgrenzen stimmen, „und" ist
+  bloß übrig geblieben und wird vom Wortfolgenvergleich ohnehin ignoriert. Vorher fiel deshalb jeder
+  Satz mit „und"/„and" ohne Mengenangabe auf den Regel-Pfad zurück und wurde zu einem einzigen
+  Artikel verklebt. Der Unterschied zur Einheit: „Dose" trägt Information und verschiebt die Menge,
+  ein Füllwort trägt keine.
 - **Der Regel-Pfad segmentiert an bekannten Artikeln** (`ShoppingKnownItemSegmenter`), weil er ohne
   Modellantwort sonst „Snack Tomaten Gurke" zu *einem* Artikel verklebt. Zwei Bedingungen halten ihn
   von der oben beschriebenen Regression fern und dürfen nicht wegfallen:

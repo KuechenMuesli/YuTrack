@@ -18,8 +18,7 @@ private struct ReceiptDraftBox: Identifiable {
 struct ReceiptCaptureModifier: ViewModifier {
     @Binding var isPresented: Bool
     @Binding var incomingFile: ReceiptFileRequest?
-    // Ohne Vorbelegung fehlt der Buchung Beschreibung und Kategorie; dann bleibt es beim Beleg.
-    var bookingPrefill: TransactionPrefill?
+    @Binding var pendingBooking: TransactionPrefill?
 
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
     @Query private var merchantRules: [ReceiptMerchantRule]
@@ -29,23 +28,17 @@ struct ReceiptCaptureModifier: ViewModifier {
     @State private var showingFileImporter = false
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var draftBox: ReceiptDraftBox?
-    @State private var openedPrefill: TransactionPrefill?
     @State private var isReading = false
 
     func body(content: Content) -> some View {
         content
-            .confirmationDialog(dialogTitle, isPresented: $isPresented, titleVisibility: .visible) {
+            .confirmationDialog("Beleg hinzufügen", isPresented: $isPresented, titleVisibility: .visible) {
                 ForEach(ReceiptSourceOption.allCases) { option in
                     if option.isAvailable {
                         Button(option.displayName) { select(option) }
                     }
                 }
-                if let bookingPrefill {
-                    Button("Buchung ohne Beleg") { openedPrefill = bookingPrefill }
-                }
-                Button("Nicht jetzt", role: .cancel) { }
-            } message: {
-                Text(dialogMessage)
+                Button("Abbrechen", role: .cancel) { }
             }
             .sheet(isPresented: $showingScanner) {
                 ReceiptDocumentScanner(
@@ -81,7 +74,7 @@ struct ReceiptCaptureModifier: ViewModifier {
             .sheet(item: $draftBox) { box in
                 AddTransactionView(receipt: box.draft)
             }
-            .sheet(item: $openedPrefill) { prefill in
+            .sheet(item: $pendingBooking) { prefill in
                 AddTransactionView(prefill: prefill)
             }
             .overlay {
@@ -89,16 +82,6 @@ struct ReceiptCaptureModifier: ViewModifier {
                     ReceiptReadingOverlay()
                 }
             }
-    }
-
-    private var dialogTitle: LocalizedStringKey {
-        bookingPrefill == nil ? "Bon hinzufügen?" : "Einkauf buchen?"
-    }
-
-    private var dialogMessage: LocalizedStringKey {
-        bookingPrefill == nil
-            ? "Aus dem Beleg werden Betrag, Geschäft und Kategorie gelesen."
-            : "Aus einem Beleg werden Betrag und Kategorie gelesen. Ohne Beleg gibst du nur den Betrag ein."
     }
 
     private func select(_ option: ReceiptSourceOption) {
@@ -171,13 +154,13 @@ extension View {
     func receiptCapture(
         isPresented: Binding<Bool>,
         incomingFile: Binding<ReceiptFileRequest?> = .constant(nil),
-        bookingPrefill: TransactionPrefill? = nil
+        pendingBooking: Binding<TransactionPrefill?> = .constant(nil)
     ) -> some View {
         modifier(
             ReceiptCaptureModifier(
                 isPresented: isPresented,
                 incomingFile: incomingFile,
-                bookingPrefill: bookingPrefill
+                pendingBooking: pendingBooking
             )
         )
     }

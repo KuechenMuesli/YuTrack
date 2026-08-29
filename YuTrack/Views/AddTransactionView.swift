@@ -34,11 +34,15 @@ struct AddTransactionView: View {
     @State private var showingPhotoPicker = false
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var openedReceipt: ReceiptDocument?
+    @State private var hasUserPickedCategory = false
+    @State private var isReadingReceipt = false
 
     private let transaction: Transaction?
     private let receiptMerchant: String?
     private let receiptCategoryName: String?
     private let prefilledCategoryName: String?
+    private let initialTitle: String
+    private let initialCents: Int
 
     init(
         transaction: Transaction? = nil,
@@ -51,8 +55,12 @@ struct AddTransactionView: View {
         self.prefilledCategoryName = prefill?.categoryName
 
         let initialAmount = receipt?.suggestion.amount ?? transaction?.amount ?? 0
-        _cents = State(initialValue: Int((abs(initialAmount) * 100).rounded()))
-        _title = State(initialValue: receipt?.suggestion.title ?? transaction?.title ?? prefill?.title ?? "")
+        let cents = Int((abs(initialAmount) * 100).rounded())
+        let title = receipt?.suggestion.title ?? transaction?.title ?? prefill?.title ?? ""
+        self.initialCents = cents
+        self.initialTitle = title
+        _cents = State(initialValue: cents)
+        _title = State(initialValue: title)
         _date = State(initialValue: transaction?.date ?? Date())
         _transactionType = State(initialValue: (transaction?.amount ?? -1) >= 0 ? .income : .expense)
         _isRecurring = State(initialValue: false)
@@ -152,6 +160,7 @@ struct AddTransactionView: View {
                     ReceiptAttachmentsSection(
                         existing: existingAttachments,
                         pending: $pendingAttachments,
+                        isReading: isReadingReceipt,
                         onDeleteExisting: deleteExistingAttachments,
                         onSelectSource: handleSourceSelection,
                         onOpenDocument: { openedReceipt = $0 }
@@ -190,6 +199,7 @@ struct AddTransactionView: View {
                                     }
                                 ) {
                                     selectedCategory = category
+                                    hasUserPickedCategory = true
                                 }
                             }
                             
@@ -299,6 +309,62 @@ struct AddTransactionView: View {
             )
         )
         UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
+
+        readAttachedReceipt(
+            data: prepared.data,
+            typeIdentifier: prepared.typeIdentifier,
+            fileName: prepared.fileName
+        )
+    }
+
+    // Wer einen Bon anhaengt, hat die Angaben darauf schon -- sie noch einmal abzutippen ist
+    // ueberfluessig. Ueberschrieben wird aber nichts, was der Nutzer selbst eingetragen hat.
+    private func readAttachedReceipt(data: Data, typeIdentifier: String, fileName: String) {
+        guard !isReadingReceipt else { return }
+        guard isAmountPristine || isTitlePristine || isCategoryPristine else { return }
+
+        isReadingReceipt = true
+        let categoryNames = categories.map(\.name)
+        let knownMerchants = ReceiptMerchantBuilder.build(rules: merchantRules)
+
+        Task {
+            let draft = await ReceiptImportService.makeDraft(
+                data: data,
+                typeIdentifier: typeIdentifier,
+                fileName: fileName,
+                categoryNames: categoryNames,
+                knownMerchants: knownMerchants
+            )
+            isReadingReceipt = false
+            fillPristineFields(from: draft.suggestion)
+        }
+    }
+
+    private var isAmountPristine: Bool { cents == initialCents }
+    private var isTitlePristine: Bool { title == initialTitle }
+    private var isCategoryPristine: Bool { !hasUserPickedCategory }
+
+    private func fillPristineFields(from suggestion: ReceiptSuggestion) {
+        var changed = false
+
+        if isAmountPristine, let amount = suggestion.amount, amount > 0 {
+            cents = Int((abs(amount) * 100).rounded())
+            changed = true
+        }
+        if isTitlePristine, let suggestedTitle = suggestion.title, !suggestedTitle.isEmpty {
+            title = suggestedTitle
+            changed = true
+        }
+        if isCategoryPristine,
+           let name = suggestion.categoryName,
+           let match = categories.first(where: { $0.name == name }) {
+            selectedCategory = match
+            changed = true
+        }
+
+        if changed {
+            UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 0.8)
+        }
     }
 
     private var receiptDocuments: [ReceiptDocument] {
@@ -771,12 +837,22 @@ private extension UIKeyboardType {
 private struct ReceiptAttachmentsSection: View {
     let existing: [TransactionAttachment]
     @Binding var pending: [PendingReceiptAttachment]
+    let isReading: Bool
     let onDeleteExisting: (IndexSet) -> Void
     let onSelectSource: (ReceiptSourceOption) -> Void
     let onOpenDocument: (ReceiptDocument) -> Void
 
     var body: some View {
         Section("Beleg") {
+            if isReading {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text("Beleg wird gelesen …")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             ForEach(existing) { attachment in
                 ReceiptAttachmentRow(
                     typeIdentifier: attachment.typeIdentifier,

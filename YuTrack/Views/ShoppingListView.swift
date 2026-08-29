@@ -59,6 +59,8 @@ struct ShoppingListView: View {
     @State private var isMovingItem = false
     @State private var movingItemResetTask: Task<Void, Never>?
     @State private var showingReceiptPrompt = false
+    @State private var showingBookingPrompt = false
+    @State private var pendingBooking: TransactionPrefill?
 
     private var activeCategories: [ShoppingCategory] {
         if categories.isEmpty {
@@ -150,7 +152,7 @@ struct ShoppingListView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) { bottomBar }
-            .receiptCapture(isPresented: $showingReceiptPrompt, bookingPrefill: bookingPrefill)
+            .receiptCapture(isPresented: $showingReceiptPrompt, pendingBooking: $pendingBooking)
             .sheet(isPresented: $showingCategoryEditor) {
                 if let layout = selectedLayout {
                     ShoppingCategoryEditor(layout: layout)
@@ -315,7 +317,17 @@ struct ShoppingListView: View {
                 suggestions: shoppingSuggestions,
                 canAdd: !trimmedItemName.isEmpty && !isResolvingCategory,
                 onAdd: addItem,
-                onVoiceInput: { showingVoiceInput = true }
+                onVoiceInput: { showingVoiceInput = true },
+                showsBookingPrompt: showingBookingPrompt,
+                onAddReceipt: {
+                    dismissBookingPrompt()
+                    showingReceiptPrompt = true
+                },
+                onBookAmount: {
+                    dismissBookingPrompt()
+                    pendingBooking = bookingPrefill
+                },
+                onDismissBooking: dismissBookingPrompt
             )
         }
     }
@@ -512,7 +524,15 @@ struct ShoppingListView: View {
         endShoppingLiveActivity()
 
         guard boughtSomething else { return }
-        showingReceiptPrompt = true
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+            showingBookingPrompt = true
+        }
+    }
+
+    private func dismissBookingPrompt() {
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+            showingBookingPrompt = false
+        }
     }
 
     private var liveActivitySnapshot: [String] {
@@ -747,6 +767,54 @@ private struct ShoppingCategorySection: View {
                 return onDrop(ids)
             }
         }
+    }
+}
+
+// Die Frage nach der Buchung gehoert in die Leiste, nicht in ein Blatt darueber: ein Dialog, der
+// nach dem Einkauf aufspringt, unterbricht und gehoert strukturell zu nichts.
+private struct ShoppingBookingBar: View {
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    let onAddReceipt: () -> Void
+    let onBookAmount: () -> Void
+    let onDismiss: () -> Void
+
+    private var accent: Color {
+        settings.first?.theme.primaryAccent ?? .blue
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("Einkauf buchen")
+                .font(.subheadline.weight(.semibold))
+
+            Spacer(minLength: 4)
+
+            Button(action: onAddReceipt) {
+                Label("Beleg", systemImage: "doc.viewfinder")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(accent)
+            }
+            .buttonStyle(.plain)
+
+            Button(action: onBookAmount) {
+                Label("Betrag", systemImage: "eurosign")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(accent)
+            }
+            .buttonStyle(.plain)
+
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Nicht buchen")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 }
 
@@ -1078,9 +1146,25 @@ private struct ShoppingBottomBar: View {
     let onAdd: () -> Void
     let onVoiceInput: () -> Void
 
+    var showsBookingPrompt: Bool = false
+    var onAddReceipt: () -> Void = {}
+    var onBookAmount: () -> Void = {}
+    var onDismissBooking: () -> Void = {}
+
     var body: some View {
         VStack(spacing: 0) {
             Divider()
+
+            if showsBookingPrompt {
+                ShoppingBookingBar(
+                    onAddReceipt: onAddReceipt,
+                    onBookAmount: onBookAmount,
+                    onDismiss: onDismissBooking
+                )
+
+                Divider()
+                    .padding(.leading, 16)
+            }
 
             ShoppingModeBar(
                 isShoppingMode: isShoppingMode,

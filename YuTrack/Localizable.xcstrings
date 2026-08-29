@@ -1016,16 +1016,6 @@
         }
       }
     },
-    "Aus einem Beleg werden Betrag und Kategorie gelesen. Ohne Beleg gibst du nur den Betrag ein." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A receipt provides the amount and category. Without one, you just enter the amount."
-          }
-        }
-      }
-    },
     "Ausgabe" : {
       "localizations" : {
         "en" : {
@@ -1312,16 +1302,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edit transaction"
-          }
-        }
-      }
-    },
-    "Buchung ohne Beleg" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter amount without receipt"
           }
         }
       }
@@ -1906,12 +1886,12 @@
         }
       }
     },
-    "Einkauf buchen?" : {
+    "Einkauf buchen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Record this shopping trip?"
+            "value" : "Record purchase"
           }
         }
       }
@@ -3654,6 +3634,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Create new layout..."
+          }
+        }
+      }
+    },
+    "Nicht buchen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't record"
           }
         }
       }

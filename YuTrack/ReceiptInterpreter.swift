@@ -47,6 +47,18 @@ nonisolated enum ReceiptInterpreter {
             )
         }
 
+        // Bekannte Haendler entscheidet die Tabelle, nicht das Modell: dessen Antwort laesst sich
+        // nur gegen die Kategorieliste pruefen, nicht auf Plausibilitaet -- "Rewe" ist so schon als
+        // "Fitness" durchgegangen.
+        if let known = ReceiptMerchantCategories.categoryName(forMerchant: merchant, in: categoryNames) {
+            return ReceiptSuggestion(
+                merchant: merchant,
+                amount: scan.amount,
+                categoryName: known,
+                shouldRememberCategory: true
+            )
+        }
+
         let fallback = categoryNames.first { $0 == fallbackCategoryName } ?? categoryNames.first
 
         guard let modelCategory = await classify(merchant: merchant, categoryNames: categoryNames) else {

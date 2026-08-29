@@ -51,7 +51,6 @@ struct ContentView: View {
             }
             .onChange(of: scenePhase) { _, newPhase in
                 guard newPhase == .active else { return }
-                acceptSharedReceipts()
                 Task {
                     await syncHealthDataIfPossible(settings: settings)
                 }
@@ -62,15 +61,8 @@ struct ContentView: View {
                     acceptIncomingReceipt(at: url)
                     return
                 }
-                guard url.scheme == "yutrack" else { return }
-                switch url.host {
-                case "shopping":
-                    selectedTab = .shopping
-                case "receipt":
-                    acceptSharedReceipts()
-                default:
-                    break
-                }
+                guard url.scheme == "yutrack", url.host == "shopping" else { return }
+                selectedTab = .shopping
             }
         }
     }
@@ -93,25 +85,6 @@ struct ContentView: View {
         if url.path(percentEncoded: false).contains("/Inbox/") {
             try? FileManager.default.removeItem(at: url)
         }
-    }
-
-    // Aus dem Teilen-Blatt uebergebene Belege liegen im geteilten Container. Es wird immer nur
-    // der aelteste angeboten -- der Import-Flow fuehrt durch genau eine Buchung.
-    private func acceptSharedReceipts() {
-        guard incomingReceipt == nil else { return }
-
-        let pending = SharedReceiptInbox.pendingFiles()
-        guard let next = pending.first else { return }
-
-        defer { SharedReceiptInbox.remove(next) }
-        guard let data = try? Data(contentsOf: next) else { return }
-
-        selectedTab = .finance
-        incomingReceipt = ReceiptFileRequest(
-            data: data,
-            fileName: SharedReceiptInbox.displayName(for: next),
-            typeIdentifier: SharedReceiptInbox.typeIdentifier(for: next)
-        )
     }
 
     private func openShoppingList(scrollingTo itemID: UUID) {

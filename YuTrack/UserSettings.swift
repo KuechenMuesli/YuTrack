@@ -77,6 +77,38 @@ enum AppTheme: String, CaseIterable, Codable, Identifiable {
     var expenseColor: Color { fatColor }
 }
 
+enum AppStartPage: String, CaseIterable, Codable, Identifiable {
+    case last = "Letzte Seite"
+    case calories = "Kalorien"
+    case shopping = "Einkauf"
+    case finance = "Finanzen"
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .last: String(localized: "Letzte Seite")
+        case .calories: String(localized: "Kalorien")
+        case .shopping: String(localized: "Einkauf")
+        case .finance: String(localized: "Finanzen")
+        }
+    }
+}
+
+enum ShoppingStartDestination: String, CaseIterable, Codable, Identifiable {
+    case lastList = "Letzte Liste"
+    case overview = "Listenübersicht"
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .lastList: String(localized: "Letzte Liste")
+        case .overview: String(localized: "Listenübersicht")
+        }
+    }
+}
+
 @Model
 class UserSettings {
     @Attribute(.unique) var id: String = "singleton"
@@ -89,6 +121,8 @@ class UserSettings {
     // Make these optional to handle migration from old records smoothly
     var appearanceValue: AppAppearance? = AppAppearance.system
     var themeValue: AppTheme? = AppTheme.standard
+    var startPageValue: AppStartPage? = AppStartPage.last
+    var shoppingStartDestinationValue: ShoppingStartDestination? = ShoppingStartDestination.lastList
     
     // Computed properties for easy access
     var appearance: AppAppearance {
@@ -100,6 +134,16 @@ class UserSettings {
         get { themeValue ?? .standard }
         set { themeValue = newValue }
     }
+
+    var startPage: AppStartPage {
+        get { startPageValue ?? .last }
+        set { startPageValue = newValue }
+    }
+
+    var shoppingStartDestination: ShoppingStartDestination {
+        get { shoppingStartDestinationValue ?? .lastList }
+        set { shoppingStartDestinationValue = newValue }
+    }
     
     init(
         targetWeightKilograms: Double = 0,
@@ -108,7 +152,9 @@ class UserSettings {
         profileSex: String = "Andere",
         activityFactor: Double = 1.35,
         appearance: AppAppearance = .system,
-        theme: AppTheme = .standard
+        theme: AppTheme = .standard,
+        startPage: AppStartPage = .last,
+        shoppingStartDestination: ShoppingStartDestination = .lastList
     ) {
         self.targetWeightKilograms = targetWeightKilograms
         self.heightCentimeters = heightCentimeters
@@ -117,5 +163,7 @@ class UserSettings {
         self.activityFactor = activityFactor
         self.appearanceValue = appearance
         self.themeValue = theme
+        self.startPageValue = startPage
+        self.shoppingStartDestinationValue = shoppingStartDestination
     }
 }

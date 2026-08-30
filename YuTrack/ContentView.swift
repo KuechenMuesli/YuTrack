@@ -7,7 +7,8 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \WeightLog.date, order: .reverse) private var weightLogs: [WeightLog]
 
-    @State private var selectedTab: AppTab = .shopping
+    @State private var selectedTab: AppTab?
+    @AppStorage(AppStartDefaults.lastUsedTabKey) private var lastUsedTabRaw: String = AppTab.shopping.rawValue
     @State private var shoppingScrollTargetItemID: UUID?
     @State private var isSyncingHealth = false
     @State private var incomingReceipt: ReceiptFileRequest?
@@ -16,7 +17,7 @@ struct ContentView: View {
 
     var body: some View {
         SettingsProvider { settings in
-            TabView(selection: $selectedTab) {
+            TabView(selection: tabSelection(for: settings)) {
                 CalorieView { itemID in
                     openShoppingList(scrollingTo: itemID)
                 }
@@ -54,6 +55,15 @@ struct ContentView: View {
                     await syncHealthDataIfPossible(settings: settings)
                 }
             }
+            .onAppear {
+                if selectedTab == nil {
+                    selectedTab = startTab(for: settings)
+                }
+            }
+            .onChange(of: selectedTab) { _, newTab in
+                guard let newTab, newTab != .settings else { return }
+                lastUsedTabRaw = newTab.rawValue
+            }
             .receiptCapture(incomingFile: $incomingReceipt)
             .onOpenURL { url in
                 if url.isFileURL {
@@ -63,6 +73,22 @@ struct ContentView: View {
                 guard url.scheme == "yutrack", url.host == "shopping" else { return }
                 selectedTab = .shopping
             }
+        }
+    }
+
+    private func tabSelection(for settings: UserSettings) -> Binding<AppTab> {
+        Binding(
+            get: { selectedTab ?? startTab(for: settings) },
+            set: { selectedTab = $0 }
+        )
+    }
+
+    private func startTab(for settings: UserSettings) -> AppTab {
+        switch settings.startPage {
+        case .last: AppTab(rawValue: lastUsedTabRaw) ?? .shopping
+        case .calories: .calories
+        case .shopping: .shopping
+        case .finance: .finance
         }
     }
 
@@ -124,9 +150,13 @@ struct ContentView: View {
     }
 }
 
-private enum AppTab: Hashable {
+private enum AppTab: String, Hashable {
     case calories
     case shopping
     case finance
     case settings
+}
+
+private enum AppStartDefaults {
+    static let lastUsedTabKey = "lastUsedAppTab"
 }

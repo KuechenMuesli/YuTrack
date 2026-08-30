@@ -5183,6 +5183,66 @@
           }
         }
       }
+    },
+    "Startseite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start page"
+          }
+        }
+      }
+    },
+    "Startet in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts in"
+          }
+        }
+      }
+    },
+    "Letzte Seite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last page"
+          }
+        }
+      }
+    },
+    "Letzte Liste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last list"
+          }
+        }
+      }
+    },
+    "Listenübersicht" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All lists"
+          }
+        }
+      }
+    },
+    "„Letzte Seite“ öffnet den Bereich, der zuletzt benutzt wurde." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Last page” opens the section you used most recently."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

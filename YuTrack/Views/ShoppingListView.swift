@@ -3006,9 +3006,14 @@ struct ShoppingListsHomeView: View {
         guard !didAutoNavigate else { return }
         didAutoNavigate = true
         guard path.isEmpty else { return }
-        guard (settings.first?.shoppingStartDestination ?? .lastList) == .lastList else { return }
+        guard !startsOnListOverview else { return }
 
         path = [ShoppingDefaultsResolver.resolveDefaultList(in: modelContext)]
+    }
+
+    private var startsOnListOverview: Bool {
+        guard let settings = settings.first else { return false }
+        return settings.startPage == .shopping && settings.shoppingStartDestination == .overview
     }
 
     private func navigateToList(containing itemID: UUID?) {

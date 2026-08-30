@@ -5194,12 +5194,12 @@
         }
       }
     },
-    "Einkauf öffnet" : {
+    "Startet in" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shopping opens"
+            "value" : "Starts in"
           }
         }
       }
@@ -5234,12 +5234,12 @@
         }
       }
     },
-    "„Letzte Seite“ öffnet den Bereich, der zuletzt benutzt wurde. „Einkauf öffnet“ gilt jedes Mal, wenn der Einkaufs-Tab nach dem Start zum ersten Mal erscheint." : {
+    "„Letzte Seite“ öffnet den Bereich, der zuletzt benutzt wurde." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Last page” opens the section you used most recently. “Shopping opens” applies the first time the shopping tab appears after launch."
+            "value" : "“Last page” opens the section you used most recently."
           }
         }
       }

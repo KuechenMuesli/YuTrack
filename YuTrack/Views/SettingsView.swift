@@ -348,23 +348,7 @@ struct SettingsView: View {
 
                         NavigationLink {
                             Form {
-                                Section {
-                                    Picker("Startseite", selection: $bindableSettings.startPage) {
-                                        ForEach(AppStartPage.allCases) { page in
-                                            Text(page.displayName).tag(page)
-                                        }
-                                    }
-
-                                    Picker("Einkauf öffnet", selection: $bindableSettings.shoppingStartDestination) {
-                                        ForEach(ShoppingStartDestination.allCases) { destination in
-                                            Text(destination.displayName).tag(destination)
-                                        }
-                                    }
-                                } header: {
-                                    Text("Start")
-                                } footer: {
-                                    Text("\u{201E}Letzte Seite\u{201C} öffnet den Bereich, der zuletzt benutzt wurde. \u{201E}Einkauf öffnet\u{201C} gilt jedes Mal, wenn der Einkaufs-Tab nach dem Start zum ersten Mal erscheint.")
-                                }
+                                AppStartSettingsSection(settings: userSettings)
 
                                 Section("Design") {
                                     Picker("Erscheinungsbild", selection: $bindableSettings.appearance) {
@@ -680,6 +664,32 @@ struct SettingsView: View {
         let title = FinanceCategoryResolver.normalized(transaction.title)
         let category = FinanceCategoryResolver.normalized(transaction.category)
         return "\(Int(day))|\(cents)|\(title)|\(category)"
+    }
+}
+
+private struct AppStartSettingsSection: View {
+    @Bindable var settings: UserSettings
+
+    var body: some View {
+        Section {
+            Picker("Startseite", selection: $settings.startPage) {
+                ForEach(AppStartPage.allCases) { page in
+                    Text(page.displayName).tag(page)
+                }
+            }
+
+            if settings.startPage == .shopping {
+                Picker("Startet in", selection: $settings.shoppingStartDestination) {
+                    ForEach(ShoppingStartDestination.allCases) { destination in
+                        Text(destination.displayName).tag(destination)
+                    }
+                }
+            }
+        } header: {
+            Text("Start")
+        } footer: {
+            Text("\u{201E}Letzte Seite\u{201C} öffnet den Bereich, der zuletzt benutzt wurde.")
+        }
     }
 }
 

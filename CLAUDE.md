@@ -202,13 +202,31 @@ wird von selbst extrahiert.
 Zahlenausgaben; Wochentagsnamen kommen aus `Calendar` (`FinanceWeekdayStat`). `en_US_POSIX` bleibt für
 Parsing und Dateiformate richtig.
 
+**Die Spracheingabe hängt an einem Sprachpaket**, nicht an verstreuten Konstanten.
+[ShoppingVoiceLanguage.swift](YuTrack/ShoppingVoiceLanguage.swift) bündelt alles Sprachabhängige:
+Erkennungs-Locale, Zahlwörter, Bruch- und Artikelwörter, Füllwörter, Trenner, Multiplikator- und
+Bindewörter, Einheiten-Varianten und die Instruktionen fürs Modell. Ausgewählt wird über
+`ShoppingVoiceLanguage.current` (aus `Locale.current`, Rückfall Deutsch); `ShoppingItemParser`,
+`ShoppingUtteranceInterpreter`, `ShoppingUnit` und `ShoppingVoiceRecognizer` nehmen die Sprache als
+Parameter mit genau diesem Default entgegen.
+
+**Eine weitere Sprache ist eine weitere Konstante** plus ein Eintrag in `supported` – kein Eingriff in
+Parser, Interpreter oder Erkennung. Zwei Regeln dabei:
+
+- Die `unitVariants` münden immer in die **kanonischen deutschen** Einheiten (`"can"` → `"Dose"`).
+  Einheiten werden gespeichert und wieder geparst; nur die Erkennung ist mehrsprachig, die Datenschicht
+  bleibt es nicht.
+- Änderungen am Parser gegen **beide** Sprachen prüfen. Der Parser liegt bewusst in einer eigenen
+  Datei, damit `swift` ihn isoliert gegen Beispielsätze laufen lassen kann.
+
+Nicht erfasst: die `@Guide`-Beschreibung in `SegmentedShoppingList` ist ein Attributwert und deshalb
+weiterhin fest deutsch.
+
 **Deutsch bleibt bewusst hart verdrahtet**, wo es Daten und nicht Oberfläche ist – eine Übersetzung
 würde dort etwas kaputt machen:
 
-- Spracheingabe komplett: `SFSpeechRecognizer(locale: "de-DE")`, die deutschen Instruktionen in
-  `ShoppingUtteranceInterpreter`, Füllwörter und Trenner in `ShoppingItemParser`
-- Einheiten-Vokabular (`ShoppingUnit`, `FoodServingOption.title`, `servingDescription`) – es wird
-  gespeichert und wieder geparst
+- Kanonische Einheiten (`ShoppingUnit.canonicalByVariant`, `FoodServingOption.title`,
+  `servingDescription`) – sie werden gespeichert und wieder geparst
 - Seed-Daten (`ShoppingCategoryDefaults.names`, „Meine Liste") – sie werden zu Nutzerdaten
 - CSV-Export (Spaltenköpfe, `dd.MM.yyyy`) – Gegenstück zum Importer, muss stabil bleiben
 
@@ -313,6 +331,13 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   Dose" kam als `["Kleine", "Pringles", "Dose"]` zurück, und „Dose" allein ist nie ein Artikel,
   sondern eine Einheit. Fällt die Antwort durch, übernimmt der Regel-Pfad – der segmentiert diesen
   Fall besser als jede Reparatur der kaputten Antwort.
+  **Ein Segment aus lauter Füllwörtern ist davon ausgenommen** und wird einzeln weggeworfen, nicht
+  mitsamt der Antwort: Das Modell gibt „Kaffee Brot Gurken und Tomaten" als
+  `["Kaffee", "Brot", "Gurken", "und", "Tomaten"]` zurück – die Artikelgrenzen stimmen, „und" ist
+  bloß übrig geblieben und wird vom Wortfolgenvergleich ohnehin ignoriert. Vorher fiel deshalb jeder
+  Satz mit „und"/„and" ohne Mengenangabe auf den Regel-Pfad zurück und wurde zu einem einzigen
+  Artikel verklebt. Der Unterschied zur Einheit: „Dose" trägt Information und verschiebt die Menge,
+  ein Füllwort trägt keine.
 - **Der Regel-Pfad segmentiert an bekannten Artikeln** (`ShoppingKnownItemSegmenter`), weil er ohne
   Modellantwort sonst „Snack Tomaten Gurke" zu *einem* Artikel verklebt. Zwei Bedingungen halten ihn
   von der oben beschriebenen Regression fern und dürfen nicht wegfallen:
@@ -331,7 +356,8 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   `contextualStrings` der Erkennung (100) und das Prompt-Vokabular (60). Einwortige Artikel findet
   beides ohnehin, mehrwortige sind der eigentliche Anhaltspunkt.
   3. `ShoppingItemParser` ist derselbe Parser wie der Textimport, kein zweiter Pfad. Änderungen gegen
-     `parse(_:)` **und** `parseList(_:)` prüfen, isoliert per `swift` gegen Beispielsätze.
+     `parse(_:)` **und** `parseList(_:)` prüfen, isoliert per `swift` gegen Beispielsätze – und gegen
+     jede Sprache in `ShoppingVoiceLanguage.supported`, nicht nur gegen Deutsch.
 - **Der Textimport nutzt dieselbe Kette**: `ShoppingListImportView` reicht den **ganzen** Text an
   `importItems(text:)`, das `ShoppingUtteranceInterpreter.interpret` aufruft – also Mengen, Einheiten,
   Kommas, „und", Aufzählungszeichen und Namenskorrektur wie beim Diktat. Nicht wieder auf

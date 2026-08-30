@@ -6,14 +6,15 @@ import FoundationModels
 nonisolated enum ShoppingUtteranceInterpreter {
     static func interpret(
         _ transcript: String,
-        knownItems: [ShoppingKnownItem] = []
+        knownItems: [ShoppingKnownItem] = [],
+        language: ShoppingVoiceLanguage = .current
     ) async -> [ShoppingItemParser.Result] {
         let trimmed = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
 
-        if let segments = await modelSegments(of: trimmed, knownItems: knownItems) {
+        if let segments = await modelSegments(of: trimmed, knownItems: knownItems, language: language) {
             let items = segments
-                .map(ShoppingItemParser.parse)
+                .map { ShoppingItemParser.parse($0, language: language) }
                 .filter { !$0.name.isEmpty }
 
             if !items.isEmpty {
@@ -22,7 +23,10 @@ nonisolated enum ShoppingUtteranceInterpreter {
         }
 
         return applyKnownItems(
-            to: splitAtKnownItems(ShoppingItemParser.parseList(trimmed), knownItems: knownItems),
+            to: splitAtKnownItems(
+                ShoppingItemParser.parseList(trimmed, language: language),
+                knownItems: knownItems
+            ),
             knownItems: knownItems
         )
     }
@@ -49,8 +53,8 @@ nonisolated enum ShoppingUtteranceInterpreter {
         }
     }
 
-    private static func shouldAskModel(_ transcript: String) -> Bool {
-        guard comparableWords(in: transcript).count > 2 else { return false }
+    private static func shouldAskModel(_ transcript: String, language: ShoppingVoiceLanguage) -> Bool {
+        guard comparableWords(in: transcript, language: language).count > 2 else { return false }
         return !hasExplicitSeparators(transcript)
     }
 
@@ -66,28 +70,37 @@ nonisolated enum ShoppingUtteranceInterpreter {
         return false
     }
 
-    private static func comparableWords(in text: String) -> [String] {
+    private static func comparableWords(in text: String, language: ShoppingVoiceLanguage) -> [String] {
         text
             .components(separatedBy: CharacterSet.alphanumerics.inverted)
             .filter { !$0.isEmpty }
-            .filter { !ShoppingItemParser.isFillerWord($0) }
+            .filter { !ShoppingItemParser.isFillerWord($0, language: language) }
             .map { ShoppingCategoryDefaults.normalized($0) }
             .filter { !$0.isEmpty }
     }
 
-    private static func verifiedSegments(_ segments: [String], matching transcript: String) -> [String]? {
+    private static func verifiedSegments(
+        _ segments: [String],
+        matching transcript: String,
+        language: ShoppingVoiceLanguage
+    ) -> [String]? {
         let cleaned = segments
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
+            // Ein Segment aus lauter Fuellwoertern ("and") ist keine kaputte Artikelgrenze, sondern
+            // ein Rest der Aufteilung: der Wortfolgenvergleich laesst diese Woerter ohnehin weg.
+            // Verworfen wird es, nicht die ganze Antwort -- anders als ein Segment aus Einheiten
+            // oder Zahlen, das eine echte Fehlsegmentierung anzeigt.
+            .filter { !comparableWords(in: $0, language: language).isEmpty }
         guard !cleaned.isEmpty else { return nil }
 
-        let expected = comparableWords(in: transcript)
-        let produced = cleaned.flatMap { comparableWords(in: $0) }
+        let expected = comparableWords(in: transcript, language: language)
+        let produced = cleaned.flatMap { comparableWords(in: $0, language: language) }
         guard expected == produced else { return nil }
 
         // A segment made purely of units or numbers ("Dose") is never an article. The whole answer
         // is discarded rather than patched -- the rule path plus known items segments it better.
-        guard cleaned.allSatisfy(ShoppingItemParser.containsNameToken) else { return nil }
+        guard cleaned.allSatisfy({ ShoppingItemParser.containsNameToken($0, language: language) }) else { return nil }
 
         return cleaned
     }
@@ -115,52 +128,35 @@ nonisolated enum ShoppingUtteranceInterpreter {
     }
 
     #if canImport(FoundationModels)
-    private static func instructions(knownItems: [ShoppingKnownItem]) -> String {
+    private static func instructions(
+        knownItems: [ShoppingKnownItem],
+        language: ShoppingVoiceLanguage
+    ) -> String {
         let vocabulary = ShoppingKnownItemBuilder.prioritized(knownItems)
             .prefix(60)
             .map(\.name)
             .joined(separator: ", ")
 
-        let vocabularyHint = vocabulary.isEmpty ? "" : """
-
-
-        Diese Artikel kauft der Nutzer regelmäßig. Erkenne sie als eigenständige Artikel und
-        zerteile sie nicht:
-        \(vocabulary)
-        """
-
-        return """
-    Du zerlegst eine diktierte deutsche Einkaufsliste in einzelne Artikel.
-
-    Gib die Wörter unverändert und in derselben Reihenfolge zurück, nur aufgeteilt.
-    Füge nichts hinzu, lass nichts weg, formuliere nichts um.
-
-    Regeln:
-    - Mehrteilige Produktnamen bleiben zusammen: "Snack Tomaten", "Griechischer Joghurt",
-      "Coca Cola", "Kleine Tomaten".
-    - Eine Mengenangabe gehört zu dem Artikel, den sie bezeichnet: "dreimal Bier",
-      "eine Gurke", "zwei Kilo Hackfleisch".
-    - Ein Zusatz mit Präposition gehört zum Artikel davor: "Snacks für Alicia".
-
-    Beispiel:
-    Eingabe: Snack Tomaten eine Gurke dreimal Bier
-    Ausgabe: ["Snack Tomaten", "eine Gurke", "dreimal Bier"]
-    """ + vocabularyHint
+        return language.instructions(vocabulary: vocabulary)
     }
 
     private static func modelSegments(
         of transcript: String,
-        knownItems: [ShoppingKnownItem]
+        knownItems: [ShoppingKnownItem],
+        language: ShoppingVoiceLanguage
     ) async -> [String]? {
-        guard shouldAskModel(transcript), SystemLanguageModel.default.isAvailable else { return nil }
+        guard shouldAskModel(transcript, language: language),
+              SystemLanguageModel.default.isAvailable else { return nil }
 
         do {
-            let session = LanguageModelSession(instructions: instructions(knownItems: knownItems))
+            let session = LanguageModelSession(
+                instructions: instructions(knownItems: knownItems, language: language)
+            )
             let response = try await session.respond(
                 to: transcript,
                 generating: SegmentedShoppingList.self
             )
-            return verifiedSegments(response.content.items, matching: transcript)
+            return verifiedSegments(response.content.items, matching: transcript, language: language)
         } catch {
             return nil
         }
@@ -168,7 +164,8 @@ nonisolated enum ShoppingUtteranceInterpreter {
     #else
     private static func modelSegments(
         of transcript: String,
-        knownItems: [ShoppingKnownItem]
+        knownItems: [ShoppingKnownItem],
+        language: ShoppingVoiceLanguage
     ) async -> [String]? {
         nil
     }

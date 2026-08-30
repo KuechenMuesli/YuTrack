@@ -5183,6 +5183,66 @@
           }
         }
       }
+    },
+    "Startseite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start page"
+          }
+        }
+      }
+    },
+    "Einkauf öffnet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shopping opens"
+          }
+        }
+      }
+    },
+    "Letzte Seite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last page"
+          }
+        }
+      }
+    },
+    "Letzte Liste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last list"
+          }
+        }
+      }
+    },
+    "Listenübersicht" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All lists"
+          }
+        }
+      }
+    },
+    "„Letzte Seite“ öffnet den Bereich, der zuletzt benutzt wurde. „Einkauf öffnet“ gilt jedes Mal, wenn der Einkaufs-Tab nach dem Start zum ersten Mal erscheint." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Last page” opens the section you used most recently. “Shopping opens” applies the first time the shopping tab appears after launch."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

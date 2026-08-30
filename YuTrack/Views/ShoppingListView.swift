@@ -2908,6 +2908,7 @@ struct ShoppingListEditorView: View {
 struct ShoppingListsHomeView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \ShoppingList.createdAt) private var lists: [ShoppingList]
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
 
     @Binding var scrollTargetItemID: UUID?
 
@@ -3005,6 +3006,7 @@ struct ShoppingListsHomeView: View {
         guard !didAutoNavigate else { return }
         didAutoNavigate = true
         guard path.isEmpty else { return }
+        guard (settings.first?.shoppingStartDestination ?? .lastList) == .lastList else { return }
 
         path = [ShoppingDefaultsResolver.resolveDefaultList(in: modelContext)]
     }

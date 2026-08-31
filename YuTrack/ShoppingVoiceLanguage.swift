@@ -3,6 +3,15 @@ import Foundation
 // Alles, was die Spracheingabe an einer Sprache festmacht, steht in genau einem Wert. Eine weitere
 // Sprache ist eine weitere Konstante plus ein Eintrag in `supported` - kein Eingriff in Parser,
 // Interpreter oder Erkennung.
+nonisolated struct ShoppingUnitName: Sendable {
+    let singular: String
+    let plural: String
+
+    func form(for quantity: Double) -> String {
+        abs(quantity - 1) < 0.0001 ? singular : plural
+    }
+}
+
 nonisolated struct ShoppingVoiceLanguage: Sendable {
     let code: String
     let speechLocaleIdentifier: String
@@ -14,6 +23,7 @@ nonisolated struct ShoppingVoiceLanguage: Sendable {
     let articleWords: Set<String>
     let unitConnectorWords: Set<String>
     let unitVariants: [String: String]
+    let unitNames: [String: ShoppingUnitName]
     let modelInstructions: String
     let modelVocabularyIntro: String
 
@@ -53,6 +63,33 @@ nonisolated extension ShoppingVoiceLanguage {
         articleWords: [],
         unitConnectorWords: ["von"],
         unitVariants: [:],
+        unitNames: [
+            "Stück": ShoppingUnitName(singular: "Stück", plural: "Stück"),
+            "Packung": ShoppingUnitName(singular: "Packung", plural: "Packungen"),
+            "g": ShoppingUnitName(singular: "g", plural: "g"),
+            "kg": ShoppingUnitName(singular: "kg", plural: "kg"),
+            "ml": ShoppingUnitName(singular: "ml", plural: "ml"),
+            "l": ShoppingUnitName(singular: "l", plural: "l"),
+            "Glas": ShoppingUnitName(singular: "Glas", plural: "Gläser"),
+            "Dose": ShoppingUnitName(singular: "Dose", plural: "Dosen"),
+            "Flasche": ShoppingUnitName(singular: "Flasche", plural: "Flaschen"),
+            "Becher": ShoppingUnitName(singular: "Becher", plural: "Becher"),
+            "Beutel": ShoppingUnitName(singular: "Beutel", plural: "Beutel"),
+            "Bund": ShoppingUnitName(singular: "Bund", plural: "Bund"),
+            "Tüte": ShoppingUnitName(singular: "Tüte", plural: "Tüten"),
+            "Schale": ShoppingUnitName(singular: "Schale", plural: "Schalen"),
+            "Scheibe": ShoppingUnitName(singular: "Scheibe", plural: "Scheiben"),
+            "Riegel": ShoppingUnitName(singular: "Riegel", plural: "Riegel"),
+            "Tafel": ShoppingUnitName(singular: "Tafel", plural: "Tafeln"),
+            "Karton": ShoppingUnitName(singular: "Karton", plural: "Kartons"),
+            "Kiste": ShoppingUnitName(singular: "Kiste", plural: "Kisten"),
+            "Kasten": ShoppingUnitName(singular: "Kasten", plural: "Kästen"),
+            "Kopf": ShoppingUnitName(singular: "Kopf", plural: "Köpfe"),
+            "Netz": ShoppingUnitName(singular: "Netz", plural: "Netze"),
+            "Topf": ShoppingUnitName(singular: "Topf", plural: "Töpfe"),
+            "Rolle": ShoppingUnitName(singular: "Rolle", plural: "Rollen"),
+            "Stange": ShoppingUnitName(singular: "Stange", plural: "Stangen")
+        ],
         modelInstructions: """
         Du zerlegst eine diktierte deutsche Einkaufsliste in einzelne Artikel.
 
@@ -104,7 +141,7 @@ nonisolated extension ShoppingVoiceLanguage {
             "bottle": "Flasche", "bottles": "Flasche",
             "jar": "Glas", "jars": "Glas",
             "cup": "Becher", "cups": "Becher",
-            "bag": "Beutel", "bags": "Beutel",
+            "bag": "Tüte", "bags": "Tüte",
             "bunch": "Bund", "bunches": "Bund",
             "head": "Kopf", "heads": "Kopf",
             "slice": "Scheibe", "slices": "Scheibe",
@@ -113,7 +150,39 @@ nonisolated extension ShoppingVoiceLanguage {
             "crate": "Kasten", "crates": "Kasten",
             "roll": "Rolle", "rolls": "Rolle",
             "stick": "Stange", "sticks": "Stange",
-            "tray": "Schale", "trays": "Schale", "punnet": "Schale"
+            "tray": "Schale", "trays": "Schale", "punnet": "Schale",
+            "pouch": "Beutel", "pouches": "Beutel",
+            "case": "Kiste", "cases": "Kiste",
+            "block": "Tafel", "blocks": "Tafel",
+            "net": "Netz", "nets": "Netz",
+            "pot": "Topf", "pots": "Topf"
+        ],
+        unitNames: [
+            "Stück": ShoppingUnitName(singular: "piece", plural: "pieces"),
+            "Packung": ShoppingUnitName(singular: "pack", plural: "packs"),
+            "g": ShoppingUnitName(singular: "g", plural: "g"),
+            "kg": ShoppingUnitName(singular: "kg", plural: "kg"),
+            "ml": ShoppingUnitName(singular: "ml", plural: "ml"),
+            "l": ShoppingUnitName(singular: "l", plural: "l"),
+            "Glas": ShoppingUnitName(singular: "jar", plural: "jars"),
+            "Dose": ShoppingUnitName(singular: "can", plural: "cans"),
+            "Flasche": ShoppingUnitName(singular: "bottle", plural: "bottles"),
+            "Becher": ShoppingUnitName(singular: "cup", plural: "cups"),
+            "Beutel": ShoppingUnitName(singular: "pouch", plural: "pouches"),
+            "Bund": ShoppingUnitName(singular: "bunch", plural: "bunches"),
+            "Tüte": ShoppingUnitName(singular: "bag", plural: "bags"),
+            "Schale": ShoppingUnitName(singular: "tray", plural: "trays"),
+            "Scheibe": ShoppingUnitName(singular: "slice", plural: "slices"),
+            "Riegel": ShoppingUnitName(singular: "bar", plural: "bars"),
+            "Tafel": ShoppingUnitName(singular: "block", plural: "blocks"),
+            "Karton": ShoppingUnitName(singular: "box", plural: "boxes"),
+            "Kiste": ShoppingUnitName(singular: "case", plural: "cases"),
+            "Kasten": ShoppingUnitName(singular: "crate", plural: "crates"),
+            "Kopf": ShoppingUnitName(singular: "head", plural: "heads"),
+            "Netz": ShoppingUnitName(singular: "net", plural: "nets"),
+            "Topf": ShoppingUnitName(singular: "pot", plural: "pots"),
+            "Rolle": ShoppingUnitName(singular: "roll", plural: "rolls"),
+            "Stange": ShoppingUnitName(singular: "stick", plural: "sticks")
         ],
         modelInstructions: """
         You split a dictated English shopping list into individual items.

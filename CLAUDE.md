@@ -216,6 +216,14 @@ Parser, Interpreter oder Erkennung. Zwei Regeln dabei:
 - Die `unitVariants` münden immer in die **kanonischen deutschen** Einheiten (`"can"` → `"Dose"`).
   Einheiten werden gespeichert und wieder geparst; nur die Erkennung ist mehrsprachig, die Datenschicht
   bleibt es nicht.
+- Die **Anzeige** der Einheiten läuft über `unitNames` (kanonisch → Singular/Plural) und
+  `ShoppingUnit.displayName(_:quantity:)` bzw. `quantityLabel(quantity:unit:)`. Nur wer dort einen
+  Eintrag hat, wird übersetzt – frei diktierte Einheiten („Sixpack") bleiben unverändert stehen.
+  Anzeigenamen dürfen **nie** zurückgeschrieben werden: Pickerzeilen zeigen `displayName`, taggen aber
+  den kanonischen Wert. Jeder Anzeigename – Singular **und** Plural – muss zugleich eine erkannte
+  Variante sein (`canonicalByVariant` bzw. `unitVariants`), sonst überlebt der geteilte Listentext
+  keinen Import mehr. Genauso müssen die englischen Namen untereinander eindeutig bleiben, sonst
+  landet „bag" mal auf `Tüte` und mal auf `Beutel`.
 - Änderungen am Parser gegen **beide** Sprachen prüfen. Der Parser liegt bewusst in einer eigenen
   Datei, damit `swift` ihn isoliert gegen Beispielsätze laufen lassen kann.
 
@@ -226,7 +234,8 @@ weiterhin fest deutsch.
 würde dort etwas kaputt machen:
 
 - Kanonische Einheiten (`ShoppingUnit.canonicalByVariant`, `FoodServingOption.title`,
-  `servingDescription`) – sie werden gespeichert und wieder geparst
+  `servingDescription`) – sie werden gespeichert und wieder geparst; übersetzt wird nur die Anzeige
+  über `ShoppingVoiceLanguage.unitNames`
 - Seed-Daten (`ShoppingCategoryDefaults.names`, „Meine Liste") – sie werden zu Nutzerdaten
 - CSV-Export (Spaltenköpfe, `dd.MM.yyyy`) – Gegenstück zum Importer, muss stabil bleiben
 

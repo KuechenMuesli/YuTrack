@@ -105,6 +105,7 @@ hart `.orange`/`.green` schreiben.
 | Finanzen | `FinanceView` → `AddTransactionView` | `RecurringTransactionService`, `FinanceImportService` |
 | Kalorien | `CalorieView` → `MealJournalView` → `FoodMacroDetailView` | `FoodProductLookup`, `NutritionTargets`, `NutritionImportService` |
 | Einstellungen | `SettingsView` | Import, Kategorien, wiederkehrende Buchungen, Design |
+| Sperre Finanzen | `FinanceLockGate` | `FinanceLockController`, `FinanceLockMethod` |
 | System-Integration | `AddShoppingListItemIntent.swift`, `FinanceShortcutIntents.swift`, `ShoppingLiveActivity*.swift`, `YuTrackWidgets/` | |
 
 Datenmodell-Besonderheiten Einkauf: `ShoppingLayout` (Ladenlayout) → `ShoppingCategory` + `ShoppingCategoryRule`;
@@ -411,6 +412,14 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
 - **`ProfileSex.male` hat den rawValue `"Maennlich"`** und dieser rawValue wird im Geschlechts-Picker
   direkt angezeigt ([SettingsView.swift](YuTrack/Views/SettingsView.swift:153)) – sichtbarer ASCII-Ersatz
   in der UI, noch nicht behoben.
+- **Finanzen können gesperrt sein** (`UserSettings.financeRequiresBiometrics`). `FinanceLockController`
+  lebt in `ContentView` und steckt zusätzlich in der Environment, damit Tab und Einstellungsseite
+  **denselben** Zustand teilen – sonst fragt jede Stelle einzeln nach Face ID. Gesperrt wird beim
+  Wechsel in den Hintergrund, entsperrt automatisch, sobald der Finanzbereich sichtbar wird. Wer einen
+  neuen Weg zu Buchungen baut (Sheet von außen, Deep Link, Widget), muss ihn durch `FinanceLockGate`
+  führen oder wie `gatedIncomingReceipt` zurückhalten, bis entsperrt ist. Authentifiziert wird mit
+  `.deviceOwnerAuthentication`, nicht mit `.deviceOwnerAuthenticationWithBiometrics`: ohne
+  Code-Rückfall sperrt ein defektes Face ID den Nutzer aus seinen eigenen Daten aus.
 - **Live Activity nachziehen:** Jede Änderung an Items, die während des Einkaufsmodus passieren kann,
   muss `ShoppingLiveActivityController.update(...)` aufrufen – sonst driftet die Sperrbildschirm-Ansicht.
 - **Einkaufsmodus beenden löscht** alle abgehakten Items (`finishShoppingMode`). Das ist gewollt.

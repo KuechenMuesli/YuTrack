@@ -5243,6 +5243,116 @@
           }
         }
       }
+    },
+    "Entsperre deine Finanzen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock your finances."
+          }
+        }
+      }
+    },
+    "Entsperren fehlgeschlagen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlocking failed."
+          }
+        }
+      }
+    },
+    "Face ID erforderlich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Require Face ID"
+          }
+        }
+      }
+    },
+    "Touch ID erforderlich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Require Touch ID"
+          }
+        }
+      }
+    },
+    "Optic ID erforderlich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Require Optic ID"
+          }
+        }
+      }
+    },
+    "Code erforderlich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Require passcode"
+          }
+        }
+      }
+    },
+    "Finanzen sind gesperrt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finances are locked"
+          }
+        }
+      }
+    },
+    "Entsperren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock"
+          }
+        }
+      }
+    },
+    "Sicherheit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security"
+          }
+        }
+      }
+    },
+    "Ohne Code auf dem Gerät bleiben die Finanzen offen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without a device passcode the finances stay open."
+          }
+        }
+      }
+    },
+    "Die Finanzen werden beim Wechsel in den Hintergrund wieder gesperrt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The finances lock again when the app goes to the background."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

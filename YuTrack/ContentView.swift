@@ -12,6 +12,7 @@ struct ContentView: View {
     @State private var shoppingScrollTargetItemID: UUID?
     @State private var isSyncingHealth = false
     @State private var incomingReceipt: ReceiptFileRequest?
+    @State private var financeLock = FinanceLockController()
 
     private let healthProfileService = HealthProfileService()
 
@@ -32,11 +33,18 @@ struct ContentView: View {
                     }
                     .tag(AppTab.shopping)
 
-                FinanceView()
-                    .tabItem {
-                        Label("Finanzen", systemImage: "eurosign.circle.fill")
-                    }
-                    .tag(AppTab.finance)
+                FinanceLockGate(
+                    isEnabled: settings.financeRequiresBiometrics,
+                    isActive: selectedTab == .finance,
+                    accent: settings.theme.primaryAccent,
+                    lock: financeLock
+                ) {
+                    FinanceView()
+                }
+                .tabItem {
+                    Label("Finanzen", systemImage: "eurosign.circle.fill")
+                }
+                .tag(AppTab.finance)
 
                 SettingsView()
                     .tabItem {
@@ -46,10 +54,14 @@ struct ContentView: View {
             }
             .preferredColorScheme(settings.appearance.colorScheme)
             .tint(settings.theme.primaryAccent)
+            .environment(financeLock)
             .task {
                 await syncHealthDataIfPossible(settings: settings)
             }
             .onChange(of: scenePhase) { _, newPhase in
+                if newPhase == .background {
+                    financeLock.lock()
+                }
                 guard newPhase == .active else { return }
                 Task {
                     await syncHealthDataIfPossible(settings: settings)
@@ -64,7 +76,7 @@ struct ContentView: View {
                 guard let newTab, newTab != .settings else { return }
                 lastUsedTabRaw = newTab.rawValue
             }
-            .receiptCapture(incomingFile: $incomingReceipt)
+            .receiptCapture(incomingFile: gatedIncomingReceipt(for: settings))
             .onOpenURL { url in
                 if url.isFileURL {
                     acceptIncomingReceipt(at: url)
@@ -80,6 +92,16 @@ struct ContentView: View {
         Binding(
             get: { selectedTab ?? startTab(for: settings) },
             set: { selectedTab = $0 }
+        )
+    }
+
+    private func gatedIncomingReceipt(for settings: UserSettings) -> Binding<ReceiptFileRequest?> {
+        Binding(
+            get: {
+                guard !settings.financeRequiresBiometrics || financeLock.isUnlocked else { return nil }
+                return incomingReceipt
+            },
+            set: { incomingReceipt = $0 }
         )
     }
 

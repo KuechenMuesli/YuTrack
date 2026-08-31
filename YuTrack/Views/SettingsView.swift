@@ -34,6 +34,8 @@ struct SettingsView: View {
 
     @State private var targetsCache = NutritionTargetsCache()
 
+    @Environment(FinanceLockController.self) private var financeLock
+
     private var userSettings: UserSettings? {
         settings.first
     }
@@ -268,80 +270,89 @@ struct SettingsView: View {
                         }
 
                         NavigationLink {
-                            Form {
-                                Section("Datenimport") {
-                                    Picker("Quelle", selection: $selectedFinanceImportSource) {
-                                        ForEach(FinanceImportSource.allCases) { source in
-                                            Text(source.displayName).tag(source)
+                            FinanceLockGate(
+                                isEnabled: userSettings.financeRequiresBiometrics,
+                                isActive: true,
+                                accent: userSettings.theme.primaryAccent,
+                                lock: financeLock
+                            ) {
+                                Form {
+                                    FinanceSecuritySettingsSection(settings: userSettings)
+
+                                    Section("Datenimport") {
+                                        Picker("Quelle", selection: $selectedFinanceImportSource) {
+                                            ForEach(FinanceImportSource.allCases) { source in
+                                                Text(source.displayName).tag(source)
+                                            }
                                         }
-                                    }
 
-                                    Button {
-                                        showingFinanceFileImporter = true
-                                    } label: {
-                                        if isImportingFinance {
-                                            ProgressView()
-                                        } else {
-                                            Label("Buchungen importieren", systemImage: "square.and.arrow.down")
+                                        Button {
+                                            showingFinanceFileImporter = true
+                                        } label: {
+                                            if isImportingFinance {
+                                                ProgressView()
+                                            } else {
+                                                Label("Buchungen importieren", systemImage: "square.and.arrow.down")
+                                            }
                                         }
-                                    }
-                                    .disabled(isImportingFinance)
+                                        .disabled(isImportingFinance)
 
-                                    Text(selectedFinanceImportSource.supportedFileDescription)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-
-                                Section("Verwaltung") {
-                                    NavigationLink {
-                                        FinanceCategorySettingsView(
-                                            categories: transactionCategories,
-                                            showingAddCategory: $showingAddTransactionCategory,
-                                            editingCategory: $editingTransactionCategory
-                                        )
-                                    } label: {
-                                        Label("Kategorien", systemImage: "square.grid.2x2")
+                                        Text(selectedFinanceImportSource.supportedFileDescription)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
                                     }
+
+                                    Section("Verwaltung") {
+                                        NavigationLink {
+                                            FinanceCategorySettingsView(
+                                                categories: transactionCategories,
+                                                showingAddCategory: $showingAddTransactionCategory,
+                                                editingCategory: $editingTransactionCategory
+                                            )
+                                        } label: {
+                                            Label("Kategorien", systemImage: "square.grid.2x2")
+                                        }
                                     
-                                    NavigationLink {
-                                        RecurringTransactionSettingsView(
-                                            recurringTransactions: recurringTransactions,
-                                            modelContext: modelContext
-                                        )
-                                    } label: {
-                                        Label("Wiederkehrende Buchungen", systemImage: "arrow.triangle.2.circlepath")
-                                    }
-                                }
-
-                                Section("Buchungen löschen") {
-                                    Picker("Zeitraum", selection: $selectedFinanceDeletionPeriod) {
-                                        ForEach(FinanceDeletionPeriod.allCases) { period in
-                                            Text(period.title).tag(period)
+                                        NavigationLink {
+                                            RecurringTransactionSettingsView(
+                                                recurringTransactions: recurringTransactions,
+                                                modelContext: modelContext
+                                            )
+                                        } label: {
+                                            Label("Wiederkehrende Buchungen", systemImage: "arrow.triangle.2.circlepath")
                                         }
                                     }
 
-                                    Button(role: .destructive) {
-                                        showingDeleteFinanceTransactionsConfirmation = true
-                                    } label: {
-                                        Label("\(financeTransactionsToDelete.count) Buchungen löschen", systemImage: "trash")
-                                            .foregroundStyle(.red)
+                                    Section("Buchungen löschen") {
+                                        Picker("Zeitraum", selection: $selectedFinanceDeletionPeriod) {
+                                            ForEach(FinanceDeletionPeriod.allCases) { period in
+                                                Text(period.title).tag(period)
+                                            }
+                                        }
+
+                                        Button(role: .destructive) {
+                                            showingDeleteFinanceTransactionsConfirmation = true
+                                        } label: {
+                                            Label("\(financeTransactionsToDelete.count) Buchungen löschen", systemImage: "trash")
+                                                .foregroundStyle(.red)
+                                        }
+                                        .disabled(financeTransactionsToDelete.isEmpty)
                                     }
-                                    .disabled(financeTransactionsToDelete.isEmpty)
+                                }
+                                .confirmationDialog(
+                                    "Buchungen löschen?",
+                                    isPresented: $showingDeleteFinanceTransactionsConfirmation,
+                                    titleVisibility: .visible
+                                ) {
+                                    Button("\(financeTransactionsToDelete.count) Buchungen endgültig löschen", role: .destructive) {
+                                        deleteFinanceTransactionsInSelectedPeriod()
+                                    }
+                                    Button("Abbrechen", role: .cancel) { }
+                                } message: {
+                                    Text("Diese Aktion kann nicht rückgängig gemacht werden.")
                                 }
                             }
                             .navigationTitle("Finanzen")
-                            .confirmationDialog(
-                                "Buchungen löschen?",
-                                isPresented: $showingDeleteFinanceTransactionsConfirmation,
-                                titleVisibility: .visible
-                            ) {
-                                Button("\(financeTransactionsToDelete.count) Buchungen endgültig löschen", role: .destructive) {
-                                    deleteFinanceTransactionsInSelectedPeriod()
-                                }
-                                Button("Abbrechen", role: .cancel) { }
-                            } message: {
-                                Text("Diese Aktion kann nicht rückgängig gemacht werden.")
-                            }
                         } label: {
                             Label("Finanzen", systemImage: "chart.pie")
                         }
@@ -690,6 +701,31 @@ private struct AppStartSettingsSection: View {
         } footer: {
             Text("\u{201E}Letzte Seite\u{201C} öffnet den Bereich, der zuletzt benutzt wurde.")
         }
+    }
+}
+
+private struct FinanceSecuritySettingsSection: View {
+    @Bindable var settings: UserSettings
+
+    private var method: FinanceLockMethod { .available }
+
+    var body: some View {
+        Section {
+            Toggle(isOn: $settings.financeRequiresBiometrics) {
+                Label(method.toggleTitle, systemImage: method.symbolName)
+            }
+        } header: {
+            Text("Sicherheit")
+        } footer: {
+            Text(footerText)
+        }
+    }
+
+    private var footerText: String {
+        if method == .none {
+            return String(localized: "Ohne Code auf dem Gerät bleiben die Finanzen offen.")
+        }
+        return String(localized: "Die Finanzen werden beim Wechsel in den Hintergrund wieder gesperrt.")
     }
 }
 

@@ -117,6 +117,7 @@ class UserSettings {
     var ageYears: Int = 0
     var profileSex: String = "Andere"
     var activityFactor: Double = 1.35
+    var financeRequiresBiometrics: Bool = false
     
     // Make these optional to handle migration from old records smoothly
     var appearanceValue: AppAppearance? = AppAppearance.system
@@ -151,6 +152,7 @@ class UserSettings {
         ageYears: Int = 0,
         profileSex: String = "Andere",
         activityFactor: Double = 1.35,
+        financeRequiresBiometrics: Bool = false,
         appearance: AppAppearance = .system,
         theme: AppTheme = .standard,
         startPage: AppStartPage = .last,
@@ -161,6 +163,7 @@ class UserSettings {
         self.ageYears = ageYears
         self.profileSex = profileSex
         self.activityFactor = activityFactor
+        self.financeRequiresBiometrics = financeRequiresBiometrics
         self.appearanceValue = appearance
         self.themeValue = theme
         self.startPageValue = startPage

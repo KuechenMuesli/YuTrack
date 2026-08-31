@@ -115,7 +115,7 @@ enum ShoppingLiveActivityController {
                     id: grouped.id,
                     itemIDs: grouped.itemIDs,
                     name: grouped.name,
-                    quantityText: "\(grouped.quantity.formattedForLiveActivity) \(grouped.unit)",
+                    quantityText: ShoppingUnit.quantityLabel(quantity: grouped.quantity, unit: grouped.unit),
                     isQuantityOne: grouped.quantity == 1
                 )
             }
@@ -128,15 +128,6 @@ private struct GroupedShoppingLiveActivityItem {
     var name: String
     var quantity: Double
     var unit: String
-}
-
-private extension Double {
-    var formattedForLiveActivity: String {
-        if rounded() == self {
-            return String(format: "%.0f", self)
-        }
-        return String(format: "%.1f", self)
-    }
 }
 
 private extension String {

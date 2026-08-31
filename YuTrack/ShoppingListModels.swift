@@ -116,18 +116,24 @@ nonisolated enum ShoppingUnit {
         "tuete": "Tüte",
         "tueten": "Tüte",
         "schale": "Schale",
+        "schalen": "Schale",
         "scheibe": "Scheibe",
         "scheiben": "Scheibe",
         "riegel": "Riegel",
         "tafel": "Tafel",
         "tafeln": "Tafel",
         "karton": "Karton",
+        "kartons": "Karton",
         "kiste": "Kiste",
+        "kisten": "Kiste",
         "kasten": "Kasten",
+        "kaesten": "Kasten",
         "kopf": "Kopf",
         "koepfe": "Kopf",
         "netz": "Netz",
+        "netze": "Netz",
         "topf": "Topf",
+        "toepfe": "Topf",
         "rolle": "Rolle",
         "rollen": "Rolle",
         "stange": "Stange",
@@ -151,6 +157,31 @@ nonisolated enum ShoppingUnit {
         let trimmed = rawUnit.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return defaultUnit }
         return recognizedUnit(trimmed, language: language) ?? trimmed
+    }
+
+    static func displayName(
+        _ rawUnit: String,
+        quantity: Double = 1,
+        language: ShoppingVoiceLanguage = .current
+    ) -> String {
+        let canonicalUnit = canonical(rawUnit, language: language)
+        guard let name = language.unitNames[canonicalUnit] else { return canonicalUnit }
+        return name.form(for: quantity)
+    }
+
+    static func quantityLabel(
+        quantity: Double,
+        unit: String,
+        language: ShoppingVoiceLanguage = .current
+    ) -> String {
+        "\(formattedQuantity(quantity)) \(displayName(unit, quantity: quantity, language: language))"
+    }
+
+    static func formattedQuantity(_ quantity: Double) -> String {
+        if quantity.rounded() == quantity {
+            return String(format: "%.0f", quantity)
+        }
+        return String(format: "%.1f", quantity)
     }
 
     private static func variantKey(_ unit: String) -> String {

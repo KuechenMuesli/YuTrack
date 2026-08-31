@@ -278,7 +278,7 @@ private struct ShoppingVoiceItemRow: View {
 
             Picker("Einheit", selection: $item.unit) {
                 ForEach(unitOptions, id: \.self) { unit in
-                    Text(unit).tag(unit)
+                    Text(ShoppingUnit.displayName(unit)).tag(unit)
                 }
             }
             .labelsHidden()

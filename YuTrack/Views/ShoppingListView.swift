@@ -111,7 +111,7 @@ struct ShoppingListView: View {
                 .sorted { $0.createdAt > $1.createdAt }
             for item in categoryItems {
                 if item.quantity > 1 {
-                    lines.append("\(item.name) \(item.quantity.formattedForShopping) \(item.unit)")
+                    lines.append("\(item.name) \(ShoppingUnit.quantityLabel(quantity: item.quantity, unit: item.unit))")
                 } else {
                     lines.append(item.name)
                 }
@@ -1023,7 +1023,7 @@ private struct ShoppingInputBar: View {
 
     private func detail(for suggestion: ShoppingSuggestion) -> String? {
         guard suggestion.quantity != 1 || suggestion.unit != ShoppingUnit.defaultUnit else { return nil }
-        return "\(suggestion.quantity.formattedForShopping) \(suggestion.unit)"
+        return ShoppingUnit.quantityLabel(quantity: suggestion.quantity, unit: suggestion.unit)
     }
 
     private func applySuggestion(_ selection: InputSuggestion) {
@@ -1094,7 +1094,7 @@ private struct ShoppingInputBar: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 6) {
                                 ForEach(ShoppingUnit.quickUnits, id: \.self) { unit in
-                                    Button(unit) {
+                                    Button(ShoppingUnit.displayName(unit)) {
                                         withAnimation(nil) {
                                             selectedUnit = unit
                                         }
@@ -1286,7 +1286,7 @@ private struct ShoppingItemRow: View {
                     .foregroundStyle(item.isCompleted ? .secondary : .primary)
 
                 if isShoppingMode && item.quantity != 1 {
-                    Text("\(item.quantity.formattedForShopping) \(item.unit)")
+                    Text(ShoppingUnit.quantityLabel(quantity: item.quantity, unit: item.unit))
                         .font(.subheadline.bold())
                         .foregroundStyle(themeAccent)
                         .padding(.horizontal, 6)
@@ -1294,7 +1294,7 @@ private struct ShoppingItemRow: View {
                         .background(themeAccent.opacity(0.15))
                         .clipShape(Capsule())
                 } else {
-                    Text("\(item.quantity.formattedForShopping) \(item.unit)")
+                    Text(ShoppingUnit.quantityLabel(quantity: item.quantity, unit: item.unit))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -1343,7 +1343,7 @@ private struct ShoppingDragPreview: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
                     .font(.headline)
-                Text("\(item.quantity.formattedForShopping) \(item.unit)")
+                Text(ShoppingUnit.quantityLabel(quantity: item.quantity, unit: item.unit))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -1806,7 +1806,7 @@ private struct ShoppingItemEditor: View {
                     
                     Picker("Einheit", selection: $item.unit) {
                         ForEach(availableUnits, id: \.self) { unit in
-                            Text(unit).tag(unit)
+                            Text(ShoppingUnit.displayName(unit)).tag(unit)
                         }
                     }
                     .pickerStyle(.navigationLink)
@@ -2185,10 +2185,7 @@ enum FoundationShoppingCategoryClassifier {
 
 private extension Double {
     var formattedForShopping: String {
-        if rounded() == self {
-            return String(format: "%.0f", self)
-        }
-        return String(format: "%.1f", self)
+        ShoppingUnit.formattedQuantity(self)
     }
 }
 

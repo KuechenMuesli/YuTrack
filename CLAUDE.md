@@ -420,6 +420,15 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   führen oder wie `gatedIncomingReceipt` zurückhalten, bis entsperrt ist. Authentifiziert wird mit
   `.deviceOwnerAuthentication`, nicht mit `.deviceOwnerAuthenticationWithBiometrics`: ohne
   Code-Rückfall sperrt ein defektes Face ID den Nutzer aus seinen eigenen Daten aus.
+  Der Inhalt wird **hinter** dem Sperrbildschirm gebaut (`opacity(0)` statt `if/else`) – sonst lädt
+  der Finanzbereich erst beim Entsperren und der Nutzer wartet nochmal.
+  **Keine Abdeckung an `scenePhase` hängen.** Der Versuch, den Inhalt bei `scenePhase != .active`
+  zu verschleiern (App-Umschalter-Vorschau), ist dreimal gescheitert: `evaluatePolicy` meldet den
+  Erfolg, während die Face-ID-Animation noch läuft, die Szene bleibt danach sekundenlang auf
+  `.inactive` und springt zwischendurch kurz auf `.active` und zurück. Jede Variante – feste Frist,
+  Flag bis zum nächsten `.active` – ließ die Abdeckung sichtbar über den längst entsperrten
+  Finanzen stehen. Den Schnappschuss deckt der Sperrbildschirm ab, den `lock()` beim Wechsel in den
+  Hintergrund auslöst.
 - **Live Activity nachziehen:** Jede Änderung an Items, die während des Einkaufsmodus passieren kann,
   muss `ShoppingLiveActivityController.update(...)` aufrufen – sonst driftet die Sperrbildschirm-Ansicht.
 - **Einkaufsmodus beenden löscht** alle abgehakten Items (`finishShoppingMode`). Das ist gewollt.

@@ -5,12 +5,28 @@ import SwiftUI
 final class FinanceLockController {
     private(set) var isUnlocked = false
     private(set) var isAuthenticating = false
+    private(set) var isPresentingSystemPrompt = false
     private(set) var failureMessage: String?
 
     func lock() {
         isUnlocked = false
         isAuthenticating = false
+        isPresentingSystemPrompt = false
         failureMessage = nil
+    }
+
+    func systemPromptDidDismiss() {
+        isPresentingSystemPrompt = false
+    }
+
+    // Die Face-ID-Abfrage schiebt die Szene auf .inactive und bleibt dort, bis ihre
+    // Abschluss-Animation durch ist. Solange darf die Abdeckung nicht kommen, sonst steht sie
+    // nach dem Entsperren noch eine Sekunde ueber den fertigen Finanzen.
+    private func forgetSystemPromptAfterGracePeriod() {
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            isPresentingSystemPrompt = false
+        }
     }
 
     private static func wasCancelled(_ error: Error) -> Bool {
@@ -33,6 +49,9 @@ final class FinanceLockController {
             failureMessage = nil
             return
         }
+
+        isPresentingSystemPrompt = true
+        defer { forgetSystemPromptAfterGracePeriod() }
 
         do {
             isUnlocked = try await context.evaluatePolicy(
@@ -95,27 +114,35 @@ struct FinanceLockGate<Content: View>: View {
 
     private var isLocked: Bool { isEnabled && !lock.isUnlocked }
 
+    private var isCovered: Bool {
+        isEnabled && !isLocked && scenePhase != .active && !lock.isPresentingSystemPrompt
+    }
+
+    // Der Inhalt wird auch hinter dem Sperrbildschirm gebaut und nur unsichtbar geschaltet, damit
+    // er nach dem Entsperren sofort steht. Ein if/else statt opacity waere billiger zu lesen und
+    // laedt die Finanzen dann erst beim Entsperren nach.
     var body: some View {
-        Group {
-            if isLocked {
-                FinanceLockScreen(accent: accent, lock: lock)
-            } else {
-                content()
-                    .overlay {
-                        if isEnabled && scenePhase != .active {
-                            FinanceLockPrivacyCover(accent: accent)
-                        }
-                    }
+        content()
+            .opacity(isLocked ? 0 : 1)
+            .accessibilityHidden(isLocked)
+            .allowsHitTesting(!isLocked)
+            .overlay {
+                if isLocked {
+                    FinanceLockScreen(accent: accent, lock: lock)
+                } else if isCovered {
+                    FinanceLockPrivacyCover(accent: accent)
+                }
             }
-        }
-        .task(id: isActive) {
-            guard isEnabled, isActive else { return }
-            await lock.authenticate()
-        }
-        .onChange(of: scenePhase) { _, newPhase in
-            guard newPhase == .active, isEnabled, isActive, !lock.isUnlocked else { return }
-            Task { await lock.authenticate() }
-        }
+            .task(id: isActive) {
+                guard isEnabled, isActive else { return }
+                await lock.authenticate()
+            }
+            .onChange(of: scenePhase) { _, newPhase in
+                guard newPhase == .active else { return }
+                lock.systemPromptDidDismiss()
+                guard isEnabled, isActive, !lock.isUnlocked else { return }
+                Task { await lock.authenticate() }
+            }
     }
 }
 
@@ -154,6 +181,7 @@ private struct FinanceLockScreen: View {
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(uiColor: .systemGroupedBackground))
+        .ignoresSafeArea()
     }
 }
 

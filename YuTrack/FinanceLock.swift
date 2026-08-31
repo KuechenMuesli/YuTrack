@@ -19,16 +19,6 @@ final class FinanceLockController {
         isPresentingSystemPrompt = false
     }
 
-    // Die Face-ID-Abfrage schiebt die Szene auf .inactive und bleibt dort, bis ihre
-    // Abschluss-Animation durch ist. Solange darf die Abdeckung nicht kommen, sonst steht sie
-    // nach dem Entsperren noch eine Sekunde ueber den fertigen Finanzen.
-    private func forgetSystemPromptAfterGracePeriod() {
-        Task {
-            try? await Task.sleep(for: .seconds(1.5))
-            isPresentingSystemPrompt = false
-        }
-    }
-
     private static func wasCancelled(_ error: Error) -> Bool {
         switch LAError.Code(rawValue: (error as NSError).code) {
         case .userCancel, .appCancel, .systemCancel: true
@@ -50,8 +40,11 @@ final class FinanceLockController {
             return
         }
 
+        // Die Szene steht waehrend der Face-ID-Abfrage auf .inactive und bleibt dort noch
+        // Sekunden nach dem Callback. Deshalb faellt dieses Flag nicht nach einer Frist, sondern
+        // erst wenn die Szene wirklich wieder aktiv ist - sonst blitzt die Abdeckung ueber den
+        // laengst entsperrten Finanzen auf.
         isPresentingSystemPrompt = true
-        defer { forgetSystemPromptAfterGracePeriod() }
 
         do {
             isUnlocked = try await context.evaluatePolicy(
@@ -137,7 +130,7 @@ struct FinanceLockGate<Content: View>: View {
                 guard isEnabled, isActive else { return }
                 await lock.authenticate()
             }
-            .onChange(of: scenePhase) { _, newPhase in
+            .onChange(of: scenePhase, initial: true) { _, newPhase in
                 guard newPhase == .active else { return }
                 lock.systemPromptDidDismiss()
                 guard isEnabled, isActive, !lock.isUnlocked else { return }

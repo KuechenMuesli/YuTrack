@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "%@" : {
+      "shouldTranslate" : false
+    },
     "%@ abhaken" : {
       "localizations" : {
         "en" : {
@@ -395,6 +398,7 @@
       }
     },
     "Zeigt die offenen Artikel der zuletzt benutzten Liste." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {

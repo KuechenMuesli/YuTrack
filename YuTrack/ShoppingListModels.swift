@@ -79,7 +79,15 @@ nonisolated enum ShoppingCategoryDefaults {
 
 nonisolated enum ShoppingUnit {
     static let defaultUnit = "Stück"
-    static let quickUnits = ["Stück", "Packung", "g", "kg", "ml", "l"]
+    static let metricQuickUnits = ["Stück", "Packung", "g", "kg", "ml", "l"]
+    static let imperialQuickUnits = ["Stück", "Packung", "oz", "lb", "fl oz", "gal"]
+
+    static func quickUnits(for system: MeasurementSystem = .current) -> [String] {
+        switch system {
+        case .metric: return metricQuickUnits
+        case .imperial: return imperialQuickUnits
+        }
+    }
 
     private static let canonicalByVariant: [String: String] = [
         "stueck": defaultUnit,
@@ -104,6 +112,12 @@ nonisolated enum ShoppingUnit {
         "l": "l",
         "ltr": "l",
         "liter": "l",
+        "oz": "oz",
+        "lb": "lb",
+        "lbs": "lb",
+        "floz": "fl oz",
+        "qt": "qt",
+        "gal": "gal",
         "glas": "Glas",
         "glaeser": "Glas",
         "dose": "Dose",
@@ -150,6 +164,15 @@ nonisolated enum ShoppingUnit {
         return canonicalByVariant[key] ?? language.unitVariants[key]
     }
 
+    static func compoundUnit(
+        _ first: String,
+        _ second: String,
+        language: ShoppingVoiceLanguage = .current
+    ) -> String? {
+        guard recognizedUnit(first, language: language) == nil else { return nil }
+        return recognizedUnit("\(first) \(second)", language: language)
+    }
+
     static func canonical(
         _ rawUnit: String,
         language: ShoppingVoiceLanguage = .current
@@ -172,9 +195,65 @@ nonisolated enum ShoppingUnit {
     static func quantityLabel(
         quantity: Double,
         unit: String,
-        language: ShoppingVoiceLanguage = .current
+        language: ShoppingVoiceLanguage = .current,
+        system: MeasurementSystem = .current
     ) -> String {
-        "\(formattedQuantity(quantity)) \(displayName(unit, quantity: quantity, language: language))"
+        let value = converted(quantity: quantity, unit: unit, to: system, language: language)
+        return "\(formattedQuantity(value.quantity)) \(displayName(value.unit, quantity: value.quantity, language: language))"
+    }
+
+    static func measurementSystem(of canonicalUnit: String) -> MeasurementSystem? {
+        guard gramsPerMassUnit[canonicalUnit] != nil || millilitersPerVolumeUnit[canonicalUnit] != nil else {
+            return nil
+        }
+        return imperialUnits.contains(canonicalUnit) ? .imperial : .metric
+    }
+
+    static func converted(
+        quantity: Double,
+        unit: String,
+        to targetSystem: MeasurementSystem,
+        language: ShoppingVoiceLanguage = .current
+    ) -> (quantity: Double, unit: String) {
+        let canonicalUnit = canonical(unit, language: language)
+        guard let unitSystem = measurementSystem(of: canonicalUnit), unitSystem != targetSystem else {
+            return (quantity, canonicalUnit)
+        }
+        if let gramsPerUnit = gramsPerMassUnit[canonicalUnit] {
+            return scaledMass(grams: quantity * gramsPerUnit, to: targetSystem)
+        }
+        if let millilitersPerUnit = millilitersPerVolumeUnit[canonicalUnit] {
+            return scaledVolume(milliliters: quantity * millilitersPerUnit, to: targetSystem)
+        }
+        return (quantity, canonicalUnit)
+    }
+
+    private static func scaledMass(
+        grams: Double,
+        to targetSystem: MeasurementSystem
+    ) -> (quantity: Double, unit: String) {
+        switch targetSystem {
+        case .metric:
+            return grams < 1000 ? (grams, "g") : (grams / 1000, "kg")
+        case .imperial:
+            let ounces = grams / gramsPerOunce
+            return ounces < ouncesPerPound ? (ounces, "oz") : (ounces / ouncesPerPound, "lb")
+        }
+    }
+
+    private static func scaledVolume(
+        milliliters: Double,
+        to targetSystem: MeasurementSystem
+    ) -> (quantity: Double, unit: String) {
+        switch targetSystem {
+        case .metric:
+            return milliliters < 1000 ? (milliliters, "ml") : (milliliters / 1000, "l")
+        case .imperial:
+            let fluidOunces = milliliters / millilitersPerFluidOunce
+            if fluidOunces < fluidOuncesPerQuart { return (fluidOunces, "fl oz") }
+            if fluidOunces < fluidOuncesPerGallon { return (fluidOunces / fluidOuncesPerQuart, "qt") }
+            return (fluidOunces / fluidOuncesPerGallon, "gal")
+        }
     }
 
     static func formattedQuantity(_ quantity: Double) -> String {
@@ -183,6 +262,29 @@ nonisolated enum ShoppingUnit {
         }
         return String(format: "%.1f", quantity)
     }
+
+    private static let gramsPerOunce = 28.349523125
+    private static let ouncesPerPound = 16.0
+    private static let millilitersPerFluidOunce = 29.5735295625
+    private static let fluidOuncesPerQuart = 32.0
+    private static let fluidOuncesPerGallon = 128.0
+
+    private static let gramsPerMassUnit: [String: Double] = [
+        "g": 1,
+        "kg": 1000,
+        "oz": gramsPerOunce,
+        "lb": gramsPerOunce * ouncesPerPound
+    ]
+
+    private static let millilitersPerVolumeUnit: [String: Double] = [
+        "ml": 1,
+        "l": 1000,
+        "fl oz": millilitersPerFluidOunce,
+        "qt": millilitersPerFluidOunce * fluidOuncesPerQuart,
+        "gal": millilitersPerFluidOunce * fluidOuncesPerGallon
+    ]
+
+    private static let imperialUnits: Set<String> = ["oz", "lb", "fl oz", "qt", "gal"]
 
     private static func variantKey(_ unit: String) -> String {
         unit.localizedLowercase

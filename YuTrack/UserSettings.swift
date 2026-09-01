@@ -124,6 +124,7 @@ class UserSettings {
     var themeValue: AppTheme? = AppTheme.standard
     var startPageValue: AppStartPage? = AppStartPage.last
     var shoppingStartDestinationValue: ShoppingStartDestination? = ShoppingStartDestination.lastList
+    var measurementSystemValue: MeasurementSystem?
     
     // Computed properties for easy access
     var appearance: AppAppearance {
@@ -145,6 +146,14 @@ class UserSettings {
         get { shoppingStartDestinationValue ?? .lastList }
         set { shoppingStartDestinationValue = newValue }
     }
+
+    var measurementSystem: MeasurementSystem {
+        get { measurementSystemValue ?? MeasurementSystem.current }
+        set {
+            measurementSystemValue = newValue
+            MeasurementSystem.current = newValue
+        }
+    }
     
     init(
         targetWeightKilograms: Double = 0,
@@ -156,7 +165,8 @@ class UserSettings {
         appearance: AppAppearance = .system,
         theme: AppTheme = .standard,
         startPage: AppStartPage = .last,
-        shoppingStartDestination: ShoppingStartDestination = .lastList
+        shoppingStartDestination: ShoppingStartDestination = .lastList,
+        measurementSystem: MeasurementSystem? = nil
     ) {
         self.targetWeightKilograms = targetWeightKilograms
         self.heightCentimeters = heightCentimeters
@@ -168,5 +178,6 @@ class UserSettings {
         self.themeValue = theme
         self.startPageValue = startPage
         self.shoppingStartDestinationValue = shoppingStartDestination
+        self.measurementSystemValue = measurementSystem
     }
 }

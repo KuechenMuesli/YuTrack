@@ -23,6 +23,16 @@
         }
       }
     },
+    "„Letzte Seite“ öffnet den Bereich, der zuletzt benutzt wurde." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Last page” opens the section you used most recently."
+          }
+        }
+      }
+    },
     "„Tomaten, Gurken 3 Stück, 4 Bananen…“" : {
       "localizations" : {
         "en" : {
@@ -55,9 +65,6 @@
           }
         }
       }
-    },
-    "%.1f kg" : {
-      "shouldTranslate" : false
     },
     "%@" : {
       "shouldTranslate" : false
@@ -159,6 +166,16 @@
         }
       }
     },
+    "%@ Ziel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ target"
+          }
+        }
+      }
+    },
     "%@-Export wird vorbereitet" : {
       "localizations" : {
         "en" : {
@@ -172,7 +189,18 @@
     "%@, %@" : {
       "shouldTranslate" : false
     },
+    "%+.2f %@/Woche" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%+.2f %@/week"
+          }
+        }
+      }
+    },
     "%+.2f kg/Woche" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1424,6 +1452,16 @@
     "cm" : {
       "shouldTranslate" : false
     },
+    "Code erforderlich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Require passcode"
+          }
+        }
+      }
+    },
     "CSV Allgemein" : {
       "localizations" : {
         "en" : {
@@ -1650,6 +1688,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The Excel file uses an unsupported compression format."
+          }
+        }
+      }
+    },
+    "Die Finanzen werden beim Wechsel in den Hintergrund wieder gesperrt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The finances lock again when the app goes to the background."
           }
         }
       }
@@ -1904,6 +1952,16 @@
         }
       }
     },
+    "Einheiten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Units"
+          }
+        }
+      }
+    },
     "Einkauf" : {
       "localizations" : {
         "en" : {
@@ -2070,6 +2128,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "End"
+          }
+        }
+      }
+    },
+    "Entsperre deine Finanzen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock your finances."
+          }
+        }
+      }
+    },
+    "Entsperren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock"
+          }
+        }
+      }
+    },
+    "Entsperren fehlgeschlagen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlocking failed."
           }
         }
       }
@@ -2244,6 +2332,16 @@
         }
       }
     },
+    "Face ID erforderlich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Require Face ID"
+          }
+        }
+      }
+    },
     "Farb-Schema" : {
       "localizations" : {
         "en" : {
@@ -2320,6 +2418,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Finances"
+          }
+        }
+      }
+    },
+    "Finanzen sind gesperrt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finances are locked"
           }
         }
       }
@@ -2474,6 +2582,16 @@
         }
       }
     },
+    "Fuß" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feet"
+          }
+        }
+      }
+    },
     "g" : {
       "shouldTranslate" : false
     },
@@ -2603,6 +2721,16 @@
         }
       }
     },
+    "Gilt für Gewicht, Körpergröße und die Mengen auf der Einkaufsliste. Bereits erfasste Werte werden umgerechnet, nicht überschrieben. Nährwerte bleiben in Gramm." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applies to weight, height and the quantities on your shopping list. Values you already logged are converted, not overwritten. Nutrition values stay in grams."
+          }
+        }
+      }
+    },
     "Größte Ausgabe" : {
       "localizations" : {
         "en" : {
@@ -2699,6 +2827,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Icon rules"
+          }
+        }
+      }
+    },
+    "Imperial" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imperial"
           }
         }
       }
@@ -3103,15 +3241,23 @@
         }
       }
     },
-    "kg" : {
-      "shouldTranslate" : false
-    },
     "kg Ziel" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "kg target"
+          }
+        }
+      }
+    },
+    "kg, cm, g, ml" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kg, cm, g, ml"
           }
         }
       }
@@ -3282,6 +3428,16 @@
         }
       }
     },
+    "lb, ft, oz, fl oz" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lb, ft, oz, fl oz"
+          }
+        }
+      }
+    },
     "Lebensmittel suchen" : {
       "localizations" : {
         "en" : {
@@ -3344,6 +3500,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Last 30 days"
+          }
+        }
+      }
+    },
+    "Letzte Liste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last list"
+          }
+        }
+      }
+    },
+    "Letzte Seite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last page"
           }
         }
       }
@@ -3444,6 +3620,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "List name"
+          }
+        }
+      }
+    },
+    "Listenübersicht" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All lists"
           }
         }
       }
@@ -3574,6 +3760,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quantity"
+          }
+        }
+      }
+    },
+    "Metrisch" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metric"
           }
         }
       }
@@ -3968,6 +4164,16 @@
         }
       }
     },
+    "Ohne Code auf dem Gerät bleiben die Finanzen offen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without a device passcode the finances stay open."
+          }
+        }
+      }
+    },
     "Ohne Kategorien: %@" : {
       "localizations" : {
         "en" : {
@@ -3984,6 +4190,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
+          }
+        }
+      }
+    },
+    "Optic ID erforderlich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Require Optic ID"
           }
         }
       }
@@ -4224,6 +4440,16 @@
         }
       }
     },
+    "Sicherheit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security"
+          }
+        }
+      }
+    },
     "Sichern" : {
       "localizations" : {
         "en" : {
@@ -4370,6 +4596,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Start date"
+          }
+        }
+      }
+    },
+    "Startet in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts in"
+          }
+        }
+      }
+    },
+    "Startseite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start page"
           }
         }
       }
@@ -4554,6 +4800,16 @@
         }
       }
     },
+    "Touch ID erforderlich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Require Touch ID"
+          }
+        }
+      }
+    },
     "Tracken" : {
       "localizations" : {
         "en" : {
@@ -4584,7 +4840,18 @@
         }
       }
     },
+    "Trendgewicht: %.1f %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trend weight: %.1f %@"
+          }
+        }
+      }
+    },
     "Trendgewicht: %.1f kg" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5114,6 +5381,16 @@
         }
       }
     },
+    "Zoll" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inches"
+          }
+        }
+      }
+    },
     "Zu %@ hinzugefügt" : {
       "localizations" : {
         "en" : {
@@ -5180,176 +5457,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingredients"
-          }
-        }
-      }
-    },
-    "Startseite" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start page"
-          }
-        }
-      }
-    },
-    "Startet in" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Starts in"
-          }
-        }
-      }
-    },
-    "Letzte Seite" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last page"
-          }
-        }
-      }
-    },
-    "Letzte Liste" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last list"
-          }
-        }
-      }
-    },
-    "Listenübersicht" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All lists"
-          }
-        }
-      }
-    },
-    "„Letzte Seite“ öffnet den Bereich, der zuletzt benutzt wurde." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“Last page” opens the section you used most recently."
-          }
-        }
-      }
-    },
-    "Entsperre deine Finanzen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unlock your finances."
-          }
-        }
-      }
-    },
-    "Entsperren fehlgeschlagen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unlocking failed."
-          }
-        }
-      }
-    },
-    "Face ID erforderlich" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Require Face ID"
-          }
-        }
-      }
-    },
-    "Touch ID erforderlich" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Require Touch ID"
-          }
-        }
-      }
-    },
-    "Optic ID erforderlich" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Require Optic ID"
-          }
-        }
-      }
-    },
-    "Code erforderlich" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Require passcode"
-          }
-        }
-      }
-    },
-    "Finanzen sind gesperrt" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Finances are locked"
-          }
-        }
-      }
-    },
-    "Entsperren" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unlock"
-          }
-        }
-      }
-    },
-    "Sicherheit" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Security"
-          }
-        }
-      }
-    },
-    "Ohne Code auf dem Gerät bleiben die Finanzen offen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Without a device passcode the finances stay open."
-          }
-        }
-      }
-    },
-    "Die Finanzen werden beim Wechsel in den Hintergrund wieder gesperrt." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The finances lock again when the app goes to the background."
           }
         }
       }

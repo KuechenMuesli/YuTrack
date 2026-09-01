@@ -11,6 +11,7 @@ import FoundationModels
 
 struct ShoppingListView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.measurementSystem) private var measurementSystem
     @Bindable var list: ShoppingList
     @Binding var scrollTargetItemID: UUID?
 
@@ -111,7 +112,7 @@ struct ShoppingListView: View {
                 .sorted { $0.createdAt > $1.createdAt }
             for item in categoryItems {
                 if item.quantity > 1 {
-                    lines.append("\(item.name) \(ShoppingUnit.quantityLabel(quantity: item.quantity, unit: item.unit))")
+                    lines.append("\(item.name) \(ShoppingUnit.quantityLabel(quantity: item.quantity, unit: item.unit, system: measurementSystem))")
                 } else {
                     lines.append(item.name)
                 }
@@ -988,6 +989,7 @@ private struct ShoppingModeBar: View {
 
 private struct ShoppingInputBar: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.measurementSystem) private var measurementSystem
     @Binding var itemName: String
     @Binding var quantity: Double?
     @Binding var selectedUnit: String
@@ -1029,7 +1031,7 @@ private struct ShoppingInputBar: View {
 
     private func detail(for suggestion: ShoppingSuggestion) -> String? {
         guard suggestion.quantity != 1 || suggestion.unit != ShoppingUnit.defaultUnit else { return nil }
-        return ShoppingUnit.quantityLabel(quantity: suggestion.quantity, unit: suggestion.unit)
+        return ShoppingUnit.quantityLabel(quantity: suggestion.quantity, unit: suggestion.unit, system: measurementSystem)
     }
 
     private func applySuggestion(_ selection: InputSuggestion) {
@@ -1099,7 +1101,7 @@ private struct ShoppingInputBar: View {
                         
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 6) {
-                                ForEach(ShoppingUnit.quickUnits, id: \.self) { unit in
+                                ForEach(ShoppingUnit.quickUnits(for: measurementSystem), id: \.self) { unit in
                                     Button(ShoppingUnit.displayName(unit)) {
                                         withAnimation(nil) {
                                             selectedUnit = unit
@@ -1264,6 +1266,7 @@ private struct ShoppingCompletedSection: View {
 
 private struct ShoppingItemRow: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.measurementSystem) private var measurementSystem
     @Bindable var item: ShoppingListItem
     let isShoppingMode: Bool
     let onShowImage: () -> Void
@@ -1292,7 +1295,7 @@ private struct ShoppingItemRow: View {
                     .foregroundStyle(item.isCompleted ? .secondary : .primary)
 
                 if isShoppingMode && item.quantity != 1 {
-                    Text(ShoppingUnit.quantityLabel(quantity: item.quantity, unit: item.unit))
+                    Text(ShoppingUnit.quantityLabel(quantity: item.quantity, unit: item.unit, system: measurementSystem))
                         .font(.subheadline.bold())
                         .foregroundStyle(themeAccent)
                         .padding(.horizontal, 6)
@@ -1300,7 +1303,7 @@ private struct ShoppingItemRow: View {
                         .background(themeAccent.opacity(0.15))
                         .clipShape(Capsule())
                 } else {
-                    Text(ShoppingUnit.quantityLabel(quantity: item.quantity, unit: item.unit))
+                    Text(ShoppingUnit.quantityLabel(quantity: item.quantity, unit: item.unit, system: measurementSystem))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -1339,6 +1342,7 @@ private struct ShoppingItemThumbnail: View {
 }
 
 private struct ShoppingDragPreview: View {
+    @Environment(\.measurementSystem) private var measurementSystem
     let item: ShoppingListItem
     let onMoveStarted: () -> Void
 
@@ -1349,7 +1353,7 @@ private struct ShoppingDragPreview: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
                     .font(.headline)
-                Text(ShoppingUnit.quantityLabel(quantity: item.quantity, unit: item.unit))
+                Text(ShoppingUnit.quantityLabel(quantity: item.quantity, unit: item.unit, system: measurementSystem))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -1762,18 +1766,44 @@ private struct ShoppingCategoryListEditor: View {
 
 private struct ShoppingItemEditor: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.measurementSystem) private var measurementSystem
     @Bindable var item: ShoppingListItem
     @State private var focusedField: ShoppingInputField?
     @State private var showingCamera = false
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var showingImage = false
     
+    private var displayedUnit: String {
+        ShoppingUnit.converted(quantity: item.quantity, unit: item.unit, to: measurementSystem).unit
+    }
+
     private var availableUnits: [String] {
-        var units = ShoppingUnit.quickUnits
-        if !units.contains(item.unit) {
-            units.append(item.unit)
+        var units = ShoppingUnit.quickUnits(for: measurementSystem)
+        if !units.contains(displayedUnit) {
+            units.append(displayedUnit)
         }
         return units
+    }
+
+    private var editedQuantity: Binding<Double?> {
+        Binding(
+            get: { ShoppingUnit.converted(quantity: item.quantity, unit: item.unit, to: measurementSystem).quantity },
+            set: { newValue in
+                let unit = displayedUnit
+                item.quantity = newValue ?? 0
+                item.unit = unit
+            }
+        )
+    }
+
+    private var editedUnit: Binding<String> {
+        Binding(
+            get: { displayedUnit },
+            set: { newUnit in
+                item.quantity = ShoppingUnit.converted(quantity: item.quantity, unit: item.unit, to: measurementSystem).quantity
+                item.unit = newUnit
+            }
+        )
     }
     
     var body: some View {
@@ -1799,10 +1829,7 @@ private struct ShoppingItemEditor: View {
                         Spacer()
                         SelectAllShoppingDecimalField(
                             placeholder: "Menge",
-                            value: Binding(
-                                get: { item.quantity },
-                                set: { item.quantity = $0 ?? 0 }
-                            ),
+                            value: editedQuantity,
                             focusedField: $focusedField,
                             field: .quantity,
                             onSubmit: { focusedField = nil }
@@ -1810,7 +1837,7 @@ private struct ShoppingItemEditor: View {
                         .frame(width: 100, height: 32)
                     }
                     
-                    Picker("Einheit", selection: $item.unit) {
+                    Picker("Einheit", selection: editedUnit) {
                         ForEach(availableUnits, id: \.self) { unit in
                             Text(ShoppingUnit.displayName(unit)).tag(unit)
                         }

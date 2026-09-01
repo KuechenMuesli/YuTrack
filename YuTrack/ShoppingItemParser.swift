@@ -54,11 +54,14 @@ nonisolated struct ShoppingItemParser {
 
     private static func tokens(in line: String, language: ShoppingVoiceLanguage) -> [String] {
         var tokens = mergeMultiplierWords(
-            line
-                .components(separatedBy: .whitespacesAndNewlines)
-                .flatMap { splitGluedQuantity($0, language: language) }
-                .map { $0.trimmingCharacters(in: Self.tokenTrimCharacters) }
-                .filter { !$0.isEmpty },
+            mergeCompoundUnits(
+                line
+                    .components(separatedBy: .whitespacesAndNewlines)
+                    .flatMap { splitGluedQuantity($0, language: language) }
+                    .map { $0.trimmingCharacters(in: Self.tokenTrimCharacters) }
+                    .filter { !$0.isEmpty },
+                language: language
+            ),
             language: language
         )
 
@@ -67,6 +70,25 @@ nonisolated struct ShoppingItemParser {
         }
 
         return tokens
+    }
+
+    private static func mergeCompoundUnits(_ tokens: [String], language: ShoppingVoiceLanguage) -> [String] {
+        var merged: [String] = []
+        var index = 0
+
+        while index < tokens.count {
+            if index + 1 < tokens.count,
+               let compound = ShoppingUnit.compoundUnit(tokens[index], tokens[index + 1], language: language) {
+                merged.append(compound)
+                index += 2
+                continue
+            }
+
+            merged.append(tokens[index])
+            index += 1
+        }
+
+        return merged
     }
 
     private static func mergeMultiplierWords(_ tokens: [String], language: ShoppingVoiceLanguage) -> [String] {

@@ -53,21 +53,28 @@ nonisolated enum ShoppingUtteranceInterpreter {
         }
     }
 
-    private static func shouldAskModel(_ transcript: String, language: ShoppingVoiceLanguage) -> Bool {
-        guard comparableWords(in: transcript, language: language).count > 2 else { return false }
-        return !hasExplicitSeparators(transcript)
+    // Gefragt wird pro Abschnitt, nicht fuer den ganzen Text: ein Trenner loest nur die Grenze, an
+    // der er steht. "Toast Marmelade Nutella\nJoghurt" hat einen Umbruch und trotzdem einen
+    // mehrdeutigen Abschnitt -- frueher hat der Umbruch das Modell fuer den ganzen Text stumm
+    // geschaltet und der Regel-Pfad hat die drei Artikel zu einem verklebt.
+    static func shouldAskModel(_ transcript: String, language: ShoppingVoiceLanguage) -> Bool {
+        sectionWordCounts(in: transcript, language: language).contains { $0 > 2 }
     }
 
-    private static func hasExplicitSeparators(_ transcript: String) -> Bool {
-        if transcript.contains(where: \.isNewline) || transcript.contains(";") { return true }
+    private static func sectionWordCounts(in text: String, language: ShoppingVoiceLanguage) -> [Int] {
+        ShoppingItemParser.splitOnItemSeparators(text)
+            .map { comparableWords(in: $0, language: language).count }
+            .filter { $0 > 0 }
+    }
 
-        let characters = Array(transcript)
-        for index in characters.indices where characters[index] == "," {
-            let previous = index > 0 ? characters[index - 1] : nil
-            let next = index + 1 < characters.count ? characters[index + 1] : nil
-            if !(previous?.isNumber == true && next?.isNumber == true) { return true }
+    private static func wordBoundaries(_ counts: [Int]) -> Set<Int> {
+        var total = 0
+        var boundaries: Set<Int> = []
+        for count in counts where count > 0 {
+            total += count
+            boundaries.insert(total)
         }
-        return false
+        return boundaries
     }
 
     private static func comparableWords(in text: String, language: ShoppingVoiceLanguage) -> [String] {
@@ -79,7 +86,7 @@ nonisolated enum ShoppingUtteranceInterpreter {
             .filter { !$0.isEmpty }
     }
 
-    private static func verifiedSegments(
+    static func verifiedSegments(
         _ segments: [String],
         matching transcript: String,
         language: ShoppingVoiceLanguage
@@ -101,6 +108,13 @@ nonisolated enum ShoppingUtteranceInterpreter {
         // A segment made purely of units or numbers ("Dose") is never an article. The whole answer
         // is discarded rather than patched -- the rule path plus known items segments it better.
         guard cleaned.allSatisfy({ ShoppingItemParser.containsNameToken($0, language: language) }) else { return nil }
+
+        // Ein ausdruecklicher Trenner ist staerker als das Modell: die Antwort darf innerhalb eines
+        // Abschnitts feiner teilen, aber nie ueber Komma, Semikolon oder Umbruch hinweg verkleben.
+        // Ohne diese Pruefung koennte das Modell eine Grenze aufloesen, die der Nutzer selbst gesetzt hat.
+        let sectionBoundaries = wordBoundaries(sectionWordCounts(in: transcript, language: language))
+        let segmentBoundaries = wordBoundaries(cleaned.map { comparableWords(in: $0, language: language).count })
+        guard sectionBoundaries.isSubset(of: segmentBoundaries) else { return nil }
 
         return cleaned
     }

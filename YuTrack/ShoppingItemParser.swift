@@ -221,7 +221,7 @@ nonisolated struct ShoppingItemParser {
         return fragments.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
-    private static func splitOnItemSeparators(_ text: String) -> [String] {
+    static func splitOnItemSeparators(_ text: String) -> [String] {
         var fragments: [String] = []
         var current = ""
         let characters = Array(text)

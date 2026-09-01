@@ -325,10 +325,22 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
      Antwort mit dem Original (ohne Füllwörter) – verschluckt, erfindet oder formuliert das Modell
      etwas um, wird die Antwort verworfen und die Regeln übernehmen. Früher hat das Modell die volle
      Extraktion gemacht und dabei Artikel verloren und Einheiten erfunden; das ließ sich nicht prüfen.
-     Gefragt wird es nur, wenn es etwas zu entscheiden gibt: mehr als zwei Wörter **und** keine
-     eindeutigen Trenner (Komma, Semikolon, Zeilenumbruch) im Text. Die bekannten Artikel gehen als
-     Kontext in die Instruktionen – ohne sie hat das Modell keinen Anhaltspunkt, wo bei
-     „Snack Tomaten Gurke" die Grenze liegt.
+     Gefragt wird es nur, wenn es etwas zu entscheiden gibt: wenn **ein Abschnitt** mehr als zwei
+     Wörter hat. Abschnitte sind die eindeutigen Trenner (Komma, Semikolon, Zeilenumbruch) aus
+     `ShoppingItemParser.splitOnItemSeparators` – dieselbe Funktion, die auch der Regel-Pfad nimmt,
+     damit beide dieselben Grenzen sehen. Die bekannten Artikel gehen als Kontext in die
+     Instruktionen – ohne sie hat das Modell keinen Anhaltspunkt, wo bei „Snack Tomaten Gurke" die
+     Grenze liegt.
+     **Die Prüfung gehört pro Abschnitt, nicht auf den ganzen Text.** Vorher genügte *ein* Trenner
+     irgendwo, um das Modell für alles stumm zu schalten – und weil `ShoppingVoiceRecognizer` seine
+     Segmente mit `\n` zusammenfügt, war das nach dem ersten Segmentwechsel bei **jedem** Diktat der
+     Fall: „Toast Marmelade Nutella\nJoghurt" wurde zu zwei Artikeln statt vier, weil der Umbruch
+     vor „Joghurt" die Entscheidung über den ersten Abschnitt mit erschlagen hat. Ein Trenner löst
+     nur die Grenze, an der er steht.
+     Umgekehrt ist ein Trenner aber **stärker als das Modell**: `verifiedSegments` verlangt zusätzlich,
+     dass die Abschnittsgrenzen eine Teilmenge der Segmentgrenzen sind. Das Modell darf innerhalb
+     eines Abschnitts feiner teilen, aber nie über einen Trenner hinweg verkleben – sonst löst es
+     eine Grenze auf, die der Nutzer selbst gesetzt hat.
 - **Die Segmentierung des Modells nicht nachträglich zerlegen.** Es gab einen Nachlauf, der
   mehrwortige Namen an bekannten Artikeln aufteilte, sobald *jeder* Teil für sich bekannt war. Das
   klingt sicher, ist es aber nicht: einzelne Wörter sind fast immer bekannt, also zerfiel

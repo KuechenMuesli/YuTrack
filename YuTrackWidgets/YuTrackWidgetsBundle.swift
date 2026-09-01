@@ -11,7 +11,8 @@ import SwiftUI
 @main
 struct YuTrackWidgetsBundle: WidgetBundle {
     var body: some Widget {
-        YuTrackWidgets()
+        CalorieWidget()
+        ShoppingWidget()
         YuTrackWidgetsControl()
         YuTrackWidgetsLiveActivity()
     }

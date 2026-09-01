@@ -59,6 +59,16 @@
         }
       }
     },
+    "+ %lld weitere" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ %lld more"
+          }
+        }
+      }
+    },
     "A an example control that runs a timer." : {
       "localizations" : {
         "en" : {
@@ -119,6 +129,16 @@
         }
       }
     },
+    "Einkaufsliste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shopping list"
+          }
+        }
+      }
+    },
     "Favorite Emoji" : {
       "localizations" : {
         "en" : {
@@ -139,12 +159,62 @@
         }
       }
     },
+    "Fett" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fat"
+          }
+        }
+      }
+    },
     "Hakt einen Artikel auf der Einkaufsliste ab." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Checks off an item on the shopping list."
+          }
+        }
+      }
+    },
+    "Kalorien" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calories"
+          }
+        }
+      }
+    },
+    "kcal drüber" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kcal over"
+          }
+        }
+      }
+    },
+    "kcal übrig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kcal left"
+          }
+        }
+      }
+    },
+    "Kohlenhydrate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carbohydrates"
           }
         }
       }
@@ -159,12 +229,42 @@
         }
       }
     },
+    "Öffne YuTrack einmal, dann stehen hier deine Kalorien." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open YuTrack once and your calories will show up here."
+          }
+        }
+      }
+    },
+    "Öffne YuTrack einmal, dann steht hier deine Liste." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open YuTrack once and your list will show up here."
+          }
+        }
+      }
+    },
     "On" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "On"
+          }
+        }
+      }
+    },
+    "Protein" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein"
           }
         }
       }
@@ -245,6 +345,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Timer is running"
+          }
+        }
+      }
+    },
+    "Zeigt die offenen Artikel der zuletzt benutzten Liste." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the open items of the list you used last."
+          }
+        }
+      }
+    },
+    "Zeigt Kalorien und Makros für heute." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows today's calories and macros."
           }
         }
       }

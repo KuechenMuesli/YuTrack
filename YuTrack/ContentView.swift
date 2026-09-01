@@ -60,11 +60,13 @@ struct ContentView: View {
                 MeasurementSystem.current = newSystem
             }
             .task {
+                YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
                 await syncHealthDataIfPossible(settings: settings)
             }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .background {
                     financeLock.lock()
+                    YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
                 }
                 guard newPhase == .active else { return }
                 Task {
@@ -86,8 +88,12 @@ struct ContentView: View {
                     acceptIncomingReceipt(at: url)
                     return
                 }
-                guard url.scheme == "yutrack", url.host == "shopping" else { return }
-                selectedTab = .shopping
+                guard url.scheme == "yutrack" else { return }
+                switch url.host {
+                case "shopping": selectedTab = .shopping
+                case "calories": selectedTab = .calories
+                default: break
+                }
             }
         }
     }

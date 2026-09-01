@@ -708,6 +708,8 @@ private struct ShoppingCategorySection: View {
         return String(str.dropFirst("shoppingitem://".count))
     }
 
+    @State private var isTargeted = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(category.name)
@@ -718,15 +720,19 @@ private struct ShoppingCategorySection: View {
 
             VStack(spacing: 0) {
                 if items.isEmpty {
-                    // Minimal drop zone – compact dashed border, no text
-                    RoundedRectangle(cornerRadius: 8)
-                        .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 3]))
-                        .foregroundStyle(.quaternary)
-                        .frame(height: 28)
+                    // Statt einer gezeichneten Drop-Zone macht die Kategorie einfach Platz: die
+                    // Flaeche ist unsichtbar und waechst erst, wenn der Artikel darueber schwebt.
+                    // Die Resthoehe im Ruhezustand ist noetig, damit sie ueberhaupt getroffen wird.
+                    Color.clear
+                        .frame(height: isTargeted ? 44 : 18)
                         .contentShape(Rectangle())
                         .dropDestination(for: URL.self) { urls, _ in
                             let ids = urls.compactMap(extractID)
                             return onDrop(ids)
+                        } isTargeted: { targeted in
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                                isTargeted = targeted
+                            }
                         }
                 } else {
                     ForEach(items) { item in

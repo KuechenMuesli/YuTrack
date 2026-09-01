@@ -102,7 +102,7 @@ private struct ShoppingWidgetView: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: family == .systemSmall ? 6 : 10) {
                 ShoppingWidgetHeader(
                     listName: state.listName,
@@ -152,31 +152,39 @@ private struct ShoppingQuickActionColumn: View {
     let listID: UUID?
     let isCompact: Bool
 
+    private var width: CGFloat { isCompact ? 74 : 84 }
+
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 0) {
             ShoppingQuickActionButton(
                 url: YuTrackWidgetLink.startShopping(listID: listID),
                 symbolName: "cart.fill",
                 title: "Einkaufen",
                 accent: accent,
-                isCompact: isCompact,
-                isProminent: true
+                isPrimary: true,
+                isCompact: isCompact
             )
+
+            Rectangle()
+                .fill(.primary.opacity(0.12))
+                .frame(height: 1)
+                .padding(.horizontal, 12)
 
             ShoppingQuickActionButton(
                 url: YuTrackWidgetLink.addItem(listID: listID),
                 symbolName: "plus",
                 title: "Artikel",
                 accent: accent,
-                isCompact: isCompact,
-                isProminent: false
+                isPrimary: false,
+                isCompact: isCompact
             )
-
-            if !isCompact {
-                Spacer(minLength: 0)
-            }
         }
-        .frame(width: isCompact ? 64 : 78)
+        .frame(width: width)
+        .background(accent.opacity(0.13), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(accent.opacity(0.18), lineWidth: 1)
+        }
     }
 }
 
@@ -185,28 +193,37 @@ private struct ShoppingQuickActionButton: View {
     let symbolName: String
     let title: LocalizedStringKey
     let accent: Color
+    let isPrimary: Bool
     let isCompact: Bool
-    let isProminent: Bool
+
+    private var glyphSize: CGFloat { isCompact ? 24 : 32 }
 
     var body: some View {
         Link(destination: url) {
-            VStack(spacing: 3) {
-                Image(systemName: symbolName)
-                    .font(.system(size: isCompact ? 15 : 18, weight: .semibold))
+            VStack(spacing: isCompact ? 4 : 5) {
+                ZStack {
+                    if isPrimary {
+                        Circle()
+                            .fill(accent)
+                            .frame(width: glyphSize, height: glyphSize)
+                    }
+
+                    Image(systemName: symbolName)
+                        .font(.system(size: isCompact ? 12 : 15, weight: .bold))
+                        .foregroundStyle(isPrimary ? AnyShapeStyle(.white) : AnyShapeStyle(accent))
+                }
+                .frame(height: glyphSize)
 
                 Text(title)
                     .font(isCompact ? .caption2 : .caption)
                     .fontWeight(.semibold)
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            .foregroundStyle(isProminent ? AnyShapeStyle(.white) : AnyShapeStyle(accent))
             .frame(maxWidth: .infinity)
-            .padding(.vertical, isCompact ? 8 : 11)
-            .background(
-                isProminent ? AnyShapeStyle(accent) : AnyShapeStyle(accent.opacity(0.15)),
-                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-            )
+            .padding(.vertical, isCompact ? 7 : 13)
+            .contentShape(Rectangle())
         }
     }
 }

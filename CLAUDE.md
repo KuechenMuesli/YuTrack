@@ -431,6 +431,19 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   Hintergrund auslöst.
 - **Live Activity nachziehen:** Jede Änderung an Items, die während des Einkaufsmodus passieren kann,
   muss `ShoppingLiveActivityController.update(...)` aufrufen – sonst driftet die Sperrbildschirm-Ansicht.
+- **Das Widget-Target sieht `AppTheme` nicht.** `YuTrackWidgets/` ist eine eigene
+  `PBXFileSystemSynchronizedRootGroup`; `UserSettings.swift` gehört nur zum App-Target. Der Akzent
+  reist deshalb als `ContentState.themeID` (der `AppTheme`-rawValue) mit und wird im Widget von
+  `ShoppingLiveActivityTheme` auf dieselbe Systemfarbe abgebildet. Bewusst die Farbe *nicht* als RGB
+  übertragen: `.orange`/`.purple` sind dynamische Systemfarben und sähen in einem der beiden
+  Erscheinungsmodi falsch aus. Wer `AppTheme.primaryAccent` ändert oder ein Theme ergänzt, muss
+  `ShoppingLiveActivityTheme` mitziehen – ein unbekannter rawValue fällt still auf Standard zurück.
+- **`ShoppingLiveActivityAttributes` steht zweimal im Repo** – einmal je Target
+  ([ShoppingLiveActivity.swift](YuTrack/ShoppingLiveActivity.swift),
+  [YuTrackWidgetsLiveActivity.swift](YuTrackWidgets/YuTrackWidgetsLiveActivity.swift)). Beide
+  `ContentState`-Deklarationen müssen feldgleich bleiben, sonst schlägt das Decodieren fehl. Neue
+  Felder deshalb **optional** anlegen, damit eine laufende Activity ein Update über einen
+  App-Wechsel hinweg übersteht.
 - **Einkaufsmodus beenden löscht** alle abgehakten Items (`finishShoppingMode`). Das ist gewollt.
 - `YuTrackTests` enthält aktuell nur ein Debug-Dump-Testchen, keine echte Suite.
 

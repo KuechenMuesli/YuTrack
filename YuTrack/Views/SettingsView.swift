@@ -35,6 +35,7 @@ struct SettingsView: View {
     @State private var targetsCache = NutritionTargetsCache()
 
     @Environment(FinanceLockController.self) private var financeLock
+    @Environment(\.measurementSystem) private var measurementSystem
 
     private var userSettings: UserSettings? {
         settings.first
@@ -112,53 +113,15 @@ struct SettingsView: View {
                     Section {
                         NavigationLink {
                             Form {
-                                Section("Ziel") {
-                                    LabeledContent("Aktuelles Gewicht") {
-                                        Text(latestWeight.map { String(format: "%.1f kg", $0.weightKilograms) } ?? String(localized: "Nicht gesetzt"))
-                                            .foregroundStyle(.secondary)
-                                    }
-
-                                    HStack {
-                                        SelectAllDecimalField(
-                                            placeholder: "Neues Gewicht",
-                                            value: $currentWeightInput,
-                                            textAlignment: .left,
-                                            onValueChange: {}
-                                        )
-                                        .frame(height: 34)
-                                        Text("kg")
-                                            .foregroundStyle(.secondary)
-                                    }
-
-                                    Button("Gewicht speichern") {
-                                        saveCurrentWeight()
-                                    }
-                                    .disabled((currentWeightInput ?? 0) <= 0)
-
-                                    LabeledContent("Zielgewicht") {
-                                        HStack {
-                                            SelectAllDecimalField(
-                                                placeholder: "Zielwert",
-                                                value: Binding<Double?>(
-                                                    get: { bindableSettings.targetWeightKilograms },
-                                                    set: { bindableSettings.targetWeightKilograms = max($0 ?? 0, 0) }
-                                                ),
-                                                onValueChange: {}
-                                            )
-                                            .frame(width: 86, height: 34)
-                                            Text("kg Ziel")
-                                                .foregroundStyle(.secondary)
-                                        }
-                                    }
-                                }
+                                WeightGoalSection(
+                                    settings: userSettings,
+                                    latestWeight: latestWeight,
+                                    currentWeightInput: $currentWeightInput,
+                                    onSave: saveCurrentWeight
+                                )
 
                                 Section("Profil") {
-                                    HStack {
-                                        TextField("Körpergröße", value: $bindableSettings.heightCentimeters, format: .number.precision(.fractionLength(0...1)))
-                                            .keyboardType(.decimalPad)
-                                        Text("cm")
-                                            .foregroundStyle(.secondary)
-                                    }
+                                    HeightInputRow(settings: userSettings)
 
                                     Stepper(value: $bindableSettings.ageYears, in: 0...120) {
                                         LabeledContent("Alter", value: bindableSettings.ageYears > 0 ? String(localized: "\(bindableSettings.ageYears) Jahre") : String(localized: "Nicht gesetzt"))
@@ -243,11 +206,11 @@ struct SettingsView: View {
                                     LabeledContent("Kohlenhydrate", value: String(format: "%.1f g", previewTargets.carbohydrateGrams))
 
                                     if let trendWeight = previewTargets.currentTrendWeight {
-                                        LabeledContent("Trendgewicht", value: String(format: "%.1f kg", trendWeight))
+                                        LabeledContent("Trendgewicht", value: BodyMeasurement.formattedWeight(kilograms: trendWeight, system: measurementSystem))
                                     }
 
                                     if let weeklyTrend = previewTargets.weeklyWeightTrend {
-                                        LabeledContent("Trend", value: String(format: String(localized: "%+.2f kg/Woche"), weeklyTrend))
+                                        LabeledContent("Trend", value: BodyMeasurement.formattedWeeklyTrend(kilograms: weeklyTrend, system: measurementSystem))
                                     }
 
                                     Text(previewTargets.explanation)
@@ -360,6 +323,8 @@ struct SettingsView: View {
                         NavigationLink {
                             Form {
                                 AppStartSettingsSection(settings: userSettings)
+
+                                MeasurementSettingsSection(settings: userSettings)
 
                                 Section("Design") {
                                     Picker("Erscheinungsbild", selection: $bindableSettings.appearance) {
@@ -700,6 +665,152 @@ private struct AppStartSettingsSection: View {
             Text("Start")
         } footer: {
             Text("\u{201E}Letzte Seite\u{201C} öffnet den Bereich, der zuletzt benutzt wurde.")
+        }
+    }
+}
+
+private struct WeightGoalSection: View {
+    @Environment(\.measurementSystem) private var measurementSystem
+    @Bindable var settings: UserSettings
+    let latestWeight: WeightLog?
+    @Binding var currentWeightInput: Double?
+    let onSave: () -> Void
+
+    private var newWeightField: Binding<Double?> {
+        displayBinding(
+            get: { currentWeightInput },
+            set: { currentWeightInput = $0 }
+        )
+    }
+
+    private var targetWeightField: Binding<Double?> {
+        displayBinding(
+            get: { settings.targetWeightKilograms },
+            set: { settings.targetWeightKilograms = max($0 ?? 0, 0) }
+        )
+    }
+
+    private func displayBinding(
+        get: @escaping () -> Double?,
+        set: @escaping (Double?) -> Void
+    ) -> Binding<Double?> {
+        Binding(
+            get: { get().map { BodyMeasurement.displayWeight(kilograms: $0, system: measurementSystem) } },
+            set: { set($0.map { BodyMeasurement.kilograms(fromDisplayWeight: $0, system: measurementSystem) }) }
+        )
+    }
+
+    var body: some View {
+        Section("Ziel") {
+            LabeledContent("Aktuelles Gewicht") {
+                Text(
+                    latestWeight.map {
+                        BodyMeasurement.formattedWeight(kilograms: $0.weightKilograms, system: measurementSystem)
+                    } ?? String(localized: "Nicht gesetzt")
+                )
+                .foregroundStyle(.secondary)
+            }
+
+            HStack {
+                SelectAllDecimalField(
+                    placeholder: "Neues Gewicht",
+                    value: newWeightField,
+                    textAlignment: .left,
+                    onValueChange: {}
+                )
+                .frame(height: 34)
+                Text(BodyMeasurement.weightUnit(measurementSystem))
+                    .foregroundStyle(.secondary)
+            }
+
+            Button("Gewicht speichern", action: onSave)
+                .disabled((currentWeightInput ?? 0) <= 0)
+
+            LabeledContent("Zielgewicht") {
+                HStack {
+                    SelectAllDecimalField(
+                        placeholder: "Zielwert",
+                        value: targetWeightField,
+                        onValueChange: {}
+                    )
+                    .frame(width: 86, height: 34)
+                    Text(String(format: String(localized: "%@ Ziel"), BodyMeasurement.weightUnit(measurementSystem)))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+}
+
+private struct HeightInputRow: View {
+    @Environment(\.measurementSystem) private var measurementSystem
+    @Bindable var settings: UserSettings
+
+    private var feet: Binding<Int> {
+        Binding(
+            get: { BodyMeasurement.feetAndInches(fromCentimeters: settings.heightCentimeters).feet },
+            set: { settings.heightCentimeters = BodyMeasurement.centimeters(feet: $0, inches: inches.wrappedValue) }
+        )
+    }
+
+    private var inches: Binding<Int> {
+        Binding(
+            get: { BodyMeasurement.feetAndInches(fromCentimeters: settings.heightCentimeters).inches },
+            set: { settings.heightCentimeters = BodyMeasurement.centimeters(feet: feet.wrappedValue, inches: $0) }
+        )
+    }
+
+    var body: some View {
+        switch measurementSystem {
+        case .metric:
+            HStack {
+                TextField("Körpergröße", value: $settings.heightCentimeters, format: .number.precision(.fractionLength(0...1)))
+                    .keyboardType(.decimalPad)
+                Text("cm")
+                    .foregroundStyle(.secondary)
+            }
+        case .imperial:
+            LabeledContent("Körpergröße") {
+                HStack(spacing: 12) {
+                    Picker("Fuß", selection: feet) {
+                        ForEach(0...8, id: \.self) { value in
+                            Text(verbatim: "\(value)′").tag(value)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+
+                    Picker("Zoll", selection: inches) {
+                        ForEach(0...11, id: \.self) { value in
+                            Text(verbatim: "\(value)″").tag(value)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                }
+            }
+        }
+    }
+}
+
+private struct MeasurementSettingsSection: View {
+    @Bindable var settings: UserSettings
+
+    var body: some View {
+        Section {
+            Picker("Einheiten", selection: $settings.measurementSystem) {
+                ForEach(MeasurementSystem.allCases) { system in
+                    Text(system.displayName).tag(system)
+                }
+            }
+
+            Text(settings.measurementSystem.summary)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } header: {
+            Text("Einheiten")
+        } footer: {
+            Text("Gilt für Gewicht, Körpergröße und die Mengen auf der Einkaufsliste. Bereits erfasste Werte werden umgerechnet, nicht überschrieben. Nährwerte bleiben in Gramm.")
         }
     }
 }

@@ -97,6 +97,21 @@ lokales `@Query` mit demselben Prädikat. `AppTheme` liefert alle Akzentfarben
 (`primaryAccent`, `proteinColor`, `incomeColor`, …) – **Farben immer über das Theme beziehen**, nie
 hart `.orange`/`.green` schreiben.
 
+**Einheiten** (`MeasurementSystem`, metrisch/imperial) sind eine reine **Anzeigeschicht**. Gespeichert
+bleibt, was erfasst wurde: Körpergewicht in kg, Körpergröße in cm, ein Einkaufs-Item in der Einheit,
+die gesagt oder gewählt wurde. Umgerechnet wird erst beim Anzeigen und Eingeben – über
+`BodyMeasurement` (Gewicht, Größe) bzw. `ShoppingUnit.converted` (Einkaufsmengen). Damit braucht der
+Wechsel keine Migration und verliert keine Genauigkeit.
+
+Views beziehen das System über `@Environment(\.measurementSystem)`; gesetzt wird es einmal in
+`ContentView` aus `UserSettings`. Code ohne View (Live Activity, Parser) nimmt
+`MeasurementSystem.current` aus den `UserDefaults`, die `ContentView` mitschreibt. **Neue Anzeigen von
+Gewicht, Größe oder Einkaufsmengen gehen durch diese Schicht** – kein neues `%.1f kg` im View-Code.
+
+Bewusst **nicht** umgerechnet werden **Nährwerte**: Protein/Fett/Kohlenhydrate, Portionsgrößen und
+`gramEquivalent` bleiben in Gramm. Die Nährwertdaten (OpenFoodFacts, Rezepte) rechnen pro 100 g, und
+Nährwertangaben sind auch im imperialen Raum in Gramm ausgezeichnet.
+
 ### Feature-Landkarte
 
 | Bereich | Einstieg | Kernlogik |
@@ -421,6 +436,12 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   „Bund" oder „Dose" möglich sind), jede Schreibweise läuft aber durch `ShoppingUnit.canonical(_:)`.
   Der `ShoppingListItem.init` normalisiert selbst – neue Schreibpfade brauchen nichts extra zu tun.
   Neue Synonyme gehören in `ShoppingUnit.canonicalByVariant`, nicht in einen `switch` beim Aufrufer.
+  **Imperiale Einheiten (`oz`, `lb`, `fl oz`, `qt`, `gal`) sind gleichberechtigte kanonische Werte**,
+  keine Sonderfälle: `ShoppingUnit.converted` rechnet nur um, wenn die gespeicherte Einheit aus dem
+  *anderen* System stammt – „1500 g" bleibt im metrischen Modus „1500 g" und wird nicht zu „1,5 kg".
+  `fl oz` ist die einzige zweiwortige Einheit und überlebt den Parser nur über `mergeCompoundUnits`
+  in `ShoppingItemParser.tokens`; wer eine weitere mehrwortige Einheit ergänzt, prüft den Weg
+  Export → Import mit.
 - **`ProfileSex.male` hat den rawValue `"Maennlich"`** und dieser rawValue wird im Geschlechts-Picker
   direkt angezeigt ([SettingsView.swift](YuTrack/Views/SettingsView.swift:153)) – sichtbarer ASCII-Ersatz
   in der UI, noch nicht behoben.

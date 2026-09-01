@@ -55,6 +55,10 @@ struct ContentView: View {
             .preferredColorScheme(settings.appearance.colorScheme)
             .tint(settings.theme.primaryAccent)
             .environment(financeLock)
+            .environment(\.measurementSystem, settings.measurementSystem)
+            .onChange(of: settings.measurementSystem, initial: true) { _, newSystem in
+                MeasurementSystem.current = newSystem
+            }
             .task {
                 await syncHealthDataIfPossible(settings: settings)
             }

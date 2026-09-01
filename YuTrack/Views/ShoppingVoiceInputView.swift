@@ -251,14 +251,40 @@ struct ShoppingVoiceInputView: View {
 }
 
 private struct ShoppingVoiceItemRow: View {
+    @Environment(\.measurementSystem) private var measurementSystem
     @Binding var item: ShoppingItemParser.Result
 
+    private var displayedUnit: String {
+        ShoppingUnit.converted(quantity: item.quantity, unit: item.unit, to: measurementSystem).unit
+    }
+
     private var unitOptions: [String] {
-        var options = ShoppingUnit.quickUnits
-        if !options.contains(item.unit) {
-            options.insert(item.unit, at: 0)
+        var options = ShoppingUnit.quickUnits(for: measurementSystem)
+        if !options.contains(displayedUnit) {
+            options.insert(displayedUnit, at: 0)
         }
         return options
+    }
+
+    private var editedQuantity: Binding<Double?> {
+        Binding(
+            get: { ShoppingUnit.converted(quantity: item.quantity, unit: item.unit, to: measurementSystem).quantity },
+            set: { newValue in
+                let unit = displayedUnit
+                item.quantity = max(newValue ?? 1, 0.1)
+                item.unit = unit
+            }
+        )
+    }
+
+    private var editedUnit: Binding<String> {
+        Binding(
+            get: { displayedUnit },
+            set: { newUnit in
+                item.quantity = ShoppingUnit.converted(quantity: item.quantity, unit: item.unit, to: measurementSystem).quantity
+                item.unit = newUnit
+            }
+        )
     }
 
     var body: some View {
@@ -268,15 +294,12 @@ private struct ShoppingVoiceItemRow: View {
 
             SelectAllDecimalField(
                 placeholder: "Menge",
-                value: Binding(
-                    get: { item.quantity },
-                    set: { item.quantity = max($0 ?? 1, 0.1) }
-                ),
+                value: editedQuantity,
                 onValueChange: {}
             )
             .frame(width: 56, height: 32)
 
-            Picker("Einheit", selection: $item.unit) {
+            Picker("Einheit", selection: editedUnit) {
                 ForEach(unitOptions, id: \.self) { unit in
                     Text(ShoppingUnit.displayName(unit)).tag(unit)
                 }

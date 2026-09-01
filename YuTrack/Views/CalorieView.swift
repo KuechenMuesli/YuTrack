@@ -703,13 +703,14 @@ struct LoggedServingDescription {
 }
 
 private struct WeightTrendChart: View {
+    @Environment(\.measurementSystem) private var measurementSystem
     let weightLogs: [WeightLog]
     let targetWeight: Double
 
     @State private var selectedRange: WeightChartRange = .month
 
     private var chartData: WeightChartData {
-        WeightChartData(weightLogs: weightLogs, range: selectedRange)
+        WeightChartData(weightLogs: weightLogs, range: selectedRange, system: measurementSystem)
     }
 
     var body: some View {
@@ -733,6 +734,7 @@ private struct WeightTrendChart: View {
 
 private struct WeightTrendChartContent: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.measurementSystem) private var measurementSystem
     let chartData: WeightChartData
     @Binding var selectedRange: WeightChartRange
 
@@ -776,7 +778,7 @@ private struct WeightTrendChartContent: View {
                         Text("Gewicht")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
-                        Text("\(selectedPoint.weight, specifier: "%.1f") kg")
+                        Text(verbatim: String(format: "%.1f %@", selectedPoint.weight, BodyMeasurement.weightUnit(measurementSystem)))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(settings.first?.theme.primaryAccent ?? .blue)
                     }
@@ -785,7 +787,7 @@ private struct WeightTrendChartContent: View {
                         Text("Trendgewicht")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
-                        Text(selectedPoint.trendWeight.map { String(format: "%.1f kg", $0) } ?? "-")
+                        Text(selectedPoint.trendWeight.map { String(format: "%.1f %@", $0, BodyMeasurement.weightUnit(measurementSystem)) } ?? "-")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(settings.first?.theme.proteinColor ?? .orange)
                     }
@@ -875,7 +877,7 @@ private struct WeightChartData {
     let selectionPoints: [WeightChartSelectionPoint]
     let yDomain: ClosedRange<Double>
 
-    init(weightLogs: [WeightLog], range: WeightChartRange) {
+    init(weightLogs: [WeightLog], range: WeightChartRange, system: MeasurementSystem) {
         let calendar = Calendar.current
         let now = Date()
         let latestLogByDay = Dictionary(grouping: weightLogs) { log in
@@ -887,7 +889,7 @@ private struct WeightChartData {
 
         let allPoints = latestLogByDay
             .map { day, log in
-                WeightChartPoint(date: day, weight: log.weightKilograms)
+                WeightChartPoint(date: day, weight: BodyMeasurement.displayWeight(kilograms: log.weightKilograms, system: system))
             }
             .sorted { $0.date < $1.date }
 
@@ -2082,6 +2084,7 @@ private struct FoodLogDateNavigator: View {
 }
 
 private struct DailyNutritionSummary: View {
+    @Environment(\.measurementSystem) private var measurementSystem
     @State private var summaryMode: CalorieSummaryMode = .consumed
     @State private var selectedMacro: MacroKind?
 
@@ -2148,7 +2151,7 @@ private struct DailyNutritionSummary: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 if let trendWeight {
-                    Text("Trendgewicht: \(trendWeight, specifier: "%.1f") kg")
+                    Text(String(format: String(localized: "Trendgewicht: %.1f %@"), BodyMeasurement.displayWeight(kilograms: trendWeight, system: measurementSystem), BodyMeasurement.weightUnit(measurementSystem)))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

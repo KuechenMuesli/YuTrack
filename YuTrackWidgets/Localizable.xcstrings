@@ -99,6 +99,16 @@
         }
       }
     },
+    "Artikel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Item"
+          }
+        }
+      }
+    },
     "Artikel abhaken" : {
       "localizations" : {
         "en" : {
@@ -120,11 +130,22 @@
       }
     },
     "Configuration" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Configuration"
+          }
+        }
+      }
+    },
+    "Einkaufen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shopping"
           }
         }
       }
@@ -140,6 +161,7 @@
       }
     },
     "Favorite Emoji" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -150,6 +172,7 @@
       }
     },
     "Favorite Emoji:" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -219,6 +242,16 @@
         }
       }
     },
+    "Liste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List"
+          }
+        }
+      }
+    },
     "Off" : {
       "localizations" : {
         "en" : {
@@ -269,16 +302,6 @@
         }
       }
     },
-    "Start Timer" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start Timer"
-          }
-        }
-      }
-    },
     "Start a timer" : {
       "localizations" : {
         "en" : {
@@ -289,7 +312,18 @@
         }
       }
     },
+    "Start Timer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Timer"
+          }
+        }
+      }
+    },
     "This is an example widget." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -300,6 +334,7 @@
       }
     },
     "Time:" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -315,6 +350,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Timer"
+          }
+        }
+      }
+    },
+    "Timer is running" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer is running"
           }
         }
       }
@@ -339,12 +384,12 @@
         }
       }
     },
-    "Timer is running" : {
+    "Wähle, welche Liste das Widget zeigt." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Timer is running"
+            "value" : "Choose which list the widget shows."
           }
         }
       }
@@ -355,6 +400,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shows the open items of the list you used last."
+          }
+        }
+      }
+    },
+    "Zeigt die offenen Artikel einer Liste – wahlweise der zuletzt benutzten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the open items of a list — the one you used last by default."
           }
         }
       }

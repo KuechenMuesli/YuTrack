@@ -157,6 +157,19 @@ aendern koennen: beim Start und beim Wechsel in den Hintergrund (`ContentView`),
 Wer einen weiteren Weg baut, der Essen oder Einkaufsartikel ohne Vordergrund aendert, ruft
 `YuTrackWidgetSnapshotWriter.refresh(in:)` mit auf – sonst zeigt das Widget alte Zahlen.
 
+Welche Liste das Einkaufs-Widget zeigt, ist **konfigurierbar** (langer Druck -> Widget bearbeiten):
+ohne Auswahl die zuletzt benutzte, sonst eine feste. Der Schnappschuss traegt dafuer `shoppingLists`
+mit allen Listen; die Auswahl laeuft ueber `ShoppingWidgetConfigurationIntent` und einen
+`EntityQuery`, der **ebenfalls nur den Schnappschuss liest** – die Extension kommt an keine Listen,
+solange die App nicht einmal lief. `shopping` bleibt daneben die zuletzt benutzte Liste und ist der
+Rueckfall, wenn `shoppingLists` fehlt oder die konfigurierte Liste geloescht wurde.
+
+Die Quick Actions im Widget sind **Deep Links, keine Intents**: `yutrack://shopping/add` und
+`yutrack://shopping/start`, jeweils optional mit `?list=<uuid>`. Geparst wird das in
+`ShoppingQuickAction(url:)`; `ContentView` reicht die Aktion an `ShoppingListsHomeView` (navigiert zur
+Liste) und `ShoppingListView` (fuehrt sie aus) weiter. **Eine Aktion wird nur von der Liste
+ausgefuehrt, deren ID passt** – sonst greift sie die falsche Liste ab, bevor die Navigation steht.
+
 Der Kalorienteil traegt seinen Stichtag (`calories.day`) mit. Die Timeline endet auf dem naechsten
 Tageswechsel, und das Widget zeigt nach Mitternacht 0 kcal statt der Zahlen von gestern, bis die App
 neu schreibt. Ohne gespeicherten Schnappschuss (frische Installation) zeigen die Widgets einen

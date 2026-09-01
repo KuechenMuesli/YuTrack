@@ -22,17 +22,21 @@ struct YuTrackWidgetSnapshot: Codable {
         var categoryName: String
     }
 
-    struct ShoppingState: Codable {
+    struct ShoppingState: Codable, Identifiable {
         var listName: String
         var openCount: Int
         var completedCount: Int
         var entries: [ShoppingEntry]
+        var listID: UUID?
+
+        var id: UUID { listID ?? UUID() }
     }
 
     var updatedAt: Date
     var themeID: String
     var calories: CalorieState
     var shopping: ShoppingState
+    var shoppingLists: [ShoppingState]?
 
     var accent: Color {
         ShoppingLiveActivityTheme(rawValue: themeID)?.primaryAccent ?? ShoppingLiveActivityTheme.standard.primaryAccent
@@ -40,6 +44,15 @@ struct YuTrackWidgetSnapshot: Codable {
 
     var caloriesAreFromToday: Bool {
         Calendar.current.isDateInToday(calories.day)
+    }
+
+    var selectableLists: [ShoppingState] {
+        shoppingLists ?? [shopping]
+    }
+
+    func shoppingState(forListID listID: UUID?) -> ShoppingState {
+        guard let listID else { return shopping }
+        return selectableLists.first { $0.listID == listID } ?? shopping
     }
 }
 
@@ -83,12 +96,36 @@ extension YuTrackWidgetSnapshot {
                 ShoppingEntry(id: UUID(), name: "Brot", quantityText: "1 Stück", isQuantityOne: true, categoryName: "Trockenware"),
                 ShoppingEntry(id: UUID(), name: "Kaffee", quantityText: "1 Packung", isQuantityOne: true, categoryName: "Trockenware"),
                 ShoppingEntry(id: UUID(), name: "Sprudel", quantityText: "1 Kasten", isQuantityOne: true, categoryName: "Getränke")
-            ]
-        )
+            ],
+            listID: nil
+        ),
+        shoppingLists: nil
     )
 }
 
 enum YuTrackWidgetLink {
     static let calories = URL(string: "yutrack://calories")!
-    static let shopping = URL(string: "yutrack://shopping")!
+
+    static func shopping(listID: UUID?) -> URL {
+        shoppingURL(path: "", listID: listID)
+    }
+
+    static func addItem(listID: UUID?) -> URL {
+        shoppingURL(path: "/add", listID: listID)
+    }
+
+    static func startShopping(listID: UUID?) -> URL {
+        shoppingURL(path: "/start", listID: listID)
+    }
+
+    private static func shoppingURL(path: String, listID: UUID?) -> URL {
+        var components = URLComponents()
+        components.scheme = "yutrack"
+        components.host = "shopping"
+        components.path = path
+        if let listID {
+            components.queryItems = [URLQueryItem(name: "list", value: listID.uuidString)]
+        }
+        return components.url ?? URL(string: "yutrack://shopping")!
+    }
 }

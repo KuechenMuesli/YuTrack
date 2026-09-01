@@ -73,9 +73,9 @@ private struct CalorieWidgetView: View {
         case .systemMedium:
             HStack(spacing: 16) {
                 ring
-                    .frame(width: 92, height: 92)
+                    .frame(width: 104, height: 104)
 
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 10) {
                     MacroBar(
                         title: "Protein",
                         value: snapshot.caloriesAreFromToday ? snapshot.calories.protein : 0,
@@ -105,21 +105,21 @@ private struct CalorieWidgetView: View {
     private var ring: some View {
         ZStack {
             Circle()
-                .stroke(.quaternary, lineWidth: 10)
+                .stroke(.quaternary, lineWidth: 11)
 
             Circle()
                 .trim(from: 0, to: progress)
-                .stroke(snapshot.accent, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                .stroke(snapshot.accent, style: StrokeStyle(lineWidth: 11, lineCap: .round))
                 .rotationEffect(.degrees(-90))
 
             VStack(spacing: 1) {
                 Text(remaining >= 0 ? "\(remaining)" : "\(abs(remaining))")
-                    .font(.title2.weight(.bold))
+                    .font(.title.weight(.bold))
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
 
                 Text(remaining >= 0 ? "kcal übrig" : "kcal drüber")
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .minimumScaleFactor(0.7)
                     .lineLimit(1)
@@ -144,13 +144,14 @@ private struct MacroBar: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
                 Text(title)
-                    .font(.caption2.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
 
                 Spacer(minLength: 4)
 
                 Text(verbatim: "\(Int(value.rounded()))/\(Int(goal.rounded())) g")
-                    .font(.caption2)
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -165,7 +166,7 @@ private struct MacroBar: View {
                         .frame(width: proxy.size.width * progress)
                 }
             }
-            .frame(height: 5)
+            .frame(height: 6)
         }
     }
 }

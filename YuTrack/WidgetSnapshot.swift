@@ -28,17 +28,20 @@ struct YuTrackWidgetSnapshot: Codable {
         var openCount: Int
         var completedCount: Int
         var entries: [ShoppingEntry]
+        var listID: UUID?
     }
 
     var updatedAt: Date
     var themeID: String
     var calories: CalorieState
     var shopping: ShoppingState
+    var shoppingLists: [ShoppingState]?
 }
 
 enum YuTrackWidgetSnapshotStore {
     static let snapshotKey = "widgetSnapshot"
     static let maximumShoppingEntries = 12
+    static let maximumShoppingLists = 12
 
     static var sharedDefaults: UserDefaults? {
         UserDefaults(suiteName: YuTrackModelContainer.appGroupIdentifier)
@@ -111,17 +114,23 @@ enum YuTrackWidgetSnapshotWriter {
             carbohydrateGoal: targets.carbohydrateGrams
         )
 
+        let defaultList = ShoppingDefaultsResolver.resolveDefaultList(in: context)
+        let allLists = ((try? context.fetch(
+            FetchDescriptor<ShoppingList>(sortBy: [SortDescriptor(\.createdAt)])
+        )) ?? [defaultList])
+            .prefix(YuTrackWidgetSnapshotStore.maximumShoppingLists)
+
         return YuTrackWidgetSnapshot(
             updatedAt: Date(),
             themeID: (settings?.theme ?? .standard).rawValue,
             calories: calories,
-            shopping: shoppingState(in: context)
+            shopping: shoppingState(of: defaultList),
+            shoppingLists: allLists.map(shoppingState(of:))
         )
     }
 
     @MainActor
-    private static func shoppingState(in context: ModelContext) -> YuTrackWidgetSnapshot.ShoppingState {
-        let list = ShoppingDefaultsResolver.resolveDefaultList(in: context)
+    private static func shoppingState(of list: ShoppingList) -> YuTrackWidgetSnapshot.ShoppingState {
         let items = list.items
         let categoryOrder = (list.layout?.categories ?? [])
             .sorted { $0.sortOrder < $1.sortOrder }
@@ -154,7 +163,8 @@ enum YuTrackWidgetSnapshotWriter {
             listName: list.name,
             openCount: openItems.count,
             completedCount: items.filter(\.isCompleted).count,
-            entries: Array(entries)
+            entries: Array(entries),
+            listID: list.id
         )
     }
 }

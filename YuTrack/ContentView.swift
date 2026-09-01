@@ -10,6 +10,7 @@ struct ContentView: View {
     @State private var selectedTab: AppTab?
     @AppStorage(AppStartDefaults.lastUsedTabKey) private var lastUsedTabRaw: String = AppTab.shopping.rawValue
     @State private var shoppingScrollTargetItemID: UUID?
+    @State private var pendingShoppingQuickAction: ShoppingQuickAction?
     @State private var isSyncingHealth = false
     @State private var incomingReceipt: ReceiptFileRequest?
     @State private var financeLock = FinanceLockController()
@@ -27,7 +28,10 @@ struct ContentView: View {
                 }
                 .tag(AppTab.calories)
 
-                ShoppingListsHomeView(scrollTargetItemID: $shoppingScrollTargetItemID)
+                ShoppingListsHomeView(
+                    scrollTargetItemID: $shoppingScrollTargetItemID,
+                    pendingQuickAction: $pendingShoppingQuickAction
+                )
                     .tabItem {
                         Label("Einkauf", systemImage: "cart.fill")
                     }
@@ -90,9 +94,13 @@ struct ContentView: View {
                 }
                 guard url.scheme == "yutrack" else { return }
                 switch url.host {
-                case "shopping": selectedTab = .shopping
-                case "calories": selectedTab = .calories
-                default: break
+                case "shopping":
+                    selectedTab = .shopping
+                    pendingShoppingQuickAction = ShoppingQuickAction(url: url)
+                case "calories":
+                    selectedTab = .calories
+                default:
+                    break
                 }
             }
         }

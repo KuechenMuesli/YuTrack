@@ -16,9 +16,28 @@ struct ShoppingLiveActivityAttributes: ActivityAttributes {
         var nextItems: [ShoppingLiveActivityItem]
         var completedCount: Int
         var activeCount: Int
+        var themeID: String?
+
+        var accent: Color {
+            ShoppingLiveActivityTheme(rawValue: themeID ?? "")?.primaryAccent ?? ShoppingLiveActivityTheme.standard.primaryAccent
+        }
     }
 
     var title: String
+}
+
+enum ShoppingLiveActivityTheme: String {
+    case standard = "Standard"
+    case monochrome = "Schwarz/Weiß"
+    case lavender = "Lavendel"
+
+    var primaryAccent: Color {
+        switch self {
+        case .standard: return .orange
+        case .monochrome: return .primary
+        case .lavender: return .purple
+        }
+    }
 }
 
 struct ShoppingLiveActivityItem: Codable, Hashable, Identifiable {
@@ -58,72 +77,105 @@ struct YuTrackWidgetsLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(context.state.activeCount) offen")
-                            .font(.caption.weight(.semibold))
-                    }
-                    .foregroundStyle(.primary)
+                    Image(systemName: "cart.fill")
+                        .font(.title3)
+                        .foregroundStyle(context.state.accent)
                 }
 
                 DynamicIslandExpandedRegion(.trailing) {
-                    if context.state.completedCount > 0 {
-                        Label("\(context.state.completedCount)", systemImage: "checkmark.circle.fill")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.green)
-                    }
+                    ShoppingLiveActivityCountBadge(
+                        count: context.state.activeCount,
+                        accent: context.state.accent
+                    )
                 }
 
                 DynamicIslandExpandedRegion(.bottom) {
-                    ShoppingLiveActivityItemList(items: Array(context.state.nextItems.prefix(3)), showsActions: true)
-                        .padding(.top, 4)
+                    ShoppingLiveActivityExpandedContent(state: context.state)
                 }
             } compactLeading: {
                 Image(systemName: "cart.fill")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(context.state.accent)
             } compactTrailing: {
                 Text("\(context.state.activeCount)")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.primary)
+                    .monospacedDigit()
+                    .foregroundStyle(context.state.accent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
             } minimal: {
                 Image(systemName: "cart.fill")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(context.state.accent)
             }
             .widgetURL(ShoppingLiveActivityLink.shoppingURL)
-            .keylineTint(.green)
+            .keylineTint(context.state.accent)
         }
+    }
+}
+
+private struct ShoppingLiveActivityCountBadge: View {
+    let count: Int
+    let accent: Color
+
+    var body: some View {
+        Text("\(count)")
+            .font(.title3.bold())
+            .monospacedDigit()
+            .foregroundStyle(accent)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .background(accent.opacity(0.15), in: Capsule())
+    }
+}
+
+private struct ShoppingLiveActivityExpandedContent: View {
+    let state: ShoppingLiveActivityAttributes.ContentState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ShoppingLiveActivityProgressView(
+                activeCount: state.activeCount,
+                completedCount: state.completedCount,
+                accent: state.accent
+            )
+
+            if state.nextItems.isEmpty {
+                Text("Alle Artikel sind abgehakt")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                ShoppingLiveActivityItemList(
+                    items: Array(state.nextItems.prefix(3)),
+                    accent: state.accent
+                )
+            }
+        }
+        .padding(.top, 4)
     }
 }
 
 private struct ShoppingLiveActivityLockScreenView: View {
     let context: ActivityViewContext<ShoppingLiveActivityAttributes>
 
-    private let primaryTextColor: Color = .primary
-    private let secondaryTextColor: Color = .secondary
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if context.state.activeCount > 0 || context.state.completedCount > 0 {
-                ShoppingLiveActivityProgressView(
-                    activeCount: context.state.activeCount,
-                    completedCount: context.state.completedCount,
-                    primaryTextColor: primaryTextColor,
-                    secondaryTextColor: secondaryTextColor
-                )
-            }
+        VStack(alignment: .leading, spacing: 10) {
+            ShoppingLiveActivityProgressView(
+                activeCount: context.state.activeCount,
+                completedCount: context.state.completedCount,
+                accent: context.state.accent
+            )
 
             if context.state.nextItems.isEmpty {
                 Text("Alle Artikel sind abgehakt")
                     .font(.subheadline)
-                    .foregroundStyle(secondaryTextColor)
+                    .foregroundStyle(.secondary)
             } else {
                 ShoppingLiveActivityItemList(
                     items: context.state.nextItems,
-                    showsActions: true,
-                    primaryTextColor: primaryTextColor,
-                    secondaryTextColor: secondaryTextColor
+                    accent: context.state.accent
                 )
             }
-
         }
         .padding(16)
     }
@@ -132,8 +184,7 @@ private struct ShoppingLiveActivityLockScreenView: View {
 private struct ShoppingLiveActivityProgressView: View {
     let activeCount: Int
     let completedCount: Int
-    let primaryTextColor: Color
-    let secondaryTextColor: Color
+    let accent: Color
 
     private var totalCount: Int {
         activeCount + completedCount
@@ -149,33 +200,39 @@ private struct ShoppingLiveActivityProgressView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "cart.fill")
+                    .font(.caption2)
+                    .foregroundStyle(accent)
+
                 Text(activeCount == 0 ? "Alles erledigt" : "\(activeCount) offen")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(primaryTextColor)
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.7)
 
                 Text("\(completedCount)/\(totalCount) erledigt")
                     .font(.caption2)
-                    .foregroundStyle(secondaryTextColor)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.7)
 
                 Spacer(minLength: 6)
 
                 Text("\(progressPercent) %")
                     .font(.caption2.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(.green)
+                    .foregroundStyle(accent)
                     .lineLimit(1)
             }
 
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(secondaryTextColor.opacity(0.18))
+                        .fill(.secondary.opacity(0.18))
                     Capsule()
-                        .fill(.green)
+                        .fill(accent)
                         .frame(width: proxy.size.width * progress)
                 }
             }
@@ -188,58 +245,68 @@ private struct ShoppingLiveActivityProgressView: View {
 
 private struct ShoppingLiveActivityItemList: View {
     let items: [ShoppingLiveActivityItem]
-    var showsActions = false
-    var primaryTextColor: Color = .primary
-    var secondaryTextColor: Color = .secondary
+    let accent: Color
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             ForEach(items) { item in
-                HStack(spacing: 8) {
-                    if showsActions, #available(iOS 17.0, *) {
-                        Button(intent: CompleteShoppingLiveActivityItemIntent(itemIDs: item.itemIDs)) {
-                            HStack(spacing: 8) {
-                                Image(systemName: "circle")
-                                    .font(.subheadline.weight(.semibold))
-
-                                Text(item.name)
-                                    .font(.subheadline.weight(.medium))
-                                    .lineLimit(1)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(primaryTextColor)
-                        .accessibilityLabel("\(item.name) abhaken")
-                    } else {
-                        Image(systemName: "circle")
-                            .font(.caption2)
-                            .foregroundStyle(secondaryTextColor)
-
-                        Text(item.name)
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(primaryTextColor)
-                            .lineLimit(1)
-                    }
-
-                    Spacer(minLength: 8)
-
-                    if !item.isQuantityOne {
-                        Text(item.quantityText)
-                            .font(.caption.bold())
-                            .foregroundStyle(.green)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(.green.opacity(0.2))
-                            .clipShape(Capsule())
-                    } else {
-                        Text(item.quantityText)
-                            .font(.caption)
-                            .foregroundStyle(secondaryTextColor)
-                            .lineLimit(1)
-                    }
-                }
-                .invalidatableContent()
+                ShoppingLiveActivityItemRow(item: item, accent: accent)
             }
+        }
+    }
+}
+
+private struct ShoppingLiveActivityItemRow: View {
+    let item: ShoppingLiveActivityItem
+    let accent: Color
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if #available(iOS 17.0, *) {
+                Button(intent: CompleteShoppingLiveActivityItemIntent(itemIDs: item.itemIDs)) {
+                    label
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(item.name) abhaken")
+            } else {
+                label
+            }
+
+            Spacer(minLength: 8)
+
+            quantity
+        }
+        .invalidatableContent()
+    }
+
+    private var label: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "circle")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+
+            Text(item.name)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+        }
+    }
+
+    @ViewBuilder
+    private var quantity: some View {
+        if item.isQuantityOne {
+            Text(item.quantityText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        } else {
+            Text(item.quantityText)
+                .font(.caption.bold())
+                .foregroundStyle(accent)
+                .lineLimit(1)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(accent.opacity(0.15), in: Capsule())
         }
     }
 }
@@ -263,12 +330,24 @@ extension ShoppingLiveActivityAttributes.ContentState {
                 ShoppingLiveActivityItem(id: UUID(), itemIDs: [UUID()], name: "Muesli", quantityText: "500 g", isQuantityOne: false)
             ],
             completedCount: 2,
-            activeCount: 3
+            activeCount: 3,
+            themeID: ShoppingLiveActivityTheme.standard.rawValue
+        )
+    }
+
+    fileprivate static var manyOpen: ShoppingLiveActivityAttributes.ContentState {
+        ShoppingLiveActivityAttributes.ContentState(
+            nextItems: [
+                ShoppingLiveActivityItem(id: UUID(), itemIDs: [UUID()], name: "Kartoffeln", quantityText: "2,5 kg", isQuantityOne: false)
+            ],
+            completedCount: 7,
+            activeCount: 24,
+            themeID: ShoppingLiveActivityTheme.lavender.rawValue
         )
     }
 
     fileprivate static var empty: ShoppingLiveActivityAttributes.ContentState {
-        ShoppingLiveActivityAttributes.ContentState(nextItems: [], completedCount: 6, activeCount: 0)
+        ShoppingLiveActivityAttributes.ContentState(nextItems: [], completedCount: 6, activeCount: 0, themeID: nil)
     }
 }
 
@@ -276,5 +355,6 @@ extension ShoppingLiveActivityAttributes.ContentState {
     YuTrackWidgetsLiveActivity()
 } contentStates: {
     ShoppingLiveActivityAttributes.ContentState.preview
+    ShoppingLiveActivityAttributes.ContentState.manyOpen
     ShoppingLiveActivityAttributes.ContentState.empty
 }

@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 #if canImport(ActivityKit)
 import ActivityKit
@@ -9,6 +10,7 @@ struct ShoppingLiveActivityAttributes: ActivityAttributes {
         var nextItems: [ShoppingLiveActivityItem]
         var completedCount: Int
         var activeCount: Int
+        var themeID: String?
     }
 
     var title: String
@@ -27,11 +29,7 @@ enum ShoppingLiveActivityController {
     static func startOrUpdate(items: [ShoppingListItem], categoryOrder: [String]) async {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
 
-        let state = ShoppingLiveActivityAttributes.ContentState(
-            nextItems: nextItems(from: items, categoryOrder: categoryOrder),
-            completedCount: items.filter(\.isCompleted).count,
-            activeCount: activeItemCount(from: items)
-        )
+        let state = makeState(items: items, categoryOrder: categoryOrder)
 
         if let existingActivity = Activity<ShoppingLiveActivityAttributes>.activities.first {
             await existingActivity.update(ActivityContent(state: state, staleDate: nil))
@@ -50,18 +48,30 @@ enum ShoppingLiveActivityController {
 
     static func update(items: [ShoppingListItem], categoryOrder: [String]) async {
         guard let activity = Activity<ShoppingLiveActivityAttributes>.activities.first else { return }
-        let state = ShoppingLiveActivityAttributes.ContentState(
-            nextItems: nextItems(from: items, categoryOrder: categoryOrder),
-            completedCount: items.filter(\.isCompleted).count,
-            activeCount: activeItemCount(from: items)
-        )
-        await activity.update(ActivityContent(state: state, staleDate: nil))
+        await activity.update(ActivityContent(state: makeState(items: items, categoryOrder: categoryOrder), staleDate: nil))
     }
 
     static func end() async {
         for activity in Activity<ShoppingLiveActivityAttributes>.activities {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
+    }
+
+    private static func makeState(items: [ShoppingListItem], categoryOrder: [String]) -> ShoppingLiveActivityAttributes.ContentState {
+        ShoppingLiveActivityAttributes.ContentState(
+            nextItems: nextItems(from: items, categoryOrder: categoryOrder),
+            completedCount: items.filter(\.isCompleted).count,
+            activeCount: activeItemCount(from: items),
+            themeID: currentThemeID()
+        )
+    }
+
+    private static func currentThemeID() -> String {
+        var descriptor = FetchDescriptor<UserSettings>(predicate: #Predicate { $0.id == "singleton" })
+        descriptor.fetchLimit = 1
+        let context = ModelContext(YuTrackModelContainer.shared)
+        let theme = (try? context.fetch(descriptor))?.first?.theme ?? .standard
+        return theme.rawValue
     }
 
     private static func activeItemCount(from items: [ShoppingListItem]) -> Int {

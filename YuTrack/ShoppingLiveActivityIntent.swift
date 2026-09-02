@@ -50,6 +50,7 @@ struct CompleteShoppingLiveActivityItemIntent: LiveActivityIntent {
             let categoryOrder = categories.map(\.name)
             
             await ShoppingLiveActivityController.update(items: updatedItems, categoryOrder: categoryOrder)
+            YuTrackWidgetSnapshotWriter.refresh(in: context)
         }
 
         return .result()

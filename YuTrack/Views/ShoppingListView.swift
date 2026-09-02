@@ -9,11 +9,33 @@ import UniformTypeIdentifiers
 import FoundationModels
 #endif
 
+struct ShoppingQuickAction: Equatable {
+    enum Kind: String {
+        case addItem = "add"
+        case startShopping = "start"
+    }
+
+    var listID: UUID?
+    var kind: Kind?
+
+    init?(url: URL) {
+        guard url.scheme == "yutrack", url.host == "shopping" else { return nil }
+        let path = url.path().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        kind = Kind(rawValue: path)
+        listID = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?
+            .first { $0.name == "list" }
+            .flatMap { $0.value }
+            .flatMap(UUID.init(uuidString:))
+    }
+}
+
 struct ShoppingListView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.measurementSystem) private var measurementSystem
     @Bindable var list: ShoppingList
     @Binding var scrollTargetItemID: UUID?
+    @Binding var pendingQuickAction: ShoppingQuickAction?
 
     @Query(sort: \ShoppingLayout.createdAt) private var allLayouts: [ShoppingLayout]
     @Query(sort: \ShoppingCategory.sortOrder) private var allCategories: [ShoppingCategory]
@@ -54,6 +76,7 @@ struct ShoppingListView: View {
     @State private var editingItem: ShoppingListItem?
     @State private var previewedImageItem: ShoppingListItem?
     @State private var isShoppingMode = false
+    @State private var inputFocusToken: UUID?
     @State private var isResolvingCategory = false
     @State private var categoryToastMessage: String?
     @State private var categoryToastItemID: UUID?
@@ -195,6 +218,9 @@ struct ShoppingListView: View {
             .onAppear {
                 scrollToTarget(scrollTargetItemID, proxy: scrollProxy)
             }
+            .onChange(of: pendingQuickAction, initial: true) { _, action in
+                perform(action)
+            }
             .onChange(of: scrollTargetItemID) { _, itemID in
                 scrollToTarget(itemID, proxy: scrollProxy)
             }
@@ -322,6 +348,7 @@ struct ShoppingListView: View {
                 itemName: $itemName,
                 quantity: $quantity,
                 selectedUnit: $selectedUnit,
+                inputFocusToken: $inputFocusToken,
                 suggestions: shoppingSuggestions,
                 canAdd: !trimmedItemName.isEmpty && !isResolvingCategory,
                 onAdd: addItem,
@@ -519,6 +546,23 @@ struct ShoppingListView: View {
         if didMove {
             try? modelContext.save()
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        }
+    }
+
+    private func perform(_ action: ShoppingQuickAction?) {
+        guard let action, action.listID == nil || action.listID == list.id else { return }
+        pendingQuickAction = nil
+
+        switch action.kind {
+        case .addItem:
+            inputFocusToken = UUID()
+        case .startShopping:
+            guard !isShoppingMode else { return }
+            isShoppingMode = true
+            updateShoppingLiveActivity()
+            UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        case nil:
+            break
         }
     }
 
@@ -993,6 +1037,7 @@ private struct ShoppingInputBar: View {
     @Binding var itemName: String
     @Binding var quantity: Double?
     @Binding var selectedUnit: String
+    @Binding var inputFocusToken: UUID?
 
     let suggestions: [ShoppingSuggestion]
     let canAdd: Bool
@@ -1154,6 +1199,11 @@ private struct ShoppingInputBar: View {
             .padding(.horizontal)
             .padding(.top, 12)
             .padding(.bottom, 6)
+            .onChange(of: inputFocusToken, initial: true) { _, token in
+                guard token != nil else { return }
+                focusedField = .name
+                inputFocusToken = nil
+            }
     }
 }
 
@@ -1170,6 +1220,7 @@ private struct ShoppingBottomBar: View {
     @Binding var itemName: String
     @Binding var quantity: Double?
     @Binding var selectedUnit: String
+    @Binding var inputFocusToken: UUID?
     let suggestions: [ShoppingSuggestion]
     let canAdd: Bool
     let onAdd: () -> Void
@@ -1209,6 +1260,7 @@ private struct ShoppingBottomBar: View {
                 itemName: $itemName,
                 quantity: $quantity,
                 selectedUnit: $selectedUnit,
+                inputFocusToken: $inputFocusToken,
                 suggestions: suggestions,
                 canAdd: canAdd,
                 onAdd: onAdd,
@@ -2663,6 +2715,7 @@ struct ShoppingListsHomeView: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
 
     @Binding var scrollTargetItemID: UUID?
+    @Binding var pendingQuickAction: ShoppingQuickAction?
 
     @State private var path: [ShoppingList] = []
     @State private var editingList: ShoppingList?
@@ -2711,7 +2764,11 @@ struct ShoppingListsHomeView: View {
                 }
             }
             .navigationDestination(for: ShoppingList.self) { list in
-                ShoppingListView(list: list, scrollTargetItemID: $scrollTargetItemID)
+                ShoppingListView(
+                    list: list,
+                    scrollTargetItemID: $scrollTargetItemID,
+                    pendingQuickAction: $pendingQuickAction
+                )
             }
             .sheet(item: $editingList) { list in
                 ShoppingListEditorView(mode: .edit(list)) { resultID in
@@ -2748,6 +2805,10 @@ struct ShoppingListsHomeView: View {
             .onChange(of: scrollTargetItemID) { _, itemID in
                 navigateToList(containing: itemID)
             }
+            .onChange(of: pendingQuickAction, initial: true) { _, action in
+                guard let action else { return }
+                navigateToList(withID: action.listID)
+            }
         }
     }
 
@@ -2766,6 +2827,15 @@ struct ShoppingListsHomeView: View {
     private var startsOnListOverview: Bool {
         guard let settings = settings.first else { return false }
         return settings.startPage == .shopping && settings.shoppingStartDestination == .overview
+    }
+
+    private func navigateToList(withID listID: UUID?) {
+        guard let target = lists.first(where: { $0.id == listID })
+            ?? (path.isEmpty ? ShoppingDefaultsResolver.resolveDefaultList(in: modelContext) : nil) else {
+            return
+        }
+        guard path.last?.id != target.id else { return }
+        path = [target]
     }
 
     private func navigateToList(containing itemID: UUID?) {

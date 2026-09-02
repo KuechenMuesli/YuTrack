@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "%@" : {
+      "shouldTranslate" : false
+    },
     "%@ abhaken" : {
       "localizations" : {
         "en" : {
@@ -59,6 +62,16 @@
         }
       }
     },
+    "+ %lld weitere" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ %lld more"
+          }
+        }
+      }
+    },
     "A an example control that runs a timer." : {
       "localizations" : {
         "en" : {
@@ -89,6 +102,16 @@
         }
       }
     },
+    "Artikel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Item"
+          }
+        }
+      }
+    },
     "Artikel abhaken" : {
       "localizations" : {
         "en" : {
@@ -110,6 +133,7 @@
       }
     },
     "Configuration" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -119,7 +143,28 @@
         }
       }
     },
+    "Einkaufen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shopping"
+          }
+        }
+      }
+    },
+    "Einkaufsliste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shopping list"
+          }
+        }
+      }
+    },
     "Favorite Emoji" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -130,11 +175,22 @@
       }
     },
     "Favorite Emoji:" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Favorite Emoji:"
+          }
+        }
+      }
+    },
+    "Fett" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fat"
           }
         }
       }
@@ -149,12 +205,82 @@
         }
       }
     },
+    "Kalorien" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calories"
+          }
+        }
+      }
+    },
+    "kcal drüber" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kcal over"
+          }
+        }
+      }
+    },
+    "kcal übrig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kcal left"
+          }
+        }
+      }
+    },
+    "Kohlenhydrate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carbohydrates"
+          }
+        }
+      }
+    },
+    "Liste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List"
+          }
+        }
+      }
+    },
     "Off" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Off"
+          }
+        }
+      }
+    },
+    "Öffne YuTrack einmal, dann stehen hier deine Kalorien." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open YuTrack once and your calories will show up here."
+          }
+        }
+      }
+    },
+    "Öffne YuTrack einmal, dann steht hier deine Liste." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open YuTrack once and your list will show up here."
           }
         }
       }
@@ -169,12 +295,12 @@
         }
       }
     },
-    "Start Timer" : {
+    "Protein" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Start Timer"
+            "value" : "Protein"
           }
         }
       }
@@ -189,7 +315,18 @@
         }
       }
     },
+    "Start Timer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Timer"
+          }
+        }
+      }
+    },
     "This is an example widget." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -200,6 +337,7 @@
       }
     },
     "Time:" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -215,6 +353,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Timer"
+          }
+        }
+      }
+    },
+    "Timer is running" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer is running"
           }
         }
       }
@@ -239,12 +387,53 @@
         }
       }
     },
-    "Timer is running" : {
+    "Wähle, welche Liste das Widget zeigt." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Timer is running"
+            "value" : "Choose which list the widget shows."
+          }
+        }
+      }
+    },
+    "Zeigt die offenen Artikel der zuletzt benutzten Liste." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the open items of the list you used last."
+          }
+        }
+      }
+    },
+    "Zeigt die offenen Artikel einer Liste – wahlweise der zuletzt benutzten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the open items of a list — the one you used last by default."
+          }
+        }
+      }
+    },
+    "Zeigt Kalorien und Makros für heute." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows today's calories and macros."
+          }
+        }
+      }
+    },
+    "Zuletzt benutzte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last used"
           }
         }
       }

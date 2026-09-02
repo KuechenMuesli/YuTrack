@@ -156,6 +156,8 @@ struct AddShoppingListItemIntent: AppIntent {
             await ShoppingLiveActivityController.update(items: updatedItems, categoryOrder: categoryOrder)
         }
 
+        YuTrackWidgetSnapshotWriter.refresh(in: context)
+
         return .result(dialog: IntentDialog("\(trimmedName) ist auf \(selectedList.name)."))
     }
 

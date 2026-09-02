@@ -122,6 +122,7 @@ Nährwertangaben sind auch im imperialen Raum in Gramm ausgezeichnet.
 | Einstellungen | `SettingsView` | Import, Kategorien, wiederkehrende Buchungen, Design |
 | Sperre Finanzen | `FinanceLockGate` | `FinanceLockController`, `FinanceLockMethod` |
 | System-Integration | `AddShoppingListItemIntent.swift`, `FinanceShortcutIntents.swift`, `ShoppingLiveActivity*.swift`, `YuTrackWidgets/` | |
+| Homescreen-Widgets | `YuTrackWidgets/CalorieWidget.swift`, `ShoppingWidget.swift` | `WidgetSnapshot.swift` (je Target einmal) |
 
 Datenmodell-Besonderheiten Einkauf: `ShoppingLayout` (Ladenlayout) → `ShoppingCategory` + `ShoppingCategoryRule`;
 `ShoppingList` referenziert ein Layout. Ein `ShoppingListItem` speichert `categoryName` als **String**, der
@@ -132,6 +133,52 @@ Siri gleichermaßen. Kaskade: explizit übergebene ID (`resolveList(withID:in:)`
 (`lastUsedListID`, geteilter `UserDefaults`-Key mit dem `@AppStorage` in `ShoppingListsHomeView`) →
 älteste Liste → neu angelegte Standard-Liste. Neue Einstiegspunkte müssen ihn benutzen, statt selbst
 eine Liste zu suchen.
+
+### Homescreen-Widgets
+
+Die Widgets lesen **nicht** aus SwiftData. Der Store liegt unter
+`URL.applicationSupportDirectory` im App-Container und ist fuer die Extension nicht erreichbar; ihn in
+den App-Group-Container zu verschieben waere eine Datenmigration und ist bewusst nicht passiert.
+
+Stattdessen schreibt die App einen kleinen JSON-Schnappschuss (`YuTrackWidgetSnapshot`) in die
+geteilten `UserDefaults` der App-Group `group.Paul-Simon.YuTrack` und ruft
+`WidgetCenter.shared.reloadAllTimelines()`. **Beide Targets brauchen die App-Group-Berechtigung** –
+`YuTrack.entitlements` und `YuTrackWidgetsExtension.entitlements`.
+
+`YuTrackWidgetSnapshot` steht wie `ShoppingLiveActivityAttributes` **zweimal im Repo**, einmal je
+Target ([YuTrack/WidgetSnapshot.swift](YuTrack/WidgetSnapshot.swift),
+[YuTrackWidgets/WidgetSnapshot.swift](YuTrackWidgets/WidgetSnapshot.swift)). Beide Deklarationen
+muessen feldgleich bleiben; neue Felder deshalb **optional**, sonst zerbricht das Decodieren, solange
+Widget und App verschieden alt sind.
+
+Geschrieben wird der Schnappschuss an genau den Stellen, an denen sich Daten ohne offene Oberflaeche
+aendern koennen: beim Start und beim Wechsel in den Hintergrund (`ContentView`), aus
+`AddShoppingListItemIntent` (Siri) und aus `CompleteShoppingLiveActivityItemIntent` (Sperrbildschirm).
+Wer einen weiteren Weg baut, der Essen oder Einkaufsartikel ohne Vordergrund aendert, ruft
+`YuTrackWidgetSnapshotWriter.refresh(in:)` mit auf – sonst zeigt das Widget alte Zahlen.
+
+Welche Liste das Einkaufs-Widget zeigt, ist **konfigurierbar** (langer Druck -> Widget bearbeiten):
+ohne Auswahl die zuletzt benutzte, sonst eine feste. Der Schnappschuss traegt dafuer `shoppingLists`
+mit allen Listen; die Auswahl laeuft ueber `ShoppingWidgetConfigurationIntent` und einen
+`EntityQuery`, der **ebenfalls nur den Schnappschuss liest** – die Extension kommt an keine Listen,
+solange die App nicht einmal lief. `shopping` bleibt daneben die zuletzt benutzte Liste und ist der
+Rueckfall, wenn `shoppingLists` fehlt oder die konfigurierte Liste geloescht wurde.
+
+**„Zuletzt benutzte“ muss eine eigene Auswahlzeile sein.** Ein optionaler `AppEntity`-Parameter
+bietet in der Widget-Konfiguration *keine* Leerzeile an – iOS hakt einfach den ersten Eintrag ab.
+Deshalb steht `ShoppingWidgetListOption.lastUsed` mit fester Null-UUID als erster Eintrag in
+`suggestedEntities()` und wird in `listID` wieder zu `nil` uebersetzt.
+
+Die Quick Actions im Widget sind **Deep Links, keine Intents**: `yutrack://shopping/add` und
+`yutrack://shopping/start`, jeweils optional mit `?list=<uuid>`. Geparst wird das in
+`ShoppingQuickAction(url:)`; `ContentView` reicht die Aktion an `ShoppingListsHomeView` (navigiert zur
+Liste) und `ShoppingListView` (fuehrt sie aus) weiter. **Eine Aktion wird nur von der Liste
+ausgefuehrt, deren ID passt** – sonst greift sie die falsche Liste ab, bevor die Navigation steht.
+
+Der Kalorienteil traegt seinen Stichtag (`calories.day`) mit. Die Timeline endet auf dem naechsten
+Tageswechsel, und das Widget zeigt nach Mitternacht 0 kcal statt der Zahlen von gestern, bis die App
+neu schreibt. Ohne gespeicherten Schnappschuss (frische Installation) zeigen die Widgets einen
+Hinweis, **keine** Beispieldaten – `.placeholder` gehoert nur in `placeholder(in:)` und in Previews.
 
 ### Siri / App Intents
 

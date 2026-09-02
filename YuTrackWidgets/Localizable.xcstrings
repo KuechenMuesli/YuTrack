@@ -427,6 +427,16 @@
           }
         }
       }
+    },
+    "Zuletzt benutzte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last used"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

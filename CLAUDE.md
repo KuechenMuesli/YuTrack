@@ -164,6 +164,11 @@ mit allen Listen; die Auswahl laeuft ueber `ShoppingWidgetConfigurationIntent` u
 solange die App nicht einmal lief. `shopping` bleibt daneben die zuletzt benutzte Liste und ist der
 Rueckfall, wenn `shoppingLists` fehlt oder die konfigurierte Liste geloescht wurde.
 
+**„Zuletzt benutzte“ muss eine eigene Auswahlzeile sein.** Ein optionaler `AppEntity`-Parameter
+bietet in der Widget-Konfiguration *keine* Leerzeile an – iOS hakt einfach den ersten Eintrag ab.
+Deshalb steht `ShoppingWidgetListOption.lastUsed` mit fester Null-UUID als erster Eintrag in
+`suggestedEntities()` und wird in `listID` wieder zu `nil` uebersetzt.
+
 Die Quick Actions im Widget sind **Deep Links, keine Intents**: `yutrack://shopping/add` und
 `yutrack://shopping/start`, jeweils optional mit `?list=<uuid>`. Geparst wird das in
 `ShoppingQuickAction(url:)`; `ContentView` reicht die Aktion an `ShoppingListsHomeView` (navigiert zur

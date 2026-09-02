@@ -5,8 +5,16 @@ struct ShoppingWidgetListOption: AppEntity {
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "Einkaufsliste" }
     static var defaultQuery = ShoppingWidgetListQuery()
 
+    static let lastUsedID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
+
+    static var lastUsed: ShoppingWidgetListOption {
+        ShoppingWidgetListOption(id: lastUsedID, name: String(localized: "Zuletzt benutzte"))
+    }
+
     var id: UUID
     var name: String
+
+    var isLastUsed: Bool { id == Self.lastUsedID }
 
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(title: "\(name)")
@@ -23,11 +31,10 @@ struct ShoppingWidgetListQuery: EntityQuery {
     }
 
     private func allOptions() -> [ShoppingWidgetListOption] {
-        guard let snapshot = YuTrackWidgetSnapshotStore.read() else { return [] }
-        return snapshot.selectableLists.compactMap { state in
-            guard let listID = state.listID else { return nil }
-            return ShoppingWidgetListOption(id: listID, name: state.listName)
+        let lists = (YuTrackWidgetSnapshotStore.read()?.selectableLists ?? []).compactMap { state in
+            state.listID.map { ShoppingWidgetListOption(id: $0, name: state.listName) }
         }
+        return [.lastUsed] + lists
     }
 }
 
@@ -37,8 +44,11 @@ struct ShoppingWidgetConfigurationIntent: WidgetConfigurationIntent {
         IntentDescription("Wähle, welche Liste das Widget zeigt.")
     }
 
-    @Parameter(title: "Liste")
+    @Parameter(title: "Liste", default: ShoppingWidgetListOption.lastUsed)
     var list: ShoppingWidgetListOption?
 
-    var listID: UUID? { list?.id }
+    var listID: UUID? {
+        guard let list, !list.isLastUsed else { return nil }
+        return list.id
+    }
 }

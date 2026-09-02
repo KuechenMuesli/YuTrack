@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct MacroDetailSheet: View {
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     @Query(sort: \FoodIconRule.updatedAt, order: .reverse) private var foodIconRules: [FoodIconRule]
     @Environment(\.dismiss) private var dismiss
@@ -72,7 +73,7 @@ struct MacroDetailSheet: View {
             return String(localized: "Gestern")
         }
         return selectedDate.formatted(
-            .dateTime.weekday(.abbreviated).day().month(.abbreviated)
+            DateDisplay.styled(.dateTime.weekday(.abbreviated).day().month(.abbreviated), format: dateDisplayFormat)
         )
     }
 
@@ -157,6 +158,7 @@ struct MacroFoodEntry: Identifiable {
 }
 
 struct MacroBarChart: View {
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
     let days: [MacroChartDay]
     @Binding var selectedDate: Date
     let macroColor: Color
@@ -189,7 +191,7 @@ struct MacroBarChart: View {
                                             .fill(isSelected ? macroColor : macroColor.opacity(0.35))
                                             .frame(width: barWidth, height: barHeight)
 
-                                        Text(day.date.formatted(.dateTime.day()))
+                                        Text(day.date.formatted(DateDisplay.styled(.dateTime.day(), format: dateDisplayFormat)))
                                             .font(.system(size: 8, weight: isSelected ? .bold : .regular))
                                             .foregroundStyle(isSelected ? .primary : .secondary)
                                             .frame(height: 14)

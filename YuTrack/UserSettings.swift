@@ -125,6 +125,7 @@ class UserSettings {
     var startPageValue: AppStartPage? = AppStartPage.last
     var shoppingStartDestinationValue: ShoppingStartDestination? = ShoppingStartDestination.lastList
     var measurementSystemValue: MeasurementSystem?
+    var dateDisplayFormatValue: DateDisplayFormat?
     
     // Computed properties for easy access
     var appearance: AppAppearance {
@@ -154,6 +155,14 @@ class UserSettings {
             MeasurementSystem.current = newValue
         }
     }
+
+    var dateDisplayFormat: DateDisplayFormat {
+        get { dateDisplayFormatValue ?? DateDisplayFormat.current }
+        set {
+            dateDisplayFormatValue = newValue
+            DateDisplayFormat.current = newValue
+        }
+    }
     
     init(
         targetWeightKilograms: Double = 0,
@@ -166,7 +175,8 @@ class UserSettings {
         theme: AppTheme = .standard,
         startPage: AppStartPage = .last,
         shoppingStartDestination: ShoppingStartDestination = .lastList,
-        measurementSystem: MeasurementSystem? = nil
+        measurementSystem: MeasurementSystem? = nil,
+        dateDisplayFormat: DateDisplayFormat? = nil
     ) {
         self.targetWeightKilograms = targetWeightKilograms
         self.heightCentimeters = heightCentimeters
@@ -179,5 +189,6 @@ class UserSettings {
         self.startPageValue = startPage
         self.shoppingStartDestinationValue = shoppingStartDestination
         self.measurementSystemValue = measurementSystem
+        self.dateDisplayFormatValue = dateDisplayFormat
     }
 }

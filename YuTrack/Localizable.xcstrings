@@ -1359,6 +1359,16 @@
         }
       }
     },
+    "Britisch" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "British"
+          }
+        }
+      }
+    },
     "Buchung bearbeiten" : {
       "localizations" : {
         "en" : {
@@ -1552,6 +1562,16 @@
         }
       }
     },
+    "Datumsformat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date format"
+          }
+        }
+      }
+    },
     "Der Barcode ist ungültig." : {
       "localizations" : {
         "en" : {
@@ -1628,6 +1648,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Details"
+          }
+        }
+      }
+    },
+    "Deutsch" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "German"
           }
         }
       }
@@ -1968,6 +1998,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Units"
+          }
+        }
+      }
+    },
+    "Einheiten & Datum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Units & date"
           }
         }
       }
@@ -2636,6 +2676,16 @@
         }
       }
     },
+    "Gerät" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device"
+          }
+        }
+      }
+    },
     "Gesamt" : {
       "localizations" : {
         "en" : {
@@ -2743,11 +2793,22 @@
       }
     },
     "Gilt für Gewicht, Körpergröße und die Mengen auf der Einkaufsliste. Bereits erfasste Werte werden umgerechnet, nicht überschrieben. Nährwerte bleiben in Gramm." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Applies to weight, height and the quantities on your shopping list. Values you already logged are converted, not overwritten. Nutrition values stay in grams."
+          }
+        }
+      }
+    },
+    "Gilt für Gewicht, Körpergröße und die Mengen auf der Einkaufsliste. Bereits erfasste Werte werden umgerechnet, nicht überschrieben. Nährwerte bleiben in Gramm. Das Datumsformat betrifft nur die Anzeige – Export und Import behalten ihr festes Format." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applies to weight, height and the quantities on your shopping list. Values you already logged are converted, not overwritten. Nutrition values stay in grams. The date format only affects what is shown — export and import keep their fixed format."
           }
         }
       }
@@ -4989,6 +5050,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unknown product"
+          }
+        }
+      }
+    },
+    "US" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "US"
           }
         }
       }

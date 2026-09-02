@@ -427,6 +427,7 @@ private struct UserSettingsRecord: Encodable {
     let appearance: String
     let theme: String
     let measurementSystem: String
+    let dateDisplayFormat: String
 
     init(_ model: UserSettings) {
         id = model.id
@@ -438,5 +439,6 @@ private struct UserSettingsRecord: Encodable {
         appearance = model.appearance.rawValue
         theme = model.theme.rawValue
         measurementSystem = model.measurementSystem.rawValue
+        dateDisplayFormat = model.dateDisplayFormat.rawValue
     }
 }

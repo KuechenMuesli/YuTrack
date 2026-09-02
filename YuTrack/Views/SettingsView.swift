@@ -807,10 +807,20 @@ private struct MeasurementSettingsSection: View {
             Text(settings.measurementSystem.summary)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+
+            Picker("Datumsformat", selection: $settings.dateDisplayFormat) {
+                ForEach(DateDisplayFormat.allCases) { format in
+                    Text(format.displayName).tag(format)
+                }
+            }
+
+            Text(settings.dateDisplayFormat.example)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         } header: {
-            Text("Einheiten")
+            Text("Einheiten & Datum")
         } footer: {
-            Text("Gilt für Gewicht, Körpergröße und die Mengen auf der Einkaufsliste. Bereits erfasste Werte werden umgerechnet, nicht überschrieben. Nährwerte bleiben in Gramm.")
+            Text("Gilt für Gewicht, Körpergröße und die Mengen auf der Einkaufsliste. Bereits erfasste Werte werden umgerechnet, nicht überschrieben. Nährwerte bleiben in Gramm. Das Datumsformat betrifft nur die Anzeige – Export und Import behalten ihr festes Format.")
         }
     }
 }
@@ -955,6 +965,7 @@ private struct RecurringTransactionSettingsView: View {
 }
 
 private struct RecurringTransactionSettingsRow: View {
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
     @Bindable var recurringTransaction: RecurringTransaction
     let edit: () -> Void
 
@@ -973,7 +984,7 @@ private struct RecurringTransactionSettingsRow: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     if let nextOccurrence {
-                        Text("Nächste Buchung: \(nextOccurrence.formatted(.dateTime.day().month().year()))")
+                        Text("Nächste Buchung: \(nextOccurrence.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat)))")
                             .font(.caption2)
                             .foregroundStyle(.tertiary)
                     }

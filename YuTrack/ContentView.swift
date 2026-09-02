@@ -61,8 +61,12 @@ struct ContentView: View {
             .tint(settings.theme.primaryAccent)
             .environment(financeLock)
             .environment(\.measurementSystem, settings.measurementSystem)
+            .environment(\.dateDisplayFormat, settings.dateDisplayFormat)
             .onChange(of: settings.measurementSystem, initial: true) { _, newSystem in
                 MeasurementSystem.current = newSystem
+            }
+            .onChange(of: settings.dateDisplayFormat, initial: true) { _, newFormat in
+                DateDisplayFormat.current = newFormat
             }
             .task {
                 YuTrackWidgetSnapshotWriter.refresh(in: modelContext)

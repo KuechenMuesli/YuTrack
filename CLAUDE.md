@@ -288,9 +288,25 @@ kommen übersetzte Serien-Namen aus **einer** Konstante (`FinanceSeriesLabel`, `
 nie aus zwei Literalen. Das *erste* Argument von `.value(…)` ist dagegen ein `LocalizedStringKey` und
 wird von selbst extrahiert.
 
-**Anzeigeformate folgen dem Gerät.** Kein `Locale(identifier: "de_DE")` mehr in Datums- oder
-Zahlenausgaben; Wochentagsnamen kommen aus `Calendar` (`FinanceWeekdayStat`). `en_US_POSIX` bleibt für
-Parsing und Dateiformate richtig.
+**Anzeigeformate folgen dem Gerät – oder der Einstellung.** Kein `Locale(identifier: "de_DE")` mehr
+verstreut in Datumsausgaben; stattdessen laeuft **jede angezeigte Datums- und Uhrzeitausgabe** durch
+`DateDisplay.styled(_:format:)` ([DateDisplayFormat.swift](YuTrack/DateDisplayFormat.swift)).
+Standard ist „Gerät“, wahlweise laesst sich in den Einstellungen ein festes Format waehlen – dieselbe
+Mechanik wie bei den Einheiten. Views nehmen das Format ueber
+`@Environment(\.dateDisplayFormat)` entgegen und reichen es weiter; Code ohne View (Aggregate,
+Benachrichtigungen) nimmt den Default `.current` aus den `UserDefaults`.
+
+**Nie `Text(datum, format:)` oder `AxisValueLabel(format:)` benutzen.** SwiftUI loest einen
+`FormatStyle` in der **Locale der Umgebung** auf und wirft die im Style gesetzte Locale weg – die
+Einstellung blieb damit wirkungslos, waehrend `.formatted(...)`-Stellen daneben korrekt umschalteten.
+Datum und Uhrzeit werden deshalb **immer vorher zu einem String formatiert**
+(`Text(datum.formatted(DateDisplay.styled(...)))`), Achsenbeschriftungen ueber
+`AxisValueLabel { Text(...) }` mit `value.as(Date.self)`.
+
+**Datei- und Austauschformate bleiben davon unberuehrt**: CSV-Export (`de_DE`), Importer und Backup
+(`en_US_POSIX`) haben ihre eigenen `DateFormatter` und duerfen nie an dieser Einstellung haengen –
+sonst liest die App ihre eigenen Dateien nicht mehr. `en_US_POSIX` bleibt für Parsing und
+Dateiformate richtig.
 
 **Die Spracheingabe hängt an einem Sprachpaket**, nicht an verstreuten Konstanten.
 [ShoppingVoiceLanguage.swift](YuTrack/ShoppingVoiceLanguage.swift) bündelt alles Sprachabhängige:

@@ -733,6 +733,7 @@ private struct WeightTrendChart: View {
 }
 
 private struct WeightTrendChartContent: View {
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     @Environment(\.measurementSystem) private var measurementSystem
     let chartData: WeightChartData
@@ -755,7 +756,7 @@ private struct WeightTrendChartContent: View {
                         Text("Gewichtsverlauf")
                             .font(.headline)
                         if let selectedPoint {
-                            Text(selectedPoint.date, format: .dateTime.day().month().year())
+                            Text(selectedPoint.date.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat)))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -857,7 +858,11 @@ private struct WeightTrendChartContent: View {
                 AxisMarks(values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine()
                     AxisTick()
-                    AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                    AxisValueLabel {
+                        if let date = value.as(Date.self) {
+                            Text(date.formatted(DateDisplay.styled(.dateTime.day().month(.abbreviated), format: dateDisplayFormat)))
+                        }
+                    }
                 }
             }
             .chartYAxis {
@@ -986,6 +991,7 @@ private struct EnergyExpenditureChart: View {
 }
 
 private struct EnergyExpenditureChartContent: View {
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let chartData: EnergyExpenditureChartData
     @Binding var selectedRange: WeightChartRange
@@ -1006,7 +1012,7 @@ private struct EnergyExpenditureChartContent: View {
                         Text("Verbrauch")
                             .font(.headline)
                         if let selectedPoint {
-                            Text(selectedPoint.date, format: .dateTime.day().month().year())
+                            Text(selectedPoint.date.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat)))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -1064,10 +1070,14 @@ private struct EnergyExpenditureChartContent: View {
             .chartYScale(domain: chartData.yDomain)
             .chartXSelection(value: $selectedDate)
             .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                AxisMarks(values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine()
                     AxisTick()
-                    AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                    AxisValueLabel {
+                        if let date = value.as(Date.self) {
+                            Text(date.formatted(DateDisplay.styled(.dateTime.day().month(.abbreviated), format: dateDisplayFormat)))
+                        }
+                    }
                 }
             }
             .chartYAxis {
@@ -1205,6 +1215,7 @@ private struct CalorieIntakeChart: View {
 }
 
 private struct CalorieIntakeChartContent: View {
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let chartData: CalorieIntakeChartData
     @Binding var selectedRange: WeightChartRange
@@ -1307,10 +1318,14 @@ private struct CalorieIntakeChartContent: View {
             .chartYScale(domain: chartData.yDomain)
             .chartXSelection(value: $selectedDate)
             .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                AxisMarks(values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine()
                     AxisTick()
-                    AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                    AxisValueLabel {
+                        if let date = value.as(Date.self) {
+                            Text(date.formatted(DateDisplay.styled(.dateTime.day().month(.abbreviated), format: dateDisplayFormat)))
+                        }
+                    }
                 }
             }
             .chartYAxis {
@@ -1511,9 +1526,9 @@ private struct CalorieIntakePoint: Identifiable {
 
     var title: String {
         if Calendar.current.isDate(date, inSameDayAs: displayEndDate) {
-            return date.formatted(.dateTime.day().month().year())
+            return date.formatted(DateDisplay.styled(.dateTime.day().month().year()))
         }
-        return String(localized: "\(date.formatted(.dateTime.day().month().year())) bis \(displayEndDate.formatted(.dateTime.day().month().year()))")
+        return String(localized: "\(date.formatted(DateDisplay.styled(.dateTime.day().month().year()))) bis \(displayEndDate.formatted(DateDisplay.styled(.dateTime.day().month().year())))")
     }
 }
 
@@ -2084,6 +2099,7 @@ private struct FoodLogDateNavigator: View {
 }
 
 private struct DailyNutritionSummary: View {
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
     @Environment(\.measurementSystem) private var measurementSystem
     @State private var summaryMode: CalorieSummaryMode = .consumed
     @State private var selectedMacro: MacroKind?
@@ -2115,11 +2131,7 @@ private struct DailyNutritionSummary: View {
             return String(localized: "Morgen")
         }
         return date.formatted(
-            .dateTime
-                .day()
-                .month(.wide)
-                .year()
-                
+            DateDisplay.styled(.dateTime.day().month(.wide).year(), format: dateDisplayFormat)
         )
     }
 
@@ -3373,6 +3385,7 @@ struct SelectAllDecimalField: UIViewRepresentable {
 }
 
 private struct FoodLogRow: View {
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
     let log: FoodLog
     let iconRules: [FoodIconRule]
 
@@ -3393,7 +3406,7 @@ private struct FoodLogRow: View {
                 }
 
                 HStack(spacing: 6) {
-                    Text(log.date, format: .dateTime.hour().minute())
+                    Text(log.date.formatted(DateDisplay.styled(.dateTime.hour().minute(), format: dateDisplayFormat)))
 
                     if let servingDescription = log.servingDescription, !servingDescription.isEmpty {
                         Text("•")

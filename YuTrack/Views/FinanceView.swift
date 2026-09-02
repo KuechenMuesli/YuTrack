@@ -120,6 +120,32 @@ struct FinanceView: View {
 
     // Auflösung der Diagramm-Auswahl in einen Zeitraum. Bewusst hier und nicht im Diagramm: die
     // Auswahl muss den Filter der Liste ergänzen, ohne in `chartFilter` zurückzufließen.
+    private var selectedBalanceBucket: FinanceBalanceBucket? {
+        guard let selectedBucketDate else { return nil }
+        return aggregates.balanceBuckets.first { $0.start <= selectedBucketDate && selectedBucketDate < $0.end }
+    }
+
+    private var displayedFixedExpenses: Double {
+        selectedBalanceBucket?.fixedExpenses ?? aggregates.fixedExpenses
+    }
+
+    private var expenseGrouping: FinanceExpenseGrouping {
+        FinanceExpenseGrouping(
+            fixed: displayedFixedExpenses,
+            regular: displayedRegularExpenses,
+            variable: displayedVariableExpenses,
+            regularTitles: aggregateStore.regularTitles
+        )
+    }
+
+    private var displayedRegularExpenses: Double {
+        selectedBalanceBucket?.regularExpenses ?? aggregates.regularExpenses
+    }
+
+    private var displayedVariableExpenses: Double {
+        selectedBalanceBucket?.variableExpenses ?? aggregates.variableExpenses
+    }
+
     private var chartDateSelection: FinanceChartDateSelection? {
         switch selectedChart {
         case .categories:
@@ -235,15 +261,38 @@ struct FinanceView: View {
                 .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                 .listRowBackground(Color(uiColor: .systemGroupedBackground))
                 
-                Section {
-                    if aggregateStore.hasLoaded && displayedCount == 0 {
+                if aggregateStore.hasLoaded && displayedCount == 0 {
+                    Section {
                         ContentUnavailableView(
                             selectedCategory == nil ? "Keine Buchungen" : "Keine Buchungen in dieser Kategorie",
                             systemImage: "list.bullet.rectangle",
                             description: Text("Für den gewählten Zeitraum gibt es keine passenden Buchungen.")
                         )
                         .frame(minHeight: 160)
-                    } else {
+                    } header: {
+                        FinanceTransactionsHeader(
+                            count: displayedCount,
+                            selectedCategory: selectedCategory,
+                            selectedDateLabel: chartDateSelection?.label,
+                            clearCategory: clearCategoryFilter,
+                            clearDate: clearChartDateSelection
+                        )
+                    }
+                } else if selectedChart == .fixedVsVariable {
+                    FinanceFixedVariableSections(
+                        filter: transactionFilter,
+                        limit: visibleLimit,
+                        categories: categories,
+                        grouping: expenseGrouping,
+                        selectedDateLabel: chartDateSelection?.label,
+                        clearDate: clearChartDateSelection,
+                        onSelect: { editingTransaction = $0 },
+                        onOpenReceipts: showReceipts(for:),
+                        onDelete: deleteTransactions,
+                        onReachEnd: showMoreTransactions
+                    )
+                } else {
+                    Section {
                         FinanceTransactionRows(
                             filter: transactionFilter,
                             limit: visibleLimit,
@@ -253,15 +302,15 @@ struct FinanceView: View {
                             onDelete: deleteTransactions,
                             onReachEnd: showMoreTransactions
                         )
+                    } header: {
+                        FinanceTransactionsHeader(
+                            count: displayedCount,
+                            selectedCategory: selectedCategory,
+                            selectedDateLabel: chartDateSelection?.label,
+                            clearCategory: clearCategoryFilter,
+                            clearDate: clearChartDateSelection
+                        )
                     }
-                } header: {
-                    FinanceTransactionsHeader(
-                        count: displayedCount,
-                        selectedCategory: selectedCategory,
-                        selectedDateLabel: chartDateSelection?.label,
-                        clearCategory: clearCategoryFilter,
-                        clearDate: clearChartDateSelection
-                    )
                 }
             }
             .navigationTitle("Finanzen")
@@ -600,8 +649,9 @@ private struct FinanceOverviewHeader: View {
                         buckets: aggregates.balanceBuckets,
                         granularity: aggregates.balanceGranularity,
                         totalFixed: aggregates.fixedExpenses,
+                        totalRegular: aggregates.regularExpenses,
                         totalVariable: aggregates.variableExpenses,
-                        fixedShare: aggregates.fixedExpenseShare,
+                        committedShare: aggregates.committedExpenseShare,
                         averageDailyVariable: aggregates.averageDailyVariableExpenses
                     )
                 case .monthly:
@@ -1355,6 +1405,7 @@ private struct FinanceInlineMetric: View {
 
 private enum FixedVariableSeriesLabel {
     static let fixed = String(localized: "Fixkosten")
+    static let regular = String(localized: "Regelmäßig")
     static let variable = String(localized: "Variabel")
 }
 
@@ -1364,8 +1415,9 @@ private struct FinanceFixedVariableChart: View {
     let buckets: [FinanceBalanceBucket]
     let granularity: FinanceBalanceGranularity
     let totalFixed: Double
+    let totalRegular: Double
     let totalVariable: Double
-    let fixedShare: Double
+    let committedShare: Double
     let averageDailyVariable: Double
 
     private var theme: AppTheme { settings.first?.theme ?? .standard }
@@ -1379,10 +1431,10 @@ private struct FinanceFixedVariableChart: View {
         if let selectedBucket {
             return "\(selectedBucket.title)"
         }
-        guard totalFixed + totalVariable > 0 else {
+        guard totalFixed + totalRegular + totalVariable > 0 else {
             return "Anteil an den Ausgaben im gewählten Zeitraum"
         }
-        return "Fixkosten binden \(fixedShare.formatted(.percent.precision(.fractionLength(0)))) deiner Ausgaben"
+        return "Fix und regelmäßig binden \(committedShare.formatted(.percent.precision(.fractionLength(0)))) deiner Ausgaben"
     }
 
     var body: some View {
@@ -1391,11 +1443,16 @@ private struct FinanceFixedVariableChart: View {
         VStack(alignment: .leading, spacing: 12) {
             ChartTitle(title: "Fixkosten & variable Ausgaben", subtitle: subtitle)
 
-            HStack(spacing: 16) {
+            HStack(spacing: 12) {
                 FinanceInlineMetric(
                     title: "Fixkosten",
                     amount: selected?.fixedExpenses ?? totalFixed,
                     color: .secondary
+                )
+                FinanceInlineMetric(
+                    title: "Regelmäßig",
+                    amount: selected?.regularExpenses ?? totalRegular,
+                    color: theme.expenseColor.opacity(0.55)
                 )
                 FinanceInlineMetric(
                     title: "Variabel",
@@ -1403,7 +1460,7 @@ private struct FinanceFixedVariableChart: View {
                     color: theme.expenseColor
                 )
                 FinanceInlineMetric(
-                    title: "Ø variabel pro Tag",
+                    title: "Ø variabel/Tag",
                     amount: averageDailyVariable,
                     color: .secondary
                 )
@@ -1425,6 +1482,14 @@ private struct FinanceFixedVariableChart: View {
 
                         BarMark(
                             x: .value("Zeitraum", bucket.start, unit: granularity.calendarComponent),
+                            y: .value("Betrag", bucket.regularExpenses)
+                        )
+                        .foregroundStyle(by: .value("Art", FixedVariableSeriesLabel.regular))
+                        .cornerRadius(3)
+                        .opacity(selected == nil || selected?.id == bucket.id ? 1 : 0.35)
+
+                        BarMark(
+                            x: .value("Zeitraum", bucket.start, unit: granularity.calendarComponent),
                             y: .value("Betrag", bucket.variableExpenses)
                         )
                         .foregroundStyle(by: .value("Art", FixedVariableSeriesLabel.variable))
@@ -1434,6 +1499,7 @@ private struct FinanceFixedVariableChart: View {
                 }
                 .chartForegroundStyleScale([
                     FixedVariableSeriesLabel.fixed: Color.secondary,
+                    FixedVariableSeriesLabel.regular: theme.expenseColor.opacity(0.55),
                     FixedVariableSeriesLabel.variable: theme.expenseColor
                 ])
                 .chartXSelection(value: $selectedDate)
@@ -1612,6 +1678,180 @@ private struct FinanceTransactionRows: View {
         .onDelete { offsets in
             onDelete(offsets.compactMap { transactions.indices.contains($0) ? transactions[$0] : nil })
         }
+    }
+}
+
+// Solange das Fixkosten-Diagramm aktiv ist, zerfaellt die Buchungsliste in die beiden Gruppen, die
+// das Diagramm gegenueberstellt. Die Betraege in den Kopfzeilen kommen aus denselben Aggregaten wie
+// das Diagramm -- die Zeilen darunter sind seitenweise nachgeladen und deshalb bewusst ohne Anzahl.
+private struct FinanceExpenseGrouping {
+    let fixed: Double
+    let regular: Double
+    let variable: Double
+    let regularTitles: Set<String>
+}
+
+private struct FinanceFixedVariableSections: View {
+    @Query private var transactions: [Transaction]
+
+    let categories: [TransactionCategory]
+    let grouping: FinanceExpenseGrouping
+    let selectedDateLabel: String?
+    let clearDate: () -> Void
+    let onSelect: (Transaction) -> Void
+    let onOpenReceipts: (Transaction) -> Void
+    let onDelete: ([Transaction]) -> Void
+    let onReachEnd: () -> Void
+
+    init(
+        filter: FinanceTransactionFilter,
+        limit: Int,
+        categories: [TransactionCategory],
+        grouping: FinanceExpenseGrouping,
+        selectedDateLabel: String?,
+        clearDate: @escaping () -> Void,
+        onSelect: @escaping (Transaction) -> Void,
+        onOpenReceipts: @escaping (Transaction) -> Void,
+        onDelete: @escaping ([Transaction]) -> Void,
+        onReachEnd: @escaping () -> Void
+    ) {
+        _transactions = Query(filter.descriptor(limit: limit))
+        self.categories = categories
+        self.grouping = grouping
+        self.selectedDateLabel = selectedDateLabel
+        self.clearDate = clearDate
+        self.onSelect = onSelect
+        self.onOpenReceipts = onOpenReceipts
+        self.onDelete = onDelete
+        self.onReachEnd = onReachEnd
+    }
+
+    // Das Diagramm stellt ausschliesslich Ausgaben gegenueber. Einnahmen gehoeren deshalb in keine
+    // der beiden Gruppen -- sonst zaehlt die Summe in der Kopfzeile etwas anderes als die Zeilen
+    // darunter zeigen.
+    private var expenses: [Transaction] {
+        transactions.filter { $0.amount < 0 }
+    }
+
+    private func kind(of transaction: Transaction) -> FinanceExpenseKind {
+        FinanceRecurrenceDetector.kind(
+            isRecurring: transaction.recurrenceID != nil,
+            normalizedTitle: FinanceCategoryResolver.normalized(transaction.title),
+            regularTitles: grouping.regularTitles
+        )
+    }
+
+    private var fixedTransactions: [Transaction] {
+        expenses.filter { kind(of: $0) == .fixed }
+    }
+
+    private var regularTransactions: [Transaction] {
+        expenses.filter { kind(of: $0) == .regular }
+    }
+
+    private var variableTransactions: [Transaction] {
+        expenses.filter { kind(of: $0) == .variable }
+    }
+
+    // Nachgeladen wird an der *sichtbar* letzten Zeile. Die letzte Zeile der Abfrage taugt dafuer
+    // nicht: sie kann in der oberen Fixkosten-Gruppe liegen und dort sofort wieder erscheinen --
+    // dann laedt die Liste in einem Rutsch alles nach.
+    private var paginationTriggerID: PersistentIdentifier? {
+        (variableTransactions.last ?? regularTransactions.last ?? fixedTransactions.last)?.persistentModelID
+    }
+
+    var body: some View {
+        Section {
+            rows(in: fixedTransactions, emptyMessage: "Keine wiederkehrenden Ausgaben im Zeitraum.")
+        } header: {
+            FinanceFixedVariableHeader(
+                title: "Fixkosten",
+                amount: grouping.fixed,
+                selectedDateLabel: selectedDateLabel,
+                clearDate: clearDate
+            )
+        }
+
+        Section {
+            rows(in: regularTransactions, emptyMessage: "Keine regelmäßigen Ausgaben im Zeitraum.")
+        } header: {
+            FinanceFixedVariableHeader(
+                title: "Regelmäßig",
+                amount: grouping.regular,
+                selectedDateLabel: nil,
+                clearDate: clearDate
+            )
+        } footer: {
+            Text("Buchungen ohne Vorlage, die über das letzte Jahr in gleichmäßigen Abständen oder häufig auftauchen.")
+        }
+
+        Section {
+            rows(in: variableTransactions, emptyMessage: "Keine variablen Ausgaben im Zeitraum.")
+        } header: {
+            FinanceFixedVariableHeader(
+                title: "Variabel",
+                amount: grouping.variable,
+                selectedDateLabel: nil,
+                clearDate: clearDate
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func rows(in group: [Transaction], emptyMessage: LocalizedStringKey) -> some View {
+        if group.isEmpty {
+            Text(emptyMessage)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        } else {
+            ForEach(group) { transaction in
+                Button {
+                    onSelect(transaction)
+                } label: {
+                    FinanceTransactionRow(
+                        transaction: transaction,
+                        categories: categories,
+                        onOpenReceipts: { onOpenReceipts(transaction) }
+                    )
+                }
+                .buttonStyle(.plain)
+                .onAppear {
+                    if transaction.persistentModelID == paginationTriggerID {
+                        onReachEnd()
+                    }
+                }
+            }
+            .onDelete { offsets in
+                onDelete(offsets.compactMap { group.indices.contains($0) ? group[$0] : nil })
+            }
+        }
+    }
+}
+
+private struct FinanceFixedVariableHeader: View {
+    let title: LocalizedStringKey
+    let amount: Double
+    let selectedDateLabel: String?
+    let clearDate: () -> Void
+
+    var body: some View {
+        HStack {
+            Text(title)
+
+            Text(amount, format: .currency(code: "EUR"))
+                .foregroundStyle(.secondary)
+
+            Spacer()
+
+            if let selectedDateLabel {
+                Button(action: clearDate) {
+                    Label(selectedDateLabel, systemImage: "xmark.circle.fill")
+                        .font(.caption.weight(.medium))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .lineLimit(1)
     }
 }
 

@@ -61,12 +61,27 @@ nonisolated struct FinancePDFReport: Sendable {
 
         let days = FinanceDayIndex.days(in: interval)
         var builder = FinanceAggregateBuilder(days: days)
+        // Der Bericht kennt nur seinen eigenen Zeitraum; die Erkennung laeuft deshalb ueber genau
+        // die Buchungen, die er ausweist, und nicht ueber das Jahresfenster der App.
+        let regularTitles = FinanceRecurrenceDetector.regularTitles(
+            from: transactions.compactMap { transaction in
+                guard transaction.amount < 0, !transaction.isRecurring else { return nil }
+                return FinanceRecurrenceSample(
+                    normalizedTitle: FinanceCategoryResolver.normalized(transaction.title),
+                    dayIndex: FinanceDayIndex.index(for: transaction.date, timeZone: .current)
+                )
+            }
+        )
         for transaction in transactions {
             builder.add(
                 amount: transaction.amount,
                 date: transaction.date,
                 category: transaction.category,
-                isRecurring: transaction.isRecurring
+                kind: FinanceRecurrenceDetector.kind(
+                    isRecurring: transaction.isRecurring,
+                    normalizedTitle: FinanceCategoryResolver.normalized(transaction.title),
+                    regularTitles: regularTitles
+                )
             )
         }
         let aggregates = builder.finish()

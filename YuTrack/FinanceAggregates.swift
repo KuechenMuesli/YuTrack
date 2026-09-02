@@ -32,10 +32,11 @@ nonisolated struct FinanceDailyPoint: Identifiable, Hashable {
     let income: Double
     let expenses: Double
     let fixedExpenses: Double
+    var regularExpenses: Double = 0
 
     var id: Date { date }
     var balance: Double { income - expenses }
-    var variableExpenses: Double { max(expenses - fixedExpenses, 0) }
+    var variableExpenses: Double { max(expenses - fixedExpenses - regularExpenses, 0) }
 }
 
 nonisolated enum FinanceBalanceGranularity {
@@ -93,6 +94,7 @@ nonisolated enum FinanceBalanceGranularity {
         var income: Double = 0
         var expenses: Double = 0
         var fixedExpenses: Double = 0
+        var regularExpenses: Double = 0
 
         for point in points {
             if point.date >= bucketEnd {
@@ -103,6 +105,7 @@ nonisolated enum FinanceBalanceGranularity {
                         income: income,
                         expenses: expenses,
                         fixedExpenses: fixedExpenses,
+                        regularExpenses: regularExpenses,
                         granularity: self
                     )
                 )
@@ -111,11 +114,13 @@ nonisolated enum FinanceBalanceGranularity {
                 income = 0
                 expenses = 0
                 fixedExpenses = 0
+                regularExpenses = 0
             }
 
             income += point.income
             expenses += point.expenses
             fixedExpenses += point.fixedExpenses
+            regularExpenses += point.regularExpenses
         }
 
         result.append(
@@ -125,6 +130,7 @@ nonisolated enum FinanceBalanceGranularity {
                 income: income,
                 expenses: expenses,
                 fixedExpenses: fixedExpenses,
+                regularExpenses: regularExpenses,
                 granularity: self
             )
         )
@@ -163,10 +169,11 @@ nonisolated struct FinanceBalanceBucket: Identifiable, Hashable {
     let income: Double
     let expenses: Double
     let fixedExpenses: Double
+    var regularExpenses: Double = 0
     let granularity: FinanceBalanceGranularity
 
     var id: Date { start }
-    var variableExpenses: Double { max(expenses - fixedExpenses, 0) }
+    var variableExpenses: Double { max(expenses - fixedExpenses - regularExpenses, 0) }
 
     var shortLabel: String {
         switch granularity {
@@ -213,7 +220,8 @@ nonisolated enum FinanceTrendResolution {
                     date: last.date,
                     income: bucket.reduce(0) { $0 + $1.income },
                     expenses: bucket.reduce(0) { $0 + $1.expenses },
-                    fixedExpenses: bucket.reduce(0) { $0 + $1.fixedExpenses }
+                    fixedExpenses: bucket.reduce(0) { $0 + $1.fixedExpenses },
+                    regularExpenses: bucket.reduce(0) { $0 + $1.regularExpenses }
                 )
             )
             index = upperBound
@@ -239,6 +247,7 @@ nonisolated struct FinanceAggregates {
     var income: Double = 0
     var expenses: Double = 0
     var fixedExpenses: Double = 0
+    var regularExpenses: Double = 0
     var categoryTotals: [String: FinanceCategoryTotals] = [:]
     var dailyPoints: [FinanceDailyPoint] = []
     var trendPoints: [FinanceDailyPoint] = []
@@ -261,7 +270,7 @@ nonisolated struct FinanceAggregates {
         return expenses / Double(dayCount)
     }
 
-    var variableExpenses: Double { max(expenses - fixedExpenses, 0) }
+    var variableExpenses: Double { max(expenses - fixedExpenses - regularExpenses, 0) }
 
     var averageDailyVariableExpenses: Double {
         guard dayCount > 0 else { return 0 }
@@ -271,6 +280,13 @@ nonisolated struct FinanceAggregates {
     var fixedExpenseShare: Double {
         guard expenses > 0 else { return 0 }
         return fixedExpenses / expenses
+    }
+
+    // Fix und regelmaessig zusammen: das ist der Teil der Ausgaben, der sich kurzfristig nicht
+    // bewegen laesst -- die eigentliche Aussage des Diagramms.
+    var committedExpenseShare: Double {
+        guard expenses > 0 else { return 0 }
+        return (fixedExpenses + regularExpenses) / expenses
     }
 
     static let empty = FinanceAggregates()
@@ -315,10 +331,12 @@ nonisolated struct FinanceAggregateBuilder {
     private var income: Double = 0
     private var expenses: Double = 0
     private var fixedExpenses: Double = 0
+    private var regularExpenses: Double = 0
     private var categoryTotals: [String: FinanceCategoryTotals] = [:]
     private var dailyIncome: [Double]
     private var dailyExpenses: [Double]
     private var dailyFixedExpenses: [Double]
+    private var dailyRegularExpenses: [Double]
 
     init(days: [Date], timeZone: TimeZone = .current) {
         self.days = days
@@ -327,9 +345,10 @@ nonisolated struct FinanceAggregateBuilder {
         self.dailyIncome = Array(repeating: 0, count: days.count)
         self.dailyExpenses = Array(repeating: 0, count: days.count)
         self.dailyFixedExpenses = Array(repeating: 0, count: days.count)
+        self.dailyRegularExpenses = Array(repeating: 0, count: days.count)
     }
 
-    mutating func add(amount: Double, date: Date, category: String, isRecurring: Bool) {
+    mutating func add(amount: Double, date: Date, category: String, kind: FinanceExpenseKind) {
         transactionCount += 1
 
         let slot = FinanceDayIndex.index(for: date, timeZone: timeZone) - baseDayIndex
@@ -349,11 +368,19 @@ nonisolated struct FinanceAggregateBuilder {
             if dailyExpenses.indices.contains(slot) {
                 dailyExpenses[slot] += magnitude
             }
-            if isRecurring {
+            switch kind {
+            case .fixed:
                 fixedExpenses += magnitude
                 if dailyFixedExpenses.indices.contains(slot) {
                     dailyFixedExpenses[slot] += magnitude
                 }
+            case .regular:
+                regularExpenses += magnitude
+                if dailyRegularExpenses.indices.contains(slot) {
+                    dailyRegularExpenses[slot] += magnitude
+                }
+            case .variable:
+                break
             }
         }
 
@@ -366,7 +393,8 @@ nonisolated struct FinanceAggregateBuilder {
                 date: days[index],
                 income: dailyIncome[index],
                 expenses: dailyExpenses[index],
-                fixedExpenses: dailyFixedExpenses[index]
+                fixedExpenses: dailyFixedExpenses[index],
+                regularExpenses: dailyRegularExpenses[index]
             )
         }
 
@@ -377,6 +405,7 @@ nonisolated struct FinanceAggregateBuilder {
             income: income,
             expenses: expenses,
             fixedExpenses: fixedExpenses,
+            regularExpenses: regularExpenses,
             categoryTotals: categoryTotals,
             dailyPoints: points,
             trendPoints: FinanceTrendResolution.downsampled(points),
@@ -524,6 +553,9 @@ final class FinanceAggregateStore {
     private var loadedEarliestRevision = -1
     private var countedFilter: FinanceTransactionFilter?
     private var countedRevision = -1
+    private(set) var regularTitles: Set<String> = []
+    private var detectedWindowStart: Date?
+    private var detectedRevision = -1
 
     // Die Aggregate kennen die Diagramm-Auswahl bewusst nicht, liefern also auch keine Anzahl für
     // die gefilterte Liste. Die kommt deshalb direkt aus dem Store.
@@ -549,6 +581,7 @@ final class FinanceAggregateStore {
         loadedRevision = revision
 
         var builder = FinanceAggregateBuilder(days: FinanceDayIndex.days(in: interval))
+        let regularTitles = refreshRegularTitles(until: interval.end, revision: revision, context: context)
 
         do {
             try context.enumerate(filter.descriptor(), batchSize: 2000) { transaction in
@@ -556,7 +589,11 @@ final class FinanceAggregateStore {
                     amount: transaction.amount,
                     date: transaction.date,
                     category: transaction.category,
-                    isRecurring: transaction.recurrenceID != nil
+                    kind: FinanceRecurrenceDetector.kind(
+                        isRecurring: transaction.recurrenceID != nil,
+                        normalizedTitle: FinanceCategoryResolver.normalized(transaction.title),
+                        regularTitles: regularTitles
+                    )
                 )
             }
         } catch {
@@ -567,5 +604,45 @@ final class FinanceAggregateStore {
 
         aggregates = builder.finish()
         hasLoaded = true
+    }
+
+    // Ob eine Buchung regelmaessig ist, haengt an ihrem Verlauf, nicht am gewaehlten Zeitraum --
+    // sonst wechselt dieselbe Buchung die Gruppe, nur weil man von "30 Tage" auf "Jahr" umstellt.
+    // Erkannt wird deshalb ueber ein festes Fenster und ohne die Filter des Nutzers.
+    private func refreshRegularTitles(until end: Date, revision: Int, context: ModelContext) -> Set<String> {
+        let windowStart = Calendar.current.date(
+            byAdding: .day,
+            value: -FinanceRecurrenceDetector.lookbackDays,
+            to: end
+        ) ?? end
+
+        guard detectedWindowStart != windowStart || detectedRevision != revision else {
+            return regularTitles
+        }
+        detectedWindowStart = windowStart
+        detectedRevision = revision
+
+        var samples: [FinanceRecurrenceSample] = []
+        let descriptor = FetchDescriptor<Transaction>(
+            predicate: #Predicate { $0.date >= windowStart && $0.date < end && $0.amount < 0 }
+        )
+
+        do {
+            try context.enumerate(descriptor, batchSize: 2000) { transaction in
+                guard transaction.recurrenceID == nil else { return }
+                samples.append(
+                    FinanceRecurrenceSample(
+                        normalizedTitle: FinanceCategoryResolver.normalized(transaction.title),
+                        dayIndex: FinanceDayIndex.index(for: transaction.date, timeZone: .current)
+                    )
+                )
+            }
+        } catch {
+            regularTitles = []
+            return regularTitles
+        }
+
+        regularTitles = FinanceRecurrenceDetector.regularTitles(from: samples)
+        return regularTitles
     }
 }

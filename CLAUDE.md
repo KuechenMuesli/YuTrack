@@ -236,6 +236,9 @@ Hinweis, **keine** Beispieldaten – `.placeholder` gehoert nur in `placeholder(
   und schreiben über dieselbe Kette – nicht einen durch den anderen ersetzen.
   **Ohne `com.apple.developer.siri` in [YuTrack.entitlements](YuTrack/YuTrack.entitlements) wirft
   schon `INPreferences` zur Laufzeit** („requires the entitlement“) – der Build merkt davon nichts.
+  Der Hinweistext gehört wie die anderen als `INFOPLIST_KEY_NSSiriUsageDescription` in die
+  Build-Settings, **nicht** von Hand in `InfoPlist.xcstrings`: dort landet er sonst als „stale“ und
+  fehlt im gebauten Bundle.
   Vier Dinge hängen daran und dürfen nicht wegfallen: die Berechtigung, `INIntentsSupported` in der `Info.plist`
   (sonst bekommt die App den Intent nie), `application(_:handlerFor:)` im `YuTrackAppDelegate`
   (in-App-Handling ab iOS 14, eine eigene Intents-Extension braucht es dafür **nicht**), und

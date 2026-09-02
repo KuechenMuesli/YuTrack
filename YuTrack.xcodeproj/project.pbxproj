@@ -617,6 +617,7 @@
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "YuTrack nutzt Face ID, um den Finanzbereich zu entsperren.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "YuTrack liest Gewicht, Körpergröße, Alter und Geschlecht aus Health, um Kalorien- und Makroziele zu berechnen.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "YuTrack nutzt das Mikrofon, um diktierte Artikel für die Einkaufsliste aufzunehmen.";
+				INFOPLIST_KEY_NSSiriUsageDescription = "Damit du Artikel per Siri auf deine Einkaufsliste setzen kannst.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "YuTrack wandelt deine Ansage in Text um, um daraus Artikel für die Einkaufsliste zu erstellen.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -657,6 +658,7 @@
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "YuTrack nutzt Face ID, um den Finanzbereich zu entsperren.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "YuTrack liest Gewicht, Körpergröße, Alter und Geschlecht aus Health, um Kalorien- und Makroziele zu berechnen.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "YuTrack nutzt das Mikrofon, um diktierte Artikel für die Einkaufsliste aufzunehmen.";
+				INFOPLIST_KEY_NSSiriUsageDescription = "Damit du Artikel per Siri auf deine Einkaufsliste setzen kannst.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "YuTrack wandelt deine Ansage in Text um, um daraus Artikel für die Einkaufsliste zu erstellen.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

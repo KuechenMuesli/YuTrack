@@ -87,6 +87,7 @@
       }
     },
     "NSSiriUsageDescription" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

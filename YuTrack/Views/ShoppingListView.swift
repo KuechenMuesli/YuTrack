@@ -2302,10 +2302,15 @@ private struct SwipeToDeleteView<Content: View>: View {
 
     var body: some View {
         ZStack(alignment: .trailing) {
-            Color.red
-            Image(systemName: "trash")
-                .foregroundColor(.white)
-                .padding(.trailing, 20)
+            // Nur waehrend des Wischens zeichnen. Lag die rote Flaeche dauerhaft unter der Zeile,
+            // blitzte sie bei jedem Ein- und Ausblenden auf -- etwa beim Ab- und Enthaken, wo die
+            // Zeile die Flaeche waehrend der Animation nicht mehr vollstaendig verdeckt.
+            if offset < 0 {
+                Color.red
+                Image(systemName: "trash")
+                    .foregroundColor(.white)
+                    .padding(.trailing, 20)
+            }
 
             content
                 .offset(x: offset)

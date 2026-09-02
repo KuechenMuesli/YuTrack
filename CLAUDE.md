@@ -590,6 +590,10 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   `ContentState`-Deklarationen müssen feldgleich bleiben, sonst schlägt das Decodieren fehl. Neue
   Felder deshalb **optional** anlegen, damit eine laufende Activity ein Update über einen
   App-Wechsel hinweg übersteht.
+- **Die rote Lösch-Fläche in `SwipeToDeleteView` wird nur gezeichnet, solange gewischt wird.**
+  Lag sie dauerhaft unter der Zeile, blitzte sie bei jedem Ein- und Ausblenden auf – beim Abhaken,
+  beim Enthaken, beim Umsortieren. Die Zeile verdeckt sie im Ruhezustand nur zufällig; sobald eine
+  Animation ihre Deckkraft oder Größe ändert, kommt Rot durch. Nicht wieder bedingungslos zeichnen.
 - **Einkaufsmodus beenden löscht** alle abgehakten Items (`finishShoppingMode`). Das ist gewollt.
 - `YuTrackTests` enthält aktuell nur ein Debug-Dump-Testchen, keine echte Suite.
 

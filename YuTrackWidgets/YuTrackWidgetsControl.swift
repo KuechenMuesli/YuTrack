@@ -1,77 +1,45 @@
-//
-//  YuTrackWidgetsControl.swift
-//  YuTrackWidgets
-//
-//  Created by Paul Simon on 06.06.26.
-//
-
 import AppIntents
 import SwiftUI
 import WidgetKit
 
-struct YuTrackWidgetsControl: ControlWidget {
-    static let kind: String = "Paul-Simon.YuTrack.YuTrackWidgets"
+struct AddShoppingItemControl: ControlWidget {
+    static let kind = "Paul-Simon.YuTrack.AddShoppingItemControl"
 
     var body: some ControlWidgetConfiguration {
-        AppIntentControlConfiguration(
-            kind: Self.kind,
-            provider: Provider()
-        ) { value in
-            ControlWidgetToggle(
-                "Start Timer",
-                isOn: value.isRunning,
-                action: StartTimerIntent(value.name)
-            ) { isRunning in
-                Label(isRunning ? "On" : "Off", systemImage: "timer")
+        StaticControlConfiguration(kind: Self.kind) {
+            ControlWidgetButton(action: OpenURLIntent(YuTrackWidgetLink.addItem(listID: nil))) {
+                Label("Artikel hinzufügen", systemImage: "cart.badge.plus")
             }
         }
-        .displayName("Timer")
-        .description("A an example control that runs a timer.")
+        .displayName("Artikel hinzufügen")
+        .description("Öffnet die Einkaufsliste mit dem Cursor im Namensfeld.")
     }
 }
 
-extension YuTrackWidgetsControl {
-    struct Value {
-        var isRunning: Bool
-        var name: String
-    }
+struct StartShoppingControl: ControlWidget {
+    static let kind = "Paul-Simon.YuTrack.StartShoppingControl"
 
-    struct Provider: AppIntentControlValueProvider {
-        func previewValue(configuration: TimerConfiguration) -> Value {
-            YuTrackWidgetsControl.Value(isRunning: false, name: configuration.timerName)
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: Self.kind) {
+            ControlWidgetButton(action: OpenURLIntent(YuTrackWidgetLink.startShopping(listID: nil))) {
+                Label("Einkauf starten", systemImage: "cart.fill")
+            }
         }
+        .displayName("Einkauf starten")
+        .description("Öffnet die Einkaufsliste im Einkaufsmodus.")
+    }
+}
 
-        func currentValue(configuration: TimerConfiguration) async throws -> Value {
-            let isRunning = true // Check if the timer is running
-            return YuTrackWidgetsControl.Value(isRunning: isRunning, name: configuration.timerName)
+struct AddTransactionControl: ControlWidget {
+    static let kind = "Paul-Simon.YuTrack.AddTransactionControl"
+
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: Self.kind) {
+            ControlWidgetButton(action: OpenURLIntent(YuTrackWidgetLink.addTransaction)) {
+                Label("Buchung erfassen", systemImage: "eurosign.circle.fill")
+            }
         }
-    }
-}
-
-struct TimerConfiguration: ControlConfigurationIntent {
-    static let title: LocalizedStringResource = "Timer Name Configuration"
-
-    @Parameter(title: "Timer Name", default: "Timer")
-    var timerName: String
-}
-
-struct StartTimerIntent: SetValueIntent {
-    static let title: LocalizedStringResource = "Start a timer"
-
-    @Parameter(title: "Timer Name")
-    var name: String
-
-    @Parameter(title: "Timer is running")
-    var value: Bool
-
-    init() {}
-
-    init(_ name: String) {
-        self.name = name
-    }
-
-    func perform() async throws -> some IntentResult {
-        // Start the timer…
-        return .result()
+        .displayName("Buchung erfassen")
+        .description("Öffnet die Finanzen mit einer neuen Buchung.")
     }
 }

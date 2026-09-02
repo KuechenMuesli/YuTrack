@@ -105,6 +105,7 @@ extension YuTrackWidgetSnapshot {
 
 enum YuTrackWidgetLink {
     static let calories = URL(string: "yutrack://calories")!
+    static let addTransaction = URL(string: "yutrack://finance/add")!
 
     static func shopping(listID: UUID?) -> URL {
         shoppingURL(path: "", listID: listID)

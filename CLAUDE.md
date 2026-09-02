@@ -175,6 +175,20 @@ Die Quick Actions im Widget sind **Deep Links, keine Intents**: `yutrack://shopp
 Liste) und `ShoppingListView` (fuehrt sie aus) weiter. **Eine Aktion wird nur von der Liste
 ausgefuehrt, deren ID passt** – sonst greift sie die falsche Liste ab, bevor die Navigation steht.
 
+Beide Widgets bedienen zusaetzlich die **Accessory-Familien** (Sperrbildschirm): circular,
+rectangular und inline. Dort faerbt das System vibrant ein – die Darstellung darf sich nicht auf
+Farbe verlassen, der Theme-Akzent traegt dort nichts.
+
+Die **Quick Actions ausserhalb der App** (Kontrollzentrum, Sperrbildschirm-Tasten, Action-Button)
+sind `ControlWidget`s in [YuTrackWidgetsControl.swift](YuTrackWidgets/YuTrackWidgetsControl.swift):
+Artikel hinzufuegen, Einkauf starten, Buchung erfassen. Sie fuehren **nichts selbst aus**, sondern
+oeffnen per `OpenURLIntent` denselben Deep Link wie die Widget-Knoepfe – die Extension kaeme sonst
+weder an den Store noch an die Finanzsperre.
+
+**Jeder neue Weg zu Buchungen bleibt gesperrt, bis die Finanzen offen sind.** `yutrack://finance/add`
+setzt nur ein Flag; durchgereicht wird es ueber `gatedAddTransaction(for:)` in `ContentView`, genau
+wie `gatedIncomingReceipt`. Ohne das steht die Buchungsmaske ueber dem Sperrbildschirm.
+
 Der Kalorienteil traegt seinen Stichtag (`calories.day`) mit. Die Timeline endet auf dem naechsten
 Tageswechsel, und das Widget zeigt nach Mitternacht 0 kcal statt der Zahlen von gestern, bis die App
 neu schreibt. Ohne gespeicherten Schnappschuss (frische Installation) zeigen die Widgets einen

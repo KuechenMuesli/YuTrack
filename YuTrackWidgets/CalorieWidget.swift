@@ -47,7 +47,13 @@ struct CalorieWidget: Widget {
         }
         .configurationDisplayName("Kalorien")
         .description("Zeigt Kalorien und Makros für heute.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([
+            .systemSmall,
+            .systemMedium,
+            .accessoryCircular,
+            .accessoryRectangular,
+            .accessoryInline
+        ])
     }
 }
 
@@ -68,8 +74,49 @@ private struct CalorieWidgetView: View {
         return min(Double(consumed) / Double(snapshot.calories.goal), 1)
     }
 
+    private var macroLine: String {
+        guard snapshot.caloriesAreFromToday else { return "P 0 · F 0 · K 0" }
+        let protein = Int(snapshot.calories.protein.rounded())
+        let fat = Int(snapshot.calories.fat.rounded())
+        let carbohydrates = Int(snapshot.calories.carbohydrates.rounded())
+        return "P \(protein) · F \(fat) · K \(carbohydrates)"
+    }
+
     var body: some View {
         switch family {
+        case .accessoryInline:
+            Label(
+                remaining >= 0
+                    ? String(format: String(localized: "%lld kcal übrig"), remaining)
+                    : String(format: String(localized: "%lld kcal drüber"), abs(remaining)),
+                systemImage: "flame.fill"
+            )
+
+        case .accessoryCircular:
+            Gauge(value: progress) {
+                Image(systemName: "flame.fill")
+            } currentValueLabel: {
+                Text(verbatim: "\(abs(remaining))")
+                    .minimumScaleFactor(0.6)
+            }
+            .gaugeStyle(.accessoryCircular)
+
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: "\(consumed) / \(snapshot.calories.goal) kcal")
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+
+                Gauge(value: progress) { EmptyView() }
+                    .gaugeStyle(.accessoryLinearCapacity)
+
+                Text(verbatim: macroLine)
+                    .font(.caption2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+
         case .systemMedium:
             HStack(spacing: 16) {
                 ring

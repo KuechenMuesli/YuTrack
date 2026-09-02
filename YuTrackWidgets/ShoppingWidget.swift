@@ -52,7 +52,14 @@ struct ShoppingWidget: Widget {
         }
         .configurationDisplayName("Einkaufsliste")
         .description("Zeigt die offenen Artikel einer Liste – wahlweise der zuletzt benutzten.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .supportedFamilies([
+            .systemSmall,
+            .systemMedium,
+            .systemLarge,
+            .accessoryCircular,
+            .accessoryRectangular,
+            .accessoryInline
+        ])
     }
 }
 
@@ -102,6 +109,55 @@ private struct ShoppingWidgetView: View {
     }
 
     var body: some View {
+        switch family {
+        case .accessoryInline:
+            Label(
+                state.openCount == 0
+                    ? String(localized: "Alles erledigt")
+                    : String(localized: "\(state.openCount) offen"),
+                systemImage: "cart.fill"
+            )
+
+        case .accessoryCircular:
+            ZStack {
+                AccessoryWidgetBackground()
+
+                VStack(spacing: 0) {
+                    Image(systemName: "cart.fill")
+                        .font(.caption2)
+
+                    Text(verbatim: "\(state.openCount)")
+                        .font(.title3.weight(.semibold))
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
+                }
+            }
+
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 1) {
+                Label(
+                    state.openCount == 0
+                        ? String(localized: "Alles erledigt")
+                        : String(localized: "\(state.openCount) offen"),
+                    systemImage: "cart.fill"
+                )
+                .font(.headline)
+                .lineLimit(1)
+
+                ForEach(state.entries.prefix(2)) { entry in
+                    Text(entry.name)
+                        .font(.caption)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+        default:
+            systemBody
+        }
+    }
+
+    private var systemBody: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: family == .systemSmall ? 6 : 10) {
                 ShoppingWidgetHeader(

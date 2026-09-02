@@ -178,23 +178,23 @@ nonisolated struct FinanceBalanceBucket: Identifiable, Hashable {
     var shortLabel: String {
         switch granularity {
         case .day:
-            return start.formatted(.dateTime.day().month(.twoDigits))
+            return start.formatted(DateDisplay.styled(.dateTime.day().month(.twoDigits)))
         case .week:
             return String(localized: "KW \(Calendar.current.component(.weekOfYear, from: start))")
         case .month:
-            return start.formatted(.dateTime.month(.abbreviated).year(.twoDigits))
+            return start.formatted(DateDisplay.styled(.dateTime.month(.abbreviated).year(.twoDigits)))
         }
     }
 
     var title: String {
         switch granularity {
         case .day:
-            return start.formatted(.dateTime.day().month(.wide).year())
+            return start.formatted(DateDisplay.styled(.dateTime.day().month(.wide).year()))
         case .week:
             let weekOfYear = Calendar.current.component(.weekOfYear, from: start)
-            return String(localized: "KW \(weekOfYear) · ab \(start.formatted(.dateTime.day().month()))")
+            return String(localized: "KW \(weekOfYear) · ab \(start.formatted(DateDisplay.styled(.dateTime.day().month())))")
         case .month:
-            return start.formatted(.dateTime.month(.wide).year())
+            return start.formatted(DateDisplay.styled(.dateTime.month(.wide).year()))
         }
     }
 }
@@ -316,8 +316,8 @@ nonisolated struct FinanceAggregates {
         return FinanceChartDateSelection(
             interval: DateInterval(start: start, end: end),
             label: start == lastDay
-                ? lastDay.formatted(.dateTime.day().month().year())
-                : "\(start.formatted(.dateTime.day().month())) – \(lastDay.formatted(.dateTime.day().month().year()))"
+                ? lastDay.formatted(DateDisplay.styled(.dateTime.day().month().year()))
+                : "\(start.formatted(DateDisplay.styled(.dateTime.day().month()))) – \(lastDay.formatted(DateDisplay.styled(.dateTime.day().month().year())))"
         )
     }
 }

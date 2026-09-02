@@ -82,7 +82,7 @@ struct RecurringTransactionService {
                 if notificationDate > now {
                     let content = UNMutableNotificationContent()
                     content.title = String(localized: "Wiederkehrende Buchung")
-                    content.body = String(localized: "\(recurringTransaction.title) wird am \(occurrenceDate.formatted(.dateTime.day().month().year())) gebucht.")
+                    content.body = String(localized: "\(recurringTransaction.title) wird am \(occurrenceDate.formatted(DateDisplay.styled(.dateTime.day().month().year()))) gebucht.")
                     content.sound = .default
 
                     let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: notificationDate)

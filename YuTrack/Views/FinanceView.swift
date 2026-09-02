@@ -1299,6 +1299,7 @@ private extension Color {
 }
 
 private struct FinanceIncomeExpenseLineChart: View {
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let points: [FinanceCumulativePoint]
     let activePoint: FinanceCumulativePoint?
@@ -1312,7 +1313,7 @@ private struct FinanceIncomeExpenseLineChart: View {
         VStack(alignment: .leading, spacing: 12) {
             ChartTitle(
                 title: "Einnahmen & Ausgaben",
-                subtitle: "\(activePoint?.date.formatted(.dateTime.day().month(.wide).year()) ?? String(localized: "Kumuliert im gewählten Zeitraum"))"
+                subtitle: "\(activePoint?.date.formatted(DateDisplay.styled(.dateTime.day().month(.wide).year(), format: dateDisplayFormat)) ?? String(localized: "Kumuliert im gewählten Zeitraum"))"
             )
             
             if cumulativePoints.allSatisfy({ $0.income == 0 && $0.expenses == 0 }) {
@@ -1888,6 +1889,7 @@ private struct FinanceTransactionsHeader: View {
 }
 
 private struct FinanceTransactionRow: View {
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let transaction: Transaction
     let categories: [TransactionCategory]
@@ -1913,7 +1915,7 @@ private struct FinanceTransactionRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(transaction.title)
                     .font(.headline)
-                Text(transaction.date, format: .dateTime.day().month().year())
+                Text(transaction.date, format: DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

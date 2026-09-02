@@ -58,6 +58,15 @@ enum ShoppingWidgetAction: String, AppEnum {
         }
     }
 
+    // Auf dem Sperrbildschirm steht kein Kopf mehr daneben, der die Liste benennt - das Symbol
+    // muss dort beides sagen: worum es geht und was ein Tippen tut.
+    var accessorySymbolName: String {
+        switch self {
+        case .startShopping: return "cart.fill"
+        case .addItem: return "cart.badge.plus"
+        }
+    }
+
     func url(listID: UUID?) -> URL {
         switch self {
         case .startShopping: return YuTrackWidgetLink.startShopping(listID: listID)

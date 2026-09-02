@@ -163,30 +163,17 @@ private struct ShoppingWidgetView: View {
             }
 
         case .accessoryRectangular:
-            HStack(alignment: .center, spacing: 6) {
+            HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "cart.fill")
-                            .font(.caption2)
-
-                        Text(
-                            state.openCount == 0
-                                ? String(localized: "Alles erledigt")
-                                : String(localized: "\(state.openCount) offen")
-                        )
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
-
-                        Text(state.listName)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                    if state.entries.isEmpty {
+                        Text("Alles erledigt")
+                            .font(.caption)
                     }
 
-                    ForEach(state.entries.prefix(3)) { entry in
+                    ForEach(state.entries.prefix(4)) { entry in
                         HStack(spacing: 4) {
                             Text(entry.name)
-                                .font(.caption2)
+                                .font(.caption)
                                 .lineLimit(1)
 
                             if !entry.isQuantityOne {
@@ -198,15 +185,10 @@ private struct ShoppingWidgetView: View {
                         }
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
 
-                Button(intent: OpenURLIntent(action.url(listID: state.listID))) {
-                    Image(systemName: action.symbolName)
-                        .font(.system(size: 15, weight: .bold))
-                        .frame(width: 30, height: 30)
-                }
-                .buttonStyle(.plain)
-                .background(.tertiary, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                Image(systemName: action.accessorySymbolName)
+                    .font(.system(size: 16, weight: .medium))
             }
 
         default:

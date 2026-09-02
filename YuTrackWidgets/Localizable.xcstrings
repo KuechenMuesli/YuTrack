@@ -497,6 +497,7 @@
       }
     },
     "Wähle, welche Liste das Widget zeigt." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {

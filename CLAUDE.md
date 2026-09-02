@@ -184,7 +184,13 @@ Neben der Liste ist eine **Aktion** konfigurierbar (`ShoppingWidgetAction`). Sie
 stehen ohnehin beide Knoepfe, dort bleibt die Einstellung wirkungslos. Die Regel steht an einer
 Stelle – `ShoppingWidgetTapTarget` – und gilt fuer Symbol **und** Tap-Ziel gemeinsam: wo der Knopf
 sichtbar ist, fuehrt auch der Tap daneben die Aktion aus, sonst oeffnet er nur die Liste. Das haelt
-Anzeige und Verhalten zusammen, falls `Button(intent:)` auf dem Sperrbildschirm nicht greift.
+Anzeige und Verhalten zusammen.
+
+**`Button(intent:)` funktioniert im Accessory-Widget nicht.** Ein Knopf mit `OpenURLIntent` wurde auf
+dem Sperrbildschirm gezeichnet, reagierte aber auf kein Tippen – `Link` ist dort ohnehin nicht
+erlaubt. Auf dem Sperrbildschirm gibt es genau **ein** Tap-Ziel, und das ist `widgetURL`. Deshalb
+steht dort nur noch ein Symbol, das die Aktion ankuendigt, keine Knopf-Optik, die etwas verspricht,
+was sie nicht halten kann. Fuer echte Knoepfe ausserhalb der App sind die `ControlWidget`s zustaendig.
 
 Die **Quick Actions ausserhalb der App** (Kontrollzentrum, Sperrbildschirm-Tasten, Action-Button)
 sind `ControlWidget`s in [YuTrackWidgetsControl.swift](YuTrackWidgets/YuTrackWidgetsControl.swift):

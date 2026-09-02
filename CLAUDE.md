@@ -221,6 +221,18 @@ Hinweis, **keine** Beispieldaten – `.placeholder` gehoert nur in `placeholder(
   dem nächsten App-Start.
 - Intent-Parameter, nach denen Siri **nicht** fragen soll, müssen `Optional` sein oder einen `default`
   haben. Ein nicht-optionaler Parameter ohne Default erzeugt bei jedem Aufruf eine Rückfrage.
+- **Der diktierte Artikelname läuft durch dieselbe Kette wie das Diktat in der App** –
+  `ShoppingKnownItemBuilder` → `ShoppingUtteranceInterpreter.interpret` → ein `ShoppingListItem` je
+  Ergebnis. „Kaffee, Marmelade und Gurke“ sind damit drei Artikel und nicht einer, und
+  „zwei Kilo Hackfleisch“ trägt Menge und Einheit mit. Nicht wieder auf `itemName` als Namen
+  zurückbauen.
+  Der Mengen-Parameter des Intents greift nur, wenn genau **ein** Artikel entstand und dabei keine
+  Menge gesagt wurde – sonst wäre unklar, auf welchen Artikel er sich bezieht.
+- **Phrasen ohne `\(.applicationName)` gibt es nicht.** „Setz Milch auf meine Einkaufsliste“ kann
+  Siri nicht zuordnen; der App-Name muss fallen. Ebenso bleibt der Artikelname Sache der Rückfrage –
+  siehe oben, Freitext ist kein Phrasen-Slot. Die Phrasen liegen als `stringSet` unter **einem**
+  Schlüssel in [AppShortcuts.xcstrings](YuTrack/AppShortcuts.xcstrings); wer eine Phrase im Code
+  ergänzt, muss sie dort in **beiden** Sprachen an derselben Position nachtragen.
 
 ### Swift Charts
 

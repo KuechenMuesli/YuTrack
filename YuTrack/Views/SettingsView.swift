@@ -26,8 +26,6 @@ struct SettingsView: View {
     @State private var showingDeleteFinanceTransactionsConfirmation = false
     @State private var selectedNutritionImportSource: NutritionImportSource = .macroFactor
     @State private var selectedFinanceImportSource: FinanceImportSource = .yuTrack
-    @State private var preparedBackup: PreparedBackup?
-    @State private var backupError: String?
 
     private let healthProfileService = HealthProfileService()
     private let targetCalculator = NutritionTargetCalculator()
@@ -39,17 +37,6 @@ struct SettingsView: View {
 
     private var userSettings: UserSettings? {
         settings.first
-    }
-
-    private func createBackup() {
-        do {
-            let result = try YuTrackBackupBuilder.write(from: modelContext)
-            preparedBackup = PreparedBackup(url: result.url, summary: result.summary)
-            backupError = nil
-        } catch {
-            preparedBackup = nil
-            backupError = error.localizedDescription
-        }
     }
 
     private var selectedActivityLevel: Binding<ActivityLevel> {
@@ -129,39 +116,6 @@ struct SettingsView: View {
                                             Text(theme.displayName).tag(theme)
                                         }
                                     }
-                                }
-
-                                Section {
-                                    Button {
-                                        createBackup()
-                                    } label: {
-                                        Label("Alle Daten sichern", systemImage: "arrow.down.doc")
-                                    }
-
-                                    if let preparedBackup {
-                                        ShareLink(item: preparedBackup.url) {
-                                            Label("Sicherung teilen", systemImage: "square.and.arrow.up")
-                                        }
-
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(preparedBackup.summary.report)
-                                                .font(.footnote.monospaced())
-                                            Text("\(preparedBackup.summary.totalRecords) Datensätze · \(preparedBackup.summary.byteCount.formatted(.byteCount(style: .file)))")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                        .padding(.vertical, 4)
-                                    }
-
-                                    if let backupError {
-                                        Text(backupError)
-                                            .font(.footnote)
-                                            .foregroundStyle(.red)
-                                    }
-                                } header: {
-                                    Text("Sicherung")
-                                } footer: {
-                                    Text("Schreibt alle Daten als JSON. Über \u{201E}Teilen\u{201C} in Dateien oder iCloud Drive sichern \u{2013} eine Kopie außerhalb des Geräts ist der eigentliche Zweck.")
                                 }
 
                                 Section("Über YuTrack") {
@@ -1193,9 +1147,3 @@ private func dismissSettingsKeyboard() {
     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
 
-
-private struct PreparedBackup: Identifiable {
-    let id = UUID()
-    let url: URL
-    let summary: YuTrackBackupSummary
-}

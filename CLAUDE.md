@@ -303,7 +303,7 @@ Datum und Uhrzeit werden deshalb **immer vorher zu einem String formatiert**
 (`Text(datum.formatted(DateDisplay.styled(...)))`), Achsenbeschriftungen ueber
 `AxisValueLabel { Text(...) }` mit `value.as(Date.self)`.
 
-**Datei- und Austauschformate bleiben davon unberuehrt**: CSV-Export (`de_DE`), Importer und Backup
+**Datei- und Austauschformate bleiben davon unberuehrt**: CSV-Export (`de_DE`) und Importer
 (`en_US_POSIX`) haben ihre eigenen `DateFormatter` und duerfen nie an dieser Einstellung haengen –
 sonst liest die App ihre eigenen Dateien nicht mehr. `en_US_POSIX` bleibt für Parsing und
 Dateiformate richtig.

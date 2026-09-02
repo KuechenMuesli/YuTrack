@@ -4,6 +4,16 @@
     "" : {
       "shouldTranslate" : false
     },
+    "Ø variabel/Tag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ø variable/day"
+          }
+        }
+      }
+    },
     "-" : {
       "shouldTranslate" : false
     },
@@ -19,6 +29,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "\"%@\" is still used by these lists: %@. Assign a different layout to those lists first (under \"Manage lists\")."
+          }
+        }
+      }
+    },
+    "Buchungen ohne Vorlage, die über das letzte Jahr in gleichmäßigen Abständen oder häufig auftauchen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookings without a template that show up at even intervals, or often, over the past year."
+          }
+        }
+      }
+    },
+    "Fix und regelmäßig binden %@ deiner Ausgaben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed and regular tie up %@ of your spending"
+          }
+        }
+      }
+    },
+    "Keine regelmäßigen Ausgaben im Zeitraum." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No regular expenses in this period."
           }
         }
       }
@@ -49,6 +89,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“Last page” opens the section you used most recently."
+          }
+        }
+      }
+    },
+    "Regelmäßig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regular"
           }
         }
       }

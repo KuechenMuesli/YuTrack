@@ -129,6 +129,19 @@ struct FinanceView: View {
         selectedBalanceBucket?.fixedExpenses ?? aggregates.fixedExpenses
     }
 
+    private var expenseGrouping: FinanceExpenseGrouping {
+        FinanceExpenseGrouping(
+            fixed: displayedFixedExpenses,
+            regular: displayedRegularExpenses,
+            variable: displayedVariableExpenses,
+            regularTitles: aggregateStore.regularTitles
+        )
+    }
+
+    private var displayedRegularExpenses: Double {
+        selectedBalanceBucket?.regularExpenses ?? aggregates.regularExpenses
+    }
+
     private var displayedVariableExpenses: Double {
         selectedBalanceBucket?.variableExpenses ?? aggregates.variableExpenses
     }
@@ -270,8 +283,7 @@ struct FinanceView: View {
                         filter: transactionFilter,
                         limit: visibleLimit,
                         categories: categories,
-                        fixedAmount: displayedFixedExpenses,
-                        variableAmount: displayedVariableExpenses,
+                        grouping: expenseGrouping,
                         selectedDateLabel: chartDateSelection?.label,
                         clearDate: clearChartDateSelection,
                         onSelect: { editingTransaction = $0 },
@@ -637,8 +649,9 @@ private struct FinanceOverviewHeader: View {
                         buckets: aggregates.balanceBuckets,
                         granularity: aggregates.balanceGranularity,
                         totalFixed: aggregates.fixedExpenses,
+                        totalRegular: aggregates.regularExpenses,
                         totalVariable: aggregates.variableExpenses,
-                        fixedShare: aggregates.fixedExpenseShare,
+                        committedShare: aggregates.committedExpenseShare,
                         averageDailyVariable: aggregates.averageDailyVariableExpenses
                     )
                 case .monthly:
@@ -1392,6 +1405,7 @@ private struct FinanceInlineMetric: View {
 
 private enum FixedVariableSeriesLabel {
     static let fixed = String(localized: "Fixkosten")
+    static let regular = String(localized: "Regelmäßig")
     static let variable = String(localized: "Variabel")
 }
 
@@ -1401,8 +1415,9 @@ private struct FinanceFixedVariableChart: View {
     let buckets: [FinanceBalanceBucket]
     let granularity: FinanceBalanceGranularity
     let totalFixed: Double
+    let totalRegular: Double
     let totalVariable: Double
-    let fixedShare: Double
+    let committedShare: Double
     let averageDailyVariable: Double
 
     private var theme: AppTheme { settings.first?.theme ?? .standard }
@@ -1416,10 +1431,10 @@ private struct FinanceFixedVariableChart: View {
         if let selectedBucket {
             return "\(selectedBucket.title)"
         }
-        guard totalFixed + totalVariable > 0 else {
+        guard totalFixed + totalRegular + totalVariable > 0 else {
             return "Anteil an den Ausgaben im gewählten Zeitraum"
         }
-        return "Fixkosten binden \(fixedShare.formatted(.percent.precision(.fractionLength(0)))) deiner Ausgaben"
+        return "Fix und regelmäßig binden \(committedShare.formatted(.percent.precision(.fractionLength(0)))) deiner Ausgaben"
     }
 
     var body: some View {
@@ -1428,11 +1443,16 @@ private struct FinanceFixedVariableChart: View {
         VStack(alignment: .leading, spacing: 12) {
             ChartTitle(title: "Fixkosten & variable Ausgaben", subtitle: subtitle)
 
-            HStack(spacing: 16) {
+            HStack(spacing: 12) {
                 FinanceInlineMetric(
                     title: "Fixkosten",
                     amount: selected?.fixedExpenses ?? totalFixed,
                     color: .secondary
+                )
+                FinanceInlineMetric(
+                    title: "Regelmäßig",
+                    amount: selected?.regularExpenses ?? totalRegular,
+                    color: theme.expenseColor.opacity(0.55)
                 )
                 FinanceInlineMetric(
                     title: "Variabel",
@@ -1440,7 +1460,7 @@ private struct FinanceFixedVariableChart: View {
                     color: theme.expenseColor
                 )
                 FinanceInlineMetric(
-                    title: "Ø variabel pro Tag",
+                    title: "Ø variabel/Tag",
                     amount: averageDailyVariable,
                     color: .secondary
                 )
@@ -1462,6 +1482,14 @@ private struct FinanceFixedVariableChart: View {
 
                         BarMark(
                             x: .value("Zeitraum", bucket.start, unit: granularity.calendarComponent),
+                            y: .value("Betrag", bucket.regularExpenses)
+                        )
+                        .foregroundStyle(by: .value("Art", FixedVariableSeriesLabel.regular))
+                        .cornerRadius(3)
+                        .opacity(selected == nil || selected?.id == bucket.id ? 1 : 0.35)
+
+                        BarMark(
+                            x: .value("Zeitraum", bucket.start, unit: granularity.calendarComponent),
                             y: .value("Betrag", bucket.variableExpenses)
                         )
                         .foregroundStyle(by: .value("Art", FixedVariableSeriesLabel.variable))
@@ -1471,6 +1499,7 @@ private struct FinanceFixedVariableChart: View {
                 }
                 .chartForegroundStyleScale([
                     FixedVariableSeriesLabel.fixed: Color.secondary,
+                    FixedVariableSeriesLabel.regular: theme.expenseColor.opacity(0.55),
                     FixedVariableSeriesLabel.variable: theme.expenseColor
                 ])
                 .chartXSelection(value: $selectedDate)
@@ -1655,12 +1684,18 @@ private struct FinanceTransactionRows: View {
 // Solange das Fixkosten-Diagramm aktiv ist, zerfaellt die Buchungsliste in die beiden Gruppen, die
 // das Diagramm gegenueberstellt. Die Betraege in den Kopfzeilen kommen aus denselben Aggregaten wie
 // das Diagramm -- die Zeilen darunter sind seitenweise nachgeladen und deshalb bewusst ohne Anzahl.
+private struct FinanceExpenseGrouping {
+    let fixed: Double
+    let regular: Double
+    let variable: Double
+    let regularTitles: Set<String>
+}
+
 private struct FinanceFixedVariableSections: View {
     @Query private var transactions: [Transaction]
 
     let categories: [TransactionCategory]
-    let fixedAmount: Double
-    let variableAmount: Double
+    let grouping: FinanceExpenseGrouping
     let selectedDateLabel: String?
     let clearDate: () -> Void
     let onSelect: (Transaction) -> Void
@@ -1672,8 +1707,7 @@ private struct FinanceFixedVariableSections: View {
         filter: FinanceTransactionFilter,
         limit: Int,
         categories: [TransactionCategory],
-        fixedAmount: Double,
-        variableAmount: Double,
+        grouping: FinanceExpenseGrouping,
         selectedDateLabel: String?,
         clearDate: @escaping () -> Void,
         onSelect: @escaping (Transaction) -> Void,
@@ -1683,8 +1717,7 @@ private struct FinanceFixedVariableSections: View {
     ) {
         _transactions = Query(filter.descriptor(limit: limit))
         self.categories = categories
-        self.fixedAmount = fixedAmount
-        self.variableAmount = variableAmount
+        self.grouping = grouping
         self.selectedDateLabel = selectedDateLabel
         self.clearDate = clearDate
         self.onSelect = onSelect
@@ -1700,19 +1733,31 @@ private struct FinanceFixedVariableSections: View {
         transactions.filter { $0.amount < 0 }
     }
 
+    private func kind(of transaction: Transaction) -> FinanceExpenseKind {
+        FinanceRecurrenceDetector.kind(
+            isRecurring: transaction.recurrenceID != nil,
+            normalizedTitle: FinanceCategoryResolver.normalized(transaction.title),
+            regularTitles: grouping.regularTitles
+        )
+    }
+
     private var fixedTransactions: [Transaction] {
-        expenses.filter { $0.recurrenceID != nil }
+        expenses.filter { kind(of: $0) == .fixed }
+    }
+
+    private var regularTransactions: [Transaction] {
+        expenses.filter { kind(of: $0) == .regular }
     }
 
     private var variableTransactions: [Transaction] {
-        expenses.filter { $0.recurrenceID == nil }
+        expenses.filter { kind(of: $0) == .variable }
     }
 
     // Nachgeladen wird an der *sichtbar* letzten Zeile. Die letzte Zeile der Abfrage taugt dafuer
     // nicht: sie kann in der oberen Fixkosten-Gruppe liegen und dort sofort wieder erscheinen --
     // dann laedt die Liste in einem Rutsch alles nach.
     private var paginationTriggerID: PersistentIdentifier? {
-        (variableTransactions.last ?? fixedTransactions.last)?.persistentModelID
+        (variableTransactions.last ?? regularTransactions.last ?? fixedTransactions.last)?.persistentModelID
     }
 
     var body: some View {
@@ -1721,10 +1766,23 @@ private struct FinanceFixedVariableSections: View {
         } header: {
             FinanceFixedVariableHeader(
                 title: "Fixkosten",
-                amount: fixedAmount,
+                amount: grouping.fixed,
                 selectedDateLabel: selectedDateLabel,
                 clearDate: clearDate
             )
+        }
+
+        Section {
+            rows(in: regularTransactions, emptyMessage: "Keine regelmäßigen Ausgaben im Zeitraum.")
+        } header: {
+            FinanceFixedVariableHeader(
+                title: "Regelmäßig",
+                amount: grouping.regular,
+                selectedDateLabel: nil,
+                clearDate: clearDate
+            )
+        } footer: {
+            Text("Buchungen ohne Vorlage, die über das letzte Jahr in gleichmäßigen Abständen oder häufig auftauchen.")
         }
 
         Section {
@@ -1732,7 +1790,7 @@ private struct FinanceFixedVariableSections: View {
         } header: {
             FinanceFixedVariableHeader(
                 title: "Variabel",
-                amount: variableAmount,
+                amount: grouping.variable,
                 selectedDateLabel: nil,
                 clearDate: clearDate
             )

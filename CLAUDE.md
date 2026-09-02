@@ -516,9 +516,22 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   `fl oz` ist die einzige zweiwortige Einheit und überlebt den Parser nur über `mergeCompoundUnits`
   in `ShoppingItemParser.tokens`; wer eine weitere mehrwortige Einheit ergänzt, prüft den Weg
   Export → Import mit.
+- **Ausgaben haben drei Arten, nicht zwei** (`FinanceExpenseKind`): `fixed` sind Buchungen mit
+  Vorlage (`recurrenceID`), `regular` sind Buchungen *ohne* Vorlage, die trotzdem verlaesslich
+  wiederkehren, `variable` ist der Rest. Erkannt wird `regular` in
+  [FinanceRecurrenceDetector.swift](YuTrack/FinanceRecurrenceDetector.swift) an der Verteilung ueber
+  die Zeit – gleiche normalisierte Bezeichnung, mindestens drei Tage, ueber mindestens 45 Tage
+  verteilt, und dann entweder haeufig (ab sechs) oder in gleichmaessigen Abstaenden.
+  **Die Erkennung laeuft ueber ein festes Jahresfenster und ohne die Filter des Nutzers.** Sonst
+  wechselt dieselbe Buchung die Gruppe, nur weil man den Zeitraum von 30 Tagen auf ein Jahr stellt –
+  ein monatlicher Betrag kommt in 30 Tagen nur einmal vor. Der `FinanceAggregateStore` haelt das
+  Ergebnis getrennt vom Aggregat vor (`regularTitles`), damit auch die Listen dieselbe Einordnung
+  benutzen wie das Diagramm. Der PDF-Bericht kennt nur seinen eigenen Zeitraum und erkennt deshalb
+  darin – bewusst, er soll in sich stimmen.
 - **Das Fixkosten-Diagramm teilt auch die Buchungsliste.** Solange `FinanceChartKind.fixedVsVariable`
-  aktiv ist, ersetzt `FinanceFixedVariableSections` die eine Buchungsliste durch zwei – „Fixkosten“
-  (`recurrenceID != nil`) und „Variabel“. Zwei Dinge daran sind kein Zufall:
+  aktiv ist, ersetzt `FinanceFixedVariableSections` die eine Buchungsliste durch drei – „Fixkosten“,
+  „Regelmäßig“ und „Variabel“, dieselbe Einteilung wie im Diagramm. Zwei Dinge daran sind kein
+  Zufall:
   Die Gruppen enthalten **nur Ausgaben**, weil das Diagramm nur Ausgaben gegenueberstellt – eine
   Einnahme unter „Variabel“ wuerde etwas anderes zeigen als die Summe in der Kopfzeile zaehlt.
   Und der Nachlade-Auslöser haengt an der **sichtbar letzten** Zeile (`paginationTriggerID`), nicht

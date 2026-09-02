@@ -234,7 +234,9 @@ Hinweis, **keine** Beispieldaten – `.placeholder` gehoert nur in `placeholder(
   `INAddTasksIntent` mit fertig getrennten Titeln, ohne Rückfrage und ohne App-Namen
   ([ShoppingSiriTasks.swift](YuTrack/ShoppingSiriTasks.swift)). Beide Wege existieren nebeneinander
   und schreiben über dieselbe Kette – nicht einen durch den anderen ersetzen.
-  Drei Dinge hängen daran und dürfen nicht wegfallen: `INIntentsSupported` in der `Info.plist`
+  **Ohne `com.apple.developer.siri` in [YuTrack.entitlements](YuTrack/YuTrack.entitlements) wirft
+  schon `INPreferences` zur Laufzeit** („requires the entitlement“) – der Build merkt davon nichts.
+  Vier Dinge hängen daran und dürfen nicht wegfallen: die Berechtigung, `INIntentsSupported` in der `Info.plist`
   (sonst bekommt die App den Intent nie), `application(_:handlerFor:)` im `YuTrackAppDelegate`
   (in-App-Handling ab iOS 14, eine eigene Intents-Extension braucht es dafür **nicht**), und
   `NSSiriUsageDescription`. Die Listennamen gehen als `INVocabulary` raus, sonst trifft

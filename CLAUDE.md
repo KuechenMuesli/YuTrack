@@ -228,9 +228,17 @@ Hinweis, **keine** Beispieldaten – `.placeholder` gehoert nur in `placeholder(
   zurückbauen.
   Der Mengen-Parameter des Intents greift nur, wenn genau **ein** Artikel entstand und dabei keine
   Menge gesagt wurde – sonst wäre unklar, auf welchen Artikel er sich bezieht.
-- **Phrasen ohne `\(.applicationName)` gibt es nicht.** „Setz Milch auf meine Einkaufsliste“ kann
-  Siri nicht zuordnen; der App-Name muss fallen. Ebenso bleibt der Artikelname Sache der Rückfrage –
-  siehe oben, Freitext ist kein Phrasen-Slot. Die Phrasen liegen als `stringSet` unter **einem**
+- **App-Intent-Phrasen ohne `\(.applicationName)` gibt es nicht**, und der Artikelname bleibt dort
+  Sache der Rückfrage – Freitext ist kein Phrasen-Slot. **Für den Satz ohne App-Namen ist deshalb
+  nicht der App Intent zuständig, sondern SiriKit**: die Domäne „Listen & Notizen“ liefert
+  `INAddTasksIntent` mit fertig getrennten Titeln, ohne Rückfrage und ohne App-Namen
+  ([ShoppingSiriTasks.swift](YuTrack/ShoppingSiriTasks.swift)). Beide Wege existieren nebeneinander
+  und schreiben über dieselbe Kette – nicht einen durch den anderen ersetzen.
+  Drei Dinge hängen daran und dürfen nicht wegfallen: `INIntentsSupported` in der `Info.plist`
+  (sonst bekommt die App den Intent nie), `application(_:handlerFor:)` im `YuTrackAppDelegate`
+  (in-App-Handling ab iOS 14, eine eigene Intents-Extension braucht es dafür **nicht**), und
+  `NSSiriUsageDescription`. Die Listennamen gehen als `INVocabulary` raus, sonst trifft
+  „auf die Wocheneinkauf-Liste“ die falsche Liste. Die Phrasen liegen als `stringSet` unter **einem**
   Schlüssel in [AppShortcuts.xcstrings](YuTrack/AppShortcuts.xcstrings); wer eine Phrase im Code
   ergänzt, muss sie dort in **beiden** Sprachen an derselben Position nachtragen.
 

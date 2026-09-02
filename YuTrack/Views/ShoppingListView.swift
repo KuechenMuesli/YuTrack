@@ -1,5 +1,6 @@
 import AppIntents
 import PhotosUI
+import Intents
 import SwiftData
 import SwiftUI
 import NaturalLanguage
@@ -2796,6 +2797,8 @@ struct ShoppingListsHomeView: View {
             }
             .task {
                 navigateToInitialListIfNeeded()
+                requestSiriAccessIfNeeded()
+                refreshSiriListVocabulary()
             }
             .onChange(of: path) { _, newPath in
                 if let current = newPath.last {
@@ -2873,4 +2876,18 @@ func refreshSiriListVocabulary() {
     if #available(iOS 17.0, *) {
         YuTrackAppShortcuts.updateAppShortcutParameters()
     }
+
+    // Damit Siri "auf die Wocheneinkauf-Liste" der richtigen Liste zuordnet, muessen die Namen als
+    // Vokabular hinterlegt sein -- Phrasen allein reichen dafuer nicht.
+    let names = ((try? YuTrackModelContainer.shared.mainContext.fetch(
+        FetchDescriptor<ShoppingList>(sortBy: [SortDescriptor(\.createdAt)])
+    )) ?? []).map(\.name).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    guard !names.isEmpty else { return }
+    INVocabulary.shared().setVocabularyStrings(NSOrderedSet(array: names), of: .notebookItemGroupName)
+}
+
+func requestSiriAccessIfNeeded() {
+    guard INPreferences.siriAuthorizationStatus() == .notDetermined else { return }
+    INPreferences.requestSiriAuthorization { _ in }
 }

@@ -11,6 +11,8 @@ import AppIntents
 
 @main
 struct YuTrackApp: App {
+    @UIApplicationDelegateAdaptor(YuTrackAppDelegate.self) private var appDelegate
+
     var sharedModelContainer: ModelContainer = YuTrackModelContainer.shared
 
     init() {

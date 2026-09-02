@@ -13,6 +13,7 @@ struct ContentView: View {
     @State private var pendingShoppingQuickAction: ShoppingQuickAction?
     @State private var isSyncingHealth = false
     @State private var incomingReceipt: ReceiptFileRequest?
+    @State private var pendingFinanceAddTransaction = false
     @State private var financeLock = FinanceLockController()
 
     private let healthProfileService = HealthProfileService()
@@ -43,7 +44,7 @@ struct ContentView: View {
                     accent: settings.theme.primaryAccent,
                     lock: financeLock
                 ) {
-                    FinanceView()
+                    FinanceView(requestsAddTransaction: gatedAddTransaction(for: settings))
                 }
                 .tabItem {
                     Label("Finanzen", systemImage: "eurosign.circle.fill")
@@ -99,6 +100,9 @@ struct ContentView: View {
                     pendingShoppingQuickAction = ShoppingQuickAction(url: url)
                 case "calories":
                     selectedTab = .calories
+                case "finance":
+                    selectedTab = .finance
+                    pendingFinanceAddTransaction = FinanceQuickAction(url: url) == .addTransaction
                 default:
                     break
                 }
@@ -110,6 +114,18 @@ struct ContentView: View {
         Binding(
             get: { selectedTab ?? startTab(for: settings) },
             set: { selectedTab = $0 }
+        )
+    }
+
+    // Wie `gatedIncomingReceipt`: das Sheet darf erst durch, wenn die Finanzen offen sind -- sonst
+    // steht die Buchungsmaske ueber dem Sperrbildschirm.
+    private func gatedAddTransaction(for settings: UserSettings) -> Binding<Bool> {
+        Binding(
+            get: {
+                guard !settings.financeRequiresBiometrics || financeLock.isUnlocked else { return false }
+                return pendingFinanceAddTransaction
+            },
+            set: { pendingFinanceAddTransaction = $0 }
         )
     }
 

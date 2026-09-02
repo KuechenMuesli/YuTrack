@@ -20,6 +20,26 @@
     "%lld %%" : {
       "shouldTranslate" : false
     },
+    "%lld kcal drüber" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld kcal over"
+          }
+        }
+      }
+    },
+    "%lld kcal übrig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld kcal left"
+          }
+        }
+      }
+    },
     "%lld offen" : {
       "localizations" : {
         "en" : {
@@ -73,11 +93,22 @@
       }
     },
     "A an example control that runs a timer." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "A an example control that runs a timer."
+          }
+        }
+      }
+    },
+    "Aktion" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Action"
           }
         }
       }
@@ -122,12 +153,32 @@
         }
       }
     },
+    "Artikel hinzufügen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add item"
+          }
+        }
+      }
+    },
     "Artikel-IDs" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Item IDs"
+          }
+        }
+      }
+    },
+    "Buchung erfassen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add transaction"
           }
         }
       }
@@ -139,6 +190,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Configuration"
+          }
+        }
+      }
+    },
+    "Einkauf starten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start shopping"
           }
         }
       }
@@ -256,6 +317,7 @@
       }
     },
     "Off" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -285,7 +347,38 @@
         }
       }
     },
+    "Öffnet die Einkaufsliste im Einkaufsmodus." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the shopping list in shopping mode."
+          }
+        }
+      }
+    },
+    "Öffnet die Einkaufsliste mit dem Cursor im Namensfeld." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the shopping list with the cursor in the name field."
+          }
+        }
+      }
+    },
+    "Öffnet die Finanzen mit einer neuen Buchung." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens Finances with a new transaction."
+          }
+        }
+      }
+    },
     "On" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -306,6 +399,7 @@
       }
     },
     "Start a timer" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -316,6 +410,7 @@
       }
     },
     "Start Timer" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -348,6 +443,7 @@
       }
     },
     "Timer" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -358,6 +454,7 @@
       }
     },
     "Timer is running" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -368,6 +465,7 @@
       }
     },
     "Timer Name" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -378,6 +476,7 @@
       }
     },
     "Timer Name Configuration" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -387,7 +486,18 @@
         }
       }
     },
+    "Wähle, welche Liste das Widget zeigt und was der Knopf auslöst." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose which list the widget shows and what the button does."
+          }
+        }
+      }
+    },
     "Wähle, welche Liste das Widget zeigt." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {

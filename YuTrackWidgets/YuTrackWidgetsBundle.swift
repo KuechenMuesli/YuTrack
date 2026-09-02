@@ -13,7 +13,9 @@ struct YuTrackWidgetsBundle: WidgetBundle {
     var body: some Widget {
         CalorieWidget()
         ShoppingWidget()
-        YuTrackWidgetsControl()
+        AddShoppingItemControl()
+        StartShoppingControl()
+        AddTransactionControl()
         YuTrackWidgetsLiveActivity()
     }
 }

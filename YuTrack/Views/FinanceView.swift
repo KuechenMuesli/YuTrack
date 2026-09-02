@@ -3,7 +3,18 @@ import SwiftData
 import Charts
 import Combine
 
+enum FinanceQuickAction: String {
+    case addTransaction = "add"
+
+    init?(url: URL) {
+        guard url.scheme == "yutrack", url.host == "finance" else { return nil }
+        self.init(rawValue: url.path().trimmingCharacters(in: CharacterSet(charactersIn: "/")))
+    }
+}
+
 struct FinanceView: View {
+    @Binding var requestsAddTransaction: Bool
+
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
     @Query(sort: \RecurringTransaction.createdAt, order: .reverse) private var recurringTransactions: [RecurringTransaction]
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
@@ -307,6 +318,11 @@ struct FinanceView: View {
             }
             .sheet(isPresented: $showingAddSheet, onDismiss: persistChanges) {
                 AddTransactionView()
+            }
+            .onChange(of: requestsAddTransaction, initial: true) { _, isRequested in
+                guard isRequested else { return }
+                requestsAddTransaction = false
+                showingAddSheet = true
             }
             .sheet(item: $shownReceipts) { request in
                 ReceiptViewer(documents: request.documents)

@@ -6,18 +6,20 @@ struct ShoppingWidgetEntry: TimelineEntry {
     let date: Date
     let snapshot: YuTrackWidgetSnapshot?
     let listID: UUID?
+    let action: ShoppingWidgetAction
 }
 
 struct ShoppingWidgetProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> ShoppingWidgetEntry {
-        ShoppingWidgetEntry(date: Date(), snapshot: .placeholder, listID: nil)
+        ShoppingWidgetEntry(date: Date(), snapshot: .placeholder, listID: nil, action: .startShopping)
     }
 
     func snapshot(for configuration: ShoppingWidgetConfigurationIntent, in context: Context) async -> ShoppingWidgetEntry {
         ShoppingWidgetEntry(
             date: Date(),
             snapshot: context.isPreview ? .placeholder : YuTrackWidgetSnapshotStore.read(),
-            listID: configuration.listID
+            listID: configuration.listID,
+            action: configuration.action
         )
     }
 
@@ -25,7 +27,8 @@ struct ShoppingWidgetProvider: AppIntentTimelineProvider {
         let entry = ShoppingWidgetEntry(
             date: Date(),
             snapshot: YuTrackWidgetSnapshotStore.read(),
-            listID: configuration.listID
+            listID: configuration.listID,
+            action: configuration.action
         )
         return Timeline(entries: [entry], policy: .after(WidgetRefreshSchedule.nextDayChange()))
     }
@@ -40,19 +43,51 @@ struct ShoppingWidget: Widget {
             intent: ShoppingWidgetConfigurationIntent.self,
             provider: ShoppingWidgetProvider()
         ) { entry in
-            Group {
-                if let snapshot = entry.snapshot {
-                    ShoppingWidgetView(state: snapshot.shoppingState(forListID: entry.listID), accent: snapshot.accent)
-                } else {
-                    WidgetEmptyState(symbolName: "cart", message: "Öffne YuTrack einmal, dann steht hier deine Liste.")
-                }
-            }
-            .containerBackground(.fill.tertiary, for: .widget)
-            .widgetURL(YuTrackWidgetLink.shopping(listID: entry.listID))
+            ShoppingWidgetContent(entry: entry)
+                .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("Einkaufsliste")
         .description("Zeigt die offenen Artikel einer Liste – wahlweise der zuletzt benutzten.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .supportedFamilies([
+            .systemSmall,
+            .systemMedium,
+            .systemLarge,
+            .accessoryCircular,
+            .accessoryRectangular,
+            .accessoryInline
+        ])
+    }
+}
+
+private struct ShoppingWidgetContent: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: ShoppingWidgetEntry
+
+    var body: some View {
+        Group {
+            if let snapshot = entry.snapshot {
+                ShoppingWidgetView(
+                    state: snapshot.shoppingState(forListID: entry.listID),
+                    accent: snapshot.accent,
+                    action: entry.action
+                )
+            } else {
+                WidgetEmptyState(symbolName: "cart", message: "Öffne YuTrack einmal, dann steht hier deine Liste.")
+            }
+        }
+        .widgetURL(ShoppingWidgetTapTarget.url(family: family, action: entry.action, listID: entry.listID))
+    }
+}
+
+enum ShoppingWidgetTapTarget {
+    // Wo nur eine Aktion Platz hat, ist der Tap genau die Aktion, die der Knopf zeigt. Wo beide
+    // Knoepfe stehen (medium, large), oeffnet der Tap daneben nur die Liste.
+    static func showsSingleAction(_ family: WidgetFamily) -> Bool {
+        family == .systemSmall || family == .accessoryRectangular
+    }
+
+    static func url(family: WidgetFamily, action: ShoppingWidgetAction, listID: UUID?) -> URL {
+        showsSingleAction(family) ? action.url(listID: listID) : YuTrackWidgetLink.shopping(listID: listID)
     }
 }
 
@@ -60,6 +95,7 @@ private struct ShoppingWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let state: YuTrackWidgetSnapshot.ShoppingState
     let accent: Color
+    let action: ShoppingWidgetAction
 
     private var visibleEntryCount: Int {
         switch family {
@@ -102,6 +138,65 @@ private struct ShoppingWidgetView: View {
     }
 
     var body: some View {
+        switch family {
+        case .accessoryInline:
+            Label(
+                state.openCount == 0
+                    ? String(localized: "Alles erledigt")
+                    : String(localized: "\(state.openCount) offen"),
+                systemImage: "cart.fill"
+            )
+
+        case .accessoryCircular:
+            ZStack {
+                AccessoryWidgetBackground()
+
+                VStack(spacing: 0) {
+                    Image(systemName: "cart.fill")
+                        .font(.caption2)
+
+                    Text(verbatim: "\(state.openCount)")
+                        .font(.title3.weight(.semibold))
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
+                }
+            }
+
+        case .accessoryRectangular:
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    if state.entries.isEmpty {
+                        Text("Alles erledigt")
+                            .font(.caption)
+                    }
+
+                    ForEach(state.entries.prefix(4)) { entry in
+                        HStack(spacing: 4) {
+                            Text(entry.name)
+                                .font(.caption)
+                                .lineLimit(1)
+
+                            if !entry.isQuantityOne {
+                                Text(entry.quantityText)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+
+                Image(systemName: action.accessorySymbolName)
+                    .font(.system(size: 16, weight: .medium))
+            }
+
+        default:
+            systemBody
+        }
+    }
+
+    private var systemBody: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: family == .systemSmall ? 6 : 10) {
                 ShoppingWidgetHeader(
@@ -111,7 +206,8 @@ private struct ShoppingWidgetView: View {
                     accent: accent,
                     titleFont: headerFont,
                     detailFont: detailFont,
-                    showsListName: family != .systemSmall
+                    showsListName: family != .systemSmall,
+                    actionSymbol: family == .systemSmall ? action.symbolName : nil
                 )
 
                 if visibleEntries.isEmpty {
@@ -236,6 +332,7 @@ private struct ShoppingWidgetHeader: View {
     let titleFont: Font
     let detailFont: Font
     let showsListName: Bool
+    let actionSymbol: String?
 
     private var totalCount: Int {
         openCount + completedCount
@@ -261,7 +358,13 @@ private struct ShoppingWidgetHeader: View {
 
             Spacer(minLength: 0)
 
-            if totalCount > 0 && completedCount > 0 {
+            if let actionSymbol {
+                Image(systemName: actionSymbol)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 22, height: 22)
+                    .background(accent, in: Circle())
+            } else if totalCount > 0 && completedCount > 0 {
                 Text(verbatim: "\(completedCount)/\(totalCount)")
                     .font(detailFont)
                     .foregroundStyle(.secondary)
@@ -301,11 +404,11 @@ private struct ShoppingWidgetRow: View {
 #Preview(as: .systemMedium) {
     ShoppingWidget()
 } timeline: {
-    ShoppingWidgetEntry(date: .now, snapshot: .placeholder, listID: nil)
+    ShoppingWidgetEntry(date: .now, snapshot: .placeholder, listID: nil, action: .startShopping)
 }
 
 #Preview(as: .systemLarge) {
     ShoppingWidget()
 } timeline: {
-    ShoppingWidgetEntry(date: .now, snapshot: .placeholder, listID: nil)
+    ShoppingWidgetEntry(date: .now, snapshot: .placeholder, listID: nil, action: .startShopping)
 }

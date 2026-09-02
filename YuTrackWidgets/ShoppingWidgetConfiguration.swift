@@ -38,14 +38,45 @@ struct ShoppingWidgetListQuery: EntityQuery {
     }
 }
 
+enum ShoppingWidgetAction: String, AppEnum {
+    case startShopping
+    case addItem
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Aktion" }
+
+    static var caseDisplayRepresentations: [ShoppingWidgetAction: DisplayRepresentation] {
+        [
+            .startShopping: DisplayRepresentation(title: "Einkauf starten", image: .init(systemName: "cart.fill")),
+            .addItem: DisplayRepresentation(title: "Artikel hinzufügen", image: .init(systemName: "plus"))
+        ]
+    }
+
+    var symbolName: String {
+        switch self {
+        case .startShopping: return "cart.fill"
+        case .addItem: return "plus"
+        }
+    }
+
+    func url(listID: UUID?) -> URL {
+        switch self {
+        case .startShopping: return YuTrackWidgetLink.startShopping(listID: listID)
+        case .addItem: return YuTrackWidgetLink.addItem(listID: listID)
+        }
+    }
+}
+
 struct ShoppingWidgetConfigurationIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource { "Einkaufsliste" }
     static var description: IntentDescription {
-        IntentDescription("Wähle, welche Liste das Widget zeigt.")
+        IntentDescription("Wähle, welche Liste das Widget zeigt und was der Knopf auslöst.")
     }
 
     @Parameter(title: "Liste", default: ShoppingWidgetListOption.lastUsed)
     var list: ShoppingWidgetListOption?
+
+    @Parameter(title: "Aktion", default: .startShopping)
+    var action: ShoppingWidgetAction
 
     var listID: UUID? {
         guard let list, !list.isLastUsed else { return nil }

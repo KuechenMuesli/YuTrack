@@ -179,6 +179,13 @@ Beide Widgets bedienen zusaetzlich die **Accessory-Familien** (Sperrbildschirm):
 rectangular und inline. Dort faerbt das System vibrant ein – die Darstellung darf sich nicht auf
 Farbe verlassen, der Theme-Akzent traegt dort nichts.
 
+Neben der Liste ist eine **Aktion** konfigurierbar (`ShoppingWidgetAction`). Sie greift dort, wo nur
+*ein* Knopf Platz hat: `systemSmall` und `accessoryRectangular`. In `systemMedium`/`systemLarge`
+stehen ohnehin beide Knoepfe, dort bleibt die Einstellung wirkungslos. Die Regel steht an einer
+Stelle – `ShoppingWidgetTapTarget` – und gilt fuer Symbol **und** Tap-Ziel gemeinsam: wo der Knopf
+sichtbar ist, fuehrt auch der Tap daneben die Aktion aus, sonst oeffnet er nur die Liste. Das haelt
+Anzeige und Verhalten zusammen, falls `Button(intent:)` auf dem Sperrbildschirm nicht greift.
+
 Die **Quick Actions ausserhalb der App** (Kontrollzentrum, Sperrbildschirm-Tasten, Action-Button)
 sind `ControlWidget`s in [YuTrackWidgetsControl.swift](YuTrackWidgets/YuTrackWidgetsControl.swift):
 Artikel hinzufuegen, Einkauf starten, Buchung erfassen. Sie fuehren **nichts selbst aus**, sondern

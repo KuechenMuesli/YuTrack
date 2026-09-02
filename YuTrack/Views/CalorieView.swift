@@ -756,7 +756,7 @@ private struct WeightTrendChartContent: View {
                         Text("Gewichtsverlauf")
                             .font(.headline)
                         if let selectedPoint {
-                            Text(selectedPoint.date, format: DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat))
+                            Text(selectedPoint.date.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat)))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -858,7 +858,11 @@ private struct WeightTrendChartContent: View {
                 AxisMarks(values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine()
                     AxisTick()
-                    AxisValueLabel(format: DateDisplay.styled(.dateTime.day().month(.abbreviated), format: dateDisplayFormat))
+                    AxisValueLabel {
+                        if let date = value.as(Date.self) {
+                            Text(date.formatted(DateDisplay.styled(.dateTime.day().month(.abbreviated), format: dateDisplayFormat)))
+                        }
+                    }
                 }
             }
             .chartYAxis {
@@ -1008,7 +1012,7 @@ private struct EnergyExpenditureChartContent: View {
                         Text("Verbrauch")
                             .font(.headline)
                         if let selectedPoint {
-                            Text(selectedPoint.date, format: DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat))
+                            Text(selectedPoint.date.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat)))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -1066,10 +1070,14 @@ private struct EnergyExpenditureChartContent: View {
             .chartYScale(domain: chartData.yDomain)
             .chartXSelection(value: $selectedDate)
             .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                AxisMarks(values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine()
                     AxisTick()
-                    AxisValueLabel(format: DateDisplay.styled(.dateTime.day().month(.abbreviated), format: dateDisplayFormat))
+                    AxisValueLabel {
+                        if let date = value.as(Date.self) {
+                            Text(date.formatted(DateDisplay.styled(.dateTime.day().month(.abbreviated), format: dateDisplayFormat)))
+                        }
+                    }
                 }
             }
             .chartYAxis {
@@ -1310,10 +1318,14 @@ private struct CalorieIntakeChartContent: View {
             .chartYScale(domain: chartData.yDomain)
             .chartXSelection(value: $selectedDate)
             .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                AxisMarks(values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine()
                     AxisTick()
-                    AxisValueLabel(format: DateDisplay.styled(.dateTime.day().month(.abbreviated), format: dateDisplayFormat))
+                    AxisValueLabel {
+                        if let date = value.as(Date.self) {
+                            Text(date.formatted(DateDisplay.styled(.dateTime.day().month(.abbreviated), format: dateDisplayFormat)))
+                        }
+                    }
                 }
             }
             .chartYAxis {
@@ -3394,7 +3406,7 @@ private struct FoodLogRow: View {
                 }
 
                 HStack(spacing: 6) {
-                    Text(log.date, format: DateDisplay.styled(.dateTime.hour().minute(), format: dateDisplayFormat))
+                    Text(log.date.formatted(DateDisplay.styled(.dateTime.hour().minute(), format: dateDisplayFormat)))
 
                     if let servingDescription = log.servingDescription, !servingDescription.isEmpty {
                         Text("•")

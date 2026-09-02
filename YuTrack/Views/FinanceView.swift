@@ -1915,7 +1915,7 @@ private struct FinanceTransactionRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(transaction.title)
                     .font(.headline)
-                Text(transaction.date, format: DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat))
+                Text(transaction.date.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat)))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

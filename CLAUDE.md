@@ -296,6 +296,13 @@ Mechanik wie bei den Einheiten. Views nehmen das Format ueber
 `@Environment(\.dateDisplayFormat)` entgegen und reichen es weiter; Code ohne View (Aggregate,
 Benachrichtigungen) nimmt den Default `.current` aus den `UserDefaults`.
 
+**Nie `Text(datum, format:)` oder `AxisValueLabel(format:)` benutzen.** SwiftUI loest einen
+`FormatStyle` in der **Locale der Umgebung** auf und wirft die im Style gesetzte Locale weg – die
+Einstellung blieb damit wirkungslos, waehrend `.formatted(...)`-Stellen daneben korrekt umschalteten.
+Datum und Uhrzeit werden deshalb **immer vorher zu einem String formatiert**
+(`Text(datum.formatted(DateDisplay.styled(...)))`), Achsenbeschriftungen ueber
+`AxisValueLabel { Text(...) }` mit `value.as(Date.self)`.
+
 **Datei- und Austauschformate bleiben davon unberuehrt**: CSV-Export (`de_DE`), Importer und Backup
 (`en_US_POSIX`) haben ihre eigenen `DateFormatter` und duerfen nie an dieser Einstellung haengen –
 sonst liest die App ihre eigenen Dateien nicht mehr. `en_US_POSIX` bleibt für Parsing und

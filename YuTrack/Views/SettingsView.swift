@@ -113,6 +113,69 @@ struct SettingsView: View {
                     Section {
                         NavigationLink {
                             Form {
+                                AppStartSettingsSection(settings: userSettings)
+
+                                MeasurementSettingsSection(settings: userSettings)
+
+                                Section("Design") {
+                                    Picker("Erscheinungsbild", selection: $bindableSettings.appearance) {
+                                        ForEach(AppAppearance.allCases) { appearance in
+                                            Text(appearance.displayName).tag(appearance)
+                                        }
+                                    }
+
+                                    Picker("Farb-Schema", selection: $bindableSettings.theme) {
+                                        ForEach(AppTheme.allCases) { theme in
+                                            Text(theme.displayName).tag(theme)
+                                        }
+                                    }
+                                }
+
+                                Section {
+                                    Button {
+                                        createBackup()
+                                    } label: {
+                                        Label("Alle Daten sichern", systemImage: "arrow.down.doc")
+                                    }
+
+                                    if let preparedBackup {
+                                        ShareLink(item: preparedBackup.url) {
+                                            Label("Sicherung teilen", systemImage: "square.and.arrow.up")
+                                        }
+
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(preparedBackup.summary.report)
+                                                .font(.footnote.monospaced())
+                                            Text("\(preparedBackup.summary.totalRecords) Datensätze · \(preparedBackup.summary.byteCount.formatted(.byteCount(style: .file)))")
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        .padding(.vertical, 4)
+                                    }
+
+                                    if let backupError {
+                                        Text(backupError)
+                                            .font(.footnote)
+                                            .foregroundStyle(.red)
+                                    }
+                                } header: {
+                                    Text("Sicherung")
+                                } footer: {
+                                    Text("Schreibt alle Daten als JSON. Über \u{201E}Teilen\u{201C} in Dateien oder iCloud Drive sichern \u{2013} eine Kopie außerhalb des Geräts ist der eigentliche Zweck.")
+                                }
+
+                                Section("Über YuTrack") {
+                                    LabeledContent("Version", value: "0.1.0 (MVP)")
+                                    LabeledContent("Entwickler", value: "Paul Simon")
+                                }
+                            }
+                            .navigationTitle("App")
+                        } label: {
+                            Label("App", systemImage: "app")
+                        }
+
+                        NavigationLink {
+                            Form {
                                 WeightGoalSection(
                                     settings: userSettings,
                                     latestWeight: latestWeight,
@@ -318,69 +381,6 @@ struct SettingsView: View {
                             .navigationTitle("Finanzen")
                         } label: {
                             Label("Finanzen", systemImage: "chart.pie")
-                        }
-
-                        NavigationLink {
-                            Form {
-                                AppStartSettingsSection(settings: userSettings)
-
-                                MeasurementSettingsSection(settings: userSettings)
-
-                                Section("Design") {
-                                    Picker("Erscheinungsbild", selection: $bindableSettings.appearance) {
-                                        ForEach(AppAppearance.allCases) { appearance in
-                                            Text(appearance.displayName).tag(appearance)
-                                        }
-                                    }
-
-                                    Picker("Farb-Schema", selection: $bindableSettings.theme) {
-                                        ForEach(AppTheme.allCases) { theme in
-                                            Text(theme.displayName).tag(theme)
-                                        }
-                                    }
-                                }
-
-                                Section {
-                                    Button {
-                                        createBackup()
-                                    } label: {
-                                        Label("Alle Daten sichern", systemImage: "arrow.down.doc")
-                                    }
-
-                                    if let preparedBackup {
-                                        ShareLink(item: preparedBackup.url) {
-                                            Label("Sicherung teilen", systemImage: "square.and.arrow.up")
-                                        }
-
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(preparedBackup.summary.report)
-                                                .font(.footnote.monospaced())
-                                            Text("\(preparedBackup.summary.totalRecords) Datensätze · \(preparedBackup.summary.byteCount.formatted(.byteCount(style: .file)))")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                        .padding(.vertical, 4)
-                                    }
-
-                                    if let backupError {
-                                        Text(backupError)
-                                            .font(.footnote)
-                                            .foregroundStyle(.red)
-                                    }
-                                } header: {
-                                    Text("Sicherung")
-                                } footer: {
-                                    Text("Schreibt alle Daten als JSON. Über \u{201E}Teilen\u{201C} in Dateien oder iCloud Drive sichern \u{2013} eine Kopie außerhalb des Geräts ist der eigentliche Zweck.")
-                                }
-
-                                Section("Über YuTrack") {
-                                    LabeledContent("Version", value: "0.1.0 (MVP)")
-                                    LabeledContent("Entwickler", value: "Paul Simon")
-                                }
-                            }
-                            .navigationTitle("App")
-                        } label: {
-                            Label("App", systemImage: "app")
                         }
                     }
                 }

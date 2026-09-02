@@ -4,16 +4,6 @@
     "" : {
       "shouldTranslate" : false
     },
-    "Ø variabel/Tag" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ø variable/day"
-          }
-        }
-      }
-    },
     "-" : {
       "shouldTranslate" : false
     },
@@ -33,72 +23,12 @@
         }
       }
     },
-    "Buchungen ohne Vorlage, die über das letzte Jahr in gleichmäßigen Abständen oder häufig auftauchen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bookings without a template that show up at even intervals, or often, over the past year."
-          }
-        }
-      }
-    },
-    "Fix und regelmäßig binden %@ deiner Ausgaben" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fixed and regular tie up %@ of your spending"
-          }
-        }
-      }
-    },
-    "Keine regelmäßigen Ausgaben im Zeitraum." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No regular expenses in this period."
-          }
-        }
-      }
-    },
-    "Keine variablen Ausgaben im Zeitraum." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No variable expenses in this period."
-          }
-        }
-      }
-    },
-    "Keine wiederkehrenden Ausgaben im Zeitraum." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No recurring expenses in this period."
-          }
-        }
-      }
-    },
     "„Letzte Seite“ öffnet den Bereich, der zuletzt benutzt wurde." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "“Last page” opens the section you used most recently."
-          }
-        }
-      }
-    },
-    "Regelmäßig" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Regular"
           }
         }
       }
@@ -1479,6 +1409,16 @@
         }
       }
     },
+    "Buchungen ohne Vorlage, die über das letzte Jahr in gleichmäßigen Abständen oder häufig auftauchen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookings without a template that show up at even intervals, or often, over the past year."
+          }
+        }
+      }
+    },
     "Buchungen suchen" : {
       "localizations" : {
         "en" : {
@@ -2542,6 +2482,16 @@
         }
       }
     },
+    "Fix und regelmäßig binden %@ deiner Ausgaben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed and regular tie up %@ of your spending"
+          }
+        }
+      }
+    },
     "Fixkosten" : {
       "localizations" : {
         "en" : {
@@ -2563,6 +2513,7 @@
       }
     },
     "Fixkosten binden %@ deiner Ausgaben" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3281,6 +3232,16 @@
         }
       }
     },
+    "Keine regelmäßigen Ausgaben im Zeitraum." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No regular expenses in this period."
+          }
+        }
+      }
+    },
     "Keine Rezepte" : {
       "localizations" : {
         "en" : {
@@ -3297,6 +3258,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No matches in your history or in Open Food Facts."
+          }
+        }
+      }
+    },
+    "Keine variablen Ausgaben im Zeitraum." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No variable expenses in this period."
+          }
+        }
+      }
+    },
+    "Keine wiederkehrenden Ausgaben im Zeitraum." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No recurring expenses in this period."
           }
         }
       }
@@ -4225,11 +4206,22 @@
       }
     },
     "Ø variabel pro Tag" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ø variable per day"
+          }
+        }
+      }
+    },
+    "Ø variabel/Tag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ø variable/day"
           }
         }
       }
@@ -4350,6 +4342,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Source"
+          }
+        }
+      }
+    },
+    "Regelmäßig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regular"
           }
         }
       }

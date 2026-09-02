@@ -2883,11 +2883,12 @@ func refreshSiriListVocabulary() {
         FetchDescriptor<ShoppingList>(sortBy: [SortDescriptor(\.createdAt)])
     )) ?? []).map(\.name).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-    guard !names.isEmpty else { return }
+    guard !names.isEmpty, SiriEntitlement.isActive else { return }
     INVocabulary.shared().setVocabularyStrings(NSOrderedSet(array: names), of: .notebookItemGroupName)
 }
 
 func requestSiriAccessIfNeeded() {
+    guard SiriEntitlement.isActive else { return }
     guard INPreferences.siriAuthorizationStatus() == .notDetermined else { return }
     INPreferences.requestSiriAuthorization { _ in }
 }

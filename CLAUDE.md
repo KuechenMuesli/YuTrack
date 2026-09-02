@@ -234,8 +234,14 @@ Hinweis, **keine** Beispieldaten – `.placeholder` gehoert nur in `placeholder(
   `INAddTasksIntent` mit fertig getrennten Titeln, ohne Rückfrage und ohne App-Namen
   ([ShoppingSiriTasks.swift](YuTrack/ShoppingSiriTasks.swift)). Beide Wege existieren nebeneinander
   und schreiben über dieselbe Kette – nicht einen durch den anderen ersetzen.
-  **Ohne `com.apple.developer.siri` in [YuTrack.entitlements](YuTrack/YuTrack.entitlements) wirft
-  schon `INPreferences` zur Laufzeit** („requires the entitlement“) – der Build merkt davon nichts.
+  **Ohne `com.apple.developer.siri` wirft schon `INPreferences` zur Laufzeit** – und zwar als
+  ObjC-Exception, die aus Swift nicht zu fangen ist: die App **stürzt ab**, der Build merkt nichts.
+  Die Berechtigung steht in [YuTrack.entitlements](YuTrack/YuTrack.entitlements), reicht dort aber
+  nicht: sie muss auch im Provisioning-Profil stehen, sonst ist sie zur Laufzeit nicht wirksam.
+  Deshalb fragt `SiriEntitlement.isActive` vorher das eingebettete Profil und gibt `INPreferences`
+  und `INVocabulary` nur dann frei. **Diese Absicherung nicht entfernen** – ein veraltetes Profil ist
+  ein normaler Zustand und darf die App nicht beenden. (`SecTask` wäre der direkte Weg, ist auf iOS
+  aber nicht öffentlich.)
   Der Hinweistext gehört wie die anderen als `INFOPLIST_KEY_NSSiriUsageDescription` in die
   Build-Settings, **nicht** von Hand in `InfoPlist.xcstrings`: dort landet er sonst als „stale“ und
   fehlt im gebauten Bundle.

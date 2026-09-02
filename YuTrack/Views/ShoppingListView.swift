@@ -84,6 +84,7 @@ struct ShoppingListView: View {
     @State private var showingShareSheet = false
     @State private var isMovingItem = false
     @State private var movingItemResetTask: Task<Void, Never>?
+    @State private var movingItemIdleTask: Task<Void, Never>?
     @State private var requestedReceiptSource: ReceiptSourceOption?
     @State private var showingBookingPrompt = false
     @State private var pendingBooking: TransactionPrefill?
@@ -252,6 +253,7 @@ struct ShoppingListView: View {
                             onShowImage: { previewedImageItem = $0 },
                             onDelete: deleteItem,
                             onMoveStarted: startMovingItem,
+                            onTargetingChanged: dragTargetingChanged,
                             onDrop: { ids in
                                 handleDrop(ids, to: category.name)
                             }
@@ -514,20 +516,62 @@ struct ShoppingListView: View {
         return true
     }
 
+    // SwiftUI meldet kein "Ziehen zu Ende": Ein abgebrochener Zug loeste frueher gar nichts aus,
+    // die leeren Kategorien blieben bis zum Rueckfall nach zwoelf Sekunden stehen.
+    //
+    // Das brauchbare Signal ist das *Verlassen* eines Ablageziels: endet der Zug -- egal ob
+    // abgelegt oder losgelassen --, meldet das Ziel unter dem Finger `isTargeted == false`.
+    // Wandert der Finger dagegen nur weiter, folgt sofort das Betreten des naechsten Ziels und
+    // hebt die Frist wieder auf. Deshalb zwei Zeiten: eine kurze nach dem Verlassen und ein langer
+    // Rueckfall, falls gar keine Meldung mehr kommt.
+    //
+    // Auf eine laufende Frist *waehrend* des Ziehens laesst sich das nicht bauen: `isTargeted`
+    // feuert nur an den Grenzen. Wer ueber einer Kategorie ueberlegt, bekaeme sonst mitten im Zug
+    // die Kategorien weggeklappt.
+    private static let dragIdleTimeout = Duration.milliseconds(1200)
+    private static let dragFallbackTimeout = Duration.seconds(12)
+
     private func startMovingItem() {
+        movingItemIdleTask?.cancel()
+        movingItemIdleTask = nil
         movingItemResetTask?.cancel()
-        isMovingItem = true
+
+        if !isMovingItem {
+            withAnimation(.easeOut(duration: 0.2)) {
+                isMovingItem = true
+            }
+        }
+
         movingItemResetTask = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(12))
-            isMovingItem = false
-            movingItemResetTask = nil
+            try? await Task.sleep(for: Self.dragFallbackTimeout)
+            guard !Task.isCancelled else { return }
+            stopMovingItem()
+        }
+    }
+
+    private func dragTargetingChanged(_ isTargeted: Bool) {
+        guard !isTargeted else {
+            startMovingItem()
+            return
+        }
+
+        movingItemIdleTask?.cancel()
+        movingItemIdleTask = Task { @MainActor in
+            try? await Task.sleep(for: Self.dragIdleTimeout)
+            guard !Task.isCancelled else { return }
+            stopMovingItem()
         }
     }
 
     private func stopMovingItem() {
+        movingItemIdleTask?.cancel()
+        movingItemIdleTask = nil
         movingItemResetTask?.cancel()
         movingItemResetTask = nil
-        isMovingItem = false
+        guard isMovingItem else { return }
+        withAnimation(.easeOut(duration: 0.2)) {
+            isMovingItem = false
+        }
     }
 
     private func moveDroppedItems(_ itemIDs: [String], to categoryName: String) {
@@ -746,6 +790,7 @@ private struct ShoppingCategorySection: View {
     let onShowImage: (ShoppingListItem) -> Void
     let onDelete: (ShoppingListItem) -> Void
     let onMoveStarted: () -> Void
+    let onTargetingChanged: (Bool) -> Void
     let onDrop: ([String]) -> Bool
 
     private func extractID(from url: URL?) -> String? {
@@ -771,14 +816,15 @@ private struct ShoppingCategorySection: View {
                     Color.clear
                         .frame(height: isTargeted ? 44 : 18)
                         .contentShape(Rectangle())
-                        .dropDestination(for: URL.self) { urls, _ in
+                        .dropDestination(for: URL.self, action: { urls, _ in
                             let ids = urls.compactMap(extractID)
                             return onDrop(ids)
-                        } isTargeted: { targeted in
+                        }, isTargeted: { targeted in
+                            onTargetingChanged(targeted)
                             withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
                                 isTargeted = targeted
                             }
-                        }
+                        })
                 } else {
                     ForEach(items) { item in
                         if let itemURL = URL(string: "shoppingitem://\(item.id.uuidString)") {
@@ -809,10 +855,10 @@ private struct ShoppingCategorySection: View {
                                     onMoveStarted: onMoveStarted
                                 )
                             }
-                            .dropDestination(for: URL.self) { urls, _ in
+                            .dropDestination(for: URL.self, action: { urls, _ in
                                 let ids = urls.compactMap(extractID)
                                 return onDrop(ids)
-                            }
+                            }, isTargeted: onTargetingChanged)
                             .id(item.id)
 
                             if item.id != items.last?.id {
@@ -825,10 +871,10 @@ private struct ShoppingCategorySection: View {
             }
             .background(items.isEmpty ? Color.clear : Color(uiColor: .secondarySystemGroupedBackground))
             .clipShape(RoundedRectangle(cornerRadius: 10))
-            .dropDestination(for: URL.self) { urls, _ in
+            .dropDestination(for: URL.self, action: { urls, _ in
                 let ids = urls.compactMap(extractID)
                 return onDrop(ids)
-            }
+            }, isTargeted: onTargetingChanged)
         }
     }
 }

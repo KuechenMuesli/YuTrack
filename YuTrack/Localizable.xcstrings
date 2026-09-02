@@ -23,6 +23,26 @@
         }
       }
     },
+    "Keine variablen Ausgaben im Zeitraum." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No variable expenses in this period."
+          }
+        }
+      }
+    },
+    "Keine wiederkehrenden Ausgaben im Zeitraum." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No recurring expenses in this period."
+          }
+        }
+      }
+    },
     "„Letzte Seite“ öffnet den Bereich, der zuletzt benutzt wurde." : {
       "localizations" : {
         "en" : {

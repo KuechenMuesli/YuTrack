@@ -234,6 +234,16 @@ Hinweis, **keine** Beispieldaten – `.placeholder` gehoert nur in `placeholder(
   `INAddTasksIntent` mit fertig getrennten Titeln, ohne Rückfrage und ohne App-Namen
   ([ShoppingSiriTasks.swift](YuTrack/ShoppingSiriTasks.swift)). Beide Wege existieren nebeneinander
   und schreiben über dieselbe Kette – nicht einen durch den anderen ersetzen.
+  **Der SiriKit-Weg ist derzeit stillgelegt: die Siri-Capability gibt es nicht fuer kostenlose
+  Entwickler-Accounts.** Xcode lehnt das Profil sonst ab („Personal development teams … do not
+  support the Siri capability“), und ohne baufaehiges Profil laesst sich nichts mehr aufs Geraet
+  ziehen. `com.apple.developer.siri` ist deshalb **bewusst nicht** in
+  [YuTrack.entitlements](YuTrack/YuTrack.entitlements). Der Code bleibt vollstaendig liegen und tut
+  nichts: ohne Berechtigung leitet iOS keinen `INAddTasksIntent` an die App, und
+  `SiriEntitlement.isActive` haelt die uebrigen Aufrufe zurueck. **Zum Aktivieren genuegt nach einer
+  bezahlten Mitgliedschaft die eine Zeile in den Entitlements plus die Capability in Xcode** – am
+  Code ist nichts zu aendern.
+
   **Ohne `com.apple.developer.siri` wirft schon `INPreferences` zur Laufzeit** – und zwar als
   ObjC-Exception, die aus Swift nicht zu fangen ist: die App **stürzt ab**, der Build merkt nichts.
   Die Berechtigung steht in [YuTrack.entitlements](YuTrack/YuTrack.entitlements), reicht dort aber

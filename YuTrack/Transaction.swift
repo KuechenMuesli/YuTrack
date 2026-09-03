@@ -4,10 +4,10 @@ import Foundation
 @Model
 class Transaction {
 	var id: UUID = UUID()
-	var title: String
-	var amount: Double
-	var date: Date
-	var category: String
+	var title: String = ""
+	var amount: Double = 0
+	var date: Date = Date()
+	var category: String = ""
 	var recurrenceID: UUID?
 	var notes: String = ""
 

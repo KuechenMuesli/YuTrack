@@ -111,7 +111,7 @@ enum ShoppingStartDestination: String, CaseIterable, Codable, Identifiable {
 
 @Model
 class UserSettings {
-    @Attribute(.unique) var id: String = "singleton"
+    var id: String = "singleton"
     var targetWeightKilograms: Double = 0
     var heightCentimeters: Double = 0
     var ageYears: Int = 0

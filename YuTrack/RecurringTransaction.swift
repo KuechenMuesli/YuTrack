@@ -4,15 +4,15 @@ import SwiftData
 @Model
 class RecurringTransaction {
     var id: UUID = UUID()
-    var title: String
-    var amount: Double
-    var category: String
-    var startDate: Date
-    var intervalValue: Int
-    var intervalUnitRawValue: String
-    var isActive: Bool
+    var title: String = ""
+    var amount: Double = 0
+    var category: String = ""
+    var startDate: Date = Date()
+    var intervalValue: Int = 0
+    var intervalUnitRawValue: String = ""
+    var isActive: Bool = true
     var reminderLeadTimeMinutes: Int?
-    var createdAt: Date
+    var createdAt: Date = Date()
     
     init(
         title: String,

@@ -4,7 +4,7 @@ import SwiftData
 @Model
 class ShoppingLayout {
     var id: UUID = UUID()
-    var name: String
+    var name: String = ""
     var createdAt: Date = Date()
     
     @Relationship(deleteRule: .cascade, inverse: \ShoppingCategory.layout)
@@ -25,7 +25,7 @@ class ShoppingLayout {
 @Model
 class ShoppingList {
     var id: UUID = UUID()
-    var name: String
+    var name: String = ""
     var createdAt: Date = Date()
     
     var layout: ShoppingLayout?
@@ -50,9 +50,9 @@ class ShoppingList {
 @Model
 class ShoppingCategory {
     var id: UUID = UUID()
-    var name: String
-    var sortOrder: Int
-    var createdAt: Date
+    var name: String = ""
+    var sortOrder: Int = 0
+    var createdAt: Date = Date()
     
     var layout: ShoppingLayout?
 
@@ -301,12 +301,12 @@ nonisolated enum ShoppingUnit {
 @Model
 class ShoppingListItem {
     var id: UUID = UUID()
-    var name: String
-    var quantity: Double
-    var unit: String
-    var categoryName: String
-    var isCompleted: Bool
-    var createdAt: Date
+    var name: String = ""
+    var quantity: Double = 0
+    var unit: String = ""
+    var categoryName: String = ""
+    var isCompleted: Bool = false
+    var createdAt: Date = Date()
     @Attribute(.externalStorage) var imageData: Data?
     var imageThumbnailData: Data?
     
@@ -334,13 +334,13 @@ class ShoppingListItem {
 @Model
 class ShoppingCategoryRule {
     var id: UUID = UUID()
-    var normalizedItemName: String
+    var normalizedItemName: String = ""
     var displayName: String = ""
-    var categoryName: String
+    var categoryName: String = ""
     var preferredUnit: String = ""
     var preferredQuantity: Double = 0
     var usageCount: Int = 0
-    var updatedAt: Date
+    var updatedAt: Date = Date()
 
     var layout: ShoppingLayout?
 

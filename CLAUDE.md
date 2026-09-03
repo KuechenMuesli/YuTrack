@@ -70,12 +70,18 @@ gegen echte Eingaben laufen – das ist der bevorzugte Weg für Parser, Formatie
 
 - Ein einziger Container: `YuTrackModelContainer.shared` in [YuTrackApp.swift](YuTrack/YuTrackApp.swift).
   **Jedes neue `@Model` muss dort ins `Schema` eingetragen werden**, sonst crasht die App beim Start.
-- CloudKit ist noch *aus* (auskommentierte Anleitung in `YuTrackApp.swift`), **aber fest eingeplant**.
-  Deshalb gilt für jedes `@Model` verbindlich: jede Property entweder **optional** oder mit
+- **CloudKit ist an** (`cloudKitDatabase: .private("iCloud.Paul-Simon.YuTrack")`). Damit gilt für
+  jedes `@Model` verbindlich und ohne Ausnahme: jede Property entweder **optional** oder mit
   **Default-Wert**, **keine** `@Attribute(.unique)`, jede `@Relationship` optional bzw. mit leerem
-  Array-Default. Die vorhandenen Default-Werte in den Modellen sind genau das – Vorbereitung, nicht Zufall.
-  Wo bestehende Modelle das verletzen (`UserSettings.id`, `TransactionCategory.id` mit `.unique`),
-  ist das ein bekannter Altlast-Punkt, der beim Aktivieren von Sync fällt.
+  Array-Default. Ein Verstoß fällt nicht beim Bauen auf, sondern erst beim Start – dann scheitert
+  der Container.
+  **Eindeutigkeit erzwingt der Code**, weil `.unique` fehlen muss: `UserSettings` (Singleton) und
+  `TransactionCategory` räumt `ShoppingDataMigrations.removeDuplicateSingletons` auf, nach dem
+  Muster von `DailyCalorieTargetLog.upsert`. Sync kann Duplikate erzeugen, sobald ein zweites Gerät
+  dazukommt – der Schritt ist deshalb idempotent und darf nicht in einen einmaligen Zweig wandern.
+  **Scheitert CloudKit, startet die App lokal weiter** (Rückfall in `YuTrackModelContainer.shared`):
+  ohne iCloud-Account oder bei einem unpassenden Schema wäre der Start sonst tot. Der Rückfall
+  darf nicht verschwinden – ein `fatalError` beim Start ist bei einer App ohne Sicherung fatal.
 - **Eindeutigkeit ohne `.unique`** erzwingt der Code, nicht das Schema – Vorlage ist
   `DailyCalorieTargetLog.upsert(calories:for:in:)`: per `FetchDescriptor` suchen, den ältesten Treffer
   behalten, alle weiteren löschen, sonst neu einfügen. Wer solche Datensätze anschließend in ein

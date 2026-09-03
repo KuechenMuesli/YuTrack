@@ -154,6 +154,9 @@ struct ShoppingListView: View {
                     .padding()
                     .disabled(!canEdit)
             }
+            .refreshable {
+                ShoppingShareSyncService.shared.syncNow()
+            }
             .background(Color(uiColor: .systemGroupedBackground))
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(list.layout?.name ?? String(localized: "Layout wählen"))
@@ -217,6 +220,9 @@ struct ShoppingListView: View {
             }
             .task {
                 seedDefaultCategoriesIfNeeded()
+                if list.isShared {
+                    ShoppingShareSyncService.shared.syncNow()
+                }
             }
             .onChange(of: liveActivitySnapshot) { _, _ in
                 guard isShoppingMode else { return }
@@ -2864,6 +2870,9 @@ struct ShoppingListsHomeView: View {
                 }
                 .onDelete(perform: deleteLists)
             }
+            .refreshable {
+                ShoppingShareSyncService.shared.syncNow()
+            }
             .navigationTitle("Meine Listen")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -2909,6 +2918,7 @@ struct ShoppingListsHomeView: View {
                 Text(blockedDeletionMessage ?? "")
             }
             .task {
+                ShoppingShareSyncService.shared.syncNow()
                 navigateToInitialListIfNeeded()
                 requestSiriAccessIfNeeded()
                 refreshSiriListVocabulary()

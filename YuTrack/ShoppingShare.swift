@@ -199,12 +199,24 @@ nonisolated struct ShoppingShareZoneState: Codable, Sendable {
         isOwnedByCurrentUser ? .private : .shared
     }
 
+    // Der Zonenname traegt die Listen-ID und ist damit eindeutig -- dieselbe Liste kann auf
+    // einem Geraet nicht gleichzeitig eigene Freigabe und fremde sein. Der Owner-Name taugt
+    // nicht als Teil der Identitaet: eine selbst angelegte Zone heisst lokal
+    // `__defaultOwner__`, kommt vom Server aber mit dem echten Nutzer-Datensatznamen zurueck.
+    // Beides als zwei Zonen zu fuehren hiess: zweiter Zustand ohne Fingerabdruecke, und damit
+    // jeder Artikel erneut als neu angewendet.
     func matches(_ zoneID: CKRecordZone.ID) -> Bool {
-        zoneID.zoneName == zoneName && zoneID.ownerName == ownerName
+        zoneID.zoneName == zoneName
     }
 }
 
 nonisolated struct ShoppingSharePersistedState: Codable, Sendable {
+    // Mit dem Wechsel des CloudKit-Containers zeigen alle gemerkten Zonen und
+    // Engine-Zustaende ins Leere. Passt die Version nicht, wird die Datei verworfen statt
+    // gegen Zonen zu synchronisieren, die es im neuen Container nie gab.
+    static let currentVersion = 2
+
+    var version: Int = 0
     var zones: [ShoppingShareZoneState] = []
     var privateEngineState: CKSyncEngine.State.Serialization?
     var sharedEngineState: CKSyncEngine.State.Serialization?
@@ -217,10 +229,11 @@ nonisolated final class ShoppingShareStore: @unchecked Sendable {
     init(fileURL: URL = URL.applicationSupportDirectory.appending(path: "ShoppingShareSync.json")) {
         self.fileURL = fileURL
         if let data = try? Data(contentsOf: fileURL),
-           let decoded = try? JSONDecoder().decode(ShoppingSharePersistedState.self, from: data) {
+           let decoded = try? JSONDecoder().decode(ShoppingSharePersistedState.self, from: data),
+           decoded.version == ShoppingSharePersistedState.currentVersion {
             cached = decoded
         } else {
-            cached = ShoppingSharePersistedState()
+            cached = ShoppingSharePersistedState(version: ShoppingSharePersistedState.currentVersion)
         }
     }
 
@@ -235,11 +248,28 @@ nonisolated final class ShoppingShareStore: @unchecked Sendable {
     }
 
     func upsert(_ state: ShoppingShareZoneState) {
-        if let index = cached.zones.firstIndex(where: { $0.matches(state.zoneID) }) {
-            cached.zones[index] = state
-        } else {
-            cached.zones.append(state)
+        var updated = state
+        // Eine eigene Zone spricht man immer als `__defaultOwner__` an; der echte
+        // Datensatzname des Nutzers, den der Server zurueckmeldet, gehoert nicht in den
+        // gespeicherten Zustand.
+        if updated.isOwnedByCurrentUser {
+            updated.ownerName = CKCurrentUserDefaultName
         }
+
+        guard let index = cached.zones.firstIndex(where: { $0.matches(state.zoneID) }) else {
+            cached.zones.append(updated)
+            persist()
+            return
+        }
+
+        if updated.recordFingerprints.isEmpty {
+            updated.recordFingerprints = cached.zones[index].recordFingerprints
+        }
+        if updated.recordSystemFields.isEmpty {
+            updated.recordSystemFields = cached.zones[index].recordSystemFields
+        }
+        updated.hasFetchedRemoteState = updated.hasFetchedRemoteState || cached.zones[index].hasFetchedRemoteState
+        cached.zones[index] = updated
         persist()
     }
 
@@ -272,7 +302,7 @@ nonisolated final class ShoppingShareStore: @unchecked Sendable {
     }
 
     func reset() {
-        cached = ShoppingSharePersistedState()
+        cached = ShoppingSharePersistedState(version: ShoppingSharePersistedState.currentVersion)
         persist()
     }
 
@@ -310,8 +340,11 @@ extension ShoppingList {
 
     var isSharedByMe: Bool {
         guard isShared else { return false }
-        guard let owner = shareZoneOwnerName else { return true }
-        return owner == CKCurrentUserDefaultName
+        if isShareOwner { return true }
+        if let owner = shareZoneOwnerName {
+            return owner == CKCurrentUserDefaultName
+        }
+        return false
     }
 
     var sharePermission: ShoppingSharePermission {
@@ -334,6 +367,7 @@ extension ShoppingList {
         shareOwnerDisplayName = nil
         sharePermissionRaw = nil
         shareParticipantCount = 0
+        isShareOwner = false
     }
 }
 

@@ -52,6 +52,7 @@ class ShoppingList {
     var shareOwnerDisplayName: String?
     var sharePermissionRaw: String?
     var shareParticipantCount: Int = 0
+    var isShareOwner: Bool = false
 
     @Relationship(deleteRule: .cascade, inverse: \ShoppingListItem.list)
     var itemsValue: [ShoppingListItem]?

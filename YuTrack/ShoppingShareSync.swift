@@ -38,7 +38,7 @@ final class ShoppingShareSyncService {
     private init() {}
 
     var container: CKContainer {
-        CKContainer(identifier: YuTrackModelContainer.cloudKitContainerIdentifier)
+        CKContainer(identifier: YuTrackModelContainer.sharingCloudKitContainerIdentifier)
     }
 
     private var context: ModelContext {
@@ -76,6 +76,10 @@ final class ShoppingShareSyncService {
             engine(for: .private)
         }
         enqueueLocalChanges()
+        for engine in engines.values {
+            try? await engine.fetchChanges()
+            try? await engine.sendChanges()
+        }
     }
 
     @discardableResult
@@ -99,7 +103,7 @@ final class ShoppingShareSyncService {
     // Geraeten landet -- dort fehlt der lokale Zonenstand. Ohne diesen Schritt wuesste das
     // zweite Geraet des Eigentuemers nichts von der Freigabe.
     private func adoptSharedListsFromLocalStore() {
-        let lists = (try? context.fetch(FetchDescriptor<ShoppingList>())) ?? []
+        let lists = allLists()
         for list in lists {
             guard let zoneID = list.shareZoneID, store.zoneState(for: zoneID) == nil else { continue }
             store.upsert(
@@ -128,20 +132,34 @@ final class ShoppingShareSyncService {
     }
 
     func registerSharedZone(listID: UUID, zoneID: CKRecordZone.ID) {
-        guard store.zoneState(for: zoneID) == nil else { return }
-        store.upsert(
-            ShoppingShareZoneState(
-                listID: listID,
-                zoneName: zoneID.zoneName,
-                ownerName: zoneID.ownerName,
-                isOwnedByCurrentUser: false
+        if store.zoneState(for: zoneID) == nil {
+            store.upsert(
+                ShoppingShareZoneState(
+                    listID: listID,
+                    zoneName: zoneID.zoneName,
+                    ownerName: zoneID.ownerName,
+                    isOwnedByCurrentUser: false
+                )
             )
-        )
+        }
         engine(for: .shared)
     }
 
     func forgetZone(_ zoneID: CKRecordZone.ID) {
         store.removeZoneState(zoneID)
+        for engine in engines.values {
+            let pendingToRemove = engine.state.pendingRecordZoneChanges.filter { change in
+                switch change {
+                case .saveRecord(let recordID), .deleteRecord(let recordID):
+                    return recordID.zoneID.zoneName == zoneID.zoneName
+                @unknown default:
+                    return false
+                }
+            }
+            if !pendingToRemove.isEmpty {
+                engine.state.remove(pendingRecordZoneChanges: pendingToRemove)
+            }
+        }
     }
 
     // MARK: - Lokale Aenderungen einsammeln
@@ -165,9 +183,12 @@ final class ShoppingShareSyncService {
         guard !isApplyingRemoteChanges, hasSharedLists else { return }
         pushTask?.cancel()
         pushTask = Task {
-            try? await Task.sleep(for: .milliseconds(600))
+            try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
             self.enqueueLocalChanges()
+            for engine in self.engines.values {
+                try? await engine.sendChanges()
+            }
         }
     }
 
@@ -220,7 +241,8 @@ final class ShoppingShareSyncService {
         // diese Zone. Nichts zu liefern nimmt ihn aus dem Stapel; geloescht wird er im
         // naechsten Durchlauf ueber den Abgleich der Fingerabdruecke.
         guard let itemID = UUID(uuidString: recordID.recordName),
-              let item = item(withID: itemID),
+              let list = list(withID: state.listID),
+              let item = item(withID: itemID, in: list),
               let listID = item.list?.id,
               listID == state.listID else { return nil }
         let record = existing ?? CKRecord(recordType: ShoppingShareRecords.itemRecordType, recordID: recordID)
@@ -363,7 +385,7 @@ final class ShoppingShareSyncService {
               payload.listID == zones[index].listID else { return }
 
         let list = ensureList(for: zones[index], name: "")
-        let item = item(withID: payload.id) ?? {
+        let item = item(withID: payload.id, in: list) ?? {
             let created = ShoppingListItem(
                 name: payload.name,
                 quantity: payload.quantity,
@@ -400,7 +422,9 @@ final class ShoppingShareSyncService {
             return
         }
 
-        guard let itemID = UUID(uuidString: recordID.recordName), let item = item(withID: itemID) else { return }
+        guard let itemID = UUID(uuidString: recordID.recordName),
+              let list = list(withID: zones[index].listID),
+              let item = item(withID: itemID, in: list) else { return }
         context.delete(item)
     }
 
@@ -462,6 +486,10 @@ final class ShoppingShareSyncService {
             store.replaceZoneStates(zones)
             isApplyingRemoteChanges = false
         case .zoneNotFound, .userDeletedZone:
+            engine.state.remove(pendingRecordZoneChanges: [
+                .saveRecord(recordID),
+                .deleteRecord(recordID)
+            ])
             handleZoneRemoved(recordID.zoneID)
         case .networkFailure, .networkUnavailable, .serviceUnavailable, .zoneBusy, .requestRateLimited, .notAuthenticated:
             engine.state.add(pendingRecordZoneChanges: [.saveRecord(recordID)])
@@ -472,11 +500,34 @@ final class ShoppingShareSyncService {
 
     // MARK: - SwiftData-Zugriffe
 
+    private func allLists() -> [ShoppingList] {
+        (try? context.fetch(FetchDescriptor<ShoppingList>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
+    }
+
+    private func list(withID id: UUID) -> ShoppingList? {
+        allLists().first { $0.id == id }
+    }
+
+    private func item(withID id: UUID, in list: ShoppingList? = nil) -> ShoppingListItem? {
+        if let list, let match = list.items.first(where: { $0.id == id }) {
+            return match
+        }
+        let items = (try? context.fetch(FetchDescriptor<ShoppingListItem>())) ?? []
+        return items.first { $0.id == id }
+    }
+
     private func ensureList(for state: ShoppingShareZoneState, name: String) -> ShoppingList {
-        if let existing = list(withID: state.listID) {
+        let lists = allLists()
+        if let existing = lists.first(where: { $0.id == state.listID || $0.shareZoneName == state.zoneName }) {
             if existing.shareZoneName == nil {
                 existing.shareZoneName = state.zoneName
-                existing.shareZoneOwnerName = state.ownerName
+            }
+            existing.shareZoneOwnerName = state.ownerName
+            if state.isOwnedByCurrentUser {
+                existing.isShareOwner = true
+            }
+            if !name.isEmpty && !existing.isShareOwner {
+                existing.name = name
             }
             return existing
         }
@@ -488,6 +539,7 @@ final class ShoppingShareSyncService {
         list.id = state.listID
         list.shareZoneName = state.zoneName
         list.shareZoneOwnerName = state.ownerName
+        list.isShareOwner = state.isOwnedByCurrentUser
         list.sharePermissionRaw = ShoppingSharePermission.readWrite.rawValue
         context.insert(list)
         return list
@@ -522,8 +574,10 @@ final class ShoppingShareSyncService {
             return list(withID: state.listID).map { listPayload(for: $0).fingerprint }
         }
         guard let itemID = UUID(uuidString: recordName),
-              let item = item(withID: itemID),
-              let listID = item.list?.id else { return nil }
+              let list = list(withID: state.listID),
+              let item = item(withID: itemID, in: list),
+              let listID = item.list?.id,
+              listID == state.listID else { return nil }
         return itemPayload(for: item, listID: listID).fingerprint
     }
 
@@ -546,13 +600,5 @@ final class ShoppingShareSyncService {
             isCompleted: item.isCompleted,
             createdAt: item.createdAt
         )
-    }
-
-    private func list(withID id: UUID) -> ShoppingList? {
-        try? context.fetch(FetchDescriptor<ShoppingList>(predicate: #Predicate { $0.id == id })).first
-    }
-
-    private func item(withID id: UUID) -> ShoppingListItem? {
-        try? context.fetch(FetchDescriptor<ShoppingListItem>(predicate: #Predicate { $0.id == id })).first
     }
 }

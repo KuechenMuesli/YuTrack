@@ -37,6 +37,10 @@ enum ShoppingShareCoordinator {
 
         let share = CKShare(recordZoneID: zone.zoneID)
         share[CKShare.SystemFieldKey.title] = list.name as CKRecordValue
+        // `.none` ist Pflicht, solange Teilnehmer einzeln verwaltet werden sollen: sobald die
+        // oeffentliche Berechtigung hoeher steht, lehnt CloudKit addParticipant/removeParticipant
+        // ab -- und jeder mit dem Link darf schreiben. Wer das will, stellt es im System-Sheet
+        // ausdruecklich auf "Jeder mit dem Link" um.
         share.publicPermission = .none
 
         let result = try await database.modifyRecords(saving: [share], deleting: [], atomically: true)
@@ -46,6 +50,7 @@ enum ShoppingShareCoordinator {
 
         list.shareZoneName = zone.zoneID.zoneName
         list.shareZoneOwnerName = zone.zoneID.ownerName
+        list.isShareOwner = true
         list.sharePermissionRaw = nil
         list.shareOwnerDisplayName = nil
         try? context.save()
@@ -117,8 +122,16 @@ enum ShoppingShareCoordinator {
     }
 
     static func accept(_ metadata: CKShare.Metadata) async {
+        // Der Container kommt aus der Einladung, nicht aus unserer Konstanten: eine Freigabe
+        // aus einer aelteren Version zeigt sonst auf den falschen Container und wird
+        // wortlos angenommen, ohne dass je Daten ankommen.
+        let container = CKContainer(identifier: metadata.containerIdentifier)
         do {
-            _ = try await container.accept([metadata])
+            let results = try await container.accept([metadata])
+            if let result = results[metadata] {
+                _ = try result.get()
+            }
+        } catch let ckError as CKError where ckError.code == .alreadyShared {
         } catch {
             print("[YuTrack] Freigabe konnte nicht angenommen werden: \(error)")
             return

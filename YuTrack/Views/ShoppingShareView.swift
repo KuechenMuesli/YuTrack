@@ -241,15 +241,27 @@ private struct ShoppingShareParticipantsSection: View {
     let onChangePermission: (ShoppingSharePermission, CKShare.Participant) -> Void
     let onRemove: (CKShare.Participant) -> Void
 
+    // Steht die oeffentliche Berechtigung hoeher als `.none`, lehnt CloudKit jedes Aendern
+    // der Teilnehmerliste ab. Die Knoepfe dann anzubieten hiesse, Fehlschlaege zu verkaufen.
+    private var canManageParticipants: Bool {
+        isOwner && share.publicPermission == .none
+    }
+
     var body: some View {
-        Section("Personen") {
+        Section {
             ForEach(share.participants, id: \.participantID) { participant in
                 ShoppingShareParticipantRow(
                     participant: participant,
-                    canManage: isOwner && participant.role != .owner,
+                    canManage: canManageParticipants && participant.role != .owner,
                     onChangePermission: { onChangePermission($0, participant) },
                     onRemove: { onRemove(participant) }
                 )
+            }
+        } header: {
+            Text("Personen")
+        } footer: {
+            if isOwner && !canManageParticipants {
+                Text("Die Liste steht für jeden mit dem Link offen. Einzelne Berechtigungen und das Entfernen von Personen gibt es erst wieder, wenn die Freigabe auf \"Nur eingeladene Personen\" steht.")
             }
         }
     }
@@ -326,7 +338,7 @@ struct CloudSharingSheet: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UICloudSharingController {
         let controller = UICloudSharingController(share: share, container: container)
-        controller.availablePermissions = [.allowPrivate, .allowReadOnly, .allowReadWrite]
+        controller.availablePermissions = [.allowPublic, .allowPrivate, .allowReadOnly, .allowReadWrite]
         controller.delegate = context.coordinator
         return controller
     }

@@ -118,6 +118,24 @@ Eigentuemers), geteilt als **zonenweiter** `CKShare` (`CKShare(recordZoneID:)`, 
 Hierarchie-Wurzel. Abgeglichen wird mit **zwei `CKSyncEngine`s** -- eine auf der privaten
 Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
 
+- **Diese Zonen liegen in einem eigenen Container** (`iCloud.Paul-Simon.YuTrack.Sharing`,
+  `YuTrackModelContainer.sharingCloudKitContainerIdentifier`) und **nicht** im Container des
+  SwiftData-Spiegels. `NSPersistentCloudKitContainer` holt Datenbank-Aenderungen fuer *alle*
+  Zonen seiner privaten Datenbank und versucht auch fremde zu importieren
+  (`PFCloudKitImporterZoneChangedWorkItem`). Lagen die Freigabe-Zonen daneben, scheiterte der
+  Import mit "Zone Not Found", der Spiegel setzte sich mit Grund `ZoneDeleted` komplett
+  zurueck und importierte anschliessend alles neu -- und weil CloudKit kein
+  `@Attribute(.unique)` erlaubt, entstanden dabei doppelte Listen und doppelte Artikel. Die
+  Zonen zurueck in den Hauptcontainer zu legen bringt genau diesen Fehler wieder.
+- **Zonen-Identitaet ist der Zonenname, nicht der Owner-Name.** Eine selbst angelegte Zone
+  heisst lokal `__defaultOwner__`, kommt vom Server aber mit dem echten Nutzer-Datensatznamen
+  zurueck. Wer beides als zwei Zonen fuehrt, bekommt einen zweiten Zustand ohne
+  Fingerabdruecke -- und damit jeden Artikel erneut als neu angewendet.
+- **`publicPermission` bleibt `.none`.** Sobald sie hoeher steht, lehnt CloudKit
+  `addParticipant`/`removeParticipant` ab; einzelne Berechtigungen und das Entfernen von
+  Personen sind dann nicht mehr moeglich. Das System-Sheet darf trotzdem auf "Jeder mit dem
+  Link" umstellen -- die Teilnehmerliste weist in dem Fall darauf hin.
+
 - **Was gepusht wird, entscheidet ein Fingerabdruck-Vergleich**, nicht SwiftData:
   `ShoppingShareRecords.plan(desired:known:)` stellt den lokalen Stand dem zuletzt hochgeladenen
   gegenueber. SwiftData fuehrt keine Tombstones -- ohne den gemerkten Stand wuesste der Push

@@ -107,19 +107,17 @@ struct ShoppingShareView: View {
             if share.publicPermission == .none {
                 ShoppingShareInviteSection(onInvite: invite)
             }
-            Section {
-                Button {
-                    cloudSharingRequest = CloudSharingRequest(share: share)
-                } label: {
-                    Label("Über Nachrichten oder Mail teilen", systemImage: "square.and.arrow.up")
-                }
-            } footer: {
-                Text("Ein kopierter Link allein lädt niemanden ein. Wer nur eingeladene Personen zulässt, trägt sie oben ein oder verschickt den Link über Nachrichten bzw. Mail.")
-            }
+            ShoppingShareLinkSection(
+                url: share.url,
+                onOpenSystemSheet: { cloudSharingRequest = CloudSharingRequest(share: share) }
+            )
         }
     }
 
     private func invite(_ handle: String, _ permission: ShoppingSharePermission) {
+        // CloudKit verschickt beim Eintragen eines Teilnehmers nichts -- kein Mail, keine SMS.
+        // Der Link muss danach von Hand zugestellt werden, sonst passiert fuer die
+        // eingeladene Person sichtbar gar nichts.
         guard let share else { return }
         Task {
             isWorking = true
@@ -351,6 +349,38 @@ private struct ShoppingShareParticipantRow: View {
     }
 }
 
+private struct ShoppingShareLinkSection: View {
+    let url: URL?
+    let onOpenSystemSheet: () -> Void
+
+    @State private var didCopy = false
+
+    var body: some View {
+        Section {
+            if let url {
+                ShareLink(item: url) {
+                    Label("Einladungslink senden", systemImage: "square.and.arrow.up")
+                }
+
+                Button {
+                    UIPasteboard.general.url = url
+                    didCopy = true
+                } label: {
+                    Label(didCopy ? "Link kopiert" : "Link kopieren", systemImage: didCopy ? "checkmark" : "doc.on.doc")
+                }
+            }
+
+            Button(action: onOpenSystemSheet) {
+                Label("Über Nachrichten oder Mail teilen", systemImage: "person.crop.circle.badge.plus")
+            }
+        } header: {
+            Text("Einladungslink")
+        } footer: {
+            Text("Eine eingeladene Person bekommt von iCloud keine Nachricht. Schick ihr diesen Link, damit sie beitreten kann. Wer nicht eingeladen ist, kann ihn nicht öffnen.")
+        }
+    }
+}
+
 private struct ShoppingShareInviteSection: View {
     let onInvite: (String, ShoppingSharePermission) -> Void
 
@@ -383,7 +413,7 @@ private struct ShoppingShareInviteSection: View {
         } header: {
             Text("Person einladen")
         } footer: {
-            Text("Die Adresse muss die einer Apple-ID sein.")
+            Text("Die Adresse muss die einer Apple-ID sein. Die Person wird eingetragen, aber nicht benachrichtigt – schick ihr danach den Einladungslink.")
         }
     }
 }

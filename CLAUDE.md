@@ -180,6 +180,12 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
   `windowScene(_:userDidAcceptCloudKitShareWith:)` -- implementiert ihn keiner, ruft iOS auch die
   App-Delegate-Variante nicht auf, und SwiftUI setzt selbst keinen), das Annehmen per
   `CKContainer.accept(_:)` und die iCloud-Berechtigung.
+- **CloudKit benachrichtigt niemanden.** `share.addParticipant(_:)` traegt die Person nur
+  serverseitig ein -- es geht weder Mail noch SMS raus. Den `share.url` muss der Eigentuemer
+  selbst zustellen; das Freigabe-Sheet bietet ihn deshalb zum Senden und Kopieren an. Auch
+  "Link kopieren" im System-Sheet laedt niemanden ein: nur der Versand ueber Nachrichten/Mail
+  daraus traegt den Empfaenger als Teilnehmer ein. Wer den Link ohne Einladung oeffnet,
+  bekommt eine Absage -- ausser die Freigabe steht auf "Jeder mit dem Link".
 - Eingeladen und verwaltet wird ueber `UICloudSharingController`
   ([ShoppingShareView.swift](YuTrack/Views/ShoppingShareView.swift)); Teilnehmer, Berechtigung
   (`readOnly`/`readWrite`) und Entfernen stehen zusaetzlich als eigene Liste im Sheet.

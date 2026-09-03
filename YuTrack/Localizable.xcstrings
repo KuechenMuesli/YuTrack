@@ -1333,6 +1333,16 @@
         }
       }
     },
+    "Berechtigung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permission"
+          }
+        }
+      }
+    },
     "Beschreibung" : {
       "localizations" : {
         "en" : {
@@ -1717,6 +1727,16 @@
         }
       }
     },
+    "Die Adresse muss die einer Apple-ID sein." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The address must belong to an Apple ID."
+          }
+        }
+      }
+    },
     "Die Aufnahme konnte nicht gestartet werden." : {
       "localizations" : {
         "en" : {
@@ -1877,6 +1897,16 @@
         }
       }
     },
+    "Die Liste steht für jeden mit dem Link offen. Einzelne Berechtigungen und das Entfernen von Personen gibt es erst wieder, wenn die Freigabe auf \"Nur eingeladene Personen\" steht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This list is open to anyone with the link. Per-person permissions and removing people are available again once the share is set to \"Only invited people\"."
+          }
+        }
+      }
+    },
     "Die MacroFactor-Datei enthält nicht die erwarteten Spalten." : {
       "localizations" : {
         "en" : {
@@ -1989,6 +2019,16 @@
         }
       }
     },
+    "Du" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You"
+          }
+        }
+      }
+    },
     "Dunkel" : {
       "localizations" : {
         "en" : {
@@ -2005,6 +2045,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dynamic targets"
+          }
+        }
+      }
+    },
+    "E-Mail oder Telefonnummer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email or phone number"
           }
         }
       }
@@ -2079,12 +2129,32 @@
         }
       }
     },
+    "Ein kopierter Link allein lädt niemanden ein. Wer nur eingeladene Personen zulässt, trägt sie oben ein oder verschickt den Link über Nachrichten bzw. Mail." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A copied link on its own invites nobody. If only invited people may join, add them above or send the link through Messages or Mail."
+          }
+        }
+      }
+    },
     "Eingeladen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invited"
+          }
+        }
+      }
+    },
+    "Eingeladene Person" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invited person"
           }
         }
       }
@@ -2206,6 +2276,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shopping lists"
+          }
+        }
+      }
+    },
+    "Einladen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite"
           }
         }
       }
@@ -4662,6 +4742,16 @@
         }
       }
     },
+    "Person einladen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite a person"
+          }
+        }
+      }
+    },
     "Personen" : {
       "localizations" : {
         "en" : {
@@ -4968,6 +5058,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sedentary"
+          }
+        }
+      }
+    },
+    "Solange die Liste für jeden mit dem Link offen steht, lassen sich keine einzelnen Personen einladen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While the list is open to anyone with the link, individual people cannot be invited."
           }
         }
       }
@@ -5374,6 +5474,16 @@
         }
       }
     },
+    "Über Nachrichten oder Mail teilen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share via Messages or Mail"
+          }
+        }
+      }
+    },
     "Über YuTrack" : {
       "localizations" : {
         "en" : {
@@ -5656,6 +5766,7 @@
       }
     },
     "Weitere Personen einladen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5955,6 +6066,16 @@
         }
       }
     },
+    "Zu dieser Adresse gibt es keinen iCloud-Account." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is no iCloud account for this address."
+          }
+        }
+      }
+    },
     "Zu dieser Buchung ist kein Beleg gespeichert." : {
       "localizations" : {
         "en" : {
@@ -6015,122 +6136,62 @@
         }
       }
     },
-    "Die Liste steht für jeden mit dem Link offen. Einzelne Berechtigungen und das Entfernen von Personen gibt es erst wieder, wenn die Freigabe auf \"Nur eingeladene Personen\" steht." : {
+    "Einladungslink" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This list is open to anyone with the link. Per-person permissions and removing people are available again once the share is set to \"Only invited people\"."
+            "value" : "Invitation link"
           }
         }
       }
     },
-    "Du" : {
+    "Einladungslink senden" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You"
+            "value" : "Send invitation link"
           }
         }
       }
     },
-    "Eingeladene Person" : {
+    "Link kopieren" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Invited person"
+            "value" : "Copy link"
           }
         }
       }
     },
-    "Person einladen" : {
+    "Link kopiert" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Invite a person"
+            "value" : "Link copied"
           }
         }
       }
     },
-    "Einladen" : {
+    "Eine eingeladene Person bekommt von iCloud keine Nachricht. Schick ihr diesen Link, damit sie beitreten kann. Wer nicht eingeladen ist, kann ihn nicht öffnen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Invite"
+            "value" : "iCloud does not notify the people you invite. Send them this link so they can join. Anyone who was not invited cannot open it."
           }
         }
       }
     },
-    "E-Mail oder Telefonnummer" : {
+    "Die Adresse muss die einer Apple-ID sein. Die Person wird eingetragen, aber nicht benachrichtigt – schick ihr danach den Einladungslink." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Email or phone number"
-          }
-        }
-      }
-    },
-    "Berechtigung" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Permission"
-          }
-        }
-      }
-    },
-    "Die Adresse muss die einer Apple-ID sein." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The address must belong to an Apple ID."
-          }
-        }
-      }
-    },
-    "Über Nachrichten oder Mail teilen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Share via Messages or Mail"
-          }
-        }
-      }
-    },
-    "Ein kopierter Link allein lädt niemanden ein. Wer nur eingeladene Personen zulässt, trägt sie oben ein oder verschickt den Link über Nachrichten bzw. Mail." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A copied link on its own invites nobody. If only invited people may join, add them above or send the link through Messages or Mail."
-          }
-        }
-      }
-    },
-    "Zu dieser Adresse gibt es keinen iCloud-Account." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There is no iCloud account for this address."
-          }
-        }
-      }
-    },
-    "Solange die Liste für jeden mit dem Link offen steht, lassen sich keine einzelnen Personen einladen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "While the list is open to anyone with the link, individual people cannot be invited."
+            "value" : "The address must belong to an Apple ID. The person is added but not notified — send them the invitation link afterwards."
           }
         }
       }

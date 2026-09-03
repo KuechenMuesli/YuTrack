@@ -1728,11 +1728,22 @@
       }
     },
     "Die Adresse muss die einer Apple-ID sein." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The address must belong to an Apple ID."
+          }
+        }
+      }
+    },
+    "Die Adresse muss die einer Apple-ID sein. Die Person wird eingetragen, aber nicht benachrichtigt – schick ihr danach den Einladungslink." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The address must belong to an Apple ID. The person is added but not notified — send them the invitation link afterwards."
           }
         }
       }
@@ -2130,11 +2141,22 @@
       }
     },
     "Ein kopierter Link allein lädt niemanden ein. Wer nur eingeladene Personen zulässt, trägt sie oben ein oder verschickt den Link über Nachrichten bzw. Mail." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "A copied link on its own invites nobody. If only invited people may join, add them above or send the link through Messages or Mail."
+          }
+        }
+      }
+    },
+    "Eine eingeladene Person bekommt von iCloud keine Nachricht. Schick ihr diesen Link, damit sie beitreten kann. Wer nicht eingeladen ist, kann ihn nicht öffnen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud does not notify the people you invite. Send them this link so they can join. Anyone who was not invited cannot open it."
           }
         }
       }
@@ -2286,6 +2308,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invite"
+          }
+        }
+      }
+    },
+    "Einladungslink" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitation link"
+          }
+        }
+      }
+    },
+    "Einladungslink senden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send invitation link"
           }
         }
       }
@@ -3994,6 +4036,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reads weight, height, age and sex if HealthKit is enabled in the target and you allow access."
+          }
+        }
+      }
+    },
+    "Link kopieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy link"
+          }
+        }
+      }
+    },
+    "Link kopiert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link copied"
           }
         }
       }
@@ -6132,66 +6194,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingredients"
-          }
-        }
-      }
-    },
-    "Einladungslink" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Invitation link"
-          }
-        }
-      }
-    },
-    "Einladungslink senden" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Send invitation link"
-          }
-        }
-      }
-    },
-    "Link kopieren" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copy link"
-          }
-        }
-      }
-    },
-    "Link kopiert" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Link copied"
-          }
-        }
-      }
-    },
-    "Eine eingeladene Person bekommt von iCloud keine Nachricht. Schick ihr diesen Link, damit sie beitreten kann. Wer nicht eingeladen ist, kann ihn nicht öffnen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud does not notify the people you invite. Send them this link so they can join. Anyone who was not invited cannot open it."
-          }
-        }
-      }
-    },
-    "Die Adresse muss die einer Apple-ID sein. Die Person wird eingetragen, aber nicht benachrichtigt – schick ihr danach den Einladungslink." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The address must belong to an Apple ID. The person is added but not notified — send them the invitation link afterwards."
           }
         }
       }

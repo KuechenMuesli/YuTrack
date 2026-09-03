@@ -51,6 +51,7 @@ final class ShoppingShareSyncService {
     }
 
     func start() {
+        log("Start, Container \(YuTrackModelContainer.sharingCloudKitContainerIdentifier)")
         observeLocalSaves()
         Task { await startEngines() }
     }
@@ -82,24 +83,28 @@ final class ShoppingShareSyncService {
         print("[YuTrack] Freigabe: \(message)")
     }
 
+    // Der Kontostatus wird nur noch berichtet, nicht mehr abgewartet. Vorher hing der
+    // gesamte Abgleich an diesem einen `await`: kam es nicht zurueck, startete keine Engine,
+    // und es gab nicht einmal eine Logzeile, an der man das gesehen haette. Die Engines
+    // kommen mit einem fehlenden Account selbst zurecht -- sie melden ihn als
+    // `accountChange`.
     private func startEngines() async {
-        let status = try? await container.accountStatus()
-        guard status == .available else {
-            log("iCloud nicht verfuegbar (\(String(describing: status))) -- kein Abgleich")
-            return
-        }
-
         adoptSharedListsFromLocalStore()
 
         engine(for: .shared)
         if store.zones.contains(where: \.isOwnedByCurrentUser) {
             engine(for: .private)
         }
-        log("Start mit \(store.zones.count) Zone(n): \(store.zones.map { "\($0.zoneName.suffix(8))/\($0.isOwnedByCurrentUser ? "eigen" : "fremd")" }.joined(separator: ", "))")
+        log("\(store.zones.count) Zone(n): \(store.zones.map { "\($0.zoneName.suffix(8))/\($0.isOwnedByCurrentUser ? "eigen" : "fremd")" }.joined(separator: ", "))")
 
         enqueueLocalChanges()
         for engine in engines.values {
             requestSync(for: engine, fetchingFirst: true)
+        }
+
+        let status = try? await container.accountStatus()
+        if status != .available {
+            log("Achtung: iCloud-Status \(String(describing: status))")
         }
     }
 

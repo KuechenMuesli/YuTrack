@@ -34,6 +34,7 @@ final class ShoppingShareSyncService {
     private var pushTask: Task<Void, Never>?
     private var isApplyingRemoteChanges = false
     private var didStartObservingSaves = false
+    private var reportedStalledZones: Set<String> = []
 
     private init() {}
 
@@ -77,9 +78,16 @@ final class ShoppingShareSyncService {
         }
     }
 
+    private func log(_ message: String) {
+        print("[YuTrack] Freigabe: \(message)")
+    }
+
     private func startEngines() async {
         let status = try? await container.accountStatus()
-        guard status == .available else { return }
+        guard status == .available else {
+            log("iCloud nicht verfuegbar (\(String(describing: status))) -- kein Abgleich")
+            return
+        }
 
         adoptSharedListsFromLocalStore()
 
@@ -87,6 +95,8 @@ final class ShoppingShareSyncService {
         if store.zones.contains(where: \.isOwnedByCurrentUser) {
             engine(for: .private)
         }
+        log("Start mit \(store.zones.count) Zone(n): \(store.zones.map { "\($0.zoneName.suffix(8))/\($0.isOwnedByCurrentUser ? "eigen" : "fremd")" }.joined(separator: ", "))")
+
         enqueueLocalChanges()
         for engine in engines.values {
             requestSync(for: engine, fetchingFirst: true)
@@ -205,19 +215,30 @@ final class ShoppingShareSyncService {
 
     private func enqueueLocalChanges() {
         for state in store.zones {
-            guard state.hasFetchedRemoteState else { continue }
-            guard let list = list(withID: state.listID) else { continue }
-            guard !list.isReadOnlyShare else { continue }
+            guard state.hasFetchedRemoteState else {
+                reportStall(state, reason: "noch nicht gelesen")
+                continue
+            }
+            guard let list = list(withID: state.listID) else {
+                reportStall(state, reason: "Liste lokal nicht gefunden")
+                continue
+            }
+            guard !list.isReadOnlyShare else {
+                reportStall(state, reason: "nur lesend")
+                continue
+            }
 
+            let items = items(of: list)
             var desired: [String: String] = [
                 state.listID.uuidString: listPayload(for: list).fingerprint
             ]
-            for item in list.items {
+            for item in items {
                 desired[item.id.uuidString] = itemPayload(for: item, listID: list.id).fingerprint
             }
 
             let plan = ShoppingShareRecords.plan(desired: desired, known: state.recordFingerprints)
             guard !plan.isEmpty else { continue }
+            log("\(items.count) Artikel lokal, \(plan.recordNamesToSave.count) zu senden, \(plan.recordNamesToDelete.count) zu loeschen")
 
             let pending =
                 plan.recordNamesToSave.map {
@@ -228,6 +249,11 @@ final class ShoppingShareSyncService {
                 }
             engine(for: state.databaseScope).state.add(pendingRecordZoneChanges: pending)
         }
+    }
+
+    private func reportStall(_ state: ShoppingShareZoneState, reason: String) {
+        guard reportedStalledZones.insert("\(state.zoneName)|\(reason)").inserted else { return }
+        log("Zone \(state.zoneName.suffix(8)) sendet nicht: \(reason)")
     }
 
     func pendingChanges(
@@ -288,6 +314,7 @@ final class ShoppingShareSyncService {
         guard error == nil, var state = store.zoneState(for: zoneID), !state.hasFetchedRemoteState else { return }
         state.hasFetchedRemoteState = true
         store.upsert(state)
+        log("Zone \(zoneID.zoneName.suffix(8)) erstmals gelesen -- Senden ist jetzt frei")
         refreshShareMetadata(for: state)
         requestPush()
     }
@@ -359,6 +386,7 @@ final class ShoppingShareSyncService {
     }
 
     private func applyFetchedRecordZoneChanges(_ changes: CKSyncEngine.Event.FetchedRecordZoneChanges) {
+        log("empfangen: \(changes.modifications.count) geaendert, \(changes.deletions.count) geloescht")
         isApplyingRemoteChanges = true
         var zones = store.zones
 
@@ -456,6 +484,9 @@ final class ShoppingShareSyncService {
         _ sent: CKSyncEngine.Event.SentRecordZoneChanges,
         in engine: CKSyncEngine
     ) {
+        if !sent.savedRecords.isEmpty || !sent.deletedRecordIDs.isEmpty || !sent.failedRecordSaves.isEmpty {
+            log("gesendet: \(sent.savedRecords.count) gesichert, \(sent.deletedRecordIDs.count) geloescht, \(sent.failedRecordSaves.count) fehlgeschlagen")
+        }
         var zones = store.zones
 
         for record in sent.savedRecords {
@@ -485,6 +516,8 @@ final class ShoppingShareSyncService {
         in engine: CKSyncEngine
     ) {
         let recordID = failure.record.recordID
+
+        log("Senden fehlgeschlagen (\(failure.error.code.rawValue)): \(failure.error.localizedDescription)")
 
         switch failure.error.code {
         case .serverRecordChanged:
@@ -519,12 +552,24 @@ final class ShoppingShareSyncService {
         allLists().first { $0.id == id }
     }
 
+    // Bewusst ueber einen Fetch und nicht ueber `list.itemsValue`: die to-many-Beziehung
+    // fuehrt frisch eingefuegte Artikel nicht zuverlaessig mit, und genau die sollen gepusht
+    // werden. `ShoppingListView` liest aus demselben Grund ueber `@Query` statt ueber die
+    // Beziehung -- der Abgleich muss dieselbe Quelle benutzen, sonst schickt er nie etwas.
+    private func allItems() -> [ShoppingListItem] {
+        (try? context.fetch(FetchDescriptor<ShoppingListItem>())) ?? []
+    }
+
+    private func items(of list: ShoppingList) -> [ShoppingListItem] {
+        let listID = list.id
+        return allItems().filter { $0.list?.id == listID }
+    }
+
     private func item(withID id: UUID, in list: ShoppingList? = nil) -> ShoppingListItem? {
-        if let list, let match = list.items.first(where: { $0.id == id }) {
+        if let list, let match = items(of: list).first(where: { $0.id == id }) {
             return match
         }
-        let items = (try? context.fetch(FetchDescriptor<ShoppingListItem>())) ?? []
-        return items.first { $0.id == id }
+        return allItems().first { $0.id == id }
     }
 
     private func ensureList(for state: ShoppingShareZoneState, name: String) -> ShoppingList {
@@ -575,7 +620,7 @@ final class ShoppingShareSyncService {
         return ShoppingCategoryResolver.resolveSynchronously(
             itemName: payload.name,
             categoryNames: categoryNames,
-            existingItems: list.items,
+            existingItems: items(of: list),
             categoryRules: rules
         ).categoryName
     }

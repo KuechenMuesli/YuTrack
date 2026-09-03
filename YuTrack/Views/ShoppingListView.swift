@@ -406,6 +406,15 @@ struct ShoppingListView: View {
         !list.isReadOnlyShare
     }
 
+    // Der Abgleich haengt sonst allein an `ModelContext.didSave`. Die Einkaufsliste sichert
+    // aber nicht selbst, sondern ueberlaesst das der Autosave -- und die laeuft nicht
+    // zuverlaessig gleich nach dem Tippen. Ohne diesen Anstoss blieb eine Aenderung liegen,
+    // bis zufaellig etwas anderes gesichert hat.
+    private func notifyShareOfLocalChange(_ reason: String) {
+        guard list.isShared else { return }
+        ShoppingShareSyncService.shared.requestPush(reason)
+    }
+
     private func itemsForCategory(_ categoryName: String) -> [ShoppingListItem] {
         activeItems
             .filter { $0.categoryName == categoryName }
@@ -488,6 +497,7 @@ struct ShoppingListView: View {
         }
         rememberPreferredUnit(unit, for: name, categoryName: resolution.categoryName)
         rememberUsage(quantity: quantity, for: name)
+        notifyShareOfLocalChange("Artikel hinzugefuegt")
     }
 
     @MainActor
@@ -522,6 +532,7 @@ struct ShoppingListView: View {
     private func deleteItem(_ item: ShoppingListItem) {
         guard canEdit else { return }
         modelContext.delete(item)
+        notifyShareOfLocalChange("Artikel geloescht")
     }
 
     private func uncompleteItem(_ item: ShoppingListItem) {
@@ -529,6 +540,7 @@ struct ShoppingListView: View {
         withAnimation {
             item.isCompleted = false
         }
+        notifyShareOfLocalChange("Artikel wieder offen")
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
@@ -618,6 +630,7 @@ struct ShoppingListView: View {
 
         if didMove {
             try? modelContext.save()
+            notifyShareOfLocalChange("Artikel umsortiert")
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         }
     }
@@ -650,6 +663,7 @@ struct ShoppingListView: View {
         for item in completedItems {
             modelContext.delete(item)
         }
+        notifyShareOfLocalChange("Einkauf beendet")
         isShoppingMode = false
         endShoppingLiveActivity()
 
@@ -877,6 +891,7 @@ private struct ShoppingCategorySection: View {
                                     .onTapGesture {
                                         if isShoppingMode {
                                             item.isCompleted.toggle()
+                                            ShoppingShareSyncService.shared.requestPush("Artikel abgehakt")
                                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                         } else {
                                             onEdit(item)

@@ -162,9 +162,13 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
   wird ueber `markFetched` aus `handle(_:in:)` heraus aufgerufen, also genau von dort. Ein
   gewoehnliches `Task { }` reicht nicht: es erbt die Task-Locals, an denen die Engine den
   Delegate-Kontext erkennt. Nicht "aufraeumen".
-- **Lokale Aenderungen kommen ueber `ModelContext.didSave`**, entprellt um 600 ms, dazu ein
-  Anstoss beim Wechsel in den Vordergrund. Keine Aufrufe in den Mutationsstellen von
-  `ShoppingListView` -- das waeren zwanzig Stellen, die man vergessen kann.
+- **Lokale Aenderungen loesen `requestPush(_:)` aus**, entprellt um 400 ms, dazu ein Anstoss
+  beim Wechsel in den Vordergrund. `ModelContext.didSave` allein reicht **nicht**:
+  `ShoppingListView` sichert nicht selbst, sondern ueberlaesst das der Autosave, und die
+  laeuft nicht zuverlaessig gleich nach dem Tippen -- eine Aenderung blieb dann liegen, bis
+  zufaellig etwas anderes gesichert hat. Deshalb rufen die Mutationsstellen zusaetzlich
+  `notifyShareOfLocalChange(_:)` auf, und `requestPush` sichert vor dem Planen selbst.
+  Der uebergebene Grund landet im Log und sagt beim Debuggen, welcher Weg gefeuert hat.
 - **Zugriff verloren heisst nicht Daten weg.** Entzieht der Eigentuemer die Freigabe oder
   verlaesst man sie, bleibt die lokale Kopie stehen und wird wieder zu einer privaten Liste
   (`clearShareState`). Das ist die einzige Stelle im Abgleich, die sonst ungefragt Daten

@@ -210,17 +210,22 @@ final class ShoppingShareSyncService {
             queue: nil
         ) { _ in
             Task { @MainActor in
-                ShoppingShareSyncService.shared.requestPush()
+                ShoppingShareSyncService.shared.requestPush("gespeichert")
             }
         }
     }
 
-    func requestPush() {
+    func requestPush(_ reason: String = "gespeichert") {
         guard !isApplyingRemoteChanges, hasSharedLists else { return }
+        log("Anstoss: \(reason)")
         pushTask?.cancel()
         pushTask = Task {
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
+            // Sichern, bevor der Soll-Stand gebildet wird: die Einkaufsliste fuegt Artikel
+            // ein und ueberlaesst das Sichern der Autosave. Laeuft die erst spaeter, kennt
+            // der Fetch den neuen Artikel noch nicht und der Push bliebe leer.
+            try? self.context.save()
             self.enqueueLocalChanges()
             for engine in self.engines.values {
                 self.requestSync(for: engine)

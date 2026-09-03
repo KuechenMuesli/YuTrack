@@ -305,9 +305,30 @@ final class ShoppingShareSyncService {
             handleSentRecordZoneChanges(sent, in: engine)
         case .didFetchRecordZoneChanges(let fetched):
             markFetched(fetched.zoneID, error: fetched.error)
+        case .didFetchChanges:
+            markScopeFetched(scope)
         default:
             break
         }
+    }
+
+    // Die Freigabe darf nicht daran haengen, dass ausgerechnet diese Zone in diesem Durchlauf
+    // Aenderungen hatte: `didFetchRecordZoneChanges` kommt nur fuer Zonen, die der Server
+    // ueberhaupt geliefert hat. Nach einem vollstaendigen Lesedurchlauf ist der Stand der
+    // ganzen Datenbank bekannt -- ohne das blieb eine Zone nach einem Neustart fuer immer
+    // stumm, weil sie serverseitig unveraendert war und nie erneut gemeldet wurde.
+    private func markScopeFetched(_ scope: CKDatabase.Scope) {
+        var zones = store.zones
+        var didChange = false
+        for index in zones.indices where zones[index].databaseScope == scope && !zones[index].hasFetchedRemoteState {
+            zones[index].hasFetchedRemoteState = true
+            didChange = true
+        }
+        guard didChange else { return }
+        store.replaceZoneStates(zones)
+        reportedStalledZones.removeAll()
+        log("Lesedurchlauf fertig (\(scope == .private ? "privat" : "geteilt")) -- Senden ist frei")
+        requestPush()
     }
 
     private func markFetched(_ zoneID: CKRecordZone.ID, error: CKError?) {

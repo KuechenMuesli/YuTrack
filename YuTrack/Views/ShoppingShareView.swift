@@ -103,14 +103,34 @@ struct ShoppingShareView: View {
 
     @ViewBuilder
     private var inviteSection: some View {
-        if list.isSharedByMe {
+        if list.isSharedByMe, let share {
+            if share.publicPermission == .none {
+                ShoppingShareInviteSection(onInvite: invite)
+            }
             Section {
                 Button {
-                    guard let share else { return }
                     cloudSharingRequest = CloudSharingRequest(share: share)
                 } label: {
-                    Label("Weitere Personen einladen", systemImage: "person.crop.circle.badge.plus")
+                    Label("Über Nachrichten oder Mail teilen", systemImage: "square.and.arrow.up")
                 }
+            } footer: {
+                Text("Ein kopierter Link allein lädt niemanden ein. Wer nur eingeladene Personen zulässt, trägt sie oben ein oder verschickt den Link über Nachrichten bzw. Mail.")
+            }
+        }
+    }
+
+    private func invite(_ handle: String, _ permission: ShoppingSharePermission) {
+        guard let share else { return }
+        Task {
+            isWorking = true
+            defer { isWorking = false }
+            do {
+                errorMessage = nil
+                let updated = try await ShoppingShareCoordinator.invite(handle, permission: permission, to: share)
+                self.share = updated
+                list.shareParticipantCount = max(updated.participants.count - 1, 0)
+            } catch {
+                errorMessage = error.localizedDescription
             }
         }
     }
@@ -252,6 +272,7 @@ private struct ShoppingShareParticipantsSection: View {
             ForEach(share.participants, id: \.participantID) { participant in
                 ShoppingShareParticipantRow(
                     participant: participant,
+                    isCurrentUser: ShoppingShareParticipantFormatter.isCurrentUser(participant, in: share),
                     canManage: canManageParticipants && participant.role != .owner,
                     onChangePermission: { onChangePermission($0, participant) },
                     onRemove: { onRemove(participant) }
@@ -269,6 +290,7 @@ private struct ShoppingShareParticipantsSection: View {
 
 private struct ShoppingShareParticipantRow: View {
     let participant: CKShare.Participant
+    let isCurrentUser: Bool
     let canManage: Bool
     let onChangePermission: (ShoppingSharePermission) -> Void
     let onRemove: () -> Void
@@ -276,7 +298,7 @@ private struct ShoppingShareParticipantRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(ShoppingShareParticipantFormatter.displayName(for: participant))
+                Text(ShoppingShareParticipantFormatter.displayName(for: participant, isCurrentUser: isCurrentUser))
                 Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -326,6 +348,43 @@ private struct ShoppingShareParticipantRow: View {
 
     private var permissionIcon: String {
         ShoppingSharePermission(participant.permission)?.systemImage ?? "person"
+    }
+}
+
+private struct ShoppingShareInviteSection: View {
+    let onInvite: (String, ShoppingSharePermission) -> Void
+
+    @State private var handle = ""
+    @State private var permission: ShoppingSharePermission = .readWrite
+
+    var body: some View {
+        Section {
+            TextField("E-Mail oder Telefonnummer", text: $handle)
+                .textContentType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.emailAddress)
+
+            Picker("Berechtigung", selection: $permission) {
+                ForEach(ShoppingSharePermission.allCases, id: \.self) { option in
+                    Text(option.displayName).tag(option)
+                }
+            }
+
+            Button {
+                let trimmed = handle.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty else { return }
+                onInvite(trimmed, permission)
+                handle = ""
+            } label: {
+                Label("Einladen", systemImage: "person.crop.circle.badge.plus")
+            }
+            .disabled(handle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        } header: {
+            Text("Person einladen")
+        } footer: {
+            Text("Die Adresse muss die einer Apple-ID sein.")
+        }
     }
 }
 

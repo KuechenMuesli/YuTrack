@@ -5,6 +5,8 @@ import SwiftData
 nonisolated enum ShoppingShareError: LocalizedError {
     case cloudUnavailable
     case shareMissing
+    case participantNotFound
+    case participantsLocked
 
     var errorDescription: String? {
         switch self {
@@ -12,6 +14,10 @@ nonisolated enum ShoppingShareError: LocalizedError {
             String(localized: "Ohne angemeldeten iCloud-Account lässt sich keine Liste freigeben.")
         case .shareMissing:
             String(localized: "Die Freigabe konnte nicht geladen werden.")
+        case .participantNotFound:
+            String(localized: "Zu dieser Adresse gibt es keinen iCloud-Account.")
+        case .participantsLocked:
+            String(localized: "Solange die Liste für jeden mit dem Link offen steht, lassen sich keine einzelnen Personen einladen.")
         }
     }
 }
@@ -77,6 +83,37 @@ enum ShoppingShareCoordinator {
             throw ShoppingShareError.shareMissing
         }
         return saved
+    }
+
+    // Der Weg ueber das System-Sheet laedt nur ueber Nachrichten/Mail ein; wer den Link
+    // kopiert, laedt niemanden ein und bekommt beim Oeffnen eine Absage. Deshalb hier der
+    // ausdrueckliche Weg: Apple-ID nachschlagen und als Teilnehmer eintragen.
+    @discardableResult
+    static func invite(
+        _ handle: String,
+        permission: ShoppingSharePermission,
+        to share: CKShare
+    ) async throws -> CKShare {
+        guard share.publicPermission == .none else { throw ShoppingShareError.participantsLocked }
+
+        let trimmed = handle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw ShoppingShareError.participantNotFound }
+
+        let participant: CKShare.Participant
+        if trimmed.contains("@") {
+            let results = try await container.shareParticipants(forEmailAddresses: [trimmed])
+            guard let result = results[trimmed] else { throw ShoppingShareError.participantNotFound }
+            participant = try result.get()
+        } else {
+            let results = try await container.shareParticipants(forPhoneNumbers: [trimmed])
+            guard let result = results[trimmed] else { throw ShoppingShareError.participantNotFound }
+            participant = try result.get()
+        }
+
+        participant.role = .privateUser
+        participant.permission = permission.cloudKitPermission
+        share.addParticipant(participant)
+        return try await save(share, isOwner: true)
     }
 
     @discardableResult

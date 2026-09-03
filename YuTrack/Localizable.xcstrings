@@ -6024,6 +6024,116 @@
           }
         }
       }
+    },
+    "Du" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You"
+          }
+        }
+      }
+    },
+    "Eingeladene Person" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invited person"
+          }
+        }
+      }
+    },
+    "Person einladen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite a person"
+          }
+        }
+      }
+    },
+    "Einladen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite"
+          }
+        }
+      }
+    },
+    "E-Mail oder Telefonnummer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email or phone number"
+          }
+        }
+      }
+    },
+    "Berechtigung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permission"
+          }
+        }
+      }
+    },
+    "Die Adresse muss die einer Apple-ID sein." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The address must belong to an Apple ID."
+          }
+        }
+      }
+    },
+    "Über Nachrichten oder Mail teilen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share via Messages or Mail"
+          }
+        }
+      }
+    },
+    "Ein kopierter Link allein lädt niemanden ein. Wer nur eingeladene Personen zulässt, trägt sie oben ein oder verschickt den Link über Nachrichten bzw. Mail." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A copied link on its own invites nobody. If only invited people may join, add them above or send the link through Messages or Mail."
+          }
+        }
+      }
+    },
+    "Zu dieser Adresse gibt es keinen iCloud-Account." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is no iCloud account for this address."
+          }
+        }
+      }
+    },
+    "Solange die Liste für jeden mit dem Link offen steht, lassen sich keine einzelnen Personen einladen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While the list is open to anyone with the link, individual people cannot be invited."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -372,14 +372,22 @@ extension ShoppingList {
 }
 
 nonisolated enum ShoppingShareParticipantFormatter {
-    static func displayName(for participant: CKShare.Participant) -> String {
+    // Fuer den eigenen Zugang liefert CloudKit keine Namensbestandteile -- der Eigentuemer
+    // stand deshalb als "Unbekannte Person" in seiner eigenen Teilnehmerliste.
+    static func displayName(for participant: CKShare.Participant, isCurrentUser: Bool = false) -> String {
+        if isCurrentUser { return String(localized: "Du") }
         if let components = participant.userIdentity.nameComponents {
             let formatted = PersonNameComponentsFormatter.localizedString(from: components, style: .default)
             if !formatted.trimmingCharacters(in: .whitespaces).isEmpty { return formatted }
         }
         if let email = participant.userIdentity.lookupInfo?.emailAddress, !email.isEmpty { return email }
         if let phone = participant.userIdentity.lookupInfo?.phoneNumber, !phone.isEmpty { return phone }
+        if participant.acceptanceStatus == .pending { return String(localized: "Eingeladene Person") }
         return String(localized: "Unbekannte Person")
+    }
+
+    static func isCurrentUser(_ participant: CKShare.Participant, in share: CKShare) -> Bool {
+        participant.participantID == share.currentUserParticipant?.participantID
     }
 
     static func statusText(for participant: CKShare.Participant) -> String {

@@ -46,6 +46,15 @@ final class ShoppingShareSyncService {
     // Grundlage fuer "ist das mein eigener Artikel" bei den Avataren: der eigene Zugang
     // liefert nie einen Namen (siehe ShoppingShareParticipantFormatter), deshalb reicht der
     // Abgleich nicht ueber den Namen, sondern nur ueber die Nutzer-Kennung selbst.
+    // Synchron und ohne Seiteneffekt -- fuer Stellen wie eine View-Body-Berechnung, die nicht
+    // awaiten koennen. Liefert `nil`, solange die erste Aufloesung noch nicht durch ist; ein
+    // View, der frueher schon `currentUserRecordName()` angestossen hat, bekommt den Wert
+    // trotzdem live mit, sobald er da ist -- ohne eine eigene, potenziell veraltete Kopie in
+    // einer eigenen `@State`-Variable zu pflegen.
+    var cachedCurrentUserRecordNameIfKnown: String? {
+        cachedCurrentUserRecordName
+    }
+
     func currentUserRecordName() async -> String? {
         if let cached = cachedCurrentUserRecordName { return cached }
         guard let recordID = try? await container.userRecordID() else { return nil }

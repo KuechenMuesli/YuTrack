@@ -6279,6 +6279,16 @@
           }
         }
       }
+    },
+    "Ausschnitt wählen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose crop"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -244,6 +244,14 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
   (`readOnly`/`readWrite`) und Entfernen stehen zusaetzlich als eigene Liste im Sheet.
   **Nicht** den `preparationHandler`-Initialisierer nehmen -- der ist seit iOS 17 abgekuendigt;
   die Zone und der `CKShare` werden vorher selbst gesichert.
+- **Die eigene Nutzer-Kennung wird gelesen, nie in einer `@State`-Kopie gehalten.** Ein
+  einmaliger Aufloesungsversuch beim Erscheinen der View, der beim ersten Mal scheitert (z. B.
+  CloudKit-Konto noch nicht bereit), blieb sonst fuer die gesamte Lebensdauer der View bei
+  `nil` stehen -- ein eigener Artikel galt dann dauerhaft als "von jemand anderem", mit
+  falschem Namen und falscher Avatar-Farbe. `ShoppingShareSyncService.cachedCurrentUserRecordNameIfKnown`
+  liest den zwischengespeicherten Wert stattdessen bei jeder Berechnung frisch; ein
+  `refreshToken` in der View sorgt fuer einen Neuzeichner, sobald eine nachtraeglich
+  angestossene Aufloesung durchkommt.
 - **Wer einen Artikel angelegt hat, steht in `ShoppingListItem.addedByUserRecordName`**
   (`CKRecord.creatorUserRecordID`). Gesetzt wird es an zwei Stellen: beim Anwenden eines
   empfangenen Datensatzes (`apply(_:zones:)`) und beim ersten erfolgreichen Senden eines
@@ -266,9 +274,12 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
   (12 feste Farbtoene, eine Helligkeitsstufe, damit ein Swatch-Picker sie unterscheidbar
   zeigen kann) und `UserSettings.shareAvatarColorSlot`/`shareAvatarPhotoData`. Beim ersten
   Bedarf zufaellig belegt (`ensureShareAvatarColorSlot`), nicht schon beim App-Start -- wer
-  nie teilt, verbraucht nie eine Zufallsfarbe. Das Foto wird beim Hochladen quadratisch
-  zugeschnitten und auf 160px verkleinert (`ShoppingParticipantAvatarPhoto.prepare`), weil es
-  unveraendert in **jede** Zone mitgeschickt wird, der die Person angehoert.
+  nie teilt, verbraucht nie eine Zufallsfarbe. Das Foto wird beim Hochladen zugeschnitten
+  (`ShoppingParticipantPhotoCropView`, Ziehen und Zwei-Finger-Zoom auf einen Kreis) und auf
+  160px verkleinert (`ShoppingParticipantAvatarPhoto.edge`), weil es unveraendert in **jede**
+  Zone mitgeschickt wird, der die Person angehoert. **Nicht** `image.cgImage` direkt
+  zuschneiden -- das ignoriert `imageOrientation` und verzerrt ein Hochformatfoto, dessen rohe
+  Pixel quer liegen; erst mit `UIGraphicsImageRenderer` aufrecht zeichnen, dann zuschneiden.
 - **Verteilt wird das ueber einen eigenen Datensatztyp je Zone** (`SharedShoppingProfile`,
   Datensatzname `Profile-<userRecordName>`), gepusht und gelesen ueber dieselbe
   Fingerabdruck-Maschinerie wie Liste und Artikel (`ownProfilePayload()` in

@@ -108,7 +108,7 @@ struct ShoppingListView: View {
     @State private var requestedReceiptSource: ReceiptSourceOption?
     @State private var showingBookingPrompt = false
     @State private var pendingBooking: TransactionPrefill?
-    @State private var currentUserRecordName: String?
+    @State private var currentUserRecordNameRefreshToken = 0
 
     private var activeCategories: [ShoppingCategory] {
         if categories.isEmpty {
@@ -241,7 +241,7 @@ struct ShoppingListView: View {
                 seedDefaultCategoriesIfNeeded()
                 if list.isShared {
                     ShoppingShareSyncService.shared.syncNow()
-                    currentUserRecordName = await ShoppingShareSyncService.shared.currentUserRecordName()
+                    await resolveCurrentUserRecordNameIfNeeded()
                 }
             }
             .onChange(of: liveActivitySnapshot) { _, _ in
@@ -442,6 +442,28 @@ struct ShoppingListView: View {
     private func notifyShareOfLocalChange(_ reason: String) {
         guard list.isShared else { return }
         ShoppingShareSyncService.shared.requestPush(reason)
+    }
+
+    // Nicht in einer `@State`-Kopie festhalten: die wurde nur einmal beim Erscheinen der View
+    // gesetzt und blieb `nil` stehen, wenn genau dieser eine Aufloesungsversuch scheiterte
+    // (z. B. CloudKit-Konto noch nicht bereit) -- ein eigener Artikel galt dann dauerhaft als
+    // "von jemand anderem". Der Dienst haelt den Wert selbst zwischengespeichert; hier wird er
+    // bei jeder Berechnung frisch gelesen. `currentUserRecordNameRefreshToken` sorgt dafuer,
+    // dass die View neu zeichnet, sobald die Aufloesung nachtraeglich durchkommt.
+    private var currentUserRecordName: String? {
+        _ = currentUserRecordNameRefreshToken
+        return ShoppingShareSyncService.shared.cachedCurrentUserRecordNameIfKnown
+    }
+
+    private func resolveCurrentUserRecordNameIfNeeded() async {
+        guard ShoppingShareSyncService.shared.cachedCurrentUserRecordNameIfKnown == nil else { return }
+        for attempt in 0..<5 {
+            if await ShoppingShareSyncService.shared.currentUserRecordName() != nil {
+                currentUserRecordNameRefreshToken += 1
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(600 * (attempt + 1)))
+        }
     }
 
     // "Du" faellt auch dann, wenn `addedByUserRecordName` noch fehlt -- lokal frisch angelegte

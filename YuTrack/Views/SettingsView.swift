@@ -754,6 +754,7 @@ private struct ShoppingShareProfileSettingsSection: View {
     @Bindable var settings: UserSettings
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var isPreparingPhoto = false
+    @State private var pendingCropImage: UIImage?
 
     private var effectiveSlot: Int {
         settings.shareAvatarColorSlot ?? ShoppingParticipantColorSlot.pickableSlots[0]
@@ -819,11 +820,32 @@ private struct ShoppingShareProfileSettingsSection: View {
             Task {
                 defer { isPreparingPhoto = false }
                 guard let data = try? await photo.loadTransferable(type: Data.self),
-                      let prepared = ShoppingParticipantAvatarPhoto.prepare(data) else { return }
-                settings.shareAvatarPhotoData = prepared
+                      let image = UIImage(data: data) else { return }
+                pendingCropImage = image
             }
         }
+        // Ein eigener Vollbild-Schritt zum Zuschneiden statt den automatischen Mittenzuschnitt
+        // sofort zu uebernehmen -- bei einem nicht mittig stehenden Gesicht traf der sonst
+        // daneben, und ohne die Wahl wirkte das Ergebnis zufaellig zugeschnitten.
+        .fullScreenCover(item: Binding(
+            get: { pendingCropImage.map(ShoppingParticipantPhotoCropRequest.init) },
+            set: { pendingCropImage = $0?.image }
+        )) { request in
+            ShoppingParticipantPhotoCropView(
+                image: request.image,
+                onDone: { data in
+                    settings.shareAvatarPhotoData = data
+                    pendingCropImage = nil
+                },
+                onCancel: { pendingCropImage = nil }
+            )
+        }
     }
+}
+
+private struct ShoppingParticipantPhotoCropRequest: Identifiable {
+    let id = UUID()
+    let image: UIImage
 }
 
 private struct MeasurementSettingsSection: View {

@@ -3,34 +3,133 @@ import SwiftUI
 
 nonisolated enum ShoppingParticipantAvatarPhoto {
     // Klein gehalten, weil das Foto unveraendert in jede geteilte Liste mitgeschickt wird,
-    // der die Person angehoert -- nicht einmal hochgeladen, sondern einmal je Zone.
-    private static let edge: CGFloat = 160
+    // der die Person angehoert -- nicht einmal hochgeladen, sondern einmal je Zone. Dieselbe
+    // Kantenlaenge nimmt auch der interaktive Ausschnitt (`ShoppingParticipantPhotoCropView`),
+    // damit nicht zwei verschiedene Aufloesungen fuer denselben Zweck entstehen.
+    static let edge: CGFloat = 160
+}
 
-    static func prepare(_ data: Data) -> Data? {
-        guard let image = UIImage(data: data) else { return nil }
-        return squared(image, edge: edge)?.jpegData(compressionQuality: 0.6)
+/// Zoomen und Verschieben, bevor ein Foto als Profilbild landet -- ohne das entscheidet der
+/// automatische Mittenzuschnitt, was zu sehen ist, und trifft bei einem nicht mittig
+/// stehenden Gesicht daneben.
+struct ShoppingParticipantPhotoCropView: View {
+    let image: UIImage
+    let onDone: (Data) -> Void
+    let onCancel: () -> Void
+
+    @State private var userScale: CGFloat = 1
+    @State private var steadyUserScale: CGFloat = 1
+    @State private var offset: CGSize = .zero
+    @State private var steadyOffset: CGSize = .zero
+
+    private let outputEdge = ShoppingParticipantAvatarPhoto.edge
+    private let minUserScale: CGFloat = 1
+    private let maxUserScale: CGFloat = 4
+
+    var body: some View {
+        NavigationStack {
+            GeometryReader { proxy in
+                let frameSide = min(proxy.size.width, proxy.size.height) - 32
+                let baseScale = max(frameSide / image.size.width, frameSide / image.size.height)
+                let totalScale = baseScale * userScale
+
+                ZStack {
+                    Color.black.ignoresSafeArea()
+
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: image.size.width * totalScale, height: image.size.height * totalScale)
+                        .offset(clampedOffset(offset, frameSide: frameSide, totalScale: totalScale))
+                        .frame(width: frameSide, height: frameSide)
+                        .clipShape(Circle())
+                        .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                        .contentShape(Circle())
+                        .gesture(
+                            SimultaneousGesture(
+                                MagnificationGesture()
+                                    .onChanged { value in
+                                        userScale = (steadyUserScale * value).clamped(to: minUserScale...maxUserScale)
+                                    }
+                                    .onEnded { _ in
+                                        steadyUserScale = userScale
+                                    },
+                                DragGesture()
+                                    .onChanged { value in
+                                        let proposed = CGSize(
+                                            width: steadyOffset.width + value.translation.width,
+                                            height: steadyOffset.height + value.translation.height
+                                        )
+                                        offset = clampedOffset(proposed, frameSide: frameSide, totalScale: totalScale)
+                                    }
+                                    .onEnded { _ in
+                                        steadyOffset = offset
+                                    }
+                            )
+                        )
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+                .onChange(of: frameSide) { _, _ in
+                    offset = clampedOffset(offset, frameSide: frameSide, totalScale: totalScale)
+                    steadyOffset = offset
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Abbrechen", action: onCancel)
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Fertig") {
+                            let cropped = render(frameSide: frameSide, baseScale: baseScale)
+                            if let data = cropped.jpegData(compressionQuality: 0.6) {
+                                onDone(data)
+                            } else {
+                                onCancel()
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Ausschnitt wählen")
+            .navigationBarTitleDisplayMode(.inline)
+        }
     }
 
-    // Mittig zugeschnitten statt nur verkleinert -- ein Hochformatfoto in einem runden Avatar
-    // soll das Gesicht zeigen, nicht oben und unten Luft haben.
-    private static func squared(_ image: UIImage, edge: CGFloat) -> UIImage? {
-        let shortSide = min(image.size.width, image.size.height)
-        let cropRect = CGRect(
-            x: (image.size.width - shortSide) / 2,
-            y: (image.size.height - shortSide) / 2,
-            width: shortSide,
-            height: shortSide
+    // Das Bild darf sich nie so weit verschieben lassen, dass der Kreis eine Luecke zeigt --
+    // die verschobene Kante muss immer mindestens an der Kreis-Kante ankommen.
+    private func clampedOffset(_ proposed: CGSize, frameSide: CGFloat, totalScale: CGFloat) -> CGSize {
+        let displayedWidth = image.size.width * totalScale
+        let displayedHeight = image.size.height * totalScale
+        let maxX = max(0, (displayedWidth - frameSide) / 2)
+        let maxY = max(0, (displayedHeight - frameSide) / 2)
+        return CGSize(
+            width: proposed.width.clamped(to: -maxX...maxX),
+            height: proposed.height.clamped(to: -maxY...maxY)
         )
-        guard let cgImage = image.cgImage?.cropping(to: cropRect.applying(
-            CGAffineTransform(scaleX: image.scale, y: image.scale)
-        )) else { return nil }
-        let cropped = UIImage(cgImage: cgImage, scale: image.scale, orientation: image.imageOrientation)
+    }
+
+    // Zeichnet exakt das, was innerhalb des Kreises zu sehen war, direkt in ein
+    // quadratisches Ausgabebild -- dieselbe Transformation (Skalierung + Verschiebung), nur
+    // von der Bildschirm- in die Ausgabegroesse umgerechnet.
+    private func render(frameSide: CGFloat, baseScale: CGFloat) -> UIImage {
+        let displayScale = outputEdge / frameSide
+        let totalScale = baseScale * userScale * displayScale
 
         let format = UIGraphicsImageRendererFormat.default()
         format.scale = 1
-        return UIGraphicsImageRenderer(size: CGSize(width: edge, height: edge), format: format).image { _ in
-            cropped.draw(in: CGRect(x: 0, y: 0, width: edge, height: edge))
+        return UIGraphicsImageRenderer(size: CGSize(width: outputEdge, height: outputEdge), format: format).image { _ in
+            let drawWidth = image.size.width * totalScale
+            let drawHeight = image.size.height * totalScale
+            let drawX = outputEdge / 2 - drawWidth / 2 + offset.width * displayScale
+            let drawY = outputEdge / 2 - drawHeight / 2 + offset.height * displayScale
+            image.draw(in: CGRect(x: drawX, y: drawY, width: drawWidth, height: drawHeight))
         }
+    }
+}
+
+private extension Comparable {
+    func clamped(to range: ClosedRange<Self>) -> Self {
+        min(max(self, range.lowerBound), range.upperBound)
     }
 }
 

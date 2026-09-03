@@ -67,6 +67,56 @@ final class ShoppingShareSyncService {
         for engine in engines.values {
             requestSync(for: engine, fetchingFirst: true)
         }
+        Task { await reconcileAllZones() }
+    }
+
+    // Die Engine liefert nur, was ihr Änderungs-Token noch nicht kennt. Steht das Token
+    // falsch -- und ohne Push-Zustellung steht es leicht falsch --, bleibt eine Zone
+    // stumm, obwohl der Server die Datensaetze laengst hat. Eine Einkaufsliste ist klein
+    // genug, um sie bei jedem ausdruecklichen Abgleich einmal ganz zu lesen; das ist der
+    // Boden, auf den der Abgleich faellt, wenn die Engine nichts meldet.
+    private func reconcileAllZones() async {
+        for state in store.zones {
+            await reconcile(state)
+        }
+    }
+
+    private func reconcile(_ state: ShoppingShareZoneState) async {
+        let database = state.isOwnedByCurrentUser ? container.privateCloudDatabase : container.sharedCloudDatabase
+        var records: [CKRecord] = []
+        var token: CKServerChangeToken?
+
+        do {
+            while true {
+                let result = try await database.recordZoneChanges(inZoneWith: state.zoneID, since: token)
+                for (_, modificationResult) in result.modificationResultsByID {
+                    guard let modification = try? modificationResult.get() else { continue }
+                    records.append(modification.record)
+                }
+                token = result.changeToken
+                guard result.moreComing else { break }
+            }
+        } catch {
+            log("Vollabgleich \(state.zoneName.suffix(8)) fehlgeschlagen: \(error.localizedDescription)")
+            return
+        }
+
+        guard !records.isEmpty else { return }
+        applyReconciled(records, zoneName: state.zoneName)
+    }
+
+    private func applyReconciled(_ records: [CKRecord], zoneName: String) {
+        isApplyingRemoteChanges = true
+        var zones = store.zones
+        for record in records {
+            apply(record, zones: &zones)
+        }
+        try? context.save()
+        store.replaceZoneStates(zones)
+        isApplyingRemoteChanges = false
+
+        log("Vollabgleich \(zoneName.suffix(8)): \(records.count) Datensaetze gelesen")
+        YuTrackWidgetSnapshotWriter.refresh(in: context)
     }
 
     // CKSyncEngine bricht die App ab, wenn `fetchChanges`/`sendChanges` aus einer

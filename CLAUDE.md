@@ -179,7 +179,18 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
   an der Oberflaeche vorbei. Die Berechtigung steht nur im `CKShare`, deshalb holt
   `refreshShareMetadata` sie nach dem ersten Lesen einer Zone; ohne das bliebe die Liste bis zum
   Oeffnen des Freigabe-Sheets beschreibbar.
-- **`registerForRemoteNotifications()` im `YuTrackAppDelegate` ist Pflicht.** CKSyncEngine legt
+- **Der ausdrueckliche Vollabgleich ist der Boden, nicht die Kuer.** `CKSyncEngine` liefert
+  nur, was ihr Aenderungs-Token noch nicht kennt; steht das Token falsch, bleibt eine Zone
+  stumm, obwohl der Server die Datensaetze hat. `syncNow()` liest deshalb jede Zone
+  zusaetzlich einmal ganz (`recordZoneChanges(inZoneWith:since:nil)`) und wendet sie an --
+  bei einer Einkaufsliste sind das ein paar Dutzend Datensaetze. Nicht wegoptimieren: ohne
+  das haengt die Sichtbarkeit fremder Aenderungen allein an der Push-Zustellung.
+  Geloescht wird dabei bewusst nichts -- ein fehlender Datensatz kann auch einer sein, der
+  von hier noch nicht hochgeladen wurde.
+- **`registerForRemoteNotifications()` im `YuTrackAppDelegate` ist Pflicht**, und dafuer
+  braucht das Target die Capability "Push Notifications" (`aps-environment`). Fehlt sie,
+  meldet die Registrierung "Keine gueltige aps-environment-Entitlement-Zeichenkette" und es
+  kommt nie eine stille Push-Nachricht an. CKSyncEngine legt
   seine Subscription selbst an, aber ohne APNs-Registrierung stellt das System die stille
   Push-Nachricht nie zu -- fremde Aenderungen kaemen dann nur an, wenn die App selbst
   `fetchChanges` aufruft, also beim Start oder beim Wechsel in den Vordergrund. Fuer stille

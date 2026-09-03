@@ -344,7 +344,7 @@ Datum und Uhrzeit werden deshalb **immer vorher zu einem String formatiert**
 (`Text(datum.formatted(DateDisplay.styled(...)))`), Achsenbeschriftungen ueber
 `AxisValueLabel { Text(...) }` mit `value.as(Date.self)`.
 
-**Datei- und Austauschformate bleiben davon unberuehrt**: CSV-Export (`de_DE`), Importer und Backup
+**Datei- und Austauschformate bleiben davon unberuehrt**: CSV-Export (`de_DE`) und Importer
 (`en_US_POSIX`) haben ihre eigenen `DateFormatter` und duerfen nie an dieser Einstellung haengen –
 sonst liest die App ihre eigenen Dateien nicht mehr. `en_US_POSIX` bleibt für Parsing und
 Dateiformate richtig.
@@ -631,6 +631,21 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   `ContentState`-Deklarationen müssen feldgleich bleiben, sonst schlägt das Decodieren fehl. Neue
   Felder deshalb **optional** anlegen, damit eine laufende Activity ein Update über einen
   App-Wechsel hinweg übersteht.
+- **Das Ende eines Ziehens erkennt SwiftUI nicht – das Verlassen eines Ablageziels schon.**
+  `isMovingItem` blendet die leeren Kategorien als Ablageziele ein. Zurückgesetzt wurde es früher
+  nur bei einem erfolgreichen Drop; ein abgebrochener Zug ließ die Kategorien bis zum Rückfall nach
+  zwölf Sekunden stehen. Jetzt meldet jedes Ablageziel beide Richtungen über
+  `dragTargetingChanged(_:)`: Betreten hält den Zustand, Verlassen startet eine kurze Frist
+  (1,2 s). Endet der Zug – abgelegt oder losgelassen –, meldet das Ziel unter dem Finger
+  `isTargeted == false`, und die Frist läuft ab. Wandert der Finger nur weiter, hebt das Betreten
+  des nächsten Ziels sie sofort wieder auf.
+  **Nicht auf eine laufende Frist während des Ziehens umbauen**: `isTargeted` feuert nur an den
+  Grenzen, nicht fortlaufend – wer über einer Kategorie überlegt, bekäme die Kategorien mitten im
+  Zug weggeklappt. Der lange Rückfall bleibt als letzte Sicherung.
+- **Die rote Lösch-Fläche in `SwipeToDeleteView` wird nur gezeichnet, solange gewischt wird.**
+  Lag sie dauerhaft unter der Zeile, blitzte sie bei jedem Ein- und Ausblenden auf – beim Abhaken,
+  beim Enthaken, beim Umsortieren. Die Zeile verdeckt sie im Ruhezustand nur zufällig; sobald eine
+  Animation ihre Deckkraft oder Größe ändert, kommt Rot durch. Nicht wieder bedingungslos zeichnen.
 - **Einkaufsmodus beenden löscht** alle abgehakten Items (`finishShoppingMode`). Das ist gewollt.
 - `YuTrackTests` enthält aktuell nur ein Debug-Dump-Testchen, keine echte Suite.
 

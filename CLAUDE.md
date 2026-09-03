@@ -155,8 +155,11 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
   `layoutName` und die geordneten Kategorienamen; beim Teilnehmer entsteht daraus ein
   `ShoppingLayout` mit `sharedFromListID` -- es gehoert genau zu dieser Liste, taucht in
   keiner Layout-Uebersicht auf (`ShoppingLayoutsView`, `ShoppingListEditorView`,
-  Titelmenue einer anderen Liste) und laesst sich dort nicht bearbeiten: das Schloss im
-  Titel und der gesperrte Menuepunkt sagen das auch. Ein Teilnehmer darf trotzdem jedes
+  Titelmenue einer anderen Liste) und laesst sich dort nicht bearbeiten: der Untertitel
+  ("Layout von …") und der gesperrte Menuepunkt sagen das auch. **Kein Symbol in
+  `navigationTitle`** -- SwiftUI nimmt dort nur schmucklosen Text und quittiert jedes
+  `Image` mit "Only unstyled text can be used with navigationTitle(_:)", einmal pro
+  Body-Auswertung. Dafuer ist `navigationSubtitle` da. Ein Teilnehmer darf trotzdem jedes
   eigene Layout waehlen -- `hasCustomLayoutChoice` merkt sich das, damit die naechste
   Aenderung des Eigentuemers seine Wahl nicht ueberschreibt.
 - **Name und Layout gehoeren dem Eigentuemer**: ein Teilnehmer traegt den zuletzt

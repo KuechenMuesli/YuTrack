@@ -63,16 +63,19 @@ struct ShoppingListView: View {
         selectedLayout?.isGuestLayout == true
     }
 
-    // Das Schloss im Titel ist der einzige dauerhaft sichtbare Hinweis darauf, dass dieses
-    // Layout dem Eigentuemer der Liste gehoert und hier nicht bearbeitet wird.
+    // `navigationTitle` nimmt nur schmucklosen Text -- ein Symbol darin quittiert SwiftUI mit
+    // "Only unstyled text can be used with navigationTitle(_:)". Der Hinweis, dass das Layout
+    // dem Eigentuemer gehoert, steht deshalb im Untertitel.
     private var layoutTitle: Text {
-        guard let layout = selectedLayout else {
-            return Text("Layout wählen")
+        Text(selectedLayout?.name ?? String(localized: "Layout wählen"))
+    }
+
+    private var guestLayoutSubtitle: String? {
+        guard isEditingGuestLayout else { return nil }
+        guard let owner = list.shareOwnerDisplayName, !owner.isEmpty else {
+            return String(localized: "Layout des Eigentümers")
         }
-        guard layout.isGuestLayout else {
-            return Text(layout.name)
-        }
-        return Text("\(Image(systemName: "lock")) \(layout.name)")
+        return String(localized: "Layout von \(owner)")
     }
 
     private var categories: [ShoppingCategory] {
@@ -182,6 +185,7 @@ struct ShoppingListView: View {
             .background(Color(uiColor: .systemGroupedBackground))
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(layoutTitle)
+            .navigationSubtitle(guestLayoutSubtitle ?? "")
             .navigationBarTitleDisplayMode(.inline)
             // Everything layout-related hangs off the title dropdown, so the
             // title reads as "which layout am I shopping with" and owns

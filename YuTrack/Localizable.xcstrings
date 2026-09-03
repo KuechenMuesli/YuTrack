@@ -6207,6 +6207,26 @@
           }
         }
       }
+    },
+    "Layout des Eigentümers" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Owner's layout"
+          }
+        }
+      }
+    },
+    "Layout von %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@'s layout"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

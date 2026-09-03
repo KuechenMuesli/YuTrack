@@ -1173,6 +1173,16 @@
         }
       }
     },
+    "Ausschnitt wählen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose crop"
+          }
+        }
+      }
+    },
     "Auswahl" : {
       "localizations" : {
         "en" : {
@@ -1623,6 +1633,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Date format"
+          }
+        }
+      }
+    },
+    "Dein Name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your name"
           }
         }
       }
@@ -2843,12 +2863,42 @@
         }
       }
     },
+    "Foto ändern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change photo"
+          }
+        }
+      }
+    },
     "Foto aufnehmen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Take photo"
+          }
+        }
+      }
+    },
+    "Foto entfernen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove photo"
+          }
+        }
+      }
+    },
+    "Foto hinzufügen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add photo"
           }
         }
       }
@@ -4917,6 +4967,16 @@
         }
       }
     },
+    "Profil in geteilten Listen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile in shared lists"
+          }
+        }
+      }
+    },
     "Protein" : {
       "localizations" : {
         "en" : {
@@ -5152,6 +5212,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sedentary"
+          }
+        }
+      }
+    },
+    "So erscheinst du an Artikeln in geteilten Listen. Deinen Namen kennt iCloud nur für die anderen, nicht für dich selbst – ohne Eintrag stehen deine eigenen Artikel bei dir als „Du“. Ohne Farbauswahl bekommst du beim ersten Teilen eine zufällige." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is how you appear on items in shared lists. iCloud only reveals your name to others, never to you — without an entry, your own items show up as “You” on your device. Without a color choice, you get a random one the first time you share."
+          }
+        }
+      }
+    },
+    "So erscheinst du für andere Personen an Artikeln, die du in einer geteilten Liste hinzufügst. Ohne Auswahl bekommst du beim ersten Teilen eine zufällige Farbe." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is how you appear to others on items you add in a shared list. Without a choice, you get a random color the first time you share."
           }
         }
       }
@@ -6226,86 +6307,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingredients"
-          }
-        }
-      }
-    },
-    "Profil in geteilten Listen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Profile in shared lists"
-          }
-        }
-      }
-    },
-    "So erscheinst du für andere Personen an Artikeln, die du in einer geteilten Liste hinzufügst. Ohne Auswahl bekommst du beim ersten Teilen eine zufällige Farbe." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This is how you appear to others on items you add in a shared list. Without a choice, you get a random color the first time you share."
-          }
-        }
-      }
-    },
-    "Foto hinzufügen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add photo"
-          }
-        }
-      }
-    },
-    "Foto ändern" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Change photo"
-          }
-        }
-      }
-    },
-    "Foto entfernen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove photo"
-          }
-        }
-      }
-    },
-    "Ausschnitt wählen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose crop"
-          }
-        }
-      }
-    },
-    "Dein Name" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your name"
-          }
-        }
-      }
-    },
-    "So erscheinst du an Artikeln in geteilten Listen. Deinen Namen kennt iCloud nur für die anderen, nicht für dich selbst – ohne Eintrag stehen deine eigenen Artikel bei dir als „Du“. Ohne Farbauswahl bekommst du beim ersten Teilen eine zufällige." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This is how you appear on items in shared lists. iCloud only reveals your name to others, never to you — without an entry, your own items show up as “You” on your device. Without a color choice, you get a random one the first time you share."
           }
         }
       }

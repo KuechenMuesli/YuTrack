@@ -89,8 +89,32 @@ final class ShoppingShareSyncService {
         // erst eine Sync-Runde spaeter nach.
         Task {
             _ = await currentUserRecordName()
+            await adoptOwnDisplayNameIfPossible()
             requestPush("eigene Nutzer-Kennung aufgeloest")
         }
+    }
+
+    // Der einzige nicht abgekuendigte Weg, ueber den CloudKit den eigenen Namen vielleicht doch
+    // herausgibt: sich selbst als Freigabe-Teilnehmer nachschlagen. Die frueheren Wege
+    // (`discoverUserIdentity`, `userDiscoverability`) sind seit iOS 17 abgekuendigt, und die
+    // "Meine Karte" der Kontakte gibt es nur auf macOS. Klappt es nicht, bleibt es beim
+    // selbst eingetragenen Namen -- deshalb wird hier nichts ueberschrieben, nur eine Luecke
+    // gefuellt.
+    private func adoptOwnDisplayNameIfPossible() async {
+        let settings = ensureShareAvatarColorSlot()
+        guard settings.shareDisplayNameForAvatar == nil else { return }
+        guard let recordID = try? await container.userRecordID() else { return }
+
+        let results = try? await container.shareParticipants(forUserRecordIDs: [recordID])
+        guard let participant = try? results?[recordID]?.get(),
+              let name = ShoppingShareParticipantFormatter.name(of: participant.userIdentity) else {
+            log("Eigener Name: iCloud gibt ihn nicht heraus -- bleibt beim Eintrag in den Einstellungen")
+            return
+        }
+
+        settings.shareDisplayName = name
+        try? context.save()
+        log("Eigener Name von iCloud uebernommen: \(name)")
     }
 
     func syncNow() {

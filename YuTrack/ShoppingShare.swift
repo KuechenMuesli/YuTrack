@@ -196,6 +196,10 @@ nonisolated struct ShoppingShareZoneState: Codable, Sendable {
     // Eigentuemers. Aus dem spaeter geholten `CKShare` ist er oft nicht mehr zu bekommen,
     // deshalb wird er hier festgehalten.
     var ownerDisplayName: String?
+    // Alle Teilnehmer, so wie sie im zuletzt gelesenen CKShare standen (userRecordName ->
+    // Anzeigename). Traegt Artikelzeilen und die Freigabe-Verwaltung mit Avataren, ohne dass
+    // sie selbst einen CKShare laden muessten.
+    var participantDisplayNames: [String: String] = [:]
     var recordFingerprints: [String: String] = [:]
     var recordSystemFields: [String: Data] = [:]
     // Erst hochladen, wenn der Stand der Zone einmal gelesen wurde: sonst schiebt ein zweites

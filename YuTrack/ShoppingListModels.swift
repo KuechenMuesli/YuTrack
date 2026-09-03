@@ -350,6 +350,11 @@ class ShoppingListItem {
     
     var list: ShoppingList?
 
+    // CKRecord.creatorUserRecordID der Person, die den Artikel angelegt hat -- gesetzt beim
+    // Anwenden eines empfangenen oder gesendeten Datensatzes (siehe ShoppingShareSync). Nur
+    // in geteilten Listen ausgewertet; fuer eine private Liste bleibt das Feld ungenutzt.
+    var addedByUserRecordName: String?
+
     init(
         name: String,
         quantity: Double = 1,

@@ -35,11 +35,27 @@ final class ShoppingShareSyncService {
     private var isApplyingRemoteChanges = false
     private var didStartObservingSaves = false
     private var reportedStalledZones: Set<String> = []
+    private var cachedCurrentUserRecordName: String?
 
     private init() {}
 
     var container: CKContainer {
         CKContainer(identifier: YuTrackModelContainer.sharingCloudKitContainerIdentifier)
+    }
+
+    // Grundlage fuer "ist das mein eigener Artikel" bei den Avataren: der eigene Zugang
+    // liefert nie einen Namen (siehe ShoppingShareParticipantFormatter), deshalb reicht der
+    // Abgleich nicht ueber den Namen, sondern nur ueber die Nutzer-Kennung selbst.
+    func currentUserRecordName() async -> String? {
+        if let cached = cachedCurrentUserRecordName { return cached }
+        guard let recordID = try? await container.userRecordID() else { return nil }
+        cachedCurrentUserRecordName = recordID.recordName
+        return recordID.recordName
+    }
+
+    func displayName(forUserRecordName recordName: String, in list: ShoppingList) -> String? {
+        guard let state = store.zoneState(forListID: list.id) else { return nil }
+        return state.participantDisplayNames[recordName]
     }
 
     private var context: ModelContext {
@@ -439,8 +455,10 @@ final class ShoppingShareSyncService {
         Task {
             guard let results = try? await database.records(for: [shareID]),
                   let share = try? results[shareID]?.get() as? CKShare else { return }
-            applyShare(share, state: state)
+            var updatedState = state
+            applyShare(share, into: &updatedState)
             try? context.save()
+            store.upsert(updatedState)
         }
     }
 
@@ -525,7 +543,7 @@ final class ShoppingShareSyncService {
         guard let index = zones.firstIndex(where: { $0.matches(record.recordID.zoneID) }) else { return }
 
         if let share = record as? CKShare {
-            applyShare(share, state: zones[index])
+            applyShare(share, into: &zones[index])
             return
         }
 
@@ -566,6 +584,9 @@ final class ShoppingShareSyncService {
         item.createdAt = payload.createdAt
         item.list = list
         item.categoryName = localCategoryName(for: payload, in: list)
+        if item.addedByUserRecordName == nil {
+            item.addedByUserRecordName = record.creatorUserRecordID?.recordName
+        }
 
         zones[index].recordSystemFields[record.recordID.recordName] = ShoppingShareSystemFields.encode(record)
         zones[index].recordFingerprints[record.recordID.recordName] = itemPayload(for: item, listID: list.id).fingerprint
@@ -587,7 +608,9 @@ final class ShoppingShareSyncService {
         context.delete(item)
     }
 
-    private func applyShare(_ share: CKShare, state: ShoppingShareZoneState) {
+    private func applyShare(_ share: CKShare, into state: inout ShoppingShareZoneState) {
+        updateParticipantDirectory(from: share, into: &state)
+
         guard let list = list(withID: state.listID) else { return }
         list.shareZoneName = state.zoneName
         list.shareZoneOwnerName = state.ownerName
@@ -603,6 +626,19 @@ final class ShoppingShareSyncService {
         }
         if let permission = share.currentUserParticipant?.permission {
             list.sharePermissionRaw = ShoppingSharePermission(permission)?.rawValue
+        }
+    }
+
+    // Traegt fuer jeden Teilnehmer den Anzeigenamen ein -- Grundlage fuer die Avatare an
+    // Artikelzeilen. Der eigene Zugang liefert nie Namensbestandteile (siehe
+    // ShoppingShareParticipantFormatter), deshalb steht dort "Du"; das ist am Rendern
+    // erkennbar, weil der Schluessel mit `currentUserRecordName` uebereinstimmt.
+    private func updateParticipantDirectory(from share: CKShare, into state: inout ShoppingShareZoneState) {
+        for participant in share.participants {
+            guard let recordName = participant.userIdentity.userRecordID?.recordName else { continue }
+            if let name = ShoppingShareParticipantFormatter.name(of: participant.userIdentity) {
+                state.participantDisplayNames[recordName] = name
+            }
         }
     }
 
@@ -622,6 +658,7 @@ final class ShoppingShareSyncService {
                 forRecordName: record.recordID.recordName,
                 in: zones[index]
             )
+            markCreatorIfNeeded(record, zone: zones[index])
         }
 
         for recordID in sent.deletedRecordIDs {
@@ -631,10 +668,23 @@ final class ShoppingShareSyncService {
         }
 
         store.replaceZoneStates(zones)
+        try? context.save()
 
         for failure in sent.failedRecordSaves {
             handleFailedSave(failure, in: engine)
         }
+    }
+
+    // Ein selbst angelegter Artikel traegt erst nach dem ersten erfolgreichen Senden einen
+    // `creatorUserRecordID` -- lokal, vor dem Senden, kennt CloudKit ihn noch nicht.
+    private func markCreatorIfNeeded(_ record: CKRecord, zone: ShoppingShareZoneState) {
+        guard record.recordType == ShoppingShareRecords.itemRecordType,
+              let creatorRecordName = record.creatorUserRecordID?.recordName,
+              let itemID = UUID(uuidString: record.recordID.recordName),
+              let list = list(withID: zone.listID),
+              let item = item(withID: itemID, in: list),
+              item.addedByUserRecordName == nil else { return }
+        item.addedByUserRecordName = creatorRecordName
     }
 
     private func handleFailedSave(

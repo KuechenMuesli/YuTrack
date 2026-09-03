@@ -1282,9 +1282,10 @@ private struct FinanceCategoryPieChart: View {
     private static let lightLightness = 0.62
 }
 
-private extension Color {
+extension Color {
     /// Ankerfarbton der Kategorie-Palette. `nil` bei unbunten Akzentfarben (monochromes Theme),
-    /// wo eine Farbkreis-Drehung nichts hergibt.
+    /// wo eine Farbkreis-Drehung nichts hergibt. Nicht nur fuer Finanz-Kategorien -- auch
+    /// die Teilnehmer-Avatare geteilter Listen nehmen denselben Ankerfarbton.
     var categoryPaletteHue: Double? {
         var red: CGFloat = 0
         var green: CGFloat = 0

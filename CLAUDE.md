@@ -230,11 +230,36 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
   in `ShoppingShareZoneState.ownerDisplayName` festgehalten und nur ueberschrieben, wenn
   CloudKit wirklich einen liefert. Fuer den eigenen Zugang liefert CloudKit nie einen Namen --
   dort steht "Du".
+- **`startSharing()` praesentiert das System-Sheet nicht mehr automatisch.** Bis vor Kurzem
+  zwang das Erstellen einer Freigabe sofort durch `UICloudSharingController` -- ein
+  zusaetzlicher Wegtipp-Schritt, bevor die eigene Verwaltung (Einladen per Adresse, Link,
+  Teilnehmerliste) ueberhaupt sichtbar war. `share` wird jetzt direkt gesetzt, das
+  System-Sheet bleibt ueber "Ueber Nachrichten oder Mail teilen" erreichbar. Dazu
+  `.sheet(item:onDismiss:)` statt allein auf `cloudSharingControllerDidSaveShare` zu
+  vertrauen: der Delegate feuert nur bei einer tatsaechlichen Aenderung im System-Sheet --
+  wer es nur ansieht und schliesst, loeste sonst kein `loadShare()` aus und landete im
+  falschen (leeren) Zustand.
 - Eingeladen und verwaltet wird ueber `UICloudSharingController`
   ([ShoppingShareView.swift](YuTrack/Views/ShoppingShareView.swift)); Teilnehmer, Berechtigung
   (`readOnly`/`readWrite`) und Entfernen stehen zusaetzlich als eigene Liste im Sheet.
   **Nicht** den `preparationHandler`-Initialisierer nehmen -- der ist seit iOS 17 abgekuendigt;
   die Zone und der `CKShare` werden vorher selbst gesichert.
+- **Wer einen Artikel angelegt hat, steht in `ShoppingListItem.addedByUserRecordName`**
+  (`CKRecord.creatorUserRecordID`). Gesetzt wird es an zwei Stellen: beim Anwenden eines
+  empfangenen Datensatzes (`apply(_:zones:)`) und beim ersten erfolgreichen Senden eines
+  selbst angelegten Artikels (`markCreatorIfNeeded`) -- lokal, vor dem ersten Senden, kennt
+  CloudKit den Ersteller noch nicht. Einmal gesetzt wird es **nie** ueberschrieben, auch
+  wenn der Artikel spaeter von jemand anderem geaendert wird -- CloudKit schreibt
+  `creatorUserRecordID` beim Update ohnehin nicht um, das Feld bliebe sonst nur inkonsistent.
+- **Teilnehmer-Avatare zeigen Initialen, kein echtes Profilbild.** `CKUserIdentity` hat kein
+  Bildfeld -- CloudKit gibt das Apple-ID-Foto nicht heraus. `ShoppingParticipantAvatar`
+  ([ShoppingParticipantAvatar.swift](YuTrack/Views/ShoppingParticipantAvatar.swift)) zeigt
+  stattdessen einen farbigen Kreis mit Initialen, Farbe ueber denselben Mechanismus wie die
+  Finanz-Kategorien (`FinanceCategoryPalette`, stabiler Slot per FNV-1a-Hash ueber die
+  Nutzer-Kennung -- **nicht** `hashValue`, der ist pro Prozessstart randomisiert). Verwendet
+  in Artikelzeilen geteilter Listen (rechtsbuendig, ueber `ShoppingShareSyncService.shared`s
+  Teilnehmerverzeichnis, das `applyShare` fuellt) und in der Teilnehmerliste des
+  Freigabe-Sheets.
 - Noch nicht mitgeteilt: **Artikelbilder** (`imageData`), das Layout selbst und die gelernten
   Regeln. Geteilt werden Listenname und Artikel.
 

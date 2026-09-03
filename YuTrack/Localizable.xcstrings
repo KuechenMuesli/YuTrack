@@ -3526,6 +3526,16 @@
         }
       }
     },
+    "Kategorien (vom Eigentümer)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categories (owner's)"
+          }
+        }
+      }
+    },
     "Kategorien bearbeiten" : {
       "localizations" : {
         "en" : {
@@ -3863,6 +3873,17 @@
         }
       }
     },
+    "Layout des Eigentümers" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Owner's layout"
+          }
+        }
+      }
+    },
     "Layout kann nicht gelöscht werden" : {
       "localizations" : {
         "en" : {
@@ -3879,6 +3900,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Layout name"
+          }
+        }
+      }
+    },
+    "Layout von %@" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@'s layout"
           }
         }
       }
@@ -6194,36 +6226,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingredients"
-          }
-        }
-      }
-    },
-    "Kategorien (vom Eigentümer)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Categories (owner's)"
-          }
-        }
-      }
-    },
-    "Layout des Eigentümers" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Owner's layout"
-          }
-        }
-      }
-    },
-    "Layout von %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@'s layout"
           }
         }
       }

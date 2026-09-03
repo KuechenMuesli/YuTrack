@@ -59,7 +59,12 @@ struct ShoppingShareView: View {
             }
             .disabled(isWorking)
             .task { await loadShare() }
-            .sheet(item: $cloudSharingRequest) { request in
+            // `onDismiss` statt allein auf `cloudSharingControllerDidSaveShare` zu vertrauen:
+            // der Delegate feuert nur, wenn im System-Sheet tatsaechlich etwas gespeichert
+            // wurde. Wer es nur ansieht und mit dem Haekchen schliesst, ohne etwas zu aendern,
+            // loeste sonst kein `loadShare()` aus -- das Ergebnis war der leere Anfangszustand
+            // hinter einem laengst bestehenden Share.
+            .sheet(item: $cloudSharingRequest, onDismiss: { Task { await loadShare() } }) { request in
                 CloudSharingSheet(
                     share: request.share,
                     container: ShoppingShareCoordinator.container,
@@ -172,13 +177,16 @@ struct ShoppingShareView: View {
         }
     }
 
+    // Kein automatisches Praesentieren des System-Sheets mehr: das erzwang bislang einen
+    // zusaetzlichen Wegtipp-Schritt, bevor die eigentliche Verwaltung (Einladen per Adresse,
+    // Link, Teilnehmerliste) ueberhaupt sichtbar war. Die Liste ist mit `share` gesetzt sofort
+    // fertig verwaltbar; das System-Sheet bleibt ueber "Ueber Nachrichten oder Mail teilen"
+    // erreichbar, fuer wer es will.
     private func startSharing() async {
         isWorking = true
         defer { isWorking = false }
         do {
-            let created = try await ShoppingShareCoordinator.ensureShare(for: list, in: modelContext)
-            share = created
-            cloudSharingRequest = CloudSharingRequest(share: created)
+            share = try await ShoppingShareCoordinator.ensureShare(for: list, in: modelContext)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -297,16 +305,24 @@ private struct ShoppingShareParticipantRow: View {
     let onChangePermission: (ShoppingSharePermission) -> Void
     let onRemove: () -> Void
 
+    private var resolvedName: String {
+        ShoppingShareParticipantFormatter.displayName(
+            for: participant,
+            isCurrentUser: isCurrentUser,
+            fallback: fallbackName
+        )
+    }
+
+    private var identityKey: String {
+        participant.userIdentity.userRecordID?.recordName ?? participant.participantID
+    }
+
     var body: some View {
-        HStack {
+        HStack(spacing: 12) {
+            ShoppingParticipantAvatar(displayName: resolvedName, identityKey: identityKey, diameter: 32)
+
             VStack(alignment: .leading, spacing: 2) {
-                Text(
-                    ShoppingShareParticipantFormatter.displayName(
-                        for: participant,
-                        isCurrentUser: isCurrentUser,
-                        fallback: fallbackName
-                    )
-                )
+                Text(resolvedName)
                 Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)

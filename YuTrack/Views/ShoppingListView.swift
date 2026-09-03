@@ -107,6 +107,7 @@ struct ShoppingListView: View {
     @State private var requestedReceiptSource: ReceiptSourceOption?
     @State private var showingBookingPrompt = false
     @State private var pendingBooking: TransactionPrefill?
+    @State private var currentUserRecordName: String?
 
     private var activeCategories: [ShoppingCategory] {
         if categories.isEmpty {
@@ -239,6 +240,7 @@ struct ShoppingListView: View {
                 seedDefaultCategoriesIfNeeded()
                 if list.isShared {
                     ShoppingShareSyncService.shared.syncNow()
+                    currentUserRecordName = await ShoppingShareSyncService.shared.currentUserRecordName()
                 }
             }
             .onChange(of: liveActivitySnapshot) { _, _ in
@@ -281,6 +283,7 @@ struct ShoppingListView: View {
                             category: category,
                             items: categoryItems,
                             isShoppingMode: isShoppingMode,
+                            participantInfo: participantInfo,
                             onEdit: { editingItem = $0 },
                             onShowImage: { previewedImageItem = $0 },
                             onDelete: deleteItem,
@@ -296,6 +299,7 @@ struct ShoppingListView: View {
                 if isShoppingMode && !completedItems.isEmpty {
                     ShoppingCompletedSection(
                         items: completedItems,
+                        participantInfo: participantInfo,
                         onShowImage: { previewedImageItem = $0 },
                         onDelete: deleteItem,
                         onUncomplete: uncompleteItem
@@ -437,6 +441,18 @@ struct ShoppingListView: View {
     private func notifyShareOfLocalChange(_ reason: String) {
         guard list.isShared else { return }
         ShoppingShareSyncService.shared.requestPush(reason)
+    }
+
+    // "Du" faellt auch dann, wenn `addedByUserRecordName` noch fehlt -- lokal frisch angelegte
+    // Artikel tragen die eigene Nutzer-Kennung erst nach dem ersten erfolgreichen Senden.
+    private func participantInfo(for item: ShoppingListItem) -> ShoppingItemParticipantInfo? {
+        guard list.isShared else { return nil }
+        guard let creatorKey = item.addedByUserRecordName, creatorKey != currentUserRecordName else {
+            return ShoppingItemParticipantInfo(displayName: String(localized: "Du"), identityKey: currentUserRecordName ?? "me")
+        }
+        let name = ShoppingShareSyncService.shared.displayName(forUserRecordName: creatorKey, in: list)
+            ?? String(localized: "Unbekannt")
+        return ShoppingItemParticipantInfo(displayName: name, identityKey: creatorKey)
     }
 
     private func itemsForCategory(_ categoryName: String) -> [ShoppingListItem] {
@@ -855,10 +871,16 @@ struct ShoppingListView: View {
     }
 }
 
+struct ShoppingItemParticipantInfo {
+    let displayName: String
+    let identityKey: String
+}
+
 private struct ShoppingCategorySection: View {
     let category: ShoppingCategory
     let items: [ShoppingListItem]
     let isShoppingMode: Bool
+    let participantInfo: (ShoppingListItem) -> ShoppingItemParticipantInfo?
     let onEdit: (ShoppingListItem) -> Void
     let onShowImage: (ShoppingListItem) -> Void
     let onDelete: (ShoppingListItem) -> Void
@@ -907,6 +929,7 @@ private struct ShoppingCategorySection: View {
                                 ShoppingItemRow(
                                     item: item,
                                     isShoppingMode: isShoppingMode,
+                                    participant: participantInfo(item),
                                     onShowImage: { onShowImage(item) }
                                 )
                                     .padding()
@@ -1393,6 +1416,7 @@ private struct ShoppingBottomBar: View {
 
 private struct ShoppingCompletedSection: View {
     let items: [ShoppingListItem]
+    let participantInfo: (ShoppingListItem) -> ShoppingItemParticipantInfo?
     let onShowImage: (ShoppingListItem) -> Void
     let onDelete: (ShoppingListItem) -> Void
     let onUncomplete: (ShoppingListItem) -> Void
@@ -1425,6 +1449,7 @@ private struct ShoppingCompletedSection: View {
             ShoppingItemRow(
                 item: item,
                 isShoppingMode: true,
+                participant: participantInfo(item),
                 onShowImage: { onShowImage(item) }
             )
                 .padding()
@@ -1441,6 +1466,7 @@ private struct ShoppingItemRow: View {
     @Environment(\.measurementSystem) private var measurementSystem
     @Bindable var item: ShoppingListItem
     let isShoppingMode: Bool
+    let participant: ShoppingItemParticipantInfo?
     let onShowImage: () -> Void
 
     private var themeAccent: Color {
@@ -1482,6 +1508,10 @@ private struct ShoppingItemRow: View {
             }
 
             Spacer()
+
+            if let participant {
+                ShoppingParticipantAvatar(displayName: participant.displayName, identityKey: participant.identityKey, diameter: 22)
+            }
         }
         .padding(.vertical, 2)
     }

@@ -58,10 +58,22 @@ final class ShoppingShareSyncService {
         guard hasSharedLists else { return }
         enqueueLocalChanges()
         for engine in engines.values {
-            Task {
+            requestSync(for: engine, fetchingFirst: true)
+        }
+    }
+
+    // CKSyncEngine bricht die App ab, wenn `fetchChanges`/`sendChanges` aus einer
+    // Delegate-Rueckmeldung heraus abgewartet wird -- sonst kann es die Reihenfolge seiner
+    // Callbacks nicht mehr garantieren. Ein gewoehnliches `Task { }` genuegt dagegen nicht:
+    // es erbt die Task-Locals, an denen die Engine den Delegate-Kontext erkennt. Nur
+    // `Task.detached` uebernimmt sie nicht. Jeder Anstoss geht deshalb hier durch --
+    // `requestPush` wird unter anderem aus `handle(_:in:)` heraus aufgerufen.
+    private func requestSync(for engine: CKSyncEngine, fetchingFirst: Bool = false) {
+        Task.detached {
+            if fetchingFirst {
                 try? await engine.fetchChanges()
-                try? await engine.sendChanges()
             }
+            try? await engine.sendChanges()
         }
     }
 
@@ -77,8 +89,7 @@ final class ShoppingShareSyncService {
         }
         enqueueLocalChanges()
         for engine in engines.values {
-            try? await engine.fetchChanges()
-            try? await engine.sendChanges()
+            requestSync(for: engine, fetchingFirst: true)
         }
     }
 
@@ -187,7 +198,7 @@ final class ShoppingShareSyncService {
             guard !Task.isCancelled else { return }
             self.enqueueLocalChanges()
             for engine in self.engines.values {
-                try? await engine.sendChanges()
+                self.requestSync(for: engine)
             }
         }
     }

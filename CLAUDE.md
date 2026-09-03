@@ -155,6 +155,13 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
   Namen nicht, ordnet `ShoppingCategoryResolver.resolveSynchronously` neu ein. Nach jedem
   Anwenden wird der Fingerabdruck aus dem **lokalen** Objekt gebildet -- sonst schickt das Geraet
   seine Umsortierung sofort zurueck und ueberschreibt die Kategorie des Eigentuemers.
+- **`fetchChanges`/`sendChanges` laufen ausschliesslich in `Task.detached`**
+  (`requestSync(for:fetchingFirst:)`). CKSyncEngine beendet die App mit "BUG IN CLIENT OF
+  CLOUDKIT: Cannot await a call into CKSyncEngine from within a delegate callback", wenn einer
+  dieser Aufrufe aus einer Delegate-Rueckmeldung heraus abgewartet wird -- und `requestPush`
+  wird ueber `markFetched` aus `handle(_:in:)` heraus aufgerufen, also genau von dort. Ein
+  gewoehnliches `Task { }` reicht nicht: es erbt die Task-Locals, an denen die Engine den
+  Delegate-Kontext erkennt. Nicht "aufraeumen".
 - **Lokale Aenderungen kommen ueber `ModelContext.didSave`**, entprellt um 600 ms, dazu ein
   Anstoss beim Wechsel in den Vordergrund. Keine Aufrufe in den Mutationsstellen von
   `ShoppingListView` -- das waeren zwanzig Stellen, die man vergessen kann.

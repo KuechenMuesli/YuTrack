@@ -53,6 +53,28 @@ struct ShoppingListView: View {
         list.layout
     }
 
+    // Ein Gast-Layout gehoert genau zu einer geteilten Liste. In der Auswahl einer anderen
+    // Liste hat es nichts verloren -- sonst waehlt man ein Layout, das jemand anderes pflegt.
+    private var availableLayouts: [ShoppingLayout] {
+        allLayouts.filter { !$0.isGuestLayout || $0.sharedFromListID == list.id }
+    }
+
+    private var isEditingGuestLayout: Bool {
+        selectedLayout?.isGuestLayout == true
+    }
+
+    // Das Schloss im Titel ist der einzige dauerhaft sichtbare Hinweis darauf, dass dieses
+    // Layout dem Eigentuemer der Liste gehoert und hier nicht bearbeitet wird.
+    private var layoutTitle: Text {
+        guard let layout = selectedLayout else {
+            return Text("Layout wählen")
+        }
+        guard layout.isGuestLayout else {
+            return Text(layout.name)
+        }
+        return Text("\(Image(systemName: "lock")) \(layout.name)")
+    }
+
     private var categories: [ShoppingCategory] {
         guard let layoutID = selectedLayout?.id else { return [] }
         return allCategories.filter { $0.layout?.id == layoutID }
@@ -159,7 +181,7 @@ struct ShoppingListView: View {
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(list.layout?.name ?? String(localized: "Layout wählen"))
+            .navigationTitle(layoutTitle)
             .navigationBarTitleDisplayMode(.inline)
             // Everything layout-related hangs off the title dropdown, so the
             // title reads as "which layout am I shopping with" and owns
@@ -187,7 +209,7 @@ struct ShoppingListView: View {
             .safeAreaInset(edge: .bottom) { bottomBar.disabled(!canEdit) }
             .receiptCapture(requestedSource: $requestedReceiptSource, pendingBooking: $pendingBooking)
             .sheet(isPresented: $showingCategoryEditor) {
-                if let layout = selectedLayout {
+                if let layout = selectedLayout, !layout.isGuestLayout {
                     ShoppingCategoryEditor(layout: layout)
                 }
             }
@@ -290,12 +312,14 @@ struct ShoppingListView: View {
 
     @ViewBuilder
     private var layoutTitleMenu: some View {
-                ForEach(allLayouts) { layoutOption in
+                ForEach(availableLayouts) { layoutOption in
                     Button {
                         switchLayout(to: layoutOption)
                     } label: {
                         if layoutOption.id == list.layout?.id {
                             Label(layoutOption.name, systemImage: "checkmark")
+                        } else if layoutOption.isGuestLayout {
+                            Label(layoutOption.name, systemImage: "person.2")
                         } else {
                             Text(layoutOption.name)
                         }
@@ -321,8 +345,13 @@ struct ShoppingListView: View {
         Button {
             showingCategoryEditor = true
         } label: {
-            Label("Kategorien bearbeiten", systemImage: "folder.badge.gearshape")
+            if isEditingGuestLayout {
+                Label("Kategorien (vom Eigentümer)", systemImage: "lock")
+            } else {
+                Label("Kategorien bearbeiten", systemImage: "folder.badge.gearshape")
+            }
         }
+        .disabled(isEditingGuestLayout)
 
         Divider()
 
@@ -720,6 +749,7 @@ struct ShoppingListView: View {
     }
 
     private func switchLayout(to newLayout: ShoppingLayout) {
+        list.hasCustomLayoutChoice = !newLayout.isGuestLayout
         guard newLayout.id != list.layout?.id else { return }
         list.layout = newLayout
         Task { await recategorizeItemsForCurrentLayout() }
@@ -2518,9 +2548,14 @@ struct ShoppingLayoutsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
-    @Query(sort: \ShoppingLayout.createdAt) private var layouts: [ShoppingLayout]
+    @Query(sort: \ShoppingLayout.createdAt) private var allLayouts: [ShoppingLayout]
     @State private var newLayoutName = ""
     @State private var blockedDeletionMessage: String?
+
+    // Gast-Layouts gehoeren einer geteilten Liste und werden nicht hier verwaltet.
+    private var layouts: [ShoppingLayout] {
+        allLayouts.filter { !$0.isGuestLayout }
+    }
 
     var body: some View {
         NavigationStack {
@@ -2647,8 +2682,17 @@ enum ShoppingListEditorMode: Identifiable {
 struct ShoppingListEditorView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
-    @Query(sort: \ShoppingLayout.createdAt) private var layouts: [ShoppingLayout]
+    @Query(sort: \ShoppingLayout.createdAt) private var allLayouts: [ShoppingLayout]
     @Query(sort: \ShoppingList.createdAt) private var allLists: [ShoppingList]
+
+    private var layouts: [ShoppingLayout] {
+        allLayouts.filter { !$0.isGuestLayout || $0.sharedFromListID == editedListID }
+    }
+
+    private var editedListID: UUID? {
+        if case .edit(let list) = mode { return list.id }
+        return nil
+    }
     @Query(sort: \TransactionCategory.sortOrder) private var financeCategories: [TransactionCategory]
 
     let mode: ShoppingListEditorMode
@@ -2802,6 +2846,9 @@ struct ShoppingListEditorView: View {
             list.defaultFinanceCategoryName = selectedFinanceCategoryName
             let previousLayoutID = list.layout?.id
             list.layout = resolvedLayout
+            if let resolvedLayout, previousLayoutID != resolvedLayout.id {
+                list.hasCustomLayoutChoice = !resolvedLayout.isGuestLayout
+            }
             // Same rule as the layout dropdown on the list screen: changing a
             // list's layout has to re-file its items, or they'd keep pointing
             // at categories that don't exist in the new layout and drop out of

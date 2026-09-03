@@ -55,6 +55,7 @@ nonisolated enum ShoppingShareRecords {
     enum ListField {
         static let name = "name"
         static let layoutName = "layoutName"
+        static let layoutCategories = "layoutCategories"
         static let updatedAt = "updatedAt"
     }
 
@@ -74,9 +75,14 @@ nonisolated enum ShoppingShareRecords {
         var id: UUID
         var name: String
         var layoutName: String
+        var layoutCategories: [String]
 
         var fingerprint: String {
-            ShoppingShareRecords.fingerprint(["list", id.uuidString, name, layoutName])
+            // Die Anzahl gehoert mit hinein: ohne sie ergibt ein Layoutname, der das
+            // Trennzeichen enthaelt, denselben Abdruck wie eine zusaetzliche Kategorie.
+            ShoppingShareRecords.fingerprint(
+                ["list", id.uuidString, name, layoutName, String(layoutCategories.count)] + layoutCategories
+            )
         }
     }
 
@@ -133,6 +139,7 @@ nonisolated enum ShoppingShareRecords {
     static func apply(_ payload: ListPayload, to record: CKRecord) {
         record[ListField.name] = payload.name as CKRecordValue
         record[ListField.layoutName] = payload.layoutName as CKRecordValue
+        record[ListField.layoutCategories] = payload.layoutCategories as CKRecordValue
         record[ListField.updatedAt] = Date() as CKRecordValue
     }
 
@@ -152,7 +159,8 @@ nonisolated enum ShoppingShareRecords {
         return ListPayload(
             id: id,
             name: record[ListField.name] as? String ?? "",
-            layoutName: record[ListField.layoutName] as? String ?? ""
+            layoutName: record[ListField.layoutName] as? String ?? "",
+            layoutCategories: record[ListField.layoutCategories] as? [String] ?? []
         )
     }
 

@@ -6,6 +6,15 @@ class ShoppingLayout {
     var id: UUID = UUID()
     var name: String = ""
     var createdAt: Date = Date()
+
+    // Gesetzt, wenn dieses Layout ueber eine geteilte Liste hereinkam. Es gehoert dann nur
+    // zu dieser einen Liste: es taucht in keiner Layout-Uebersicht auf und laesst sich hier
+    // nicht bearbeiten -- der Eigentuemer der Liste bestimmt seinen Inhalt.
+    var sharedFromListID: UUID?
+
+    var isGuestLayout: Bool {
+        sharedFromListID != nil
+    }
     
     // CloudKit verlangt to-many-Beziehungen optional; nach aussen bleiben es Arrays.
     @Relationship(deleteRule: .cascade, inverse: \ShoppingCategory.layout)
@@ -46,6 +55,7 @@ class ShoppingList {
     
     var layout: ShoppingLayout?
     var defaultFinanceCategoryName: String?
+    var hasCustomLayoutChoice: Bool = false
 
     var shareZoneName: String?
     var shareZoneOwnerName: String?

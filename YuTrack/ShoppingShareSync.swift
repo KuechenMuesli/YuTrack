@@ -108,7 +108,7 @@ final class ShoppingShareSyncService {
     private func applyReconciled(_ records: [CKRecord], zoneName: String) {
         isApplyingRemoteChanges = true
         var zones = store.zones
-        for record in records {
+        for record in listRecordsFirst(records) {
             apply(record, zones: &zones)
         }
         try? context.save()
@@ -308,9 +308,17 @@ final class ShoppingShareSyncService {
             }
 
             let items = items(of: list)
-            var desired: [String: String] = [
-                state.listID.uuidString: listPayload(for: list).fingerprint
-            ]
+            var desired: [String: String] = [:]
+
+            // Name und Layout gehoeren dem Eigentuemer der Liste. Ein Teilnehmer traegt den
+            // zuletzt empfangenen Stand unveraendert wieder ein -- dann plant der Vergleich
+            // weder ein Senden noch ein Loeschen fuer diesen Datensatz.
+            if list.isSharedByMe {
+                desired[state.listID.uuidString] = listPayload(for: list).fingerprint
+            } else if let known = state.recordFingerprints[state.listID.uuidString] {
+                desired[state.listID.uuidString] = known
+            }
+
             for item in items {
                 desired[item.id.uuidString] = itemPayload(for: item, listID: list.id).fingerprint
             }
@@ -491,8 +499,8 @@ final class ShoppingShareSyncService {
         isApplyingRemoteChanges = true
         var zones = store.zones
 
-        for modification in changes.modifications {
-            apply(modification.record, zones: &zones)
+        for record in listRecordsFirst(changes.modifications.map(\.record)) {
+            apply(record, zones: &zones)
         }
         for deletion in changes.deletions {
             applyDeletion(deletion.recordID, zones: &zones)
@@ -505,6 +513,13 @@ final class ShoppingShareSyncService {
         YuTrackWidgetSnapshotWriter.refresh(in: context)
     }
 
+    // Der Listen-Datensatz traegt das Layout. Kaeme ein Artikel vorher an, wuerde er gegen
+    // die alten Kategorien eingeordnet und landete in "Sonstiges".
+    private func listRecordsFirst(_ records: [CKRecord]) -> [CKRecord] {
+        records.filter { $0.recordType == ShoppingShareRecords.listRecordType }
+            + records.filter { $0.recordType != ShoppingShareRecords.listRecordType }
+    }
+
     private func apply(_ record: CKRecord, zones: inout [ShoppingShareZoneState]) {
         guard let index = zones.firstIndex(where: { $0.matches(record.recordID.zoneID) }) else { return }
 
@@ -515,7 +530,10 @@ final class ShoppingShareSyncService {
 
         if let payload = ShoppingShareRecords.listPayload(from: record) {
             let list = ensureList(for: zones[index], name: payload.name)
-            list.name = payload.name
+            if !list.isSharedByMe {
+                list.name = payload.name
+                applyGuestLayout(payload, to: list)
+            }
             zones[index].recordSystemFields[record.recordID.recordName] = ShoppingShareSystemFields.encode(record)
             zones[index].recordFingerprints[record.recordID.recordName] = listPayload(for: list).fingerprint
             return
@@ -702,6 +720,48 @@ final class ShoppingShareSyncService {
         return list
     }
 
+    // Das Layout des Eigentuemers wird als eigenes Layout gefuehrt, das nur an dieser Liste
+    // haengt (`sharedFromListID`). Es taucht in keiner Layout-Uebersicht auf und wird hier
+    // nicht bearbeitet -- Aenderungen kommen ausschliesslich vom Eigentuemer.
+    private func applyGuestLayout(_ payload: ShoppingShareRecords.ListPayload, to list: ShoppingList) {
+        guard !payload.layoutCategories.isEmpty || !payload.layoutName.isEmpty else { return }
+
+        let listID = list.id
+        let existing = (try? context.fetch(FetchDescriptor<ShoppingLayout>()))?
+            .first { $0.sharedFromListID == listID }
+
+        let layout: ShoppingLayout
+        if let existing {
+            layout = existing
+        } else {
+            layout = ShoppingLayout(name: payload.layoutName)
+            layout.sharedFromListID = listID
+            context.insert(layout)
+        }
+
+        layout.name = payload.layoutName
+        syncCategories(of: layout, to: payload.layoutCategories)
+
+        if !list.hasCustomLayoutChoice {
+            list.layout = layout
+        }
+    }
+
+    private func syncCategories(of layout: ShoppingLayout, to names: [String]) {
+        var remaining = layout.categories
+        for (index, name) in names.enumerated() {
+            if let matchIndex = remaining.firstIndex(where: { $0.name == name }) {
+                let category = remaining.remove(at: matchIndex)
+                category.sortOrder = index
+            } else {
+                context.insert(ShoppingCategory(name: name, sortOrder: index, layout: layout))
+            }
+        }
+        for orphan in remaining {
+            context.delete(orphan)
+        }
+    }
+
     private func defaultLayout() -> ShoppingLayout? {
         let layouts = (try? context.fetch(
             FetchDescriptor<ShoppingLayout>(sortBy: [SortDescriptor(\.createdAt)])
@@ -739,10 +799,14 @@ final class ShoppingShareSyncService {
     }
 
     private func listPayload(for list: ShoppingList) -> ShoppingShareRecords.ListPayload {
-        ShoppingShareRecords.ListPayload(
+        let layout = list.layout
+        return ShoppingShareRecords.ListPayload(
             id: list.id,
             name: list.name,
-            layoutName: list.layout?.name ?? ""
+            layoutName: layout?.name ?? "",
+            layoutCategories: (layout?.categories ?? [])
+                .sorted { $0.sortOrder < $1.sortOrder }
+                .map(\.name)
         )
     }
 

@@ -6197,6 +6197,16 @@
           }
         }
       }
+    },
+    "Kategorien (vom Eigentümer)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categories (owner's)"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

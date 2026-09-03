@@ -151,6 +151,20 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
   `registerOwnedZone` setzt das Flag sofort -- die Zone hat der Eigentuemer gerade selbst angelegt.
 - **Konflikte entscheidet der Server**: bei `.serverRecordChanged` wird der Serverdatensatz
   uebernommen, nicht der lokale erneut hochgeladen.
+- **Das Layout des Eigentuemers reist als Gast-Layout mit.** Der Listen-Datensatz traegt
+  `layoutName` und die geordneten Kategorienamen; beim Teilnehmer entsteht daraus ein
+  `ShoppingLayout` mit `sharedFromListID` -- es gehoert genau zu dieser Liste, taucht in
+  keiner Layout-Uebersicht auf (`ShoppingLayoutsView`, `ShoppingListEditorView`,
+  Titelmenue einer anderen Liste) und laesst sich dort nicht bearbeiten: das Schloss im
+  Titel und der gesperrte Menuepunkt sagen das auch. Ein Teilnehmer darf trotzdem jedes
+  eigene Layout waehlen -- `hasCustomLayoutChoice` merkt sich das, damit die naechste
+  Aenderung des Eigentuemers seine Wahl nicht ueberschreibt.
+- **Name und Layout gehoeren dem Eigentuemer**: ein Teilnehmer traegt den zuletzt
+  empfangenen Fingerabdruck des Listen-Datensatzes unveraendert wieder ein, statt ihn
+  wegzulassen -- sonst plante der Vergleich ein *Loeschen* dieses Datensatzes.
+- **Listen-Datensaetze werden vor Artikeln angewendet** (`listRecordsFirst`). Kaeme ein
+  Artikel zuerst, wuerde er gegen die alten Kategorien eingeordnet und landete in
+  "Sonstiges".
 - **Die Kategorie eines Artikels gilt nur im eigenen Layout.** Kennt das lokale Layout den
   Namen nicht, ordnet `ShoppingCategoryResolver.resolveSynchronously` neu ein. Nach jedem
   Anwenden wird der Fingerabdruck aus dem **lokalen** Objekt gebildet -- sonst schickt das Geraet

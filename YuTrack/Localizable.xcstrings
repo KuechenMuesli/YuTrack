@@ -6289,6 +6289,26 @@
           }
         }
       }
+    },
+    "Dein Name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your name"
+          }
+        }
+      }
+    },
+    "So erscheinst du an Artikeln in geteilten Listen. Deinen Namen kennt iCloud nur für die anderen, nicht für dich selbst – ohne Eintrag stehen deine eigenen Artikel bei dir als „Du“. Ohne Farbauswahl bekommst du beim ersten Teilen eine zufällige." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is how you appear on items in shared lists. iCloud only reveals your name to others, never to you — without an entry, your own items show up as “You” on your device. Without a color choice, you get a random one the first time you share."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

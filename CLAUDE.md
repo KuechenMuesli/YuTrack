@@ -251,8 +251,12 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
   fremden Person, sobald sie einmal hochgeladen waren -- sichtbar daran, dass der Avatar beim
   Anlegen kurz richtig aussah und nach dem ersten Senden umsprang.
   `isCurrentUser(recordName:in:)` prueft alle Formen: `nil` (noch nie gesendet),
-  `__defaultOwner__` **nur in der eigenen Zone** (in einer fremden waere das der Gastgeber),
-  die Container-Kennung und `myParticipantRecordName` aus `share.currentUserParticipant`.
+  `__defaultOwner__`, die Container-Kennung und `myParticipantRecordName` aus
+  `share.currentUserParticipant`. **`__defaultOwner__` heisst "der angemeldete Nutzer", nicht
+  "der Eigentuemer der Zone"** -- CloudKit setzt es auch fuer einen Gast, der in einer fremden
+  Zone etwas anlegt. Das einmal auf eigene Zonen einzuschraenken sah plausibel aus und liess
+  jeden vom Gast angelegten Artikel nach dem Hochladen auf eine fremde Person kippen; Artikel
+  des Gastgebers tragen beim Gast dessen echte Kennung, nie diesen Namen.
 - **Die eigene Nutzer-Kennung wird gelesen, nie in einer `@State`-Kopie gehalten.** Ein
   einmaliger Aufloesungsversuch beim Erscheinen der View, der beim ersten Mal scheitert (z. B.
   CloudKit-Konto noch nicht bereit), blieb sonst fuer die gesamte Lebensdauer der View bei
@@ -278,6 +282,12 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
   in Artikelzeilen geteilter Listen (rechtsbuendig, ueber `ShoppingShareSyncService.shared`s
   Teilnehmerverzeichnis, das `applyShare` fuellt) und in der Teilnehmerliste des
   Freigabe-Sheets.
+- **Den eigenen Namen muss man selbst eintragen** (`UserSettings.shareDisplayName`, in
+  denselben Einstellungen). CloudKit gibt einem den eigenen Apple-ID-Namen nie heraus -- nur
+  andere sehen ihn. Ohne Eintrag stehen die eigenen Artikel auf dem eigenen Geraet als "Du".
+  Der eingetragene Name reist im Profil-Datensatz mit und hat beim Anzeigen Vorrang vor dem
+  von CloudKit gelieferten -- er ist die einzige Quelle, wenn CloudKit fuer eine Person keine
+  Namensbestandteile herausgibt.
 - **Farbe und Foto sind eine bewusste Wahl, keine reine Ableitung** -- unter Einstellungen ->
   App -> "Profil in geteilten Listen" waehlbar aus `ShoppingParticipantColorSlot.pickableSlots`
   (12 feste Farbtoene, eine Helligkeitsstufe, damit ein Swatch-Picker sie unterscheidbar

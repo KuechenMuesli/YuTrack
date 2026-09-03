@@ -311,12 +311,24 @@ private struct ShoppingShareParticipantRow: View {
     let onChangePermission: (ShoppingSharePermission) -> Void
     let onRemove: () -> Void
 
+    // Der selbst eingetragene Name gewinnt -- fuer den eigenen Zugang ist er ohnehin die
+    // einzige Quelle, weil CloudKit einem den eigenen Namen nie herausgibt.
     private var resolvedName: String {
-        ShoppingShareParticipantFormatter.displayName(
+        if isCurrentUser, let own = settings.first?.shareDisplayNameForAvatar {
+            return own
+        }
+        if let chosen = profile?.displayName {
+            return chosen
+        }
+        return ShoppingShareParticipantFormatter.displayName(
             for: participant,
             isCurrentUser: isCurrentUser,
             fallback: fallbackName
         )
+    }
+
+    private var profile: ShoppingParticipantProfile? {
+        ShoppingShareSyncService.shared.participantProfile(forUserRecordName: identityKey, in: list)
     }
 
     private var identityKey: String {
@@ -326,15 +338,11 @@ private struct ShoppingShareParticipantRow: View {
     // Fuer die eigene Zeile direkt aus den Einstellungen -- naeher an "jetzt" als der zuletzt
     // synchronisierte Stand in der Zone, der bei einer frischen Aenderung erst nachziehen muss.
     private var colorSlot: Int? {
-        isCurrentUser
-            ? settings.first?.shareAvatarColorSlot
-            : ShoppingShareSyncService.shared.participantProfile(forUserRecordName: identityKey, in: list)?.colorSlot
+        isCurrentUser ? settings.first?.shareAvatarColorSlot : profile?.colorSlot
     }
 
     private var photoData: Data? {
-        isCurrentUser
-            ? settings.first?.shareAvatarPhotoData
-            : ShoppingShareSyncService.shared.participantProfile(forUserRecordName: identityKey, in: list)?.photoData
+        isCurrentUser ? settings.first?.shareAvatarPhotoData : profile?.photoData
     }
 
     var body: some View {

@@ -597,7 +597,8 @@ final class ShoppingShareSyncService {
         if let payload = ShoppingShareRecords.profilePayload(from: record) {
             zones[index].participantProfiles[payload.userRecordName] = ShoppingParticipantProfile(
                 colorSlot: payload.colorSlot,
-                photoData: payload.photoData
+                photoData: payload.photoData,
+                displayName: payload.displayName
             )
             zones[index].recordSystemFields[record.recordID.recordName] = ShoppingShareSystemFields.encode(record)
             zones[index].recordFingerprints[record.recordID.recordName] = payload.fingerprint
@@ -687,9 +688,13 @@ final class ShoppingShareSyncService {
     // Artikel fuer die einer fremden Person, sobald sie einmal hochgeladen waren.
     func isCurrentUser(recordName: String?, in list: ShoppingList) -> Bool {
         guard let recordName else { return true }
-        // `__defaultOwner__` heisst "der Eigentuemer dieser Zone". In der eigenen Zone bin das
-        // ich; in einer fremden waere es ausdruecklich jemand anderes.
-        if recordName == CKCurrentUserDefaultName { return list.isSharedByMe }
+        // `__defaultOwner__` heisst "der gerade angemeldete Nutzer", nicht "der Eigentuemer
+        // dieser Zone" -- CloudKit setzt es fuer *jeden*, der einen Datensatz selbst angelegt
+        // hat, auch als Gast in einer fremden Zone. Belegt durch die Gegenprobe: Artikel des
+        // Gastgebers tragen auf dem Geraet eines Gastes dessen echte Kennung, nicht diesen
+        // Namen. Frueher war das hier auf eigene Zonen eingeschraenkt -- damit kippte beim
+        // Gast jeder selbst angelegte Artikel nach dem Hochladen auf eine fremde Person.
+        if recordName == CKCurrentUserDefaultName { return true }
         if recordName == cachedCurrentUserRecordName { return true }
         if let state = store.zoneState(forListID: list.id), recordName == state.myParticipantRecordName {
             return true
@@ -947,6 +952,7 @@ final class ShoppingShareSyncService {
         let settings = ensureShareAvatarColorSlot()
         return ShoppingShareRecords.ProfilePayload(
             userRecordName: recordName,
+            displayName: settings.shareDisplayName?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty,
             colorSlot: settings.shareAvatarColorSlot ?? 0,
             photoData: settings.shareAvatarPhotoData
         )

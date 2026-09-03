@@ -132,6 +132,9 @@ class UserSettings {
     // zufaellig belegt, in den Einstellungen frei aenderbar. Das Foto bleibt bewusst klein
     // (Avatar-Groesse), weil es unveraendert in jede geteilte Liste mitgeschickt wird, der
     // die Person angehoert.
+    // CloudKit gibt einem den eigenen Apple-ID-Namen nie heraus -- nur andere sehen ihn.
+    // Fuer die eigenen Initialen im Avatar muss er deshalb einmal selbst eingetragen werden.
+    var shareDisplayName: String?
     var shareAvatarColorSlot: Int?
     var shareAvatarPhotoData: Data?
     

@@ -474,15 +474,18 @@ struct ShoppingListView: View {
         guard let creatorKey = creator,
               !ShoppingShareSyncService.shared.isCurrentUser(recordName: creator, in: list) else {
             return ShoppingItemParticipantInfo(
-                displayName: String(localized: "Du"),
+                displayName: settings.first?.shareDisplayNameForAvatar ?? String(localized: "Du"),
                 identityKey: currentUserRecordName ?? "me",
                 colorSlot: settings.first?.shareAvatarColorSlot,
                 photoData: settings.first?.shareAvatarPhotoData
             )
         }
-        let name = ShoppingShareSyncService.shared.displayName(forUserRecordName: creatorKey, in: list)
-            ?? String(localized: "Unbekannt")
         let profile = ShoppingShareSyncService.shared.participantProfile(forUserRecordName: creatorKey, in: list)
+        // Der selbst eingetragene Name geht vor: nur er steht auch dann zur Verfuegung, wenn
+        // CloudKit fuer diese Person keine Namensbestandteile herausgibt.
+        let name = profile?.displayName
+            ?? ShoppingShareSyncService.shared.displayName(forUserRecordName: creatorKey, in: list)
+            ?? String(localized: "Unbekannt")
         return ShoppingItemParticipantInfo(
             displayName: name,
             identityKey: creatorKey,

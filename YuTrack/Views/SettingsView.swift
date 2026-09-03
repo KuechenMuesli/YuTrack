@@ -621,7 +621,7 @@ private struct AppStartSettingsSection: View {
         } header: {
             Text("Start")
         } footer: {
-            Text("\u{201E}Letzte Seite\u{201C} öffnet den Bereich, der zuletzt benutzt wurde.")
+            Text("„Letzte Seite“ öffnet den Bereich, der zuletzt benutzt wurde.")
         }
     }
 }
@@ -764,7 +764,7 @@ private struct ShoppingShareProfileSettingsSection: View {
         Section {
             HStack(spacing: 16) {
                 ShoppingParticipantAvatar(
-                    displayName: String(localized: "Du"),
+                    displayName: settings.shareDisplayNameForAvatar ?? String(localized: "Du"),
                     identityKey: "me",
                     colorSlot: effectiveSlot,
                     photoData: settings.shareAvatarPhotoData,
@@ -787,6 +787,12 @@ private struct ShoppingShareProfileSettingsSection: View {
                 }
             }
             .padding(.vertical, 4)
+
+            TextField("Dein Name", text: Binding(
+                get: { settings.shareDisplayName ?? "" },
+                set: { settings.shareDisplayName = $0.nilIfEmpty }
+            ))
+            .textContentType(.name)
 
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
                 ForEach(ShoppingParticipantColorSlot.pickableSlots, id: \.self) { slot in
@@ -811,7 +817,7 @@ private struct ShoppingShareProfileSettingsSection: View {
         } header: {
             Text("Profil in geteilten Listen")
         } footer: {
-            Text("So erscheinst du für andere Personen an Artikeln, die du in einer geteilten Liste hinzufügst. Ohne Auswahl bekommst du beim ersten Teilen eine zufällige Farbe.")
+            Text("So erscheinst du an Artikeln in geteilten Listen. Deinen Namen kennt iCloud nur für die anderen, nicht für dich selbst – ohne Eintrag stehen deine eigenen Artikel bei dir als „Du“. Ohne Farbauswahl bekommst du beim ersten Teilen eine zufällige.")
         }
         .onChange(of: selectedPhoto) { _, photo in
             guard let photo else { return }

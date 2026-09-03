@@ -73,6 +73,7 @@ nonisolated enum ShoppingShareRecords {
 
     enum ProfileField {
         static let userRecordName = "userRecordName"
+        static let displayName = "displayName"
         static let colorSlot = "colorSlot"
         static let photo = "photo"
     }
@@ -130,11 +131,12 @@ nonisolated enum ShoppingShareRecords {
 
     struct ProfilePayload: Equatable, Sendable {
         var userRecordName: String
+        var displayName: String?
         var colorSlot: Int
         var photoData: Data?
 
         var fingerprint: String {
-            var parts = ["profile", userRecordName, String(colorSlot)]
+            var parts = ["profile", userRecordName, displayName ?? "", String(colorSlot)]
             if let photoData {
                 parts.append(ShoppingShareRecords.fingerprint(bytes: photoData))
             }
@@ -181,6 +183,7 @@ nonisolated enum ShoppingShareRecords {
 
     static func apply(_ payload: ProfilePayload, to record: CKRecord) {
         record[ProfileField.userRecordName] = payload.userRecordName as CKRecordValue
+        record[ProfileField.displayName] = payload.displayName as CKRecordValue?
         record[ProfileField.colorSlot] = payload.colorSlot as CKRecordValue
         if let photoData = payload.photoData {
             record[ProfileField.photo] = photoData as CKRecordValue
@@ -215,6 +218,7 @@ nonisolated enum ShoppingShareRecords {
               let userRecordName = record[ProfileField.userRecordName] as? String else { return nil }
         return ProfilePayload(
             userRecordName: userRecordName,
+            displayName: record[ProfileField.displayName] as? String,
             colorSlot: record[ProfileField.colorSlot] as? Int ?? 0,
             photoData: record[ProfileField.photo] as? Data
         )
@@ -293,6 +297,7 @@ nonisolated struct ShoppingShareZoneState: Codable, Sendable {
 nonisolated struct ShoppingParticipantProfile: Codable, Sendable, Equatable {
     var colorSlot: Int
     var photoData: Data?
+    var displayName: String?
 }
 
 nonisolated struct ShoppingSharePersistedState: Codable, Sendable {
@@ -418,6 +423,12 @@ nonisolated enum ShoppingShareSystemFields {
     }
 }
 
+extension UserSettings {
+    var shareDisplayNameForAvatar: String? {
+        shareDisplayName?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+    }
+}
+
 extension ShoppingList {
     var isShared: Bool {
         shareZoneName != nil
@@ -453,6 +464,12 @@ extension ShoppingList {
         sharePermissionRaw = nil
         shareParticipantCount = 0
         isShareOwner = false
+    }
+}
+
+nonisolated extension String {
+    var nilIfEmpty: String? {
+        isEmpty ? nil : self
     }
 }
 

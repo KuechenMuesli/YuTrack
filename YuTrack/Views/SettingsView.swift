@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftData
 import SwiftUI
 import UIKit
@@ -117,6 +118,8 @@ struct SettingsView: View {
                                         }
                                     }
                                 }
+
+                                ShoppingShareProfileSettingsSection(settings: userSettings)
 
                                 Section("Über YuTrack") {
                                     LabeledContent("Version", value: "0.1.0 (MVP)")
@@ -742,6 +745,82 @@ private struct HeightInputRow: View {
                     .labelsHidden()
                     .pickerStyle(.menu)
                 }
+            }
+        }
+    }
+}
+
+private struct ShoppingShareProfileSettingsSection: View {
+    @Bindable var settings: UserSettings
+    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var isPreparingPhoto = false
+
+    private var effectiveSlot: Int {
+        settings.shareAvatarColorSlot ?? ShoppingParticipantColorSlot.pickableSlots[0]
+    }
+
+    var body: some View {
+        Section {
+            HStack(spacing: 16) {
+                ShoppingParticipantAvatar(
+                    displayName: String(localized: "Du"),
+                    identityKey: "me",
+                    colorSlot: effectiveSlot,
+                    photoData: settings.shareAvatarPhotoData,
+                    diameter: 56
+                )
+
+                VStack(alignment: .leading, spacing: 8) {
+                    PhotosPicker(selection: $selectedPhoto, matching: .images) {
+                        Label(
+                            settings.shareAvatarPhotoData == nil ? "Foto hinzufügen" : "Foto ändern",
+                            systemImage: "photo"
+                        )
+                    }
+
+                    if settings.shareAvatarPhotoData != nil {
+                        Button("Foto entfernen", role: .destructive) {
+                            settings.shareAvatarPhotoData = nil
+                        }
+                    }
+                }
+            }
+            .padding(.vertical, 4)
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
+                ForEach(ShoppingParticipantColorSlot.pickableSlots, id: \.self) { slot in
+                    Button {
+                        settings.shareAvatarColorSlot = slot
+                    } label: {
+                        Circle()
+                            .fill(ShoppingParticipantColorSlot.color(forSlot: slot, anchorHue: settings.theme.primaryAccent.categoryPaletteHue))
+                            .frame(width: 30, height: 30)
+                            .overlay {
+                                if slot == effectiveSlot {
+                                    Image(systemName: "checkmark")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(.white)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 4)
+        } header: {
+            Text("Profil in geteilten Listen")
+        } footer: {
+            Text("So erscheinst du für andere Personen an Artikeln, die du in einer geteilten Liste hinzufügst. Ohne Auswahl bekommst du beim ersten Teilen eine zufällige Farbe.")
+        }
+        .onChange(of: selectedPhoto) { _, photo in
+            guard let photo else { return }
+            selectedPhoto = nil
+            isPreparingPhoto = true
+            Task {
+                defer { isPreparingPhoto = false }
+                guard let data = try? await photo.loadTransferable(type: Data.self),
+                      let prepared = ShoppingParticipantAvatarPhoto.prepare(data) else { return }
+                settings.shareAvatarPhotoData = prepared
             }
         }
     }

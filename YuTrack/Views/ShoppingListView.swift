@@ -42,6 +42,7 @@ struct ShoppingListView: View {
     @Query(sort: \ShoppingCategory.sortOrder) private var allCategories: [ShoppingCategory]
     @Query(sort: \ShoppingListItem.createdAt, order: .reverse) private var allItems: [ShoppingListItem]
     @Query(sort: \ShoppingCategoryRule.updatedAt, order: .reverse) private var allCategoryRules: [ShoppingCategoryRule]
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
 
     @State private var showingLayoutsSheet = false
     @State private var showingNewLayoutAlert = false
@@ -448,11 +449,22 @@ struct ShoppingListView: View {
     private func participantInfo(for item: ShoppingListItem) -> ShoppingItemParticipantInfo? {
         guard list.isShared else { return nil }
         guard let creatorKey = item.addedByUserRecordName, creatorKey != currentUserRecordName else {
-            return ShoppingItemParticipantInfo(displayName: String(localized: "Du"), identityKey: currentUserRecordName ?? "me")
+            return ShoppingItemParticipantInfo(
+                displayName: String(localized: "Du"),
+                identityKey: currentUserRecordName ?? "me",
+                colorSlot: settings.first?.shareAvatarColorSlot,
+                photoData: settings.first?.shareAvatarPhotoData
+            )
         }
         let name = ShoppingShareSyncService.shared.displayName(forUserRecordName: creatorKey, in: list)
             ?? String(localized: "Unbekannt")
-        return ShoppingItemParticipantInfo(displayName: name, identityKey: creatorKey)
+        let profile = ShoppingShareSyncService.shared.participantProfile(forUserRecordName: creatorKey, in: list)
+        return ShoppingItemParticipantInfo(
+            displayName: name,
+            identityKey: creatorKey,
+            colorSlot: profile?.colorSlot,
+            photoData: profile?.photoData
+        )
     }
 
     private func itemsForCategory(_ categoryName: String) -> [ShoppingListItem] {
@@ -874,6 +886,8 @@ struct ShoppingListView: View {
 struct ShoppingItemParticipantInfo {
     let displayName: String
     let identityKey: String
+    let colorSlot: Int?
+    let photoData: Data?
 }
 
 private struct ShoppingCategorySection: View {
@@ -1510,7 +1524,13 @@ private struct ShoppingItemRow: View {
             Spacer()
 
             if let participant {
-                ShoppingParticipantAvatar(displayName: participant.displayName, identityKey: participant.identityKey, diameter: 22)
+                ShoppingParticipantAvatar(
+                    displayName: participant.displayName,
+                    identityKey: participant.identityKey,
+                    colorSlot: participant.colorSlot,
+                    photoData: participant.photoData,
+                    diameter: 22
+                )
             }
         }
         .padding(.vertical, 2)

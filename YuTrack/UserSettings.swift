@@ -126,6 +126,14 @@ class UserSettings {
     var shoppingStartDestinationValue: ShoppingStartDestination? = ShoppingStartDestination.lastList
     var measurementSystemValue: MeasurementSystem?
     var dateDisplayFormatValue: DateDisplayFormat?
+
+    // Wie man in geteilten Einkaufslisten bei anderen erscheint. Der Slot ist ein Index in
+    // eine feste, kleine Farbpalette (ShoppingParticipantColorSlot) -- beim ersten Bedarf
+    // zufaellig belegt, in den Einstellungen frei aenderbar. Das Foto bleibt bewusst klein
+    // (Avatar-Groesse), weil es unveraendert in jede geteilte Liste mitgeschickt wird, der
+    // die Person angehoert.
+    var shareAvatarColorSlot: Int?
+    var shareAvatarPhotoData: Data?
     
     // Computed properties for easy access
     var appearance: AppAppearance {

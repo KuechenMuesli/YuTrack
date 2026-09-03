@@ -26,6 +26,7 @@ struct ShoppingShareView: View {
                 } else if let share {
                     ShoppingShareParticipantsSection(
                         share: share,
+                        list: list,
                         isOwner: list.isSharedByMe,
                         ownerFallbackName: list.shareOwnerDisplayName,
                         onChangePermission: changePermission,
@@ -264,6 +265,7 @@ private struct CloudSharingRequest: Identifiable {
 
 private struct ShoppingShareParticipantsSection: View {
     let share: CKShare
+    let list: ShoppingList
     let isOwner: Bool
     let ownerFallbackName: String?
     let onChangePermission: (ShoppingSharePermission, CKShare.Participant) -> Void
@@ -280,6 +282,7 @@ private struct ShoppingShareParticipantsSection: View {
             ForEach(share.participants, id: \.participantID) { participant in
                 ShoppingShareParticipantRow(
                     participant: participant,
+                    list: list,
                     isCurrentUser: ShoppingShareParticipantFormatter.isCurrentUser(participant, in: share),
                     fallbackName: participant.role == .owner ? ownerFallbackName : nil,
                     canManage: canManageParticipants && participant.role != .owner,
@@ -298,7 +301,10 @@ private struct ShoppingShareParticipantsSection: View {
 }
 
 private struct ShoppingShareParticipantRow: View {
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+
     let participant: CKShare.Participant
+    let list: ShoppingList
     let isCurrentUser: Bool
     let fallbackName: String?
     let canManage: Bool
@@ -317,9 +323,29 @@ private struct ShoppingShareParticipantRow: View {
         participant.userIdentity.userRecordID?.recordName ?? participant.participantID
     }
 
+    // Fuer die eigene Zeile direkt aus den Einstellungen -- naeher an "jetzt" als der zuletzt
+    // synchronisierte Stand in der Zone, der bei einer frischen Aenderung erst nachziehen muss.
+    private var colorSlot: Int? {
+        isCurrentUser
+            ? settings.first?.shareAvatarColorSlot
+            : ShoppingShareSyncService.shared.participantProfile(forUserRecordName: identityKey, in: list)?.colorSlot
+    }
+
+    private var photoData: Data? {
+        isCurrentUser
+            ? settings.first?.shareAvatarPhotoData
+            : ShoppingShareSyncService.shared.participantProfile(forUserRecordName: identityKey, in: list)?.photoData
+    }
+
     var body: some View {
         HStack(spacing: 12) {
-            ShoppingParticipantAvatar(displayName: resolvedName, identityKey: identityKey, diameter: 32)
+            ShoppingParticipantAvatar(
+                displayName: resolvedName,
+                identityKey: identityKey,
+                colorSlot: colorSlot,
+                photoData: photoData,
+                diameter: 32
+            )
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(resolvedName)

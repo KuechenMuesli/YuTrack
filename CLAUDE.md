@@ -251,15 +251,33 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
   CloudKit den Ersteller noch nicht. Einmal gesetzt wird es **nie** ueberschrieben, auch
   wenn der Artikel spaeter von jemand anderem geaendert wird -- CloudKit schreibt
   `creatorUserRecordID` beim Update ohnehin nicht um, das Feld bliebe sonst nur inkonsistent.
-- **Teilnehmer-Avatare zeigen Initialen, kein echtes Profilbild.** `CKUserIdentity` hat kein
-  Bildfeld -- CloudKit gibt das Apple-ID-Foto nicht heraus. `ShoppingParticipantAvatar`
+- **Teilnehmer-Avatare zeigen Initialen oder ein selbst gewaehltes Foto, kein echtes
+  Apple-ID-Profilbild.** `CKUserIdentity` hat kein Bildfeld -- CloudKit gibt das nicht heraus.
+  `ShoppingParticipantAvatar`
   ([ShoppingParticipantAvatar.swift](YuTrack/Views/ShoppingParticipantAvatar.swift)) zeigt
-  stattdessen einen farbigen Kreis mit Initialen, Farbe ueber denselben Mechanismus wie die
-  Finanz-Kategorien (`FinanceCategoryPalette`, stabiler Slot per FNV-1a-Hash ueber die
+  ohne eigene Wahl einen farbigen Kreis mit Initialen, Farbe ueber denselben Mechanismus wie
+  die Finanz-Kategorien (`FinanceCategoryPalette`, stabiler Slot per FNV-1a-Hash ueber die
   Nutzer-Kennung -- **nicht** `hashValue`, der ist pro Prozessstart randomisiert). Verwendet
   in Artikelzeilen geteilter Listen (rechtsbuendig, ueber `ShoppingShareSyncService.shared`s
   Teilnehmerverzeichnis, das `applyShare` fuellt) und in der Teilnehmerliste des
   Freigabe-Sheets.
+- **Farbe und Foto sind eine bewusste Wahl, keine reine Ableitung** -- unter Einstellungen ->
+  App -> "Profil in geteilten Listen" waehlbar aus `ShoppingParticipantColorSlot.pickableSlots`
+  (12 feste Farbtoene, eine Helligkeitsstufe, damit ein Swatch-Picker sie unterscheidbar
+  zeigen kann) und `UserSettings.shareAvatarColorSlot`/`shareAvatarPhotoData`. Beim ersten
+  Bedarf zufaellig belegt (`ensureShareAvatarColorSlot`), nicht schon beim App-Start -- wer
+  nie teilt, verbraucht nie eine Zufallsfarbe. Das Foto wird beim Hochladen quadratisch
+  zugeschnitten und auf 160px verkleinert (`ShoppingParticipantAvatarPhoto.prepare`), weil es
+  unveraendert in **jede** Zone mitgeschickt wird, der die Person angehoert.
+- **Verteilt wird das ueber einen eigenen Datensatztyp je Zone** (`SharedShoppingProfile`,
+  Datensatzname `Profile-<userRecordName>`), gepusht und gelesen ueber dieselbe
+  Fingerabdruck-Maschinerie wie Liste und Artikel (`ownProfilePayload()` in
+  `enqueueLocalChanges()`). Es gibt keinen globalen, geraeteuebergreifenden Ort in CloudKit,
+  an dem eine Person "ihr" Profil einmal veroeffentlichen koennte -- Sharing ist zonengebunden,
+  also traegt jede Zone ihre eigene Kopie. Eine **nur lesende** Person kann in die Zone gar
+  nicht schreiben und damit dort auch kein eigenes Profil ablegen -- ihr Avatar faellt fuer
+  diese eine Liste auf den Hash-Rueckfall zurueck, das laesst sich mit CloudKits
+  Berechtigungsmodell nicht umgehen.
 - Noch nicht mitgeteilt: **Artikelbilder** (`imageData`), das Layout selbst und die gelernten
   Regeln. Geteilt werden Listenname und Artikel.
 

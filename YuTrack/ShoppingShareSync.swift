@@ -58,6 +58,10 @@ final class ShoppingShareSyncService {
         return state.participantDisplayNames[recordName]
     }
 
+    func participantProfile(forUserRecordName recordName: String, in list: ShoppingList) -> ShoppingParticipantProfile? {
+        store.zoneState(forListID: list.id)?.participantProfiles[recordName]
+    }
+
     private var context: ModelContext {
         YuTrackModelContainer.shared.mainContext
     }
@@ -70,6 +74,13 @@ final class ShoppingShareSyncService {
         log("Start, Container \(YuTrackModelContainer.sharingCloudKitContainerIdentifier)")
         observeLocalSaves()
         Task { await startEngines() }
+        // Fruehzeitig ausloesen statt erst zu warten, bis irgendeine View sie braucht --
+        // sonst fehlt sie beim allerersten Push nach dem Start, und das eigene Profil zieht
+        // erst eine Sync-Runde spaeter nach.
+        Task {
+            _ = await currentUserRecordName()
+            requestPush("eigene Nutzer-Kennung aufgeloest")
+        }
     }
 
     func syncNow() {
@@ -310,6 +321,10 @@ final class ShoppingShareSyncService {
     }
 
     private func enqueueLocalChanges() {
+        // Einmal je Aufruf statt je Zone: `ensureShareAvatarColorSlot` fetcht sonst bei jeder
+        // geteilten Liste erneut dieselben Einstellungen.
+        let ownProfile = ownProfilePayload()
+
         for state in store.zones {
             guard state.hasFetchedRemoteState else {
                 reportStall(state, reason: "noch nicht gelesen")
@@ -338,6 +353,10 @@ final class ShoppingShareSyncService {
 
             for item in items {
                 desired[item.id.uuidString] = itemPayload(for: item, listID: list.id).fingerprint
+            }
+
+            if let ownProfile {
+                desired[ShoppingShareRecords.profileRecordName(forUserRecordName: ownProfile.userRecordName)] = ownProfile.fingerprint
             }
 
             let plan = ShoppingShareRecords.plan(desired: desired, known: state.recordFingerprints)
@@ -375,6 +394,13 @@ final class ShoppingShareSyncService {
             guard let list = list(withID: state.listID) else { return nil }
             let record = existing ?? CKRecord(recordType: ShoppingShareRecords.listRecordType, recordID: recordID)
             ShoppingShareRecords.apply(listPayload(for: list), to: record)
+            return record
+        }
+
+        if let profile = ownProfilePayload(),
+           recordID.recordName == ShoppingShareRecords.profileRecordName(forUserRecordName: profile.userRecordName) {
+            let record = existing ?? CKRecord(recordType: ShoppingShareRecords.profileRecordType, recordID: recordID)
+            ShoppingShareRecords.apply(profile, to: record)
             return record
         }
 
@@ -558,6 +584,16 @@ final class ShoppingShareSyncService {
             return
         }
 
+        if let payload = ShoppingShareRecords.profilePayload(from: record) {
+            zones[index].participantProfiles[payload.userRecordName] = ShoppingParticipantProfile(
+                colorSlot: payload.colorSlot,
+                photoData: payload.photoData
+            )
+            zones[index].recordSystemFields[record.recordID.recordName] = ShoppingShareSystemFields.encode(record)
+            zones[index].recordFingerprints[record.recordID.recordName] = payload.fingerprint
+            return
+        }
+
         guard let payload = ShoppingShareRecords.itemPayload(from: record),
               payload.listID == zones[index].listID else { return }
 
@@ -638,6 +674,12 @@ final class ShoppingShareSyncService {
             guard let recordName = participant.userIdentity.userRecordID?.recordName else { continue }
             if let name = ShoppingShareParticipantFormatter.name(of: participant.userIdentity) {
                 state.participantDisplayNames[recordName] = name
+            } else if participant.role == .owner, let remembered = state.ownerDisplayName, !remembered.isEmpty {
+                // CloudKit liefert fuer den Eigentuemer -- wie fuer den eigenen Zugang -- so gut
+                // wie nie Namensbestandteile ueber `share.participants`. Ohne diesen Rueckfall
+                // blieb sein Eintrag im Verzeichnis leer, und Artikel, die er anlegt, zeigten
+                // bei den Teilnehmern "Unbekannt" statt seines Namens.
+                state.participantDisplayNames[recordName] = remembered
             }
         }
     }
@@ -857,6 +899,39 @@ final class ShoppingShareSyncService {
               let listID = item.list?.id,
               listID == state.listID else { return nil }
         return itemPayload(for: item, listID: listID).fingerprint
+    }
+
+    // Wird nur gebaut, wenn die eigene Nutzer-Kennung schon aufgeloest ist (`currentUserRecordName`
+    // laeuft asynchron und ist beim allerersten Push oft noch nicht bekannt) -- dann bleibt das
+    // eigene Profil in diesem Durchlauf einfach aus und zieht beim naechsten Push nach.
+    private func ownProfilePayload() -> ShoppingShareRecords.ProfilePayload? {
+        guard let recordName = cachedCurrentUserRecordName else { return nil }
+        let settings = ensureShareAvatarColorSlot()
+        return ShoppingShareRecords.ProfilePayload(
+            userRecordName: recordName,
+            colorSlot: settings.shareAvatarColorSlot ?? 0,
+            photoData: settings.shareAvatarPhotoData
+        )
+    }
+
+    // Der Slot wird beim ersten Bedarf zufaellig belegt, nicht schon beim App-Start -- wer nie
+    // eine Liste teilt, bekommt nie einen zugewiesen und die Einstellungen zeigen frei
+    // waehlbar "keine Wahl getroffen" statt einer bereits verbrauchten Zufallsfarbe.
+    @discardableResult
+    private func ensureShareAvatarColorSlot() -> UserSettings {
+        let settings = (try? context.fetch(
+            FetchDescriptor<UserSettings>(predicate: #Predicate { $0.id == "singleton" })
+        ))?.first ?? {
+            let created = UserSettings()
+            context.insert(created)
+            return created
+        }()
+
+        if settings.shareAvatarColorSlot == nil {
+            settings.shareAvatarColorSlot = ShoppingParticipantColorSlot.randomSlot()
+            try? context.save()
+        }
+        return settings
     }
 
     private func listPayload(for list: ShoppingList) -> ShoppingShareRecords.ListPayload {

@@ -40,6 +40,18 @@ nonisolated enum ShoppingSharePermission: String, CaseIterable, Sendable {
 nonisolated enum ShoppingShareRecords {
     static let listRecordType = "SharedShoppingList"
     static let itemRecordType = "SharedShoppingItem"
+    static let profileRecordType = "SharedShoppingProfile"
+
+    static let profileRecordNamePrefix = "Profile-"
+
+    static func profileRecordName(forUserRecordName userRecordName: String) -> String {
+        profileRecordNamePrefix + userRecordName
+    }
+
+    static func userRecordName(fromProfileRecordName recordName: String) -> String? {
+        guard recordName.hasPrefix(profileRecordNamePrefix) else { return nil }
+        return String(recordName.dropFirst(profileRecordNamePrefix.count))
+    }
 
     static let zoneNamePrefix = "ShoppingList-"
 
@@ -57,6 +69,12 @@ nonisolated enum ShoppingShareRecords {
         static let layoutName = "layoutName"
         static let layoutCategories = "layoutCategories"
         static let updatedAt = "updatedAt"
+    }
+
+    enum ProfileField {
+        static let userRecordName = "userRecordName"
+        static let colorSlot = "colorSlot"
+        static let photo = "photo"
     }
 
     enum ItemField {
@@ -110,6 +128,20 @@ nonisolated enum ShoppingShareRecords {
         }
     }
 
+    struct ProfilePayload: Equatable, Sendable {
+        var userRecordName: String
+        var colorSlot: Int
+        var photoData: Data?
+
+        var fingerprint: String {
+            var parts = ["profile", userRecordName, String(colorSlot)]
+            if let photoData {
+                parts.append(ShoppingShareRecords.fingerprint(bytes: photoData))
+            }
+            return ShoppingShareRecords.fingerprint(parts)
+        }
+    }
+
     // Was hochgeladen und was geloescht werden muss, ergibt sich allein aus dem Vergleich
     // "so sieht es lokal aus" gegen "so lag es zuletzt in der Zone". Der Schritt steht
     // absichtlich fuer sich: er ist die einzige Stelle, an der ein Fehler stillschweigend
@@ -136,11 +168,25 @@ nonisolated enum ShoppingShareRecords {
         return digest.map { String(format: "%02x", $0) }.joined()
     }
 
+    static func fingerprint(bytes: Data) -> String {
+        SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+    }
+
     static func apply(_ payload: ListPayload, to record: CKRecord) {
         record[ListField.name] = payload.name as CKRecordValue
         record[ListField.layoutName] = payload.layoutName as CKRecordValue
         record[ListField.layoutCategories] = payload.layoutCategories as CKRecordValue
         record[ListField.updatedAt] = Date() as CKRecordValue
+    }
+
+    static func apply(_ payload: ProfilePayload, to record: CKRecord) {
+        record[ProfileField.userRecordName] = payload.userRecordName as CKRecordValue
+        record[ProfileField.colorSlot] = payload.colorSlot as CKRecordValue
+        if let photoData = payload.photoData {
+            record[ProfileField.photo] = photoData as CKRecordValue
+        } else {
+            record[ProfileField.photo] = nil
+        }
     }
 
     static func apply(_ payload: ItemPayload, to record: CKRecord) {
@@ -161,6 +207,16 @@ nonisolated enum ShoppingShareRecords {
             name: record[ListField.name] as? String ?? "",
             layoutName: record[ListField.layoutName] as? String ?? "",
             layoutCategories: record[ListField.layoutCategories] as? [String] ?? []
+        )
+    }
+
+    static func profilePayload(from record: CKRecord) -> ProfilePayload? {
+        guard record.recordType == profileRecordType,
+              let userRecordName = record[ProfileField.userRecordName] as? String else { return nil }
+        return ProfilePayload(
+            userRecordName: userRecordName,
+            colorSlot: record[ProfileField.colorSlot] as? Int ?? 0,
+            photoData: record[ProfileField.photo] as? Data
         )
     }
 
@@ -200,6 +256,11 @@ nonisolated struct ShoppingShareZoneState: Codable, Sendable {
     // Anzeigename). Traegt Artikelzeilen und die Freigabe-Verwaltung mit Avataren, ohne dass
     // sie selbst einen CKShare laden muessten.
     var participantDisplayNames: [String: String] = [:]
+    // Wie sich eine Person selbst zeigen moechte -- Farbe und optionales Foto, aus ihrem
+    // eigenen Profil-Datensatz in genau dieser Zone. Kann fuer einen Teilnehmer fehlen: eine
+    // nur lesende Person darf in die Zone nicht schreiben und damit auch kein eigenes Profil
+    // dort ablegen.
+    var participantProfiles: [String: ShoppingParticipantProfile] = [:]
     var recordFingerprints: [String: String] = [:]
     var recordSystemFields: [String: Data] = [:]
     // Erst hochladen, wenn der Stand der Zone einmal gelesen wurde: sonst schiebt ein zweites
@@ -224,6 +285,11 @@ nonisolated struct ShoppingShareZoneState: Codable, Sendable {
     func matches(_ zoneID: CKRecordZone.ID) -> Bool {
         zoneID.zoneName == zoneName
     }
+}
+
+nonisolated struct ShoppingParticipantProfile: Codable, Sendable, Equatable {
+    var colorSlot: Int
+    var photoData: Data?
 }
 
 nonisolated struct ShoppingSharePersistedState: Codable, Sendable {

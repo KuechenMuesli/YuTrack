@@ -285,6 +285,12 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
 - **Den eigenen Namen muss man selbst eintragen** (`UserSettings.shareDisplayName`, in
   denselben Einstellungen). CloudKit gibt einem den eigenen Apple-ID-Namen nie heraus -- nur
   andere sehen ihn. Ohne Eintrag stehen die eigenen Artikel auf dem eigenen Geraet als "Du".
+  Die abgekuendigten Wege (`discoverUserIdentity`, `userDiscoverability`) sind seit iOS 17 tot,
+  die "Meine Karte" der Kontakte gibt es nur auf macOS; `adoptOwnDisplayNameIfPossible()`
+  versucht es noch ueber `shareParticipants(forUserRecordIDs:)` mit der eigenen Kennung und
+  fuellt hoechstens eine Luecke. Den Namen von den anderen Teilnehmern zurueckzulernen waere
+  moeglich (jeder sieht ihn ausser einem selbst), ist aber bewusst **nicht** gebaut -- das
+  Eingabefeld ist der einfachere Weg.
   Der eingetragene Name reist im Profil-Datensatz mit und hat beim Anzeigen Vorrang vor dem
   von CloudKit gelieferten -- er ist die einzige Quelle, wenn CloudKit fuer eine Person keine
   Namensbestandteile herausgibt.

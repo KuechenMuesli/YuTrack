@@ -44,14 +44,10 @@ final class ShoppingShareSyncService {
         CKContainer(identifier: YuTrackModelContainer.sharingCloudKitContainerIdentifier)
     }
 
-    // Grundlage fuer "ist das mein eigener Artikel" bei den Avataren: der eigene Zugang
-    // liefert nie einen Namen (siehe ShoppingShareParticipantFormatter), deshalb reicht der
-    // Abgleich nicht ueber den Namen, sondern nur ueber die Nutzer-Kennung selbst.
     // Synchron und ohne Seiteneffekt -- fuer Stellen wie eine View-Body-Berechnung, die nicht
-    // awaiten koennen. Liefert `nil`, solange die erste Aufloesung noch nicht durch ist; ein
-    // View, der frueher schon `currentUserRecordName()` angestossen hat, bekommt den Wert
-    // trotzdem live mit, sobald er da ist -- ohne eine eigene, potenziell veraltete Kopie in
-    // einer eigenen `@State`-Variable zu pflegen.
+    // awaiten koennen. Liefert `nil`, solange die erste Aufloesung noch nicht durch ist; eine
+    // View, die vorher `currentUserRecordName()` angestossen hat, bekommt den Wert trotzdem
+    // mit, sobald er da ist -- ohne eine eigene, potenziell veraltete `@State`-Kopie.
     var cachedCurrentUserRecordNameIfKnown: String? {
         cachedCurrentUserRecordName
     }
@@ -960,6 +956,15 @@ final class ShoppingShareSyncService {
         if recordName == state.listID.uuidString {
             return list(withID: state.listID).map { listPayload(for: $0).fingerprint }
         }
+
+        // Ohne diesen Zweig fiel der Profil-Datensatz nach jedem Senden aus den gemerkten
+        // Fingerabdruecken heraus (`nil` loescht den Schluessel) -- der naechste Vergleich
+        // hielt ihn fuer neu und lud ihn samt Foto erneut hoch, Zyklus fuer Zyklus.
+        if let profile = ownProfilePayload(),
+           recordName == ShoppingShareRecords.profileRecordName(forUserRecordName: profile.userRecordName) {
+            return profile.fingerprint
+        }
+
         guard let itemID = UUID(uuidString: recordName),
               let list = list(withID: state.listID),
               let item = item(withID: itemID, in: list),

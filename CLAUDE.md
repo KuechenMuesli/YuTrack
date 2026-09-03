@@ -72,9 +72,15 @@ gegen echte Eingaben laufen – das ist der bevorzugte Weg für Parser, Formatie
   **Jedes neue `@Model` muss dort ins `Schema` eingetragen werden**, sonst crasht die App beim Start.
 - **CloudKit ist an** (`cloudKitDatabase: .private("iCloud.Paul-Simon.YuTrack")`). Damit gilt für
   jedes `@Model` verbindlich und ohne Ausnahme: jede Property entweder **optional** oder mit
-  **Default-Wert**, **keine** `@Attribute(.unique)`, jede `@Relationship` optional bzw. mit leerem
-  Array-Default. Ein Verstoß fällt nicht beim Bauen auf, sondern erst beim Start – dann scheitert
-  der Container.
+  **Default-Wert**, **keine** `@Attribute(.unique)`, und **jede to-many-`@Relationship` optional** –
+  ein leerer Array-Default genügt dort *nicht*, CloudKit lehnt ihn ab. Ein Verstoß fällt nicht beim
+  Bauen auf, sondern erst beim Start – dann scheitert der Container.
+  Damit die Aufrufstellen davon nichts merken, liegt die Beziehung als `…Value: [X]?` und daneben
+  steht eine berechnete `[X]`-Sicht (`categories`, `rules`, `lists`, `items`, `attachments`) –
+  dasselbe Muster wie `appearanceValue` in `UserSettings`. Neue to-many-Beziehungen genauso anlegen.
+  **`cloudKitDatabase: .none` muss im Rückfall ausdrücklich stehen**: ohne Angabe nimmt SwiftData
+  `.automatic` und schaltet CloudKit ein, sobald die iCloud-Berechtigung vorhanden ist – der
+  Rückfall wäre dann keiner.
   **Eindeutigkeit erzwingt der Code**, weil `.unique` fehlen muss: `UserSettings` (Singleton) und
   `TransactionCategory` räumt `ShoppingDataMigrations.removeDuplicateSingletons` auf, nach dem
   Muster von `DailyCalorieTargetLog.upsert`. Sync kann Duplikate erzeugen, sobald ein zweites Gerät

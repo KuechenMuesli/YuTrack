@@ -11,8 +11,14 @@ class Transaction {
 	var recurrenceID: UUID?
 	var notes: String = ""
 
+	// CloudKit verlangt to-many-Beziehungen optional; nach aussen bleibt es ein Array.
 	@Relationship(deleteRule: .cascade, inverse: \TransactionAttachment.transaction)
-	var attachments: [TransactionAttachment] = []
+	var attachmentsValue: [TransactionAttachment]?
+
+	var attachments: [TransactionAttachment] {
+		get { attachmentsValue ?? [] }
+		set { attachmentsValue = newValue }
+	}
 
 	init(
 		title: String,

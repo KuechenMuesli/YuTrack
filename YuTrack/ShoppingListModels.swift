@@ -7,14 +7,30 @@ class ShoppingLayout {
     var name: String = ""
     var createdAt: Date = Date()
     
+    // CloudKit verlangt to-many-Beziehungen optional; nach aussen bleiben es Arrays.
     @Relationship(deleteRule: .cascade, inverse: \ShoppingCategory.layout)
-    var categories: [ShoppingCategory] = []
-    
+    var categoriesValue: [ShoppingCategory]?
+
     @Relationship(deleteRule: .cascade, inverse: \ShoppingCategoryRule.layout)
-    var rules: [ShoppingCategoryRule] = []
-    
+    var rulesValue: [ShoppingCategoryRule]?
+
     @Relationship(inverse: \ShoppingList.layout)
-    var lists: [ShoppingList] = []
+    var listsValue: [ShoppingList]?
+
+    var categories: [ShoppingCategory] {
+        get { categoriesValue ?? [] }
+        set { categoriesValue = newValue }
+    }
+
+    var rules: [ShoppingCategoryRule] {
+        get { rulesValue ?? [] }
+        set { rulesValue = newValue }
+    }
+
+    var lists: [ShoppingList] {
+        get { listsValue ?? [] }
+        set { listsValue = newValue }
+    }
     
     init(name: String, createdAt: Date = Date()) {
         self.name = name
@@ -32,7 +48,12 @@ class ShoppingList {
     var defaultFinanceCategoryName: String?
     
     @Relationship(deleteRule: .cascade, inverse: \ShoppingListItem.list)
-    var items: [ShoppingListItem] = []
+    var itemsValue: [ShoppingListItem]?
+
+    var items: [ShoppingListItem] {
+        get { itemsValue ?? [] }
+        set { itemsValue = newValue }
+    }
     
     init(
         name: String,

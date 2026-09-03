@@ -89,7 +89,10 @@ enum YuTrackModelContainer {
         reportStoreLocations(local: localURL)
 
         guard syncsWithCloud else {
-            return ModelConfiguration(schema: schema, url: localURL)
+            // `.none` muss ausdruecklich stehen: ohne Angabe nimmt SwiftData `.automatic` und
+            // schaltet CloudKit ein, sobald die iCloud-Berechtigung vorhanden ist -- dann waere
+            // der Rueckfall keiner und die App startet gar nicht.
+            return ModelConfiguration(schema: schema, url: localURL, cloudKitDatabase: .none)
         }
 
         return ModelConfiguration(

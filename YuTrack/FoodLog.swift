@@ -4,9 +4,9 @@ import Foundation
 @Model
 class FoodLog {
     var id: UUID = UUID()
-    var name: String
-    var calories: Int
-    var date: Date
+    var name: String = ""
+    var calories: Int = 0
+    var date: Date = Date()
     var barcode: String?
     var servingDescription: String?
     var proteinGrams: Double?
@@ -40,11 +40,11 @@ class FoodLog {
 @Model
 class FoodIconRule {
     var id: UUID = UUID()
-    var key: String
-    var icon: String
-    var productName: String
+    var key: String = ""
+    var icon: String = ""
+    var productName: String = ""
     var barcode: String?
-    var updatedAt: Date
+    var updatedAt: Date = Date()
 
     init(
         key: String,
@@ -72,8 +72,8 @@ class FoodIconRule {
 @Model
 class FoodLogDayStatus {
     var id: UUID = UUID()
-    var date: Date
-    var isComplete: Bool
+    var date: Date = Date()
+    var isComplete: Bool = false
 
     init(date: Date, isComplete: Bool = true) {
         self.date = Calendar.current.startOfDay(for: date)
@@ -84,14 +84,14 @@ class FoodLogDayStatus {
 @Model
 class CustomFoodRecipe {
     var id: UUID = UUID()
-    var name: String
-    var unitName: String
-    var calories: Int
+    var name: String = ""
+    var unitName: String = ""
+    var calories: Int = 0
     var proteinGrams: Double?
     var fatGrams: Double?
     var carbohydrateGrams: Double?
     var ingredientsJSON: String?
-    var createdAt: Date
+    var createdAt: Date = Date()
 
     init(
         name: String,
@@ -138,12 +138,12 @@ class CustomFoodRecipe {
 @Model
 class FoodServingRule {
     var id: UUID = UUID()
-    var key: String
-    var title: String
-    var defaultQuantity: Double
-    var unit: String
+    var key: String = ""
+    var title: String = ""
+    var defaultQuantity: Double = 0
+    var unit: String = ""
     var gramEquivalent: Double?
-    var updatedAt: Date
+    var updatedAt: Date = Date()
 
     init(
         key: String,

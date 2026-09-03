@@ -4,9 +4,9 @@ import SwiftData
 @Model
 class WeightLog {
     var id: UUID = UUID()
-    var weightKilograms: Double
-    var date: Date
-    var source: String
+    var weightKilograms: Double = 0
+    var date: Date = Date()
+    var source: String = ""
 
     init(weightKilograms: Double, date: Date = Date(), source: String = "Manuell") {
         self.weightKilograms = weightKilograms

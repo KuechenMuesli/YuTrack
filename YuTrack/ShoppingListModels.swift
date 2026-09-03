@@ -4,17 +4,33 @@ import SwiftData
 @Model
 class ShoppingLayout {
     var id: UUID = UUID()
-    var name: String
+    var name: String = ""
     var createdAt: Date = Date()
     
+    // CloudKit verlangt to-many-Beziehungen optional; nach aussen bleiben es Arrays.
     @Relationship(deleteRule: .cascade, inverse: \ShoppingCategory.layout)
-    var categories: [ShoppingCategory] = []
-    
+    var categoriesValue: [ShoppingCategory]?
+
     @Relationship(deleteRule: .cascade, inverse: \ShoppingCategoryRule.layout)
-    var rules: [ShoppingCategoryRule] = []
-    
+    var rulesValue: [ShoppingCategoryRule]?
+
     @Relationship(inverse: \ShoppingList.layout)
-    var lists: [ShoppingList] = []
+    var listsValue: [ShoppingList]?
+
+    var categories: [ShoppingCategory] {
+        get { categoriesValue ?? [] }
+        set { categoriesValue = newValue }
+    }
+
+    var rules: [ShoppingCategoryRule] {
+        get { rulesValue ?? [] }
+        set { rulesValue = newValue }
+    }
+
+    var lists: [ShoppingList] {
+        get { listsValue ?? [] }
+        set { listsValue = newValue }
+    }
     
     init(name: String, createdAt: Date = Date()) {
         self.name = name
@@ -25,14 +41,19 @@ class ShoppingLayout {
 @Model
 class ShoppingList {
     var id: UUID = UUID()
-    var name: String
+    var name: String = ""
     var createdAt: Date = Date()
     
     var layout: ShoppingLayout?
     var defaultFinanceCategoryName: String?
     
     @Relationship(deleteRule: .cascade, inverse: \ShoppingListItem.list)
-    var items: [ShoppingListItem] = []
+    var itemsValue: [ShoppingListItem]?
+
+    var items: [ShoppingListItem] {
+        get { itemsValue ?? [] }
+        set { itemsValue = newValue }
+    }
     
     init(
         name: String,
@@ -50,9 +71,9 @@ class ShoppingList {
 @Model
 class ShoppingCategory {
     var id: UUID = UUID()
-    var name: String
-    var sortOrder: Int
-    var createdAt: Date
+    var name: String = ""
+    var sortOrder: Int = 0
+    var createdAt: Date = Date()
     
     var layout: ShoppingLayout?
 
@@ -301,12 +322,12 @@ nonisolated enum ShoppingUnit {
 @Model
 class ShoppingListItem {
     var id: UUID = UUID()
-    var name: String
-    var quantity: Double
-    var unit: String
-    var categoryName: String
-    var isCompleted: Bool
-    var createdAt: Date
+    var name: String = ""
+    var quantity: Double = 0
+    var unit: String = ""
+    var categoryName: String = ""
+    var isCompleted: Bool = false
+    var createdAt: Date = Date()
     @Attribute(.externalStorage) var imageData: Data?
     var imageThumbnailData: Data?
     
@@ -334,13 +355,13 @@ class ShoppingListItem {
 @Model
 class ShoppingCategoryRule {
     var id: UUID = UUID()
-    var normalizedItemName: String
+    var normalizedItemName: String = ""
     var displayName: String = ""
-    var categoryName: String
+    var categoryName: String = ""
     var preferredUnit: String = ""
     var preferredQuantity: Double = 0
     var usageCount: Int = 0
-    var updatedAt: Date
+    var updatedAt: Date = Date()
 
     var layout: ShoppingLayout?
 

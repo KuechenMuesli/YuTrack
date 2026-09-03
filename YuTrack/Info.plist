@@ -20,6 +20,10 @@
 	</array>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<false/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>INIntentsSupported</key>
 	<array>
 		<string>INAddTasksIntent</string>

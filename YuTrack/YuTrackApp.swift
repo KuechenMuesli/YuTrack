@@ -53,11 +53,21 @@ enum YuTrackModelContainer {
             FoodServingRule.self
         ])
         do {
-            return try ModelContainer(for: schema, configurations: [configuration(for: schema)])
+            return try ModelContainer(for: schema, configurations: [configuration(for: schema, syncsWithCloud: true)])
         } catch {
-            fatalError("Could not create ModelContainer: \(error)")
+            // Ohne Rueckfall bliebe die App beim Start stehen -- etwa wenn kein iCloud-Account
+            // angemeldet ist oder das Schema die CloudKit-Pruefung nicht besteht. Lieber lokal
+            // weiterarbeiten als gar nicht starten; die Daten bleiben dieselben, nur ohne Abgleich.
+            print("[YuTrack] iCloud-Abgleich nicht moeglich, weiter ohne Sync: \(error)")
+            do {
+                return try ModelContainer(for: schema, configurations: [configuration(for: schema, syncsWithCloud: false)])
+            } catch {
+                fatalError("Could not create ModelContainer: \(error)")
+            }
         }
     }()
+
+    static let cloudKitContainerIdentifier = "iCloud.Paul-Simon.YuTrack"
 
     static let appGroupIdentifier = "group.Paul-Simon.YuTrack"
 
@@ -71,17 +81,25 @@ enum YuTrackModelContainer {
         Bundle.main.bundleURL.pathExtension == "appex"
     }
 
-    private static func configuration(for schema: Schema) -> ModelConfiguration {
-        // Um iCloud/CloudKit spaeter zu aktivieren:
-        // 1. iCloud Capability in Xcode hinzufügen
-        // 2. cloudKitDatabase: .private("iCloud.Paul-Simon.YuTrack") hier wieder einfuegen
-        //
-        // Der Pfad steht ausgeschrieben, weil `groupContainer: .automatic` seit der
-        // App-Group-Berechtigung in den Gruppen-Container aufloest statt nach
-        // Application Support -- und damit am vorhandenen Store vorbeizeigt.
+    // Der Pfad steht ausgeschrieben, weil `groupContainer: .automatic` seit der
+    // App-Group-Berechtigung in den Gruppen-Container aufloest statt nach
+    // Application Support -- und damit am vorhandenen Store vorbeizeigt.
+    private static func configuration(for schema: Schema, syncsWithCloud: Bool) -> ModelConfiguration {
         let localURL = localStoreURL
         reportStoreLocations(local: localURL)
-        return ModelConfiguration(schema: schema, url: localURL)
+
+        guard syncsWithCloud else {
+            // `.none` muss ausdruecklich stehen: ohne Angabe nimmt SwiftData `.automatic` und
+            // schaltet CloudKit ein, sobald die iCloud-Berechtigung vorhanden ist -- dann waere
+            // der Rueckfall keiner und die App startet gar nicht.
+            return ModelConfiguration(schema: schema, url: localURL, cloudKitDatabase: .none)
+        }
+
+        return ModelConfiguration(
+            schema: schema,
+            url: localURL,
+            cloudKitDatabase: .private(cloudKitContainerIdentifier)
+        )
     }
 
     static var localStoreURL: URL {

@@ -300,6 +300,7 @@
       }
     },
     "%lld Datensätze · %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -788,6 +789,7 @@
       }
     },
     "Alle Daten sichern" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -878,6 +880,7 @@
       }
     },
     "Anhänge" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1823,6 +1826,7 @@
       }
     },
     "Die Sicherung konnte nicht geschrieben werden: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1833,6 +1837,7 @@
       }
     },
     "Die Sicherung konnte nicht kodiert werden." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2063,6 +2068,7 @@
       }
     },
     "Einkaufskategorien" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2667,6 +2673,7 @@
       }
     },
     "Gelernte Regeln" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2904,6 +2911,7 @@
       }
     },
     "Icon-Regeln" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3084,6 +3092,7 @@
       }
     },
     "Kalorienziele" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3521,6 +3530,7 @@
       }
     },
     "Layouts" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3717,6 +3727,7 @@
       }
     },
     "Listen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3757,6 +3768,7 @@
       }
     },
     "Mahlzeiten" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4348,6 +4360,7 @@
       }
     },
     "Portions-Regeln" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4528,6 +4541,7 @@
       }
     },
     "Schreibt alle Daten als JSON. Über „Teilen“ in Dateien oder iCloud Drive sichern – eine Kopie außerhalb des Geräts ist der eigentliche Zweck." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4594,6 +4608,7 @@
       }
     },
     "Sicherung" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4604,6 +4619,7 @@
       }
     },
     "Sicherung teilen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4854,6 +4870,7 @@
       }
     },
     "Tagesstatus" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {

@@ -1,0 +1,367 @@
+import CloudKit
+import SwiftData
+import SwiftUI
+import UIKit
+
+struct ShoppingShareView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @Bindable var list: ShoppingList
+
+    @State private var share: CKShare?
+    @State private var isLoading = true
+    @State private var isWorking = false
+    @State private var errorMessage: String?
+    @State private var cloudSharingRequest: CloudSharingRequest?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if isLoading {
+                    HStack {
+                        ProgressView()
+                        Text("Freigabe wird geladen …")
+                            .foregroundStyle(.secondary)
+                    }
+                } else if let share {
+                    ShoppingShareParticipantsSection(
+                        share: share,
+                        isOwner: list.isSharedByMe,
+                        onChangePermission: changePermission,
+                        onRemove: removeParticipant
+                    )
+                    inviteSection
+                    endSection
+                } else if list.isShared {
+                    // Die Liste ist freigegeben, die Freigabe war nur nicht zu laden. Hier
+                    // erneut "freigeben" anzubieten wuerde eine zweite Zone anlegen und die
+                    // bestehende Freigabe vom Geraet abschneiden.
+                    unavailableSection
+                    endSection
+                } else {
+                    startSection
+                }
+
+                if let errorMessage {
+                    Section {
+                        Text(errorMessage)
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
+            .navigationTitle("Liste freigeben")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Fertig") { dismiss() }
+                }
+            }
+            .disabled(isWorking)
+            .task { await loadShare() }
+            .sheet(item: $cloudSharingRequest) { request in
+                CloudSharingSheet(
+                    share: request.share,
+                    container: ShoppingShareCoordinator.container,
+                    title: list.name
+                ) {
+                    Task { await loadShare() }
+                } onStopSharing: {
+                    stopSharingLocally()
+                }
+                .ignoresSafeArea()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var startSection: some View {
+        Section {
+            Button {
+                Task { await startSharing() }
+            } label: {
+                Label("Personen einladen", systemImage: "person.crop.circle.badge.plus")
+            }
+        } header: {
+            Text("Gemeinsam einkaufen")
+        } footer: {
+            Text("Eingeladene Personen sehen dieselbe Liste. Wer abhakt oder etwas hinzufügt, sieht das beim anderen ebenfalls.")
+        }
+    }
+
+    @ViewBuilder
+    private var unavailableSection: some View {
+        Section {
+            Button {
+                Task { await loadShare() }
+            } label: {
+                Label("Erneut versuchen", systemImage: "arrow.clockwise")
+            }
+        } footer: {
+            Text("Die Freigabe dieser Liste ist gerade nicht erreichbar.")
+        }
+    }
+
+    @ViewBuilder
+    private var inviteSection: some View {
+        if list.isSharedByMe {
+            Section {
+                Button {
+                    guard let share else { return }
+                    cloudSharingRequest = CloudSharingRequest(share: share)
+                } label: {
+                    Label("Weitere Personen einladen", systemImage: "person.crop.circle.badge.plus")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var endSection: some View {
+        Section {
+            if list.isSharedByMe {
+                Button(role: .destructive) {
+                    Task { await stopSharing() }
+                } label: {
+                    Label("Freigabe beenden", systemImage: "person.crop.circle.badge.xmark")
+                }
+            } else {
+                Button(role: .destructive) {
+                    Task { await leaveShare() }
+                } label: {
+                    Label("Liste verlassen", systemImage: "rectangle.portrait.and.arrow.right")
+                }
+            }
+        } footer: {
+            Text("Die Liste bleibt auf diesem Gerät erhalten und ist danach wieder privat.")
+        }
+    }
+
+    private func loadShare() async {
+        isLoading = true
+        defer { isLoading = false }
+        guard list.isShared else {
+            share = nil
+            return
+        }
+        do {
+            share = try await ShoppingShareCoordinator.fetchShare(for: list)
+            if let share {
+                list.shareParticipantCount = max(share.participants.count - 1, 0)
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func startSharing() async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            let created = try await ShoppingShareCoordinator.ensureShare(for: list, in: modelContext)
+            share = created
+            cloudSharingRequest = CloudSharingRequest(share: created)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func changePermission(_ permission: ShoppingSharePermission, for participant: CKShare.Participant) {
+        guard let share else { return }
+        Task {
+            isWorking = true
+            defer { isWorking = false }
+            do {
+                self.share = try await ShoppingShareCoordinator.setPermission(permission, for: participant, in: share)
+            } catch {
+                errorMessage = error.localizedDescription
+                await loadShare()
+            }
+        }
+    }
+
+    private func removeParticipant(_ participant: CKShare.Participant) {
+        guard let share else { return }
+        Task {
+            isWorking = true
+            defer { isWorking = false }
+            do {
+                let updated = try await ShoppingShareCoordinator.remove(participant, from: share)
+                self.share = updated
+                list.shareParticipantCount = max(updated.participants.count - 1, 0)
+            } catch {
+                errorMessage = error.localizedDescription
+                await loadShare()
+            }
+        }
+    }
+
+    private func stopSharing() async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await ShoppingShareCoordinator.stopSharing(list, in: modelContext)
+            share = nil
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func leaveShare() async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await ShoppingShareCoordinator.leaveShare(list, in: modelContext)
+            share = nil
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func stopSharingLocally() {
+        if let zoneID = list.shareZoneID {
+            ShoppingShareSyncService.shared.forgetZone(zoneID)
+        }
+        list.clearShareState()
+        try? modelContext.save()
+        share = nil
+        dismiss()
+    }
+}
+
+private struct CloudSharingRequest: Identifiable {
+    let id = UUID()
+    let share: CKShare
+}
+
+private struct ShoppingShareParticipantsSection: View {
+    let share: CKShare
+    let isOwner: Bool
+    let onChangePermission: (ShoppingSharePermission, CKShare.Participant) -> Void
+    let onRemove: (CKShare.Participant) -> Void
+
+    var body: some View {
+        Section("Personen") {
+            ForEach(share.participants, id: \.participantID) { participant in
+                ShoppingShareParticipantRow(
+                    participant: participant,
+                    canManage: isOwner && participant.role != .owner,
+                    onChangePermission: { onChangePermission($0, participant) },
+                    onRemove: { onRemove(participant) }
+                )
+            }
+        }
+    }
+}
+
+private struct ShoppingShareParticipantRow: View {
+    let participant: CKShare.Participant
+    let canManage: Bool
+    let onChangePermission: (ShoppingSharePermission) -> Void
+    let onRemove: () -> Void
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ShoppingShareParticipantFormatter.displayName(for: participant))
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            if canManage {
+                Menu {
+                    ForEach(ShoppingSharePermission.allCases, id: \.self) { permission in
+                        Button {
+                            onChangePermission(permission)
+                        } label: {
+                            Label(permission.displayName, systemImage: permission.systemImage)
+                        }
+                    }
+                    Divider()
+                    Button(role: .destructive, action: onRemove) {
+                        Label("Entfernen", systemImage: "trash")
+                    }
+                } label: {
+                    Image(systemName: permissionIcon)
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Image(systemName: permissionIcon)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .swipeActions(edge: .trailing) {
+            if canManage {
+                Button(role: .destructive, action: onRemove) {
+                    Label("Entfernen", systemImage: "trash")
+                }
+            }
+        }
+    }
+
+    private var subtitle: String {
+        if participant.role == .owner {
+            return String(localized: "Eigentümer")
+        }
+        let permission = ShoppingSharePermission(participant.permission)?.displayName
+            ?? String(localized: "Unbekannt")
+        return "\(ShoppingShareParticipantFormatter.statusText(for: participant)) · \(permission)"
+    }
+
+    private var permissionIcon: String {
+        ShoppingSharePermission(participant.permission)?.systemImage ?? "person"
+    }
+}
+
+struct CloudSharingSheet: UIViewControllerRepresentable {
+    let share: CKShare
+    let container: CKContainer
+    let title: String
+    let onSaved: () -> Void
+    let onStopSharing: () -> Void
+
+    func makeUIViewController(context: Context) -> UICloudSharingController {
+        let controller = UICloudSharingController(share: share, container: container)
+        controller.availablePermissions = [.allowPrivate, .allowReadOnly, .allowReadWrite]
+        controller.delegate = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ uiViewController: UICloudSharingController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(title: title, onSaved: onSaved, onStopSharing: onStopSharing)
+    }
+
+    final class Coordinator: NSObject, UICloudSharingControllerDelegate {
+        private let title: String
+        private let onSaved: () -> Void
+        private let onStopSharing: () -> Void
+
+        init(title: String, onSaved: @escaping () -> Void, onStopSharing: @escaping () -> Void) {
+            self.title = title
+            self.onSaved = onSaved
+            self.onStopSharing = onStopSharing
+        }
+
+        func itemTitle(for csc: UICloudSharingController) -> String? {
+            title
+        }
+
+        func cloudSharingControllerDidSaveShare(_ csc: UICloudSharingController) {
+            onSaved()
+        }
+
+        func cloudSharingControllerDidStopSharing(_ csc: UICloudSharingController) {
+            onStopSharing()
+        }
+
+        func cloudSharingController(_ csc: UICloudSharingController, failedToSaveShareWithError error: any Error) {
+            print("[YuTrack] Freigabe konnte nicht gesichert werden: \(error)")
+        }
+    }
+}

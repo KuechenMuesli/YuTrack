@@ -1,0 +1,359 @@
+import CloudKit
+import CryptoKit
+import Foundation
+import SwiftData
+
+nonisolated enum ShoppingSharePermission: String, CaseIterable, Sendable {
+    case readOnly
+    case readWrite
+
+    var displayName: String {
+        switch self {
+        case .readOnly: String(localized: "Nur lesen")
+        case .readWrite: String(localized: "Lesen und schreiben")
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .readOnly: "eye"
+        case .readWrite: "pencil"
+        }
+    }
+
+    init?(_ permission: CKShare.ParticipantPermission) {
+        switch permission {
+        case .readOnly: self = .readOnly
+        case .readWrite: self = .readWrite
+        default: return nil
+        }
+    }
+
+    var cloudKitPermission: CKShare.ParticipantPermission {
+        switch self {
+        case .readOnly: .readOnly
+        case .readWrite: .readWrite
+        }
+    }
+}
+
+nonisolated enum ShoppingShareRecords {
+    static let listRecordType = "SharedShoppingList"
+    static let itemRecordType = "SharedShoppingItem"
+
+    static let zoneNamePrefix = "ShoppingList-"
+
+    static func zoneName(for listID: UUID) -> String {
+        zoneNamePrefix + listID.uuidString
+    }
+
+    static func listID(fromZoneName zoneName: String) -> UUID? {
+        guard zoneName.hasPrefix(zoneNamePrefix) else { return nil }
+        return UUID(uuidString: String(zoneName.dropFirst(zoneNamePrefix.count)))
+    }
+
+    enum ListField {
+        static let name = "name"
+        static let layoutName = "layoutName"
+        static let updatedAt = "updatedAt"
+    }
+
+    enum ItemField {
+        static let name = "name"
+        static let quantity = "quantity"
+        static let unit = "unit"
+        static let categoryName = "categoryName"
+        static let isCompleted = "isCompleted"
+        static let createdAt = "createdAt"
+        static let listID = "listID"
+    }
+
+    // Der Rumpf eines Datensatzes, so wie er lokal aussieht. Damit laesst sich ohne CloudKit
+    // pruefen, ob ein Push noetig ist -- und dieselben Werte fuellen spaeter den CKRecord.
+    struct ListPayload: Equatable, Sendable {
+        var id: UUID
+        var name: String
+        var layoutName: String
+
+        var fingerprint: String {
+            ShoppingShareRecords.fingerprint(["list", id.uuidString, name, layoutName])
+        }
+    }
+
+    struct ItemPayload: Equatable, Sendable {
+        var id: UUID
+        var listID: UUID
+        var name: String
+        var quantity: Double
+        var unit: String
+        var categoryName: String
+        var isCompleted: Bool
+        var createdAt: Date
+
+        var fingerprint: String {
+            ShoppingShareRecords.fingerprint([
+                "item",
+                id.uuidString,
+                name,
+                String(format: "%.4f", quantity),
+                unit,
+                categoryName,
+                isCompleted ? "1" : "0",
+                String(format: "%.0f", createdAt.timeIntervalSince1970)
+            ])
+        }
+    }
+
+    // Was hochgeladen und was geloescht werden muss, ergibt sich allein aus dem Vergleich
+    // "so sieht es lokal aus" gegen "so lag es zuletzt in der Zone". Der Schritt steht
+    // absichtlich fuer sich: er ist die einzige Stelle, an der ein Fehler stillschweigend
+    // Artikel loeschen wuerde, und laesst sich so ohne CloudKit pruefen.
+    static func plan(desired: [String: String], known: [String: String]) -> Plan {
+        Plan(
+            recordNamesToSave: desired.filter { known[$0.key] != $0.value }.keys.sorted(),
+            recordNamesToDelete: known.keys.filter { desired[$0] == nil }.sorted()
+        )
+    }
+
+    struct Plan: Equatable, Sendable {
+        var recordNamesToSave: [String]
+        var recordNamesToDelete: [String]
+
+        var isEmpty: Bool {
+            recordNamesToSave.isEmpty && recordNamesToDelete.isEmpty
+        }
+    }
+
+    static func fingerprint(_ parts: [String]) -> String {
+        let joined = parts.joined(separator: "\u{1F}")
+        let digest = SHA256.hash(data: Data(joined.utf8))
+        return digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func apply(_ payload: ListPayload, to record: CKRecord) {
+        record[ListField.name] = payload.name as CKRecordValue
+        record[ListField.layoutName] = payload.layoutName as CKRecordValue
+        record[ListField.updatedAt] = Date() as CKRecordValue
+    }
+
+    static func apply(_ payload: ItemPayload, to record: CKRecord) {
+        record[ItemField.name] = payload.name as CKRecordValue
+        record[ItemField.quantity] = payload.quantity as CKRecordValue
+        record[ItemField.unit] = payload.unit as CKRecordValue
+        record[ItemField.categoryName] = payload.categoryName as CKRecordValue
+        record[ItemField.isCompleted] = (payload.isCompleted ? 1 : 0) as CKRecordValue
+        record[ItemField.createdAt] = payload.createdAt as CKRecordValue
+        record[ItemField.listID] = payload.listID.uuidString as CKRecordValue
+    }
+
+    static func listPayload(from record: CKRecord) -> ListPayload? {
+        guard record.recordType == listRecordType,
+              let id = UUID(uuidString: record.recordID.recordName) else { return nil }
+        return ListPayload(
+            id: id,
+            name: record[ListField.name] as? String ?? "",
+            layoutName: record[ListField.layoutName] as? String ?? ""
+        )
+    }
+
+    static func itemPayload(from record: CKRecord) -> ItemPayload? {
+        guard record.recordType == itemRecordType,
+              let id = UUID(uuidString: record.recordID.recordName),
+              let listIDString = record[ItemField.listID] as? String,
+              let listID = UUID(uuidString: listIDString) else { return nil }
+        return ItemPayload(
+            id: id,
+            listID: listID,
+            name: record[ItemField.name] as? String ?? "",
+            quantity: record[ItemField.quantity] as? Double ?? 1,
+            unit: record[ItemField.unit] as? String ?? ShoppingUnit.defaultUnit,
+            categoryName: record[ItemField.categoryName] as? String ?? ShoppingCategoryDefaults.fallbackName,
+            isCompleted: (record[ItemField.isCompleted] as? Int ?? 0) != 0,
+            createdAt: record[ItemField.createdAt] as? Date ?? Date()
+        )
+    }
+}
+
+// Was eine Zone lokal bedeutet: welche Liste sie traegt und welchen Stand wir zuletzt
+// hochgeladen haben. Ohne diesen Stand wuesste der Push nicht, was sich geaendert hat und
+// was geloescht wurde -- SwiftData fuehrt keine Tombstones. Die Systemfelder gehoeren
+// dazu, weil ein Save ohne den letzten Change-Tag als Neuanlage gilt und der Server ihn
+// dann als Konflikt zurueckweist.
+nonisolated struct ShoppingShareZoneState: Codable, Sendable {
+    var listID: UUID
+    var zoneName: String
+    var ownerName: String
+    var isOwnedByCurrentUser: Bool
+    var recordFingerprints: [String: String] = [:]
+    var recordSystemFields: [String: Data] = [:]
+    // Erst hochladen, wenn der Stand der Zone einmal gelesen wurde: sonst schiebt ein zweites
+    // Geraet, das die Liste ueber den SwiftData-Abgleich bekommen hat, seinen aelteren Stand
+    // ueber die Aenderungen der anderen.
+    var hasFetchedRemoteState: Bool = false
+
+    var zoneID: CKRecordZone.ID {
+        CKRecordZone.ID(zoneName: zoneName, ownerName: ownerName)
+    }
+
+    var databaseScope: CKDatabase.Scope {
+        isOwnedByCurrentUser ? .private : .shared
+    }
+
+    func matches(_ zoneID: CKRecordZone.ID) -> Bool {
+        zoneID.zoneName == zoneName && zoneID.ownerName == ownerName
+    }
+}
+
+nonisolated struct ShoppingSharePersistedState: Codable, Sendable {
+    var zones: [ShoppingShareZoneState] = []
+    var privateEngineState: CKSyncEngine.State.Serialization?
+    var sharedEngineState: CKSyncEngine.State.Serialization?
+}
+
+nonisolated final class ShoppingShareStore: @unchecked Sendable {
+    private let fileURL: URL
+    private var cached: ShoppingSharePersistedState
+
+    init(fileURL: URL = URL.applicationSupportDirectory.appending(path: "ShoppingShareSync.json")) {
+        self.fileURL = fileURL
+        if let data = try? Data(contentsOf: fileURL),
+           let decoded = try? JSONDecoder().decode(ShoppingSharePersistedState.self, from: data) {
+            cached = decoded
+        } else {
+            cached = ShoppingSharePersistedState()
+        }
+    }
+
+    var zones: [ShoppingShareZoneState] { cached.zones }
+
+    func zoneState(for zoneID: CKRecordZone.ID) -> ShoppingShareZoneState? {
+        cached.zones.first { $0.matches(zoneID) }
+    }
+
+    func zoneState(forListID listID: UUID) -> ShoppingShareZoneState? {
+        cached.zones.first { $0.listID == listID }
+    }
+
+    func upsert(_ state: ShoppingShareZoneState) {
+        if let index = cached.zones.firstIndex(where: { $0.matches(state.zoneID) }) {
+            cached.zones[index] = state
+        } else {
+            cached.zones.append(state)
+        }
+        persist()
+    }
+
+    func removeZoneState(_ zoneID: CKRecordZone.ID) {
+        cached.zones.removeAll { $0.matches(zoneID) }
+        persist()
+    }
+
+    func removeAllZoneStates() {
+        cached.zones.removeAll()
+        persist()
+    }
+
+    func replaceZoneStates(_ zones: [ShoppingShareZoneState]) {
+        cached.zones = zones
+        persist()
+    }
+
+    func engineState(for scope: CKDatabase.Scope) -> CKSyncEngine.State.Serialization? {
+        scope == .private ? cached.privateEngineState : cached.sharedEngineState
+    }
+
+    func saveEngineState(_ serialization: CKSyncEngine.State.Serialization?, for scope: CKDatabase.Scope) {
+        if scope == .private {
+            cached.privateEngineState = serialization
+        } else {
+            cached.sharedEngineState = serialization
+        }
+        persist()
+    }
+
+    func reset() {
+        cached = ShoppingSharePersistedState()
+        persist()
+    }
+
+    private func persist() {
+        guard let data = try? JSONEncoder().encode(cached) else { return }
+        try? FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try? data.write(to: fileURL, options: .atomic)
+    }
+}
+
+nonisolated enum ShoppingShareSystemFields {
+    static func encode(_ record: CKRecord) -> Data {
+        let coder = NSKeyedArchiver(requiringSecureCoding: true)
+        record.encodeSystemFields(with: coder)
+        coder.finishEncoding()
+        return coder.encodedData
+    }
+
+    static func decode(_ data: Data) -> CKRecord? {
+        guard let coder = try? NSKeyedUnarchiver(forReadingFrom: data) else { return nil }
+        coder.requiresSecureCoding = true
+        let record = CKRecord(coder: coder)
+        coder.finishDecoding()
+        return record
+    }
+}
+
+extension ShoppingList {
+    var isShared: Bool {
+        shareZoneName != nil
+    }
+
+    var isSharedByMe: Bool {
+        guard isShared else { return false }
+        guard let owner = shareZoneOwnerName else { return true }
+        return owner == CKCurrentUserDefaultName
+    }
+
+    var sharePermission: ShoppingSharePermission {
+        guard isShared, !isSharedByMe else { return .readWrite }
+        return sharePermissionRaw.flatMap(ShoppingSharePermission.init(rawValue:)) ?? .readWrite
+    }
+
+    var isReadOnlyShare: Bool {
+        isShared && !isSharedByMe && sharePermission == .readOnly
+    }
+
+    var shareZoneID: CKRecordZone.ID? {
+        guard let shareZoneName else { return nil }
+        return CKRecordZone.ID(zoneName: shareZoneName, ownerName: shareZoneOwnerName ?? CKCurrentUserDefaultName)
+    }
+
+    func clearShareState() {
+        shareZoneName = nil
+        shareZoneOwnerName = nil
+        shareOwnerDisplayName = nil
+        sharePermissionRaw = nil
+        shareParticipantCount = 0
+    }
+}
+
+nonisolated enum ShoppingShareParticipantFormatter {
+    static func displayName(for participant: CKShare.Participant) -> String {
+        if let components = participant.userIdentity.nameComponents {
+            let formatted = PersonNameComponentsFormatter.localizedString(from: components, style: .default)
+            if !formatted.trimmingCharacters(in: .whitespaces).isEmpty { return formatted }
+        }
+        if let email = participant.userIdentity.lookupInfo?.emailAddress, !email.isEmpty { return email }
+        if let phone = participant.userIdentity.lookupInfo?.phoneNumber, !phone.isEmpty { return phone }
+        return String(localized: "Unbekannte Person")
+    }
+
+    static func statusText(for participant: CKShare.Participant) -> String {
+        switch participant.acceptanceStatus {
+        case .accepted: String(localized: "Teilnimmt")
+        case .pending: String(localized: "Eingeladen")
+        case .removed: String(localized: "Entfernt")
+        default: String(localized: "Unbekannt")
+        }
+    }
+}

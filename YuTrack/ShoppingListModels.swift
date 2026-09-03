@@ -46,7 +46,13 @@ class ShoppingList {
     
     var layout: ShoppingLayout?
     var defaultFinanceCategoryName: String?
-    
+
+    var shareZoneName: String?
+    var shareZoneOwnerName: String?
+    var shareOwnerDisplayName: String?
+    var sharePermissionRaw: String?
+    var shareParticipantCount: Int = 0
+
     @Relationship(deleteRule: .cascade, inverse: \ShoppingListItem.list)
     var itemsValue: [ShoppingListItem]?
 

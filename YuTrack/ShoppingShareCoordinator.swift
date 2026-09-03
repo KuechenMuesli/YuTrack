@@ -1,0 +1,133 @@
+import CloudKit
+import Foundation
+import SwiftData
+
+nonisolated enum ShoppingShareError: LocalizedError {
+    case cloudUnavailable
+    case shareMissing
+
+    var errorDescription: String? {
+        switch self {
+        case .cloudUnavailable:
+            String(localized: "Ohne angemeldeten iCloud-Account lässt sich keine Liste freigeben.")
+        case .shareMissing:
+            String(localized: "Die Freigabe konnte nicht geladen werden.")
+        }
+    }
+}
+
+@MainActor
+enum ShoppingShareCoordinator {
+    static var container: CKContainer {
+        ShoppingShareSyncService.shared.container
+    }
+
+    static func ensureShare(for list: ShoppingList, in context: ModelContext) async throws -> CKShare {
+        guard (try? await container.accountStatus()) == .available else {
+            throw ShoppingShareError.cloudUnavailable
+        }
+
+        if let existing = try await fetchShare(for: list) {
+            return existing
+        }
+
+        let zone = CKRecordZone(zoneName: ShoppingShareRecords.zoneName(for: list.id))
+        let database = container.privateCloudDatabase
+        _ = try await database.modifyRecordZones(saving: [zone], deleting: [])
+
+        let share = CKShare(recordZoneID: zone.zoneID)
+        share[CKShare.SystemFieldKey.title] = list.name as CKRecordValue
+        share.publicPermission = .none
+
+        let result = try await database.modifyRecords(saving: [share], deleting: [], atomically: true)
+        guard let saved = try result.saveResults[share.recordID]?.get() as? CKShare else {
+            throw ShoppingShareError.shareMissing
+        }
+
+        list.shareZoneName = zone.zoneID.zoneName
+        list.shareZoneOwnerName = zone.zoneID.ownerName
+        list.sharePermissionRaw = nil
+        list.shareOwnerDisplayName = nil
+        try? context.save()
+
+        ShoppingShareSyncService.shared.registerOwnedZone(listID: list.id, zoneID: zone.zoneID)
+        return saved
+    }
+
+    static func fetchShare(for list: ShoppingList) async throws -> CKShare? {
+        guard let zoneID = list.shareZoneID else { return nil }
+        let database = list.isSharedByMe ? container.privateCloudDatabase : container.sharedCloudDatabase
+        let shareID = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
+
+        let results = try await database.records(for: [shareID])
+        guard let result = results[shareID] else { return nil }
+        return try result.get() as? CKShare
+    }
+
+    @discardableResult
+    static func save(_ share: CKShare, isOwner: Bool) async throws -> CKShare {
+        let database = isOwner ? container.privateCloudDatabase : container.sharedCloudDatabase
+        let result = try await database.modifyRecords(saving: [share], deleting: [], atomically: true)
+        guard let saved = try result.saveResults[share.recordID]?.get() as? CKShare else {
+            throw ShoppingShareError.shareMissing
+        }
+        return saved
+    }
+
+    @discardableResult
+    static func setPermission(
+        _ permission: ShoppingSharePermission,
+        for participant: CKShare.Participant,
+        in share: CKShare
+    ) async throws -> CKShare {
+        participant.permission = permission.cloudKitPermission
+        return try await save(share, isOwner: true)
+    }
+
+    @discardableResult
+    static func remove(_ participant: CKShare.Participant, from share: CKShare) async throws -> CKShare {
+        share.removeParticipant(participant)
+        return try await save(share, isOwner: true)
+    }
+
+    // Der Eigentuemer loest die Freigabe auf, indem die Zone verschwindet -- die Liste selbst
+    // bleibt lokal bestehen und ist danach wieder privat.
+    static func stopSharing(_ list: ShoppingList, in context: ModelContext) async throws {
+        guard let zoneID = list.shareZoneID else { return }
+        list.clearShareState()
+        try? context.save()
+        try await removeZone(zoneID, isOwner: true)
+    }
+
+    // Ein Teilnehmer verlaesst die Freigabe, indem er die Zone aus seiner geteilten Datenbank
+    // entfernt. Seine lokale Kopie bleibt als private Liste stehen.
+    static func leaveShare(_ list: ShoppingList, in context: ModelContext) async throws {
+        guard let zoneID = list.shareZoneID else { return }
+        list.clearShareState()
+        try? context.save()
+        try await removeZone(zoneID, isOwner: false)
+    }
+
+    // Nimmt nur die Zonen-Kennung entgegen, damit der Aufrufer die Liste danach loeschen darf,
+    // ohne dass hier auf ein bereits entferntes Modellobjekt zugegriffen wird.
+    static func removeZone(_ zoneID: CKRecordZone.ID, isOwner: Bool) async throws {
+        ShoppingShareSyncService.shared.forgetZone(zoneID)
+        let database = isOwner ? container.privateCloudDatabase : container.sharedCloudDatabase
+        _ = try await database.modifyRecordZones(saving: [], deleting: [zoneID])
+    }
+
+    static func accept(_ metadata: CKShare.Metadata) async {
+        do {
+            _ = try await container.accept([metadata])
+        } catch {
+            print("[YuTrack] Freigabe konnte nicht angenommen werden: \(error)")
+            return
+        }
+
+        let zoneID = metadata.share.recordID.zoneID
+        if let listID = ShoppingShareRecords.listID(fromZoneName: zoneID.zoneName) {
+            ShoppingShareSyncService.shared.registerSharedZone(listID: listID, zoneID: zoneID)
+        }
+        ShoppingShareSyncService.shared.syncNow()
+    }
+}

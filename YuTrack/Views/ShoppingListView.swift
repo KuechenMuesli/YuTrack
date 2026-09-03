@@ -83,6 +83,7 @@ struct ShoppingListView: View {
     @State private var categoryToastItemID: UUID?
     @State private var categoryToastID = UUID()
     @State private var showingShareSheet = false
+    @State private var showingCollaborationSheet = false
     @State private var isMovingItem = false
     @State private var movingItemResetTask: Task<Void, Never>?
     @State private var movingItemIdleTask: Task<Void, Never>?
@@ -151,6 +152,7 @@ struct ShoppingListView: View {
                 ScrollView {
                 listContent
                     .padding()
+                    .disabled(!canEdit)
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .scrollDismissesKeyboard(.interactively)
@@ -179,7 +181,7 @@ struct ShoppingListView: View {
                     }
                 }
             }
-            .safeAreaInset(edge: .bottom) { bottomBar }
+            .safeAreaInset(edge: .bottom) { bottomBar.disabled(!canEdit) }
             .receiptCapture(requestedSource: $requestedReceiptSource, pendingBooking: $pendingBooking)
             .sheet(isPresented: $showingCategoryEditor) {
                 if let layout = selectedLayout {
@@ -188,6 +190,9 @@ struct ShoppingListView: View {
             }
             .sheet(isPresented: $showingLayoutsSheet) {
                 ShoppingLayoutsView()
+            }
+            .sheet(isPresented: $showingCollaborationSheet) {
+                ShoppingShareView(list: list)
             }
             .sheet(isPresented: $showingImportSheet) {
                 ShoppingListImportView(initialText: sharedImportText) { text in
@@ -235,6 +240,9 @@ struct ShoppingListView: View {
     @ViewBuilder
     private var listContent: some View {
         VStack(spacing: 20) {
+            if list.isReadOnlyShare {
+                ShoppingReadOnlyBanner(ownerName: list.shareOwnerDisplayName)
+            }
             if items.isEmpty {
                 ContentUnavailableView(
                     "Keine Artikel",
@@ -320,8 +328,16 @@ struct ShoppingListView: View {
 
         if !items.isEmpty {
             ShareLink(item: exportText) {
-                Label("Liste teilen", systemImage: "square.and.arrow.up")
+                Label("Liste als Text teilen", systemImage: "square.and.arrow.up")
             }
+        }
+
+        Divider()
+
+        Button {
+            showingCollaborationSheet = true
+        } label: {
+            Label(list.isShared ? "Freigabe verwalten" : "Liste freigeben", systemImage: "person.2")
         }
     }
 
@@ -380,6 +396,10 @@ struct ShoppingListView: View {
         )
     }
 
+    private var canEdit: Bool {
+        !list.isReadOnlyShare
+    }
+
     private func itemsForCategory(_ categoryName: String) -> [ShoppingListItem] {
         activeItems
             .filter { $0.categoryName == categoryName }
@@ -387,7 +407,7 @@ struct ShoppingListView: View {
     }
 
     private func addItem() {
-        guard !trimmedItemName.isEmpty, !isResolvingCategory else { return }
+        guard canEdit, !trimmedItemName.isEmpty, !isResolvingCategory else { return }
         let pendingName = trimmedItemName
         let pendingQuantity = max(quantity ?? 1, 0.1)
         let pendingUnit = selectedUnit
@@ -408,7 +428,7 @@ struct ShoppingListView: View {
     }
 
     private func importParsedItems(_ parsedItems: [ShoppingItemParser.Result]) {
-        guard !parsedItems.isEmpty else { return }
+        guard canEdit, !parsedItems.isEmpty else { return }
 
         isResolvingCategory = true
         Task {
@@ -494,10 +514,12 @@ struct ShoppingListView: View {
     }
 
     private func deleteItem(_ item: ShoppingListItem) {
+        guard canEdit else { return }
         modelContext.delete(item)
     }
 
     private func uncompleteItem(_ item: ShoppingListItem) {
+        guard canEdit else { return }
         withAnimation {
             item.isCompleted = false
         }
@@ -505,7 +527,7 @@ struct ShoppingListView: View {
     }
 
     private func handleDrop(_ itemIDs: [String], to categoryName: String) -> Bool {
-        guard !itemIDs.isEmpty else { return false }
+        guard canEdit, !itemIDs.isEmpty else { return false }
         stopMovingItem()
         
         // Delay the model update slightly to allow the drop animation to complete.
@@ -612,6 +634,11 @@ struct ShoppingListView: View {
     }
 
     private func finishShoppingMode() {
+        guard canEdit else {
+            isShoppingMode = false
+            endShoppingLiveActivity()
+            return
+        }
         let boughtSomething = !completedItems.isEmpty
 
         for item in completedItems {
@@ -2145,6 +2172,35 @@ enum ShoppingLayoutRefiler {
     }
 }
 
+private struct ShoppingReadOnlyBanner: View {
+    let ownerName: String?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "eye")
+                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Nur lesen")
+                    .font(.subheadline.weight(.semibold))
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var subtitle: String {
+        guard let ownerName, !ownerName.isEmpty else {
+            return String(localized: "Diese Liste wurde dir nur zum Lesen freigegeben.")
+        }
+        return String(localized: "\(ownerName) hat dir diese Liste nur zum Lesen freigegeben.")
+    }
+}
+
 enum ShoppingCategoryResolver {
     static func resolve(
         itemName: String,
@@ -2771,6 +2827,7 @@ struct ShoppingListsHomeView: View {
 
     @State private var path: [ShoppingList] = []
     @State private var editingList: ShoppingList?
+    @State private var sharingList: ShoppingList?
     @State private var showingNewListSheet = false
     @State private var blockedDeletionMessage: String?
     // The auto-open must fire exactly once per app launch. `.task` on the root
@@ -2787,12 +2844,7 @@ struct ShoppingListsHomeView: View {
             List {
                 ForEach(lists) { list in
                     NavigationLink(value: list) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(list.name)
-                            Text(list.layout?.name ?? String(localized: "Kein Layout"))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                        ShoppingListRow(list: list)
                     }
                     .swipeActions(edge: .leading) {
                         Button {
@@ -2801,6 +2853,13 @@ struct ShoppingListsHomeView: View {
                             Label("Bearbeiten", systemImage: "pencil")
                         }
                         .tint(.orange)
+
+                        Button {
+                            sharingList = list
+                        } label: {
+                            Label("Freigeben", systemImage: "person.2")
+                        }
+                        .tint(.blue)
                     }
                 }
                 .onDelete(perform: deleteLists)
@@ -2827,6 +2886,9 @@ struct ShoppingListsHomeView: View {
                     guard path.contains(where: { $0.id == list.id }) else { return }
                     path = lists.first(where: { $0.id == resultID }).map { [$0] } ?? []
                 }
+            }
+            .sheet(item: $sharingList) { list in
+                ShoppingShareView(list: list)
             }
             .sheet(isPresented: $showingNewListSheet) {
                 ShoppingListEditorView(mode: .create) { newID in
@@ -2901,6 +2963,16 @@ struct ShoppingListsHomeView: View {
         }
     }
 
+    // Ohne diesen Schritt bliebe die Zone in iCloud stehen und die eingeladenen Personen
+    // haetten weiter eine Liste, die es hier nicht mehr gibt.
+    private func endSharingBeforeDeleting(_ list: ShoppingList) {
+        guard let zoneID = list.shareZoneID else { return }
+        let isOwner = list.isSharedByMe
+        Task {
+            try? await ShoppingShareCoordinator.removeZone(zoneID, isOwner: isOwner)
+        }
+    }
+
     private func deleteLists(offsets: IndexSet) {
         for index in offsets {
             guard lists.count > 1 else {
@@ -2909,6 +2981,7 @@ struct ShoppingListsHomeView: View {
             }
             let list = lists[index]
             let wasInPath = path.contains { $0.id == list.id }
+            endSharingBeforeDeleting(list)
             modelContext.delete(list)
             path.removeAll { $0.id == list.id }
             if lastUsedListIDString == list.id.uuidString {
@@ -2920,6 +2993,46 @@ struct ShoppingListsHomeView: View {
         }
         try? modelContext.save()
         refreshSiriListVocabulary()
+    }
+}
+
+private struct ShoppingListRow: View {
+    let list: ShoppingList
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(list.name)
+                if list.isShared {
+                    Image(systemName: "person.2.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Text(subtitle)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var subtitle: String {
+        let layoutName = list.layout?.name ?? String(localized: "Kein Layout")
+        guard list.isShared else { return layoutName }
+        return "\(layoutName) · \(shareDescription)"
+    }
+
+    private var shareDescription: String {
+        if list.isSharedByMe {
+            let count = list.shareParticipantCount
+            if count == 0 { return String(localized: "Freigegeben") }
+            return count == 1
+                ? String(localized: "Freigegeben für 1 Person")
+                : String(localized: "Freigegeben für \(count) Personen")
+        }
+        guard let owner = list.shareOwnerDisplayName, !owner.isEmpty else {
+            return String(localized: "Für dich freigegeben")
+        }
+        return String(localized: "Von \(owner) freigegeben")
     }
 }
 

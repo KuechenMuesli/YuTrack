@@ -102,6 +102,67 @@ gegen echte Eingaben laufen – das ist der bevorzugte Weg für Parser, Formatie
   vor dem ersten Screen. Neuer Schritt = Funktion schreiben, `installedVersion < n`-Zweig ergänzen,
   `currentVersion` hochzählen. Schritte müssen idempotent sein.
 
+### Geteilte Einkaufslisten
+
+**SwiftData kann kein CloudKit-Sharing** -- `ModelConfiguration.CloudKitDatabase` kennt im
+iOS-26.5-SDK nur `.automatic`, `.none` und `.private(_:)`, keinen `CKShare` und keine geteilte
+Datenbank. Kollaborative Listen laufen deshalb **neben** dem SwiftData-Spiegel her, auf rohem
+CloudKit ([ShoppingShare.swift](YuTrack/ShoppingShare.swift),
+[ShoppingShareSync.swift](YuTrack/ShoppingShareSync.swift),
+[ShoppingShareCoordinator.swift](YuTrack/ShoppingShareCoordinator.swift)). Nicht versuchen, das
+in den SwiftData-Container zu ziehen -- die API dafuer gibt es nicht.
+
+Aufbau: **eine Zone je geteilter Liste** (`ShoppingList-<uuid>` in der privaten Datenbank des
+Eigentuemers), geteilt als **zonenweiter** `CKShare` (`CKShare(recordZoneID:)`, Datensatzname
+`CKRecordNameZoneWideShare`). Damit braucht es keine `parent`-Verweise und keine
+Hierarchie-Wurzel. Abgeglichen wird mit **zwei `CKSyncEngine`s** -- eine auf der privaten
+Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
+
+- **Was gepusht wird, entscheidet ein Fingerabdruck-Vergleich**, nicht SwiftData:
+  `ShoppingShareRecords.plan(desired:known:)` stellt den lokalen Stand dem zuletzt hochgeladenen
+  gegenueber. SwiftData fuehrt keine Tombstones -- ohne den gemerkten Stand wuesste der Push
+  nicht, welcher Artikel geloescht wurde. Der Schritt ist rein und laesst sich isoliert per
+  `swift` gegen Beispiele laufen; das ist die einzige Stelle, an der ein Fehler stillschweigend
+  Artikel loeschen wuerde.
+- **Die Systemfelder jedes Datensatzes werden mitgespeichert** (`ShoppingShareSystemFields`).
+  Ein Save ohne den letzten Change-Tag gilt dem Server als Neuanlage und kommt als Konflikt
+  zurueck.
+- **Erst lesen, dann schreiben**: `hasFetchedRemoteState` haelt eine Zone vom Hochladen ab, bis
+  ihr Stand einmal gelesen wurde. Sonst schiebt ein zweites Geraet, das die Liste ueber den
+  SwiftData-Abgleich bekommen hat, seinen aelteren Stand ueber die Aenderungen der anderen.
+  `registerOwnedZone` setzt das Flag sofort -- die Zone hat der Eigentuemer gerade selbst angelegt.
+- **Konflikte entscheidet der Server**: bei `.serverRecordChanged` wird der Serverdatensatz
+  uebernommen, nicht der lokale erneut hochgeladen.
+- **Die Kategorie eines Artikels gilt nur im eigenen Layout.** Kennt das lokale Layout den
+  Namen nicht, ordnet `ShoppingCategoryResolver.resolveSynchronously` neu ein. Nach jedem
+  Anwenden wird der Fingerabdruck aus dem **lokalen** Objekt gebildet -- sonst schickt das Geraet
+  seine Umsortierung sofort zurueck und ueberschreibt die Kategorie des Eigentuemers.
+- **Lokale Aenderungen kommen ueber `ModelContext.didSave`**, entprellt um 600 ms, dazu ein
+  Anstoss beim Wechsel in den Vordergrund. Keine Aufrufe in den Mutationsstellen von
+  `ShoppingListView` -- das waeren zwanzig Stellen, die man vergessen kann.
+- **Zugriff verloren heisst nicht Daten weg.** Entzieht der Eigentuemer die Freigabe oder
+  verlaesst man sie, bleibt die lokale Kopie stehen und wird wieder zu einer privaten Liste
+  (`clearShareState`). Das ist die einzige Stelle im Abgleich, die sonst ungefragt Daten
+  loeschen wuerde.
+- **Eine nur lesbare Liste wird lokal gesperrt** (`ShoppingList.isReadOnlyShare`): Inhalt und
+  Bottom-Bar sind `.disabled`, dazu greifen Wachen in `addItem`, `deleteItem`, `handleDrop`,
+  `uncompleteItem`, `importParsedItems` und `finishShoppingMode` -- Deep Links und Siri kommen
+  an der Oberflaeche vorbei. Die Berechtigung steht nur im `CKShare`, deshalb holt
+  `refreshShareMetadata` sie nach dem ersten Lesen einer Zone; ohne das bliebe die Liste bis zum
+  Oeffnen des Freigabe-Sheets beschreibbar.
+- **Vier Dinge muessen zusammen bestehen bleiben**: `CKSharingSupported` in der `Info.plist`,
+  der `YuTrackSceneDelegate` (eine angenommene Freigabe erreicht die App **nur** ueber
+  `windowScene(_:userDidAcceptCloudKitShareWith:)` -- implementiert ihn keiner, ruft iOS auch die
+  App-Delegate-Variante nicht auf, und SwiftUI setzt selbst keinen), das Annehmen per
+  `CKContainer.accept(_:)` und die iCloud-Berechtigung.
+- Eingeladen und verwaltet wird ueber `UICloudSharingController`
+  ([ShoppingShareView.swift](YuTrack/Views/ShoppingShareView.swift)); Teilnehmer, Berechtigung
+  (`readOnly`/`readWrite`) und Entfernen stehen zusaetzlich als eigene Liste im Sheet.
+  **Nicht** den `preparationHandler`-Initialisierer nehmen -- der ist seit iOS 17 abgekuendigt;
+  die Zone und der `CKShare` werden vorher selbst gesichert.
+- Noch nicht mitgeteilt: **Artikelbilder** (`imageData`), das Layout selbst und die gelernten
+  Regeln. Geteilt werden Listenname und Artikel.
+
 ### Einstellungen
 
 `UserSettings` ist ein Singleton (`id == "singleton"`). Zugriff über `SettingsProvider` (Root) oder ein
@@ -129,6 +190,7 @@ Nährwertangaben sind auch im imperialen Raum in Gramm ausgezeichnet.
 | Bereich | Einstieg | Kernlogik |
 |---|---|---|
 | Einkauf | `ShoppingListsHomeView` → `ShoppingListView` | `ShoppingCategoryResolver`, `ShoppingLayoutRefiler`, `ShoppingItemParser` |
+| Geteilte Listen | `ShoppingShareView` | `ShoppingShareSyncService`, `ShoppingShareCoordinator`, `ShoppingShareRecords` |
 | Finanzen | `FinanceView` → `AddTransactionView` | `RecurringTransactionService`, `FinanceImportService` |
 | Kalorien | `CalorieView` → `MealJournalView` → `FoodMacroDetailView` | `FoodProductLookup`, `NutritionTargets`, `NutritionImportService` |
 | Einstellungen | `SettingsView` | Import, Kategorien, wiederkehrende Buchungen, Design |

@@ -1,0 +1,558 @@
+import CloudKit
+import Foundation
+import SwiftData
+
+nonisolated final class ShoppingShareSyncDelegate: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
+    func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
+        await ShoppingShareSyncService.shared.handle(event, in: syncEngine)
+    }
+
+    func nextRecordZoneChangeBatch(
+        _ context: CKSyncEngine.SendChangesContext,
+        syncEngine: CKSyncEngine
+    ) async -> CKSyncEngine.RecordZoneChangeBatch? {
+        let pending = await ShoppingShareSyncService.shared.pendingChanges(matching: context, in: syncEngine)
+        guard !pending.isEmpty else { return nil }
+        return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: pending) { recordID in
+            await ShoppingShareSyncService.shared.record(for: recordID)
+        }
+    }
+}
+
+// Der Abgleich geteilter Listen laeuft bewusst neben SwiftData her und nicht durch dessen
+// CloudKit-Spiegel: SwiftData kennt bis iOS 26.5 keine CKShare. Jede geteilte Liste bekommt
+// deshalb eine eigene Zone in der privaten Datenbank des Eigentuemers, die als Ganzes geteilt
+// wird; die Teilnehmer sehen sie in ihrer geteilten Datenbank. Zwei CKSyncEngines -- eine je
+// Datenbank -- halten beide Richtungen mit dem lokalen SwiftData-Bestand zusammen.
+@MainActor
+final class ShoppingShareSyncService {
+    static let shared = ShoppingShareSyncService()
+
+    private let store = ShoppingShareStore()
+    private let syncDelegate = ShoppingShareSyncDelegate()
+    private var engines: [CKDatabase.Scope: CKSyncEngine] = [:]
+    private var pushTask: Task<Void, Never>?
+    private var isApplyingRemoteChanges = false
+    private var didStartObservingSaves = false
+
+    private init() {}
+
+    var container: CKContainer {
+        CKContainer(identifier: YuTrackModelContainer.cloudKitContainerIdentifier)
+    }
+
+    private var context: ModelContext {
+        YuTrackModelContainer.shared.mainContext
+    }
+
+    var hasSharedLists: Bool {
+        !store.zones.isEmpty
+    }
+
+    func start() {
+        observeLocalSaves()
+        Task { await startEngines() }
+    }
+
+    func syncNow() {
+        guard hasSharedLists else { return }
+        enqueueLocalChanges()
+        for engine in engines.values {
+            Task {
+                try? await engine.fetchChanges()
+                try? await engine.sendChanges()
+            }
+        }
+    }
+
+    private func startEngines() async {
+        let status = try? await container.accountStatus()
+        guard status == .available else { return }
+
+        adoptSharedListsFromLocalStore()
+
+        engine(for: .shared)
+        if store.zones.contains(where: \.isOwnedByCurrentUser) {
+            engine(for: .private)
+        }
+        enqueueLocalChanges()
+    }
+
+    @discardableResult
+    func engine(for scope: CKDatabase.Scope) -> CKSyncEngine {
+        if let existing = engines[scope] { return existing }
+
+        let database = scope == .private ? container.privateCloudDatabase : container.sharedCloudDatabase
+        var configuration = CKSyncEngine.Configuration(
+            database: database,
+            stateSerialization: store.engineState(for: scope),
+            delegate: syncDelegate
+        )
+        configuration.automaticallySync = true
+
+        let engine = CKSyncEngine(configuration)
+        engines[scope] = engine
+        return engine
+    }
+
+    // Die Zone gehoert zu einer Liste, die auch ueber den SwiftData-Abgleich auf anderen
+    // Geraeten landet -- dort fehlt der lokale Zonenstand. Ohne diesen Schritt wuesste das
+    // zweite Geraet des Eigentuemers nichts von der Freigabe.
+    private func adoptSharedListsFromLocalStore() {
+        let lists = (try? context.fetch(FetchDescriptor<ShoppingList>())) ?? []
+        for list in lists {
+            guard let zoneID = list.shareZoneID, store.zoneState(for: zoneID) == nil else { continue }
+            store.upsert(
+                ShoppingShareZoneState(
+                    listID: list.id,
+                    zoneName: zoneID.zoneName,
+                    ownerName: zoneID.ownerName,
+                    isOwnedByCurrentUser: list.isSharedByMe
+                )
+            )
+        }
+    }
+
+    func registerOwnedZone(listID: UUID, zoneID: CKRecordZone.ID) {
+        store.upsert(
+            ShoppingShareZoneState(
+                listID: listID,
+                zoneName: zoneID.zoneName,
+                ownerName: zoneID.ownerName,
+                isOwnedByCurrentUser: true,
+                hasFetchedRemoteState: true
+            )
+        )
+        engine(for: .private)
+        requestPush()
+    }
+
+    func registerSharedZone(listID: UUID, zoneID: CKRecordZone.ID) {
+        guard store.zoneState(for: zoneID) == nil else { return }
+        store.upsert(
+            ShoppingShareZoneState(
+                listID: listID,
+                zoneName: zoneID.zoneName,
+                ownerName: zoneID.ownerName,
+                isOwnedByCurrentUser: false
+            )
+        )
+        engine(for: .shared)
+    }
+
+    func forgetZone(_ zoneID: CKRecordZone.ID) {
+        store.removeZoneState(zoneID)
+    }
+
+    // MARK: - Lokale Aenderungen einsammeln
+
+    private func observeLocalSaves() {
+        guard !didStartObservingSaves else { return }
+        didStartObservingSaves = true
+
+        NotificationCenter.default.addObserver(
+            forName: ModelContext.didSave,
+            object: nil,
+            queue: nil
+        ) { _ in
+            Task { @MainActor in
+                ShoppingShareSyncService.shared.requestPush()
+            }
+        }
+    }
+
+    func requestPush() {
+        guard !isApplyingRemoteChanges, hasSharedLists else { return }
+        pushTask?.cancel()
+        pushTask = Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            self.enqueueLocalChanges()
+        }
+    }
+
+    private func enqueueLocalChanges() {
+        for state in store.zones {
+            guard state.hasFetchedRemoteState else { continue }
+            guard let list = list(withID: state.listID) else { continue }
+            guard !list.isReadOnlyShare else { continue }
+
+            var desired: [String: String] = [
+                state.listID.uuidString: listPayload(for: list).fingerprint
+            ]
+            for item in list.items {
+                desired[item.id.uuidString] = itemPayload(for: item, listID: list.id).fingerprint
+            }
+
+            let plan = ShoppingShareRecords.plan(desired: desired, known: state.recordFingerprints)
+            guard !plan.isEmpty else { continue }
+
+            let pending =
+                plan.recordNamesToSave.map {
+                    CKSyncEngine.PendingRecordZoneChange.saveRecord(CKRecord.ID(recordName: $0, zoneID: state.zoneID))
+                }
+                + plan.recordNamesToDelete.map {
+                    CKSyncEngine.PendingRecordZoneChange.deleteRecord(CKRecord.ID(recordName: $0, zoneID: state.zoneID))
+                }
+            engine(for: state.databaseScope).state.add(pendingRecordZoneChanges: pending)
+        }
+    }
+
+    func pendingChanges(
+        matching context: CKSyncEngine.SendChangesContext,
+        in engine: CKSyncEngine
+    ) -> [CKSyncEngine.PendingRecordZoneChange] {
+        engine.state.pendingRecordZoneChanges.filter { context.options.scope.contains($0) }
+    }
+
+    func record(for recordID: CKRecord.ID) -> CKRecord? {
+        guard let state = store.zoneState(for: recordID.zoneID) else { return nil }
+        let existing = state.recordSystemFields[recordID.recordName].flatMap(ShoppingShareSystemFields.decode)
+
+        if recordID.recordName == state.listID.uuidString {
+            guard let list = list(withID: state.listID) else { return nil }
+            let record = existing ?? CKRecord(recordType: ShoppingShareRecords.listRecordType, recordID: recordID)
+            ShoppingShareRecords.apply(listPayload(for: list), to: record)
+            return record
+        }
+
+        // Ein Artikel, der inzwischen in einer anderen Liste haengt, gehoert nicht mehr in
+        // diese Zone. Nichts zu liefern nimmt ihn aus dem Stapel; geloescht wird er im
+        // naechsten Durchlauf ueber den Abgleich der Fingerabdruecke.
+        guard let itemID = UUID(uuidString: recordID.recordName),
+              let item = item(withID: itemID),
+              let listID = item.list?.id,
+              listID == state.listID else { return nil }
+        let record = existing ?? CKRecord(recordType: ShoppingShareRecords.itemRecordType, recordID: recordID)
+        ShoppingShareRecords.apply(itemPayload(for: item, listID: listID), to: record)
+        return record
+    }
+
+    // MARK: - Ereignisse
+
+    func handle(_ event: CKSyncEngine.Event, in engine: CKSyncEngine) {
+        let scope = engine.database.databaseScope
+
+        switch event {
+        case .stateUpdate(let update):
+            store.saveEngineState(update.stateSerialization, for: scope)
+        case .accountChange(let change):
+            handleAccountChange(change)
+        case .fetchedDatabaseChanges(let changes):
+            handleFetchedDatabaseChanges(changes, scope: scope)
+        case .fetchedRecordZoneChanges(let changes):
+            applyFetchedRecordZoneChanges(changes)
+        case .sentRecordZoneChanges(let sent):
+            handleSentRecordZoneChanges(sent, in: engine)
+        case .didFetchRecordZoneChanges(let fetched):
+            markFetched(fetched.zoneID, error: fetched.error)
+        default:
+            break
+        }
+    }
+
+    private func markFetched(_ zoneID: CKRecordZone.ID, error: CKError?) {
+        guard error == nil, var state = store.zoneState(for: zoneID), !state.hasFetchedRemoteState else { return }
+        state.hasFetchedRemoteState = true
+        store.upsert(state)
+        refreshShareMetadata(for: state)
+        requestPush()
+    }
+
+    // Wer die Liste besitzt und was ein Teilnehmer darf, steht nur im CKShare-Datensatz. Ohne
+    // diesen Abruf bliebe eine nur lesbare Liste lokal beschreibbar, und der Server wiese die
+    // Aenderungen erst beim Hochladen zurueck.
+    private func refreshShareMetadata(for state: ShoppingShareZoneState) {
+        let database = state.isOwnedByCurrentUser ? container.privateCloudDatabase : container.sharedCloudDatabase
+        let shareID = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: state.zoneID)
+
+        Task {
+            guard let results = try? await database.records(for: [shareID]),
+                  let share = try? results[shareID]?.get() as? CKShare else { return }
+            applyShare(share, state: state)
+            try? context.save()
+        }
+    }
+
+    private func handleAccountChange(_ change: CKSyncEngine.Event.AccountChange) {
+        switch change.changeType {
+        case .signIn:
+            enqueueLocalChanges()
+        case .signOut, .switchAccounts:
+            for state in store.zones {
+                guard let list = list(withID: state.listID) else { continue }
+                list.clearShareState()
+            }
+            try? context.save()
+            store.reset()
+            engines.removeAll()
+        default:
+            break
+        }
+    }
+
+    private func handleFetchedDatabaseChanges(
+        _ changes: CKSyncEngine.Event.FetchedDatabaseChanges,
+        scope: CKDatabase.Scope
+    ) {
+        for modification in changes.modifications {
+            let zoneID = modification.zoneID
+            guard let listID = ShoppingShareRecords.listID(fromZoneName: zoneID.zoneName) else { continue }
+            guard store.zoneState(for: zoneID) == nil else { continue }
+            store.upsert(
+                ShoppingShareZoneState(
+                    listID: listID,
+                    zoneName: zoneID.zoneName,
+                    ownerName: zoneID.ownerName,
+                    isOwnedByCurrentUser: scope == .private
+                )
+            )
+        }
+
+        for deletion in changes.deletions {
+            handleZoneRemoved(deletion.zoneID)
+        }
+    }
+
+    // Verliert man den Zugriff -- der Eigentuemer entzieht ihn oder loescht die Freigabe --,
+    // bleibt die lokale Kopie stehen und wird nur wieder zu einer privaten Liste. Sie zu
+    // loeschen waere die einzige Stelle im Abgleich, an der Daten ohne Zutun verschwinden.
+    private func handleZoneRemoved(_ zoneID: CKRecordZone.ID) {
+        if let state = store.zoneState(for: zoneID), let list = list(withID: state.listID) {
+            list.clearShareState()
+            try? context.save()
+        }
+        store.removeZoneState(zoneID)
+    }
+
+    private func applyFetchedRecordZoneChanges(_ changes: CKSyncEngine.Event.FetchedRecordZoneChanges) {
+        isApplyingRemoteChanges = true
+        var zones = store.zones
+
+        for modification in changes.modifications {
+            apply(modification.record, zones: &zones)
+        }
+        for deletion in changes.deletions {
+            applyDeletion(deletion.recordID, zones: &zones)
+        }
+
+        try? context.save()
+        store.replaceZoneStates(zones)
+        isApplyingRemoteChanges = false
+
+        YuTrackWidgetSnapshotWriter.refresh(in: context)
+    }
+
+    private func apply(_ record: CKRecord, zones: inout [ShoppingShareZoneState]) {
+        guard let index = zones.firstIndex(where: { $0.matches(record.recordID.zoneID) }) else { return }
+
+        if let share = record as? CKShare {
+            applyShare(share, state: zones[index])
+            return
+        }
+
+        if let payload = ShoppingShareRecords.listPayload(from: record) {
+            let list = ensureList(for: zones[index], name: payload.name)
+            list.name = payload.name
+            zones[index].recordSystemFields[record.recordID.recordName] = ShoppingShareSystemFields.encode(record)
+            zones[index].recordFingerprints[record.recordID.recordName] = listPayload(for: list).fingerprint
+            return
+        }
+
+        guard let payload = ShoppingShareRecords.itemPayload(from: record),
+              payload.listID == zones[index].listID else { return }
+
+        let list = ensureList(for: zones[index], name: "")
+        let item = item(withID: payload.id) ?? {
+            let created = ShoppingListItem(
+                name: payload.name,
+                quantity: payload.quantity,
+                unit: payload.unit,
+                categoryName: payload.categoryName,
+                isCompleted: payload.isCompleted,
+                list: list,
+                createdAt: payload.createdAt
+            )
+            created.id = payload.id
+            context.insert(created)
+            return created
+        }()
+
+        item.name = payload.name
+        item.quantity = payload.quantity
+        item.unit = ShoppingUnit.canonical(payload.unit)
+        item.isCompleted = payload.isCompleted
+        item.createdAt = payload.createdAt
+        item.list = list
+        item.categoryName = localCategoryName(for: payload, in: list)
+
+        zones[index].recordSystemFields[record.recordID.recordName] = ShoppingShareSystemFields.encode(record)
+        zones[index].recordFingerprints[record.recordID.recordName] = itemPayload(for: item, listID: list.id).fingerprint
+    }
+
+    private func applyDeletion(_ recordID: CKRecord.ID, zones: inout [ShoppingShareZoneState]) {
+        guard let index = zones.firstIndex(where: { $0.matches(recordID.zoneID) }) else { return }
+        zones[index].recordFingerprints.removeValue(forKey: recordID.recordName)
+        zones[index].recordSystemFields.removeValue(forKey: recordID.recordName)
+
+        if recordID.recordName == zones[index].listID.uuidString {
+            list(withID: zones[index].listID)?.clearShareState()
+            return
+        }
+
+        guard let itemID = UUID(uuidString: recordID.recordName), let item = item(withID: itemID) else { return }
+        context.delete(item)
+    }
+
+    private func applyShare(_ share: CKShare, state: ShoppingShareZoneState) {
+        guard let list = list(withID: state.listID) else { return }
+        list.shareZoneName = state.zoneName
+        list.shareZoneOwnerName = state.ownerName
+        list.shareParticipantCount = max(share.participants.count - 1, 0)
+
+        guard !state.isOwnedByCurrentUser else { return }
+        list.shareOwnerDisplayName = ShoppingShareParticipantFormatter.displayName(for: share.owner)
+        if let permission = share.currentUserParticipant?.permission {
+            list.sharePermissionRaw = ShoppingSharePermission(permission)?.rawValue
+        }
+    }
+
+    private func handleSentRecordZoneChanges(
+        _ sent: CKSyncEngine.Event.SentRecordZoneChanges,
+        in engine: CKSyncEngine
+    ) {
+        var zones = store.zones
+
+        for record in sent.savedRecords {
+            guard let index = zones.firstIndex(where: { $0.matches(record.recordID.zoneID) }) else { continue }
+            zones[index].recordSystemFields[record.recordID.recordName] = ShoppingShareSystemFields.encode(record)
+            zones[index].recordFingerprints[record.recordID.recordName] = localFingerprint(
+                forRecordName: record.recordID.recordName,
+                in: zones[index]
+            )
+        }
+
+        for recordID in sent.deletedRecordIDs {
+            guard let index = zones.firstIndex(where: { $0.matches(recordID.zoneID) }) else { continue }
+            zones[index].recordFingerprints.removeValue(forKey: recordID.recordName)
+            zones[index].recordSystemFields.removeValue(forKey: recordID.recordName)
+        }
+
+        store.replaceZoneStates(zones)
+
+        for failure in sent.failedRecordSaves {
+            handleFailedSave(failure, in: engine)
+        }
+    }
+
+    private func handleFailedSave(
+        _ failure: CKSyncEngine.Event.SentRecordZoneChanges.FailedRecordSave,
+        in engine: CKSyncEngine
+    ) {
+        let recordID = failure.record.recordID
+
+        switch failure.error.code {
+        case .serverRecordChanged:
+            // Der Server gewinnt: seinen Stand uebernehmen, statt ihn zu ueberschreiben.
+            guard let serverRecord = failure.error.serverRecord else { return }
+            isApplyingRemoteChanges = true
+            var zones = store.zones
+            apply(serverRecord, zones: &zones)
+            try? context.save()
+            store.replaceZoneStates(zones)
+            isApplyingRemoteChanges = false
+        case .zoneNotFound, .userDeletedZone:
+            handleZoneRemoved(recordID.zoneID)
+        case .networkFailure, .networkUnavailable, .serviceUnavailable, .zoneBusy, .requestRateLimited, .notAuthenticated:
+            engine.state.add(pendingRecordZoneChanges: [.saveRecord(recordID)])
+        default:
+            break
+        }
+    }
+
+    // MARK: - SwiftData-Zugriffe
+
+    private func ensureList(for state: ShoppingShareZoneState, name: String) -> ShoppingList {
+        if let existing = list(withID: state.listID) {
+            if existing.shareZoneName == nil {
+                existing.shareZoneName = state.zoneName
+                existing.shareZoneOwnerName = state.ownerName
+            }
+            return existing
+        }
+
+        let list = ShoppingList(
+            name: name.isEmpty ? String(localized: "Geteilte Liste") : name,
+            layout: defaultLayout()
+        )
+        list.id = state.listID
+        list.shareZoneName = state.zoneName
+        list.shareZoneOwnerName = state.ownerName
+        list.sharePermissionRaw = ShoppingSharePermission.readWrite.rawValue
+        context.insert(list)
+        return list
+    }
+
+    private func defaultLayout() -> ShoppingLayout? {
+        let layouts = (try? context.fetch(
+            FetchDescriptor<ShoppingLayout>(sortBy: [SortDescriptor(\.createdAt)])
+        )) ?? []
+        if let first = layouts.first { return first }
+        return ShoppingDefaultsResolver.resolveDefaultList(in: context).layout
+    }
+
+    // Die Kategorie eines Artikels gilt nur innerhalb eines Layouts. Kennt das eigene Layout
+    // den Namen nicht, wird lokal neu eingeordnet statt eine fremde Kategorie anzulegen.
+    private func localCategoryName(for payload: ShoppingShareRecords.ItemPayload, in list: ShoppingList) -> String {
+        let categoryNames = (list.layout?.categories ?? []).map(\.name)
+        if categoryNames.contains(payload.categoryName) { return payload.categoryName }
+        guard !categoryNames.isEmpty else { return payload.categoryName }
+
+        let rules = list.layout?.rules ?? []
+        return ShoppingCategoryResolver.resolveSynchronously(
+            itemName: payload.name,
+            categoryNames: categoryNames,
+            existingItems: list.items,
+            categoryRules: rules
+        ).categoryName
+    }
+
+    private func localFingerprint(forRecordName recordName: String, in state: ShoppingShareZoneState) -> String? {
+        if recordName == state.listID.uuidString {
+            return list(withID: state.listID).map { listPayload(for: $0).fingerprint }
+        }
+        guard let itemID = UUID(uuidString: recordName),
+              let item = item(withID: itemID),
+              let listID = item.list?.id else { return nil }
+        return itemPayload(for: item, listID: listID).fingerprint
+    }
+
+    private func listPayload(for list: ShoppingList) -> ShoppingShareRecords.ListPayload {
+        ShoppingShareRecords.ListPayload(
+            id: list.id,
+            name: list.name,
+            layoutName: list.layout?.name ?? ""
+        )
+    }
+
+    private func itemPayload(for item: ShoppingListItem, listID: UUID) -> ShoppingShareRecords.ItemPayload {
+        ShoppingShareRecords.ItemPayload(
+            id: item.id,
+            listID: listID,
+            name: item.name,
+            quantity: item.quantity,
+            unit: item.unit,
+            categoryName: item.categoryName,
+            isCompleted: item.isCompleted,
+            createdAt: item.createdAt
+        )
+    }
+
+    private func list(withID id: UUID) -> ShoppingList? {
+        try? context.fetch(FetchDescriptor<ShoppingList>(predicate: #Predicate { $0.id == id })).first
+    }
+
+    private func item(withID id: UUID) -> ShoppingListItem? {
+        try? context.fetch(FetchDescriptor<ShoppingListItem>(predicate: #Predicate { $0.id == id })).first
+    }
+}

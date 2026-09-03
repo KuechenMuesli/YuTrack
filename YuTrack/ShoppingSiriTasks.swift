@@ -47,8 +47,13 @@ final class ShoppingSiriTasksHandler: NSObject, INAddTasksIntentHandling {
 
 nonisolated enum ShoppingSiriTaskWriter {
     // Siri trennt "Gurken und Kaffee" meist schon selbst in zwei Titel. Jeder Titel laeuft trotzdem
-    // durch dieselbe Kette wie das Diktat in der App, damit "zwei Kilo Hackfleisch" Menge und
-    // Einheit behaelt und ein nicht getrennter Titel nachtraeglich zerfaellt.
+    // durch den Parser, damit "zwei Kilo Hackfleisch" Menge und Einheit behaelt und ein nicht
+    // getrennter Titel nachtraeglich zerfaellt.
+    //
+    // Hier laeuft bewusst **kein** On-Device-Modell -- weder zum Zerlegen noch zum Einordnen.
+    // Siri startet die App im Hintergrund und gibt der Antwort nur wenige Sekunden; ein Modellaufruf
+    // je Artikel reisst dieses Budget und Siri meldet bloss "Irgendwas funktioniert nicht".
+    // Deshalb der deterministische Weg: parseList zum Zerlegen, resolveSynchronously zum Einordnen.
     @MainActor
     static func add(
         spokenTitles: [String],
@@ -83,13 +88,26 @@ nonisolated enum ShoppingSiriTaskWriter {
         var addedTasks: [INTask] = []
 
         for title in spokenTitles {
-            var parsed = await ShoppingUtteranceInterpreter.interpret(title, knownItems: knownItems)
+            var parsed = ShoppingItemParser.parseList(title).filter { !$0.name.isEmpty }
             if parsed.isEmpty {
                 parsed = [ShoppingItemParser.Result(name: title, quantity: 1, unit: ShoppingUnit.defaultUnit)]
             }
+            // Namenskorrektur wie beim Diktat: "Guhrke" wird zu "Gurke", wenn der Artikel bekannt
+            // ist. Die Schwellen sind bewusst streng, ein falsch korrigierter Name waere schlimmer.
+            parsed = parsed.map { result in
+                guard let match = ShoppingNameCorrector.match(for: result.name, in: knownItems) else {
+                    return result
+                }
+                var corrected = result
+                corrected.name = match.name
+                if result.unit == ShoppingUnit.defaultUnit, let preferred = match.preferredUnit {
+                    corrected.unit = preferred
+                }
+                return corrected
+            }
 
             for result in parsed {
-                let resolution = await ShoppingCategoryResolver.resolve(
+                let resolution = ShoppingCategoryResolver.resolveSynchronously(
                     itemName: result.name,
                     categoryNames: categories.map(\.name),
                     existingItems: existingItems,
@@ -147,7 +165,7 @@ nonisolated enum ShoppingSiriTaskWriter {
         INTask(
             title: INSpeakableString(spokenPhrase: item.name),
             status: .notCompleted,
-            taskType: .notCompletable,
+            taskType: .completable,
             spatialEventTrigger: nil,
             temporalEventTrigger: nil,
             createdDateComponents: nil,

@@ -259,6 +259,12 @@ Hinweis, **keine** Beispieldaten – `.placeholder` gehoert nur in `placeholder(
   „auf die Wocheneinkauf-Liste“ die falsche Liste. Die Phrasen liegen als `stringSet` unter **einem**
   Schlüssel in [AppShortcuts.xcstrings](YuTrack/AppShortcuts.xcstrings); wer eine Phrase im Code
   ergänzt, muss sie dort in **beiden** Sprachen an derselben Position nachtragen.
+  **Im Siri-Pfad läuft bewusst kein On-Device-Modell** – weder `ShoppingUtteranceInterpreter` zum
+  Zerlegen noch `ShoppingCategoryResolver.resolve` zum Einordnen. Siri startet die App im
+  Hintergrund und gibt der Antwort nur wenige Sekunden; ein Modellaufruf je Artikel reißt das
+  Budget, und Siri meldet dann bloß „Irgendwas funktioniert nicht" – ohne jeden Hinweis auf die
+  Ursache. Stattdessen `ShoppingItemParser.parseList` und `resolveSynchronously`; mehrere Artikel
+  trennt Siri ohnehin schon selbst in einzelne Titel.
 
 ### Swift Charts
 

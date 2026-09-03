@@ -226,17 +226,18 @@ final class ShoppingShareSyncService {
         requestPush()
     }
 
-    func registerSharedZone(listID: UUID, zoneID: CKRecordZone.ID) {
-        if store.zoneState(for: zoneID) == nil {
-            store.upsert(
-                ShoppingShareZoneState(
-                    listID: listID,
-                    zoneName: zoneID.zoneName,
-                    ownerName: zoneID.ownerName,
-                    isOwnedByCurrentUser: false
-                )
-            )
+    func registerSharedZone(listID: UUID, zoneID: CKRecordZone.ID, ownerDisplayName: String? = nil) {
+        var state = store.zoneState(for: zoneID) ?? ShoppingShareZoneState(
+            listID: listID,
+            zoneName: zoneID.zoneName,
+            ownerName: zoneID.ownerName,
+            isOwnedByCurrentUser: false
+        )
+        if let ownerDisplayName, !ownerDisplayName.isEmpty {
+            state.ownerDisplayName = ownerDisplayName
+            list(withID: listID)?.shareOwnerDisplayName = ownerDisplayName
         }
+        store.upsert(state)
         engine(for: .shared)
     }
 
@@ -593,7 +594,13 @@ final class ShoppingShareSyncService {
         list.shareParticipantCount = max(share.participants.count - 1, 0)
 
         guard !state.isOwnedByCurrentUser else { return }
-        list.shareOwnerDisplayName = ShoppingShareParticipantFormatter.displayName(for: share.owner)
+        // Nur ueberschreiben, wenn CloudKit wirklich einen Namen liefert -- sonst bliebe der
+        // aus der Einladung gemerkte stehen und wuerde durch "Unbekannte Person" ersetzt.
+        if let name = ShoppingShareParticipantFormatter.name(of: share.owner.userIdentity) {
+            list.shareOwnerDisplayName = name
+        } else if let remembered = state.ownerDisplayName, !remembered.isEmpty {
+            list.shareOwnerDisplayName = remembered
+        }
         if let permission = share.currentUserParticipant?.permission {
             list.sharePermissionRaw = ShoppingSharePermission(permission)?.rawValue
         }
@@ -701,6 +708,9 @@ final class ShoppingShareSyncService {
             if state.isOwnedByCurrentUser {
                 existing.isShareOwner = true
             }
+            if existing.shareOwnerDisplayName == nil, let ownerDisplayName = state.ownerDisplayName {
+                existing.shareOwnerDisplayName = ownerDisplayName
+            }
             if !name.isEmpty && !existing.isShareOwner {
                 existing.name = name
             }
@@ -715,6 +725,7 @@ final class ShoppingShareSyncService {
         list.shareZoneName = state.zoneName
         list.shareZoneOwnerName = state.ownerName
         list.isShareOwner = state.isOwnedByCurrentUser
+        list.shareOwnerDisplayName = state.ownerDisplayName
         list.sharePermissionRaw = ShoppingSharePermission.readWrite.rawValue
         context.insert(list)
         return list

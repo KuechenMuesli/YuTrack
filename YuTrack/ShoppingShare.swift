@@ -192,6 +192,10 @@ nonisolated struct ShoppingShareZoneState: Codable, Sendable {
     var zoneName: String
     var ownerName: String
     var isOwnedByCurrentUser: Bool
+    // Beim Annehmen der Einladung liefert `CKShare.Metadata.ownerIdentity` den Namen des
+    // Eigentuemers. Aus dem spaeter geholten `CKShare` ist er oft nicht mehr zu bekommen,
+    // deshalb wird er hier festgehalten.
+    var ownerDisplayName: String?
     var recordFingerprints: [String: String] = [:]
     var recordSystemFields: [String: Data] = [:]
     // Erst hochladen, wenn der Stand der Zone einmal gelesen wurde: sonst schiebt ein zweites
@@ -380,16 +384,28 @@ extension ShoppingList {
 }
 
 nonisolated enum ShoppingShareParticipantFormatter {
-    // Fuer den eigenen Zugang liefert CloudKit keine Namensbestandteile -- der Eigentuemer
-    // stand deshalb als "Unbekannte Person" in seiner eigenen Teilnehmerliste.
-    static func displayName(for participant: CKShare.Participant, isCurrentUser: Bool = false) -> String {
-        if isCurrentUser { return String(localized: "Du") }
-        if let components = participant.userIdentity.nameComponents {
+    static func name(of identity: CKUserIdentity) -> String? {
+        if let components = identity.nameComponents {
             let formatted = PersonNameComponentsFormatter.localizedString(from: components, style: .default)
             if !formatted.trimmingCharacters(in: .whitespaces).isEmpty { return formatted }
         }
-        if let email = participant.userIdentity.lookupInfo?.emailAddress, !email.isEmpty { return email }
-        if let phone = participant.userIdentity.lookupInfo?.phoneNumber, !phone.isEmpty { return phone }
+        if let email = identity.lookupInfo?.emailAddress, !email.isEmpty { return email }
+        if let phone = identity.lookupInfo?.phoneNumber, !phone.isEmpty { return phone }
+        return nil
+    }
+
+    // Fuer den eigenen Zugang liefert CloudKit keine Namensbestandteile -- der Eigentuemer
+    // stand deshalb als "Unbekannte Person" in seiner eigenen Teilnehmerliste. Und aus dem
+    // spaeter geholten `CKShare` fehlt der Name des Eigentuemers ebenfalls oft; dafuer ist
+    // `fallback` da, gefuellt aus der Einladung.
+    static func displayName(
+        for participant: CKShare.Participant,
+        isCurrentUser: Bool = false,
+        fallback: String? = nil
+    ) -> String {
+        if isCurrentUser { return String(localized: "Du") }
+        if let name = name(of: participant.userIdentity) { return name }
+        if let fallback, !fallback.isEmpty { return fallback }
         if participant.acceptanceStatus == .pending { return String(localized: "Eingeladene Person") }
         return String(localized: "Unbekannte Person")
     }

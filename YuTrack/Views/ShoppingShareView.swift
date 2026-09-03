@@ -27,6 +27,7 @@ struct ShoppingShareView: View {
                     ShoppingShareParticipantsSection(
                         share: share,
                         isOwner: list.isSharedByMe,
+                        ownerFallbackName: list.shareOwnerDisplayName,
                         onChangePermission: changePermission,
                         onRemove: removeParticipant
                     )
@@ -256,6 +257,7 @@ private struct CloudSharingRequest: Identifiable {
 private struct ShoppingShareParticipantsSection: View {
     let share: CKShare
     let isOwner: Bool
+    let ownerFallbackName: String?
     let onChangePermission: (ShoppingSharePermission, CKShare.Participant) -> Void
     let onRemove: (CKShare.Participant) -> Void
 
@@ -271,6 +273,7 @@ private struct ShoppingShareParticipantsSection: View {
                 ShoppingShareParticipantRow(
                     participant: participant,
                     isCurrentUser: ShoppingShareParticipantFormatter.isCurrentUser(participant, in: share),
+                    fallbackName: participant.role == .owner ? ownerFallbackName : nil,
                     canManage: canManageParticipants && participant.role != .owner,
                     onChangePermission: { onChangePermission($0, participant) },
                     onRemove: { onRemove(participant) }
@@ -289,6 +292,7 @@ private struct ShoppingShareParticipantsSection: View {
 private struct ShoppingShareParticipantRow: View {
     let participant: CKShare.Participant
     let isCurrentUser: Bool
+    let fallbackName: String?
     let canManage: Bool
     let onChangePermission: (ShoppingSharePermission) -> Void
     let onRemove: () -> Void
@@ -296,7 +300,13 @@ private struct ShoppingShareParticipantRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(ShoppingShareParticipantFormatter.displayName(for: participant, isCurrentUser: isCurrentUser))
+                Text(
+                    ShoppingShareParticipantFormatter.displayName(
+                        for: participant,
+                        isCurrentUser: isCurrentUser,
+                        fallback: fallbackName
+                    )
+                )
                 Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)

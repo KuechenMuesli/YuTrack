@@ -176,7 +176,11 @@ enum ShoppingShareCoordinator {
 
         let zoneID = metadata.share.recordID.zoneID
         if let listID = ShoppingShareRecords.listID(fromZoneName: zoneID.zoneName) {
-            ShoppingShareSyncService.shared.registerSharedZone(listID: listID, zoneID: zoneID)
+            ShoppingShareSyncService.shared.registerSharedZone(
+                listID: listID,
+                zoneID: zoneID,
+                ownerDisplayName: ShoppingShareParticipantFormatter.name(of: metadata.ownerIdentity)
+            )
         }
         ShoppingShareSyncService.shared.syncNow()
     }

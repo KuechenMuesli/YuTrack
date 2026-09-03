@@ -155,11 +155,11 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
   `layoutName` und die geordneten Kategorienamen; beim Teilnehmer entsteht daraus ein
   `ShoppingLayout` mit `sharedFromListID` -- es gehoert genau zu dieser Liste, taucht in
   keiner Layout-Uebersicht auf (`ShoppingLayoutsView`, `ShoppingListEditorView`,
-  Titelmenue einer anderen Liste) und laesst sich dort nicht bearbeiten: der Untertitel
-  ("Layout von …") und der gesperrte Menuepunkt sagen das auch. **Kein Symbol in
-  `navigationTitle`** -- SwiftUI nimmt dort nur schmucklosen Text und quittiert jedes
-  `Image` mit "Only unstyled text can be used with navigationTitle(_:)", einmal pro
-  Body-Auswertung. Dafuer ist `navigationSubtitle` da. Ein Teilnehmer darf trotzdem jedes
+  Titelmenue einer anderen Liste) und laesst sich dort nicht bearbeiten -- kenntlich am
+  Personen-Symbol im Titelmenue und am gesperrten Punkt "Kategorien (vom Eigentuemer)".
+  **Kein Symbol in `navigationTitle`** -- SwiftUI nimmt dort nur schmucklosen Text und
+  quittiert jedes `Image` mit "Only unstyled text can be used with navigationTitle(_:)",
+  einmal pro Body-Auswertung. Ein Teilnehmer darf trotzdem jedes
   eigene Layout waehlen -- `hasCustomLayoutChoice` merkt sich das, damit die naechste
   Aenderung des Eigentuemers seine Wahl nicht ueberschreibt.
 - **Name und Layout gehoeren dem Eigentuemer**: ein Teilnehmer traegt den zuletzt
@@ -224,6 +224,12 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
   "Link kopieren" im System-Sheet laedt niemanden ein: nur der Versand ueber Nachrichten/Mail
   daraus traegt den Empfaenger als Teilnehmer ein. Wer den Link ohne Einladung oeffnet,
   bekommt eine Absage -- ausser die Freigabe steht auf "Jeder mit dem Link".
+- **Den Namen des Eigentuemers gibt es nur beim Annehmen.** `CKShare.Metadata.ownerIdentity`
+  traegt ihn; das spaeter geholte `CKShare` liefert fuer `share.owner` oft keine
+  Namensbestandteile, und der Teilnehmer sah dann "Unbekannte Person". Der Name wird deshalb
+  in `ShoppingShareZoneState.ownerDisplayName` festgehalten und nur ueberschrieben, wenn
+  CloudKit wirklich einen liefert. Fuer den eigenen Zugang liefert CloudKit nie einen Namen --
+  dort steht "Du".
 - Eingeladen und verwaltet wird ueber `UICloudSharingController`
   ([ShoppingShareView.swift](YuTrack/Views/ShoppingShareView.swift)); Teilnehmer, Berechtigung
   (`readOnly`/`readWrite`) und Entfernen stehen zusaetzlich als eigene Liste im Sheet.

@@ -244,6 +244,15 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
   (`readOnly`/`readWrite`) und Entfernen stehen zusaetzlich als eigene Liste im Sheet.
   **Nicht** den `preparationHandler`-Initialisierer nehmen -- der ist seit iOS 17 abgekuendigt;
   die Zone und der `CKShare` werden vorher selbst gesichert.
+- **"Ist das mein eigener Artikel" darf nicht an `CKContainer.userRecordID()` allein haengen.**
+  `CKRecord.creatorUserRecordID` traegt in der **eigenen privaten Datenbank** den Namen
+  `__defaultOwner__` statt der echten Nutzer-Kennung, und in einer geteilten Zone kann noch
+  eine dritte Form auftreten. Ein Geraet hielt seine eigenen Artikel deshalb fuer die einer
+  fremden Person, sobald sie einmal hochgeladen waren -- sichtbar daran, dass der Avatar beim
+  Anlegen kurz richtig aussah und nach dem ersten Senden umsprang.
+  `isCurrentUser(recordName:in:)` prueft alle Formen: `nil` (noch nie gesendet),
+  `__defaultOwner__` **nur in der eigenen Zone** (in einer fremden waere das der Gastgeber),
+  die Container-Kennung und `myParticipantRecordName` aus `share.currentUserParticipant`.
 - **Die eigene Nutzer-Kennung wird gelesen, nie in einer `@State`-Kopie gehalten.** Ein
   einmaliger Aufloesungsversuch beim Erscheinen der View, der beim ersten Mal scheitert (z. B.
   CloudKit-Konto noch nicht bereit), blieb sonst fuer die gesamte Lebensdauer der View bei

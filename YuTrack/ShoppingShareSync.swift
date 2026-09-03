@@ -35,6 +35,7 @@ final class ShoppingShareSyncService {
     private var isApplyingRemoteChanges = false
     private var didStartObservingSaves = false
     private var reportedStalledZones: Set<String> = []
+    private var reportedCreatorKeys: Set<String> = []
     private var cachedCurrentUserRecordName: String?
 
     private init() {}
@@ -678,7 +679,29 @@ final class ShoppingShareSyncService {
     // Artikelzeilen. Der eigene Zugang liefert nie Namensbestandteile (siehe
     // ShoppingShareParticipantFormatter), deshalb steht dort "Du"; das ist am Rendern
     // erkennbar, weil der Schluessel mit `currentUserRecordName` uebereinstimmt.
+    // Wer ein Artikel-Datensatz laut CloudKit angelegt hat, laesst sich **nicht** zuverlaessig
+    // gegen `CKContainer.userRecordID()` pruefen: in der eigenen privaten Datenbank traegt
+    // `creatorUserRecordID` den Namen `__defaultOwner__` statt der echten Nutzer-Kennung, und
+    // in einer geteilten Zone kann die Kennung wieder eine andere sein. Deshalb gelten alle
+    // Formen, unter denen CloudKit uns kennt, als "ich" -- sonst hielt ein Geraet die eigenen
+    // Artikel fuer die einer fremden Person, sobald sie einmal hochgeladen waren.
+    func isCurrentUser(recordName: String?, in list: ShoppingList) -> Bool {
+        guard let recordName else { return true }
+        // `__defaultOwner__` heisst "der Eigentuemer dieser Zone". In der eigenen Zone bin das
+        // ich; in einer fremden waere es ausdruecklich jemand anderes.
+        if recordName == CKCurrentUserDefaultName { return list.isSharedByMe }
+        if recordName == cachedCurrentUserRecordName { return true }
+        if let state = store.zoneState(forListID: list.id), recordName == state.myParticipantRecordName {
+            return true
+        }
+        return false
+    }
+
     private func updateParticipantDirectory(from share: CKShare, into state: inout ShoppingShareZoneState) {
+        if let mine = share.currentUserParticipant?.userIdentity.userRecordID?.recordName {
+            state.myParticipantRecordName = mine
+        }
+
         for participant in share.participants {
             guard let recordName = participant.userIdentity.userRecordID?.recordName else { continue }
             if let name = ShoppingShareParticipantFormatter.name(of: participant.userIdentity) {
@@ -736,6 +759,12 @@ final class ShoppingShareSyncService {
               let item = item(withID: itemID, in: list),
               item.addedByUserRecordName == nil else { return }
         item.addedByUserRecordName = creatorRecordName
+        reportCreatorKey(creatorRecordName, zone: zone)
+    }
+
+    private func reportCreatorKey(_ creatorRecordName: String, zone: ShoppingShareZoneState) {
+        guard reportedCreatorKeys.insert(creatorRecordName).inserted else { return }
+        log("Ersteller laut CloudKit: \(creatorRecordName.suffix(8)) -- eigene Kennung: \(cachedCurrentUserRecordName?.suffix(8) ?? "unbekannt"), in dieser Zone: \(zone.myParticipantRecordName?.suffix(8) ?? "unbekannt")")
     }
 
     private func handleFailedSave(

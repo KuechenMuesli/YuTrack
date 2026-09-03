@@ -261,6 +261,9 @@ nonisolated struct ShoppingShareZoneState: Codable, Sendable {
     // nur lesende Person darf in die Zone nicht schreiben und damit auch kein eigenes Profil
     // dort ablegen.
     var participantProfiles: [String: ShoppingParticipantProfile] = [:]
+    // Unter welcher Kennung CloudKit *uns selbst* in dieser Zone fuehrt. Sie muss nicht mit
+    // `CKContainer.userRecordID()` uebereinstimmen -- siehe `isCurrentUser(recordName:in:)`.
+    var myParticipantRecordName: String?
     var recordFingerprints: [String: String] = [:]
     var recordSystemFields: [String: Data] = [:]
     // Erst hochladen, wenn der Stand der Zone einmal gelesen wurde: sonst schiebt ein zweites

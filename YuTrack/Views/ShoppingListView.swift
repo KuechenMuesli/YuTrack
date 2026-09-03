@@ -470,7 +470,9 @@ struct ShoppingListView: View {
     // Artikel tragen die eigene Nutzer-Kennung erst nach dem ersten erfolgreichen Senden.
     private func participantInfo(for item: ShoppingListItem) -> ShoppingItemParticipantInfo? {
         guard list.isShared else { return nil }
-        guard let creatorKey = item.addedByUserRecordName, creatorKey != currentUserRecordName else {
+        let creator = item.addedByUserRecordName
+        guard let creatorKey = creator,
+              !ShoppingShareSyncService.shared.isCurrentUser(recordName: creator, in: list) else {
             return ShoppingItemParticipantInfo(
                 displayName: String(localized: "Du"),
                 identityKey: currentUserRecordName ?? "me",

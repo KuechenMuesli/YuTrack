@@ -76,15 +76,24 @@ final class ShoppingShareSyncService {
     // `Task.detached` uebernimmt sie nicht. Jeder Anstoss geht deshalb hier durch --
     // `requestPush` wird unter anderem aus `handle(_:in:)` heraus aufgerufen.
     private func requestSync(for engine: CKSyncEngine, fetchingFirst: Bool = false) {
+        let scope = engine.database.databaseScope == .private ? "privat" : "geteilt"
         Task.detached {
             if fetchingFirst {
-                try? await engine.fetchChanges()
+                do {
+                    try await engine.fetchChanges()
+                } catch {
+                    await self.log("Lesen (\(scope)) fehlgeschlagen: \(error.localizedDescription)")
+                }
             }
-            try? await engine.sendChanges()
+            do {
+                try await engine.sendChanges()
+            } catch {
+                await self.log("Senden (\(scope)) fehlgeschlagen: \(error.localizedDescription)")
+            }
         }
     }
 
-    private func log(_ message: String) {
+    func log(_ message: String) {
         print("[YuTrack] Freigabe: \(message)")
     }
 
@@ -258,7 +267,7 @@ final class ShoppingShareSyncService {
 
             let plan = ShoppingShareRecords.plan(desired: desired, known: state.recordFingerprints)
             guard !plan.isEmpty else { continue }
-            log("\(items.count) Artikel lokal, \(plan.recordNamesToSave.count) zu senden, \(plan.recordNamesToDelete.count) zu loeschen")
+            log("Zone \(state.zoneName.suffix(8))/\(state.isOwnedByCurrentUser ? "eigen" : "fremd"): \(items.count) Artikel lokal, \(plan.recordNamesToSave.count) zu senden, \(plan.recordNamesToDelete.count) zu loeschen")
 
             let pending =
                 plan.recordNamesToSave.map {
@@ -326,6 +335,7 @@ final class ShoppingShareSyncService {
         case .didFetchRecordZoneChanges(let fetched):
             markFetched(fetched.zoneID, error: fetched.error)
         case .didFetchChanges:
+            log("Lesedurchlauf beendet (\(scope == .private ? "privat" : "geteilt"))")
             markScopeFetched(scope)
         default:
             break
@@ -347,8 +357,8 @@ final class ShoppingShareSyncService {
         guard didChange else { return }
         store.replaceZoneStates(zones)
         reportedStalledZones.removeAll()
-        log("Lesedurchlauf fertig (\(scope == .private ? "privat" : "geteilt")) -- Senden ist frei")
-        requestPush()
+        log("Senden freigegeben (\(scope == .private ? "privat" : "geteilt"))")
+        requestPush("erstmals gelesen")
     }
 
     private func markFetched(_ zoneID: CKRecordZone.ID, error: CKError?) {

@@ -179,6 +179,12 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
   an der Oberflaeche vorbei. Die Berechtigung steht nur im `CKShare`, deshalb holt
   `refreshShareMetadata` sie nach dem ersten Lesen einer Zone; ohne das bliebe die Liste bis zum
   Oeffnen des Freigabe-Sheets beschreibbar.
+- **`registerForRemoteNotifications()` im `YuTrackAppDelegate` ist Pflicht.** CKSyncEngine legt
+  seine Subscription selbst an, aber ohne APNs-Registrierung stellt das System die stille
+  Push-Nachricht nie zu -- fremde Aenderungen kaemen dann nur an, wenn die App selbst
+  `fetchChanges` aufruft, also beim Start oder beim Wechsel in den Vordergrund. Fuer stille
+  Pushes braucht es keine Erlaubnis des Nutzers, nur `remote-notification` in den
+  `UIBackgroundModes`.
 - **Vier Dinge muessen zusammen bestehen bleiben**: `CKSharingSupported` in der `Info.plist`,
   der `YuTrackSceneDelegate` (eine angenommene Freigabe erreicht die App **nur** ueber
   `windowScene(_:userDidAcceptCloudKitShareWith:)` -- implementiert ihn keiner, ruft iOS auch die

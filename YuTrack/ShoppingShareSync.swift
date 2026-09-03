@@ -57,6 +57,11 @@ final class ShoppingShareSyncService {
     }
 
     func syncNow() {
+        // Auch hier zuerst aus SwiftData nachziehen: der gemerkte Zonenstand ist eine reine
+        // Beschleunigung und kann fehlen (geloescht, Version gewechselt, Start abgebrochen).
+        // Ohne diesen Schritt haette ein leerer Stand bedeutet, dass "Aktualisieren" wortlos
+        // nichts tut -- die Freigabe steht dann in SwiftData, aber der Abgleich kennt sie nicht.
+        adoptSharedListsFromLocalStore()
         guard hasSharedLists else { return }
         enqueueLocalChanges()
         for engine in engines.values {
@@ -130,6 +135,7 @@ final class ShoppingShareSyncService {
     // zweite Geraet des Eigentuemers nichts von der Freigabe.
     private func adoptSharedListsFromLocalStore() {
         let lists = allLists()
+        var adopted = 0
         for list in lists {
             guard let zoneID = list.shareZoneID, store.zoneState(for: zoneID) == nil else { continue }
             store.upsert(
@@ -140,6 +146,10 @@ final class ShoppingShareSyncService {
                     isOwnedByCurrentUser: list.isSharedByMe
                 )
             )
+            adopted += 1
+        }
+        if adopted > 0 {
+            log("\(adopted) Freigabe(n) aus dem lokalen Bestand uebernommen")
         }
     }
 

@@ -432,6 +432,18 @@ Kaskade in `ShoppingCategoryResolver.resolve`:
 Beide Modell-Pfade sind optional verfügbar – Code muss ohne sie funktionieren (`#if canImport(FoundationModels)`,
 `guard model.isAvailable`).
 
+**Stufe 3 hat zwei Ausbaustufen.** `NLEmbedding.sentenceEmbedding` gibt es nicht auf jedem
+Gerät und nicht in jeder Sprache; fehlt es, nimmt `ShoppingCategoryEmbedding.best()`
+Wortvektoren (`wordEmbedding`) und vergleicht Wort gegen Wort, weil die nur einzelne Wörter
+kennen. Die Schwellen unterscheiden sich dabei bewusst (`requiredDistance(hasLearnedEvidence:)`) –
+Wortvektoren liegen enger beieinander, mit den Satz-Schwellen käme nie etwas durch. Ohne diese
+Stufe fiel auf Geräten ohne Apple Intelligence **jeder** Artikel sofort auf „Sonstiges“.
+
+`ShoppingCategoryDiagnostics` meldet einmal je Programmlauf, welche Stufe überhaupt zur
+Verfügung steht (`[YuTrack] Kategorie: …`), samt Grund aus `SystemLanguageModel.availability`.
+Das ist der einzige Weg, „die Heuristik greift nicht“ von „das Gerät kann sie nicht“ zu
+unterscheiden.
+
 ### Lokalisierung
 
 Quellsprache ist **Deutsch** (`developmentRegion = de`), Zielsprache Englisch. Übersetzt wird über

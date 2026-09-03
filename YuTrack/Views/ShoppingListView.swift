@@ -2311,10 +2311,11 @@ enum ShoppingCategoryResolver {
             return ShoppingCategoryResolution(categoryName: learnedCategory, shouldRemember: false)
         }
 
-        guard let embedding = NLEmbedding.sentenceEmbedding(for: .german)
-            ?? NLEmbedding.sentenceEmbedding(for: .english) else {
+        guard let embedding = ShoppingCategoryEmbedding.best() else {
+            ShoppingCategoryDiagnostics.reportNoEmbedding()
             return ShoppingCategoryResolution(categoryName: fallbackName, shouldRemember: false)
         }
+        ShoppingCategoryDiagnostics.reportEmbedding(embedding.kind)
 
         let candidates = categoryNames.map { categoryName in
             let matchingItems = existingItems
@@ -2334,7 +2335,7 @@ enum ShoppingCategoryResolver {
             let distances = candidate.phrases.compactMap { phrase -> Double? in
                 let normalizedPhrase = ShoppingCategoryDefaults.normalized(phrase)
                 guard !normalizedPhrase.isEmpty else { return nil }
-                let distance = embedding.distance(between: normalizedName, and: normalizedPhrase, distanceType: .cosine)
+                let distance = embedding.distance(between: normalizedName, and: normalizedPhrase)
                 guard distance.isFinite, distance < 1.5 else { return nil }
                 return distance
             }
@@ -2350,13 +2351,110 @@ enum ShoppingCategoryResolver {
         }
 
         let secondBestDistance = scoredCandidates.dropFirst().first?.distance ?? 2.0
-        let requiredDistance = bestCandidate.hasLearnedEvidence ? 0.56 : 0.34
+        let requiredDistance = embedding.requiredDistance(hasLearnedEvidence: bestCandidate.hasLearnedEvidence)
         guard bestCandidate.distance <= requiredDistance,
               secondBestDistance - bestCandidate.distance >= 0.08 else {
             return ShoppingCategoryResolution(categoryName: fallbackName, shouldRemember: false)
         }
 
         return ShoppingCategoryResolution(categoryName: bestCandidate.categoryName, shouldRemember: true)
+    }
+}
+
+// Ohne Satzvektoren fiel die Einordnung bisher sofort auf "Sonstiges" zurueck. Wortvektoren
+// gibt es auf mehr Geraeten und in mehr Sprachen, und fuer einwortige Artikelnamen sind sie
+// ohnehin das passendere Mass -- sie kennen aber nur einzelne Woerter, deshalb der Vergleich
+// Wort gegen Wort.
+nonisolated struct ShoppingCategoryEmbedding {
+    enum Kind {
+        case sentence
+        case word
+    }
+
+    let embedding: NLEmbedding
+    let kind: Kind
+
+    static func best(language: NLLanguage = .german) -> ShoppingCategoryEmbedding? {
+        if let sentence = NLEmbedding.sentenceEmbedding(for: language) {
+            return ShoppingCategoryEmbedding(embedding: sentence, kind: .sentence)
+        }
+        if let word = NLEmbedding.wordEmbedding(for: language) {
+            return ShoppingCategoryEmbedding(embedding: word, kind: .word)
+        }
+        if let sentence = NLEmbedding.sentenceEmbedding(for: .english) {
+            return ShoppingCategoryEmbedding(embedding: sentence, kind: .sentence)
+        }
+        if let word = NLEmbedding.wordEmbedding(for: .english) {
+            return ShoppingCategoryEmbedding(embedding: word, kind: .word)
+        }
+        return nil
+    }
+
+    func distance(between item: String, and phrase: String) -> Double {
+        switch kind {
+        case .sentence:
+            return embedding.distance(between: item, and: phrase, distanceType: .cosine)
+        case .word:
+            let itemWords = item.split(separator: " ").map(String.init)
+            let phraseWords = phrase.split(separator: " ").map(String.init)
+            var best = Double.infinity
+            for itemWord in itemWords {
+                for phraseWord in phraseWords {
+                    let distance = embedding.distance(between: itemWord, and: phraseWord, distanceType: .cosine)
+                    guard distance.isFinite else { continue }
+                    best = min(best, distance)
+                }
+            }
+            return best
+        }
+    }
+
+    // Wortvektoren liegen naeher beieinander als Satzvektoren; mit der Schwelle der
+    // Satzvektoren wuerde nie etwas durchkommen.
+    func requiredDistance(hasLearnedEvidence: Bool) -> Double {
+        switch kind {
+        case .sentence: return hasLearnedEvidence ? 0.56 : 0.34
+        case .word: return hasLearnedEvidence ? 0.86 : 0.72
+        }
+    }
+}
+
+nonisolated enum ShoppingCategoryDiagnostics {
+    nonisolated(unsafe) private static var reportedModel = false
+    nonisolated(unsafe) private static var reportedEmbedding = false
+
+    #if canImport(FoundationModels)
+    @available(iOS 26.0, *)
+    static func reportModelUnavailable(_ availability: SystemLanguageModel.Availability) {
+        guard !reportedModel else { return }
+        reportedModel = true
+        let reason: String
+        switch availability {
+        case .available:
+            reason = "verfuegbar"
+        case .unavailable(.deviceNotEligible):
+            reason = "Geraet nicht geeignet"
+        case .unavailable(.appleIntelligenceNotEnabled):
+            reason = "Apple Intelligence nicht eingeschaltet"
+        case .unavailable(.modelNotReady):
+            reason = "Modell noch nicht geladen"
+        case .unavailable:
+            reason = "unbekannter Grund"
+        }
+        print("[YuTrack] Kategorie: On-Device-Modell nicht nutzbar -- \(reason)")
+    }
+    #endif
+
+    static func reportNoEmbedding() {
+        guard !reportedEmbedding else { return }
+        reportedEmbedding = true
+        print("[YuTrack] Kategorie: kein NLEmbedding verfuegbar -- alles faellt auf \(ShoppingCategoryDefaults.fallbackName)")
+    }
+
+    static func reportEmbedding(_ kind: ShoppingCategoryEmbedding.Kind) {
+        guard !reportedEmbedding else { return }
+        reportedEmbedding = true
+        print("[YuTrack] Kategorie: NLEmbedding \(kind == .sentence ? "Satzvektoren" : "Wortvektoren")")
     }
 }
 
@@ -2389,7 +2487,10 @@ enum FoundationShoppingCategoryClassifier {
         fallbackName: String
     ) async -> String? {
         let model = SystemLanguageModel.default
-        guard model.isAvailable else { return nil }
+        guard model.isAvailable else {
+            ShoppingCategoryDiagnostics.reportModelUnavailable(model.availability)
+            return nil
+        }
 
         let allowedCategories = categoryNames.joined(separator: "\n- ")
         let instructions = """

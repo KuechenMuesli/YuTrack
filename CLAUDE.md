@@ -265,6 +265,10 @@ Hinweis, **keine** Beispieldaten – `.placeholder` gehoert nur in `placeholder(
   Budget, und Siri meldet dann bloß „Irgendwas funktioniert nicht" – ohne jeden Hinweis auf die
   Ursache. Stattdessen `ShoppingItemParser.parseList` und `resolveSynchronously`; mehrere Artikel
   trennt Siri ohnehin schon selbst in einzelne Titel.
+  **Die Antwort braucht `modifiedTaskList`, nicht nur `addedTasks`.** Fehlt die Liste, verwirft Siri
+  die Antwort und meldet „hat nicht funktioniert“ – obwohl der Handler die Artikel längst angelegt
+  hat und sie in der App stehen. Aus dieser Liste baut Siri die Bestätigung. `INTask` und
+  `INTaskList` bekommen dabei echte `createdDateComponents`; mit `nil` ist die Antwort unvollständig.
 
 ### Swift Charts
 

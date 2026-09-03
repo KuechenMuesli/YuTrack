@@ -13,14 +13,7 @@ final class ShoppingSiriTasksHandler: NSObject, INAddTasksIntentHandling {
         let resolved = await MainActor.run { () -> INTaskList in
             let context = YuTrackModelContainer.shared.mainContext
             let list = ShoppingSiriListResolver.list(matching: intent.targetTaskList, in: context)
-            return INTaskList(
-                title: INSpeakableString(spokenPhrase: list.name),
-                tasks: [],
-                groupName: nil,
-                createdDateComponents: nil,
-                modifiedDateComponents: nil,
-                identifier: list.id.uuidString
-            )
+            return ShoppingSiriTaskWriter.taskList(for: list, tasks: [])
         }
         return .success(with: resolved)
     }
@@ -155,9 +148,32 @@ nonisolated enum ShoppingSiriTaskWriter {
         await ShoppingLiveActivityController.update(items: updatedItems, categoryOrder: categories.map(\.name))
         YuTrackWidgetSnapshotWriter.refresh(in: context)
 
+        // Ohne `modifiedTaskList` verwirft Siri die Antwort, obwohl der Handler die Artikel schon
+        // angelegt hat: sie sind auf der Liste, und Siri sagt trotzdem "hat nicht funktioniert".
+        // Die Liste ist es, aus der Siri die Bestaetigung baut -- sie gehoert immer mit dazu.
         let response = INAddTasksIntentResponse(code: .success, userActivity: nil)
         response.addedTasks = addedTasks
+        response.modifiedTaskList = taskList(for: selectedList, tasks: addedTasks)
         return response
+    }
+
+    @MainActor
+    static func taskList(for list: ShoppingList, tasks: [INTask]) -> INTaskList {
+        INTaskList(
+            title: INSpeakableString(spokenPhrase: list.name),
+            tasks: tasks,
+            groupName: nil,
+            createdDateComponents: dateComponents(from: list.createdAt),
+            modifiedDateComponents: dateComponents(from: Date()),
+            identifier: list.id.uuidString
+        )
+    }
+
+    private static func dateComponents(from date: Date) -> DateComponents {
+        Calendar.current.dateComponents(
+            [.year, .month, .day, .hour, .minute, .second],
+            from: date
+        )
     }
 
     @MainActor
@@ -168,8 +184,8 @@ nonisolated enum ShoppingSiriTaskWriter {
             taskType: .completable,
             spatialEventTrigger: nil,
             temporalEventTrigger: nil,
-            createdDateComponents: nil,
-            modifiedDateComponents: nil,
+            createdDateComponents: dateComponents(from: item.createdAt),
+            modifiedDateComponents: dateComponents(from: item.createdAt),
             identifier: item.id.uuidString
         )
     }

@@ -56,10 +56,13 @@
             "state" : "translated",
             "values" : [
               "Setze etwas auf meine Einkaufsliste in ${applicationName}",
+              "Setz etwas auf meine Einkaufsliste in ${applicationName}",
+              "Setz was auf die Einkaufsliste in ${applicationName}",
               "Füge einen Artikel zur Einkaufsliste in ${applicationName} hinzu",
               "Einkaufsliste in ${applicationName}",
               "Neuer Artikel in ${applicationName}",
               "Setze etwas auf ${list} in ${applicationName}",
+              "Setz etwas auf ${list} in ${applicationName}",
               "Artikel auf ${list} in ${applicationName}",
               "Füge etwas zu ${list} in ${applicationName} hinzu"
             ]
@@ -70,12 +73,15 @@
             "state" : "translated",
             "values" : [
               "Put something on my shopping list in ${applicationName}",
+              "Add something to my shopping list in ${applicationName}",
+              "Put something on the shopping list in ${applicationName}",
               "Add an item to the shopping list in ${applicationName}",
               "Shopping list in ${applicationName}",
               "New item in ${applicationName}",
               "Put something on ${list} in ${applicationName}",
+              "Add something to ${list} in ${applicationName}",
               "Item on ${list} in ${applicationName}",
-              "Add something to ${list} in ${applicationName}"
+              "Add something to the ${list} in ${applicationName}"
             ]
           }
         }

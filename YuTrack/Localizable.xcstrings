@@ -134,6 +134,22 @@
         }
       }
     },
+    "%@ und %@ sind auf %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ und %2$@ sind auf %3$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ and %2$@ are on %3$@."
+          }
+        }
+      }
+    },
     "%@ wird am %@ gebucht." : {
       "localizations" : {
         "de" : {
@@ -229,6 +245,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld items"
+          }
+        }
+      }
+    },
+    "%lld Artikel sind auf %@: %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Artikel sind auf %2$@: %3$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld items are on %2$@: %3$@."
           }
         }
       }
@@ -2344,6 +2376,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "At least one list must exist."
+          }
+        }
+      }
+    },
+    "Es war nichts zu erkennen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There was nothing to recognise."
           }
         }
       }
@@ -5232,11 +5274,22 @@
       }
     },
     "Was möchtest du auf die Einkaufsliste setzen?" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "What would you like to put on the shopping list?"
+          }
+        }
+      }
+    },
+    "Was soll auf die Einkaufsliste? Mehrere Artikel gehen in einem Satz." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What should go on the shopping list? Several items in one sentence work too."
           }
         }
       }

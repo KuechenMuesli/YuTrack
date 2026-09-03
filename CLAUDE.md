@@ -221,6 +221,54 @@ Hinweis, **keine** Beispieldaten – `.placeholder` gehoert nur in `placeholder(
   dem nächsten App-Start.
 - Intent-Parameter, nach denen Siri **nicht** fragen soll, müssen `Optional` sein oder einen `default`
   haben. Ein nicht-optionaler Parameter ohne Default erzeugt bei jedem Aufruf eine Rückfrage.
+- **Der diktierte Artikelname läuft durch dieselbe Kette wie das Diktat in der App** –
+  `ShoppingKnownItemBuilder` → `ShoppingUtteranceInterpreter.interpret` → ein `ShoppingListItem` je
+  Ergebnis. „Kaffee, Marmelade und Gurke“ sind damit drei Artikel und nicht einer, und
+  „zwei Kilo Hackfleisch“ trägt Menge und Einheit mit. Nicht wieder auf `itemName` als Namen
+  zurückbauen.
+  Der Mengen-Parameter des Intents greift nur, wenn genau **ein** Artikel entstand und dabei keine
+  Menge gesagt wurde – sonst wäre unklar, auf welchen Artikel er sich bezieht.
+- **App-Intent-Phrasen ohne `\(.applicationName)` gibt es nicht**, und der Artikelname bleibt dort
+  Sache der Rückfrage – Freitext ist kein Phrasen-Slot. **Für den Satz ohne App-Namen ist deshalb
+  nicht der App Intent zuständig, sondern SiriKit**: die Domäne „Listen & Notizen“ liefert
+  `INAddTasksIntent` mit fertig getrennten Titeln, ohne Rückfrage und ohne App-Namen
+  ([ShoppingSiriTasks.swift](YuTrack/ShoppingSiriTasks.swift)). Beide Wege existieren nebeneinander
+  und schreiben über dieselbe Kette – nicht einen durch den anderen ersetzen.
+  **Die Siri-Capability setzt eine bezahlte Mitgliedschaft voraus.** Ein kostenloses Team bekommt
+  kein Profil damit („Personal development teams … do not support the Siri capability“) – dann
+  laesst sich die App gar nicht mehr aufs Geraet ziehen. Faellt die Mitgliedschaft weg, muss
+  `com.apple.developer.siri` wieder aus
+  [YuTrack.entitlements](YuTrack/YuTrack.entitlements) heraus; der Code bleibt dabei liegen und tut
+  nichts, weil iOS ohne Berechtigung keinen `INAddTasksIntent` weiterleitet.
+
+  **Ohne `com.apple.developer.siri` wirft schon `INPreferences` zur Laufzeit** – und zwar als
+  ObjC-Exception, die aus Swift nicht zu fangen ist: die App **stürzt ab**, der Build merkt nichts.
+  Die Berechtigung steht in [YuTrack.entitlements](YuTrack/YuTrack.entitlements), reicht dort aber
+  nicht: sie muss auch im Provisioning-Profil stehen, sonst ist sie zur Laufzeit nicht wirksam.
+  Deshalb fragt `SiriEntitlement.isActive` vorher das eingebettete Profil und gibt `INPreferences`
+  und `INVocabulary` nur dann frei. **Diese Absicherung nicht entfernen** – ein veraltetes Profil ist
+  ein normaler Zustand und darf die App nicht beenden. (`SecTask` wäre der direkte Weg, ist auf iOS
+  aber nicht öffentlich.)
+  Der Hinweistext gehört wie die anderen als `INFOPLIST_KEY_NSSiriUsageDescription` in die
+  Build-Settings, **nicht** von Hand in `InfoPlist.xcstrings`: dort landet er sonst als „stale“ und
+  fehlt im gebauten Bundle.
+  Vier Dinge hängen daran und dürfen nicht wegfallen: die Berechtigung, `INIntentsSupported` in der `Info.plist`
+  (sonst bekommt die App den Intent nie), `application(_:handlerFor:)` im `YuTrackAppDelegate`
+  (in-App-Handling ab iOS 14, eine eigene Intents-Extension braucht es dafür **nicht**), und
+  `NSSiriUsageDescription`. Die Listennamen gehen als `INVocabulary` raus, sonst trifft
+  „auf die Wocheneinkauf-Liste“ die falsche Liste. Die Phrasen liegen als `stringSet` unter **einem**
+  Schlüssel in [AppShortcuts.xcstrings](YuTrack/AppShortcuts.xcstrings); wer eine Phrase im Code
+  ergänzt, muss sie dort in **beiden** Sprachen an derselben Position nachtragen.
+  **Im Siri-Pfad läuft bewusst kein On-Device-Modell** – weder `ShoppingUtteranceInterpreter` zum
+  Zerlegen noch `ShoppingCategoryResolver.resolve` zum Einordnen. Siri startet die App im
+  Hintergrund und gibt der Antwort nur wenige Sekunden; ein Modellaufruf je Artikel reißt das
+  Budget, und Siri meldet dann bloß „Irgendwas funktioniert nicht" – ohne jeden Hinweis auf die
+  Ursache. Stattdessen `ShoppingItemParser.parseList` und `resolveSynchronously`; mehrere Artikel
+  trennt Siri ohnehin schon selbst in einzelne Titel.
+  **Die Antwort braucht `modifiedTaskList`, nicht nur `addedTasks`.** Fehlt die Liste, verwirft Siri
+  die Antwort und meldet „hat nicht funktioniert“ – obwohl der Handler die Artikel längst angelegt
+  hat und sie in der App stehen. Aus dieser Liste baut Siri die Bestätigung. `INTask` und
+  `INTaskList` bekommen dabei echte `createdDateComponents`; mit `nil` ist die Antwort unvollständig.
 
 ### Swift Charts
 

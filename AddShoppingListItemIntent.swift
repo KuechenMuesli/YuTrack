@@ -55,7 +55,7 @@ struct AddShoppingListItemIntent: AppIntent {
     static var description: IntentDescription = "Fügt einen neuen Artikel zur Einkaufsliste hinzu."
     static var openAppWhenRun: Bool = false
 
-    @Parameter(title: "Artikel", requestValueDialog: "Was möchtest du auf die Einkaufsliste setzen?")
+    @Parameter(title: "Artikel", requestValueDialog: "Was soll auf die Einkaufsliste? Mehrere Artikel gehen in einem Satz.")
     var itemName: String
 
     @Parameter(title: "Menge", default: 1.0)
@@ -110,37 +110,53 @@ struct AddShoppingListItemIntent: AppIntent {
         )) ?? []
         categoryRules = categoryRules.filter { $0.layout?.id == layoutID }
         
-        let categoryResolution = await ShoppingCategoryResolver.resolve(
-            itemName: trimmedName,
-            categoryNames: categories.map(\.name),
-            existingItems: existingItems,
-            categoryRules: categoryRules
-        )
+        // Diktiertes geht durch dieselbe Kette wie in der App: "Kaffee, Marmelade und Gurke" sind
+        // drei Artikel, nicht einer, und "zwei Kilo Hackfleisch" traegt Menge und Einheit mit.
+        let knownItems = ShoppingKnownItemBuilder.build(items: existingItems, categoryRules: categoryRules)
+        var parsed = await ShoppingUtteranceInterpreter.interpret(trimmedName, knownItems: knownItems)
+        if parsed.isEmpty {
+            parsed = [ShoppingItemParser.Result(name: trimmedName, quantity: 1, unit: ShoppingUnit.defaultUnit)]
+        }
 
-        let newItem = ShoppingListItem(
-            name: trimmedName,
-            quantity: max(quantity, 0.1),
-            unit: ShoppingUnit.defaultUnit,
-            categoryName: categoryResolution.categoryName,
-            list: selectedList
-        )
+        // Die Mengen-Angabe des Intents greift nur, wenn genau ein Artikel entstand und dabei keine
+        // Menge gesagt wurde -- sonst waere unklar, auf welchen der Artikel sie sich bezieht.
+        let usesParameterQuantity = parsed.count == 1 && parsed[0].quantity == 1
 
-        context.insert(newItem)
-        if categoryResolution.shouldRemember {
-            let normalizedName = ShoppingCategoryDefaults.normalized(trimmedName)
+        var addedNames: [String] = []
+        for result in parsed {
+            let categoryResolution = await ShoppingCategoryResolver.resolve(
+                itemName: result.name,
+                categoryNames: categories.map(\.name),
+                existingItems: existingItems,
+                categoryRules: categoryRules
+            )
+
+            context.insert(
+                ShoppingListItem(
+                    name: result.name,
+                    quantity: max(usesParameterQuantity ? quantity : result.quantity, 0.1),
+                    unit: result.unit,
+                    categoryName: categoryResolution.categoryName,
+                    list: selectedList
+                )
+            )
+            addedNames.append(result.name)
+
+            guard categoryResolution.shouldRemember else { continue }
+            let normalizedName = ShoppingCategoryDefaults.normalized(result.name)
             if let existingRule = categoryRules.first(where: { $0.normalizedItemName == normalizedName }) {
                 existingRule.categoryName = categoryResolution.categoryName
-                existingRule.displayName = trimmedName
+                existingRule.displayName = result.name
                 existingRule.updatedAt = Date()
             } else if let layout = selectedLayout {
-                context.insert(
-                    ShoppingCategoryRule(
-                        normalizedItemName: normalizedName,
-                        displayName: trimmedName,
-                        categoryName: categoryResolution.categoryName,
-                        layout: layout
-                    )
+                let rule = ShoppingCategoryRule(
+                    normalizedItemName: normalizedName,
+                    displayName: result.name,
+                    categoryName: categoryResolution.categoryName,
+                    layout: layout
                 )
+                context.insert(rule)
+                categoryRules.append(rule)
             }
         }
         try? context.save()
@@ -158,7 +174,16 @@ struct AddShoppingListItemIntent: AppIntent {
 
         YuTrackWidgetSnapshotWriter.refresh(in: context)
 
-        return .result(dialog: IntentDialog("\(trimmedName) ist auf \(selectedList.name)."))
+        return .result(dialog: IntentDialog(Self.confirmation(for: addedNames, list: selectedList.name)))
+    }
+
+    static func confirmation(for names: [String], list: String) -> LocalizedStringResource {
+        switch names.count {
+        case 0: "Es war nichts zu erkennen."
+        case 1: "\(names[0]) ist auf \(list)."
+        case 2: "\(names[0]) und \(names[1]) sind auf \(list)."
+        default: "\(names.count) Artikel sind auf \(list): \(names.joined(separator: ", "))."
+        }
     }
 
     enum IntentError: Swift.Error, CustomLocalizedStringResourceConvertible {
@@ -179,10 +204,13 @@ struct YuTrackAppShortcuts: AppShortcutsProvider {
             intent: AddShoppingListItemIntent(),
             phrases: [
                 "Setze etwas auf meine Einkaufsliste in \(.applicationName)",
+                "Setz etwas auf meine Einkaufsliste in \(.applicationName)",
+                "Setz was auf die Einkaufsliste in \(.applicationName)",
                 "Füge einen Artikel zur Einkaufsliste in \(.applicationName) hinzu",
                 "Einkaufsliste in \(.applicationName)",
                 "Neuer Artikel in \(.applicationName)",
                 "Setze etwas auf \(\.$list) in \(.applicationName)",
+                "Setz etwas auf \(\.$list) in \(.applicationName)",
                 "Artikel auf \(\.$list) in \(.applicationName)",
                 "Füge etwas zu \(\.$list) in \(.applicationName) hinzu"
             ],

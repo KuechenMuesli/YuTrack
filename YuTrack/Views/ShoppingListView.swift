@@ -19,6 +19,11 @@ struct ShoppingQuickAction: Equatable {
     var listID: UUID?
     var kind: Kind?
 
+    init(listID: UUID?, kind: Kind?) {
+        self.listID = listID
+        self.kind = kind
+    }
+
     init?(url: URL) {
         guard url.scheme == "yutrack", url.host == "shopping" else { return nil }
         let path = url.path().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
@@ -76,7 +81,7 @@ struct ShoppingListView: View {
     @State private var sharedImportText: String = ""
     @State private var editingItem: ShoppingListItem?
     @State private var previewedImageItem: ShoppingListItem?
-    @State private var isShoppingMode = false
+    private let shoppingSession = ShoppingSessionStore.shared
     @State private var inputFocusToken: UUID?
     @State private var isResolvingCategory = false
     @State private var categoryToastMessage: String?
@@ -109,6 +114,10 @@ struct ShoppingListView: View {
 
     private var trimmedItemName: String {
         itemName.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var isShoppingMode: Bool {
+        shoppingSession.isRunning(for: list.id)
     }
 
     private var learnedCategoryByItemName: [String: String] {
@@ -212,13 +221,22 @@ struct ShoppingListView: View {
             }
             .task {
                 seedDefaultCategoriesIfNeeded()
+                if isShoppingMode {
+                    updateShoppingLiveActivity()
+                }
             }
             .onChange(of: liveActivitySnapshot) { _, _ in
                 guard isShoppingMode else { return }
                 updateShoppingLiveActivity()
             }
             .onAppear {
+                shoppingSession.visibleListID = list.id
                 scrollToTarget(scrollTargetItemID, proxy: scrollProxy)
+            }
+            .onDisappear {
+                if shoppingSession.visibleListID == list.id {
+                    shoppingSession.visibleListID = nil
+                }
             }
             .onChange(of: pendingQuickAction, initial: true) { _, action in
                 perform(action)
@@ -344,8 +362,7 @@ struct ShoppingListView: View {
                     if isShoppingMode {
                         finishShoppingMode()
                     } else {
-                        isShoppingMode = true
-                        updateShoppingLiveActivity()
+                        startShoppingMode()
                     }
                 },
                 itemName: $itemName,
@@ -603,12 +620,16 @@ struct ShoppingListView: View {
             inputFocusToken = UUID()
         case .startShopping:
             guard !isShoppingMode else { return }
-            isShoppingMode = true
-            updateShoppingLiveActivity()
+            startShoppingMode()
             UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
         case nil:
             break
         }
+    }
+
+    private func startShoppingMode() {
+        shoppingSession.start(list.id)
+        updateShoppingLiveActivity()
     }
 
     private func finishShoppingMode() {
@@ -617,7 +638,7 @@ struct ShoppingListView: View {
         for item in completedItems {
             modelContext.delete(item)
         }
-        isShoppingMode = false
+        shoppingSession.end()
         endShoppingLiveActivity()
 
         guard boughtSomething else { return }
@@ -2780,6 +2801,8 @@ struct ShoppingListsHomeView: View {
     // list 1, as if you'd navigated 2 -> 1.
     @State private var didAutoNavigate = false
 
+    private let shoppingSession = ShoppingSessionStore.shared
+
     @AppStorage(ShoppingDefaultsResolver.lastUsedListIDKey) private var lastUsedListIDString: String = ""
 
     var body: some View {
@@ -2873,9 +2896,25 @@ struct ShoppingListsHomeView: View {
         guard !didAutoNavigate else { return }
         didAutoNavigate = true
         guard path.isEmpty else { return }
+
+        // Ein laufender Einkauf schlaegt das eingestellte Startverhalten -- sonst
+        // landet man auf der Uebersicht, waehrend die Live Activity noch laeuft.
+        if let running = runningShoppingList() {
+            path = [running]
+            return
+        }
         guard !startsOnListOverview else { return }
 
         path = [ShoppingDefaultsResolver.resolveDefaultList(in: modelContext)]
+    }
+
+    private func runningShoppingList() -> ShoppingList? {
+        guard let activeID = shoppingSession.activeListID else { return nil }
+        guard let list = lists.first(where: { $0.id == activeID }) else {
+            shoppingSession.end()
+            return nil
+        }
+        return list
     }
 
     private var startsOnListOverview: Bool {
@@ -2909,6 +2948,7 @@ struct ShoppingListsHomeView: View {
             }
             let list = lists[index]
             let wasInPath = path.contains { $0.id == list.id }
+            shoppingSession.endIfRunning(for: list.id)
             modelContext.delete(list)
             path.removeAll { $0.id == list.id }
             if lastUsedListIDString == list.id.uuidString {

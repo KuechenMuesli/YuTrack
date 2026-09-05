@@ -16,46 +16,47 @@ struct ContentView: View {
     @State private var pendingFinanceAddTransaction = false
     @State private var financeLock = FinanceLockController()
 
+    private let shoppingSession = ShoppingSessionStore.shared
+
     private let healthProfileService = HealthProfileService()
 
     var body: some View {
         SettingsProvider { settings in
             TabView(selection: tabSelection(for: settings)) {
-                CalorieView { itemID in
-                    openShoppingList(scrollingTo: itemID)
-                }
-                .tabItem {
-                    Label("Kalorien", systemImage: "flame.fill")
-                }
-                .tag(AppTab.calories)
-
-                ShoppingListsHomeView(
-                    scrollTargetItemID: $shoppingScrollTargetItemID,
-                    pendingQuickAction: $pendingShoppingQuickAction
-                )
-                    .tabItem {
-                        Label("Einkauf", systemImage: "cart.fill")
+                Tab("Kalorien", systemImage: "flame.fill", value: AppTab.calories) {
+                    CalorieView { itemID in
+                        openShoppingList(scrollingTo: itemID)
                     }
-                    .tag(AppTab.shopping)
-
-                FinanceLockGate(
-                    isEnabled: settings.financeRequiresBiometrics,
-                    isActive: selectedTab == .finance,
-                    accent: settings.theme.primaryAccent,
-                    lock: financeLock
-                ) {
-                    FinanceView(requestsAddTransaction: gatedAddTransaction(for: settings))
                 }
-                .tabItem {
-                    Label("Finanzen", systemImage: "eurosign.circle.fill")
-                }
-                .tag(AppTab.finance)
 
-                SettingsView()
-                    .tabItem {
-                        Label("Einstellungen", systemImage: "gear")
+                Tab("Einkauf", systemImage: "cart.fill", value: AppTab.shopping) {
+                    ShoppingListsHomeView(
+                        scrollTargetItemID: $shoppingScrollTargetItemID,
+                        pendingQuickAction: $pendingShoppingQuickAction
+                    )
+                }
+
+                Tab("Finanzen", systemImage: "eurosign.circle.fill", value: AppTab.finance) {
+                    FinanceLockGate(
+                        isEnabled: settings.financeRequiresBiometrics,
+                        isActive: selectedTab == .finance,
+                        accent: settings.theme.primaryAccent,
+                        lock: financeLock
+                    ) {
+                        FinanceView(requestsAddTransaction: gatedAddTransaction(for: settings))
                     }
-                    .tag(AppTab.settings)
+                }
+
+                Tab("Einstellungen", systemImage: "gear", value: AppTab.settings) {
+                    SettingsView()
+                }
+            }
+            .tabViewBottomAccessory(isEnabled: showsShoppingSessionAccessory) {
+                if let listID = shoppingSession.activeListID {
+                    ShoppingSessionAccessory(listID: listID, accent: settings.theme.primaryAccent) {
+                        returnToShoppingSession(listID: listID)
+                    }
+                }
             }
             .preferredColorScheme(settings.appearance.colorScheme)
             .tint(settings.theme.primaryAccent)
@@ -143,12 +144,15 @@ struct ContentView: View {
         )
     }
 
+    // Ein laufender Einkauf ist der Grund, warum die App ueberhaupt wieder geoeffnet
+    // wird -- er schlaegt deshalb die eingestellte Startseite.
     private func startTab(for settings: UserSettings) -> AppTab {
+        if shoppingSession.isRunning { return .shopping }
         switch settings.startPage {
-        case .last: AppTab(rawValue: lastUsedTabRaw) ?? .shopping
-        case .calories: .calories
-        case .shopping: .shopping
-        case .finance: .finance
+        case .last: return AppTab(rawValue: lastUsedTabRaw) ?? .shopping
+        case .calories: return .calories
+        case .shopping: return .shopping
+        case .finance: return .finance
         }
     }
 
@@ -170,6 +174,16 @@ struct ContentView: View {
         if url.path(percentEncoded: false).contains("/Inbox/") {
             try? FileManager.default.removeItem(at: url)
         }
+    }
+
+    private var showsShoppingSessionAccessory: Bool {
+        guard shoppingSession.isRunning else { return false }
+        return !(selectedTab == .shopping && shoppingSession.visibleListID == shoppingSession.activeListID)
+    }
+
+    private func returnToShoppingSession(listID: UUID) {
+        selectedTab = .shopping
+        pendingShoppingQuickAction = ShoppingQuickAction(listID: listID, kind: nil)
     }
 
     private func openShoppingList(scrollingTo itemID: UUID) {
@@ -207,6 +221,59 @@ struct ContentView: View {
         if let sex = imported.sex {
             settings.profileSex = sex.rawValue
         }
+    }
+}
+
+private struct ShoppingSessionAccessory: View {
+    @Query(sort: \ShoppingList.createdAt) private var lists: [ShoppingList]
+    @Query private var allItems: [ShoppingListItem]
+
+    let listID: UUID
+    let accent: Color
+    let onOpen: () -> Void
+
+    private var list: ShoppingList? {
+        lists.first { $0.id == listID }
+    }
+
+    private var items: [ShoppingListItem] {
+        allItems.filter { $0.list?.id == listID }
+    }
+
+    var body: some View {
+        Button(action: onOpen) {
+            HStack(spacing: 10) {
+                Image(systemName: "cart.fill")
+                    .font(.system(size: 17))
+                    .foregroundStyle(accent)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Einkauf läuft")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+
+                Spacer(minLength: 8)
+
+                Image(systemName: "chevron.forward")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var subtitle: String {
+        guard let list else { return String(localized: "Zurück zum Einkauf") }
+        let done = items.filter(\.isCompleted).count
+        return String(localized: "\(list.name) · \(done) von \(items.count) erledigt")
     }
 }
 

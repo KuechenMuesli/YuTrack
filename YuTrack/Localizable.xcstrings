@@ -182,6 +182,16 @@
         }
       }
     },
+    "%@ · %lld von %lld erledigt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$lld of %3$lld done"
+          }
+        }
+      }
+    },
     "%@ Ziel" : {
       "localizations" : {
         "en" : {
@@ -2085,6 +2095,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Record purchase"
+          }
+        }
+      }
+    },
+    "Einkauf läuft" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shopping in progress"
           }
         }
       }
@@ -5650,6 +5670,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recently tracked"
+          }
+        }
+      }
+    },
+    "Zurück zum Einkauf" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to shopping"
           }
         }
       }

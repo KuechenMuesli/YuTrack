@@ -6,6 +6,15 @@ class ShoppingLayout {
     var id: UUID = UUID()
     var name: String = ""
     var createdAt: Date = Date()
+
+    // Gesetzt, wenn dieses Layout ueber eine geteilte Liste hereinkam. Es gehoert dann nur
+    // zu dieser einen Liste: es taucht in keiner Layout-Uebersicht auf und laesst sich hier
+    // nicht bearbeiten -- der Eigentuemer der Liste bestimmt seinen Inhalt.
+    var sharedFromListID: UUID?
+
+    var isGuestLayout: Bool {
+        sharedFromListID != nil
+    }
     
     // CloudKit verlangt to-many-Beziehungen optional; nach aussen bleiben es Arrays.
     @Relationship(deleteRule: .cascade, inverse: \ShoppingCategory.layout)
@@ -46,7 +55,15 @@ class ShoppingList {
     
     var layout: ShoppingLayout?
     var defaultFinanceCategoryName: String?
-    
+    var hasCustomLayoutChoice: Bool = false
+
+    var shareZoneName: String?
+    var shareZoneOwnerName: String?
+    var shareOwnerDisplayName: String?
+    var sharePermissionRaw: String?
+    var shareParticipantCount: Int = 0
+    var isShareOwner: Bool = false
+
     @Relationship(deleteRule: .cascade, inverse: \ShoppingListItem.list)
     var itemsValue: [ShoppingListItem]?
 
@@ -332,6 +349,11 @@ class ShoppingListItem {
     var imageThumbnailData: Data?
     
     var list: ShoppingList?
+
+    // CKRecord.creatorUserRecordID der Person, die den Artikel angelegt hat -- gesetzt beim
+    // Anwenden eines empfangenen oder gesendeten Datensatzes (siehe ShoppingShareSync). Nur
+    // in geteilten Listen ausgewertet; fuer eine private Liste bleibt das Feld ungenutzt.
+    var addedByUserRecordName: String?
 
     init(
         name: String,

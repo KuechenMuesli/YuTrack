@@ -47,6 +47,7 @@ struct ShoppingListView: View {
     @Query(sort: \ShoppingCategory.sortOrder) private var allCategories: [ShoppingCategory]
     @Query(sort: \ShoppingListItem.createdAt, order: .reverse) private var allItems: [ShoppingListItem]
     @Query(sort: \ShoppingCategoryRule.updatedAt, order: .reverse) private var allCategoryRules: [ShoppingCategoryRule]
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
 
     @State private var showingLayoutsSheet = false
     @State private var showingNewLayoutAlert = false
@@ -56,6 +57,23 @@ struct ShoppingListView: View {
     // screen only owns which LAYOUT that list currently uses.
     private var selectedLayout: ShoppingLayout? {
         list.layout
+    }
+
+    // Ein Gast-Layout gehoert genau zu einer geteilten Liste. In der Auswahl einer anderen
+    // Liste hat es nichts verloren -- sonst waehlt man ein Layout, das jemand anderes pflegt.
+    private var availableLayouts: [ShoppingLayout] {
+        allLayouts.filter { !$0.isGuestLayout || $0.sharedFromListID == list.id }
+    }
+
+    private var isEditingGuestLayout: Bool {
+        selectedLayout?.isGuestLayout == true
+    }
+
+    // `navigationTitle` nimmt nur schmucklosen Text -- ein Symbol darin quittiert SwiftUI mit
+    // "Only unstyled text can be used with navigationTitle(_:)". Der Hinweis, dass das Layout
+    // dem Eigentuemer gehoert, steht deshalb im Untertitel.
+    private var layoutTitle: Text {
+        Text(selectedLayout?.name ?? String(localized: "Layout wählen"))
     }
 
     private var categories: [ShoppingCategory] {
@@ -88,12 +106,14 @@ struct ShoppingListView: View {
     @State private var categoryToastItemID: UUID?
     @State private var categoryToastID = UUID()
     @State private var showingShareSheet = false
+    @State private var showingCollaborationSheet = false
     @State private var isMovingItem = false
     @State private var movingItemResetTask: Task<Void, Never>?
     @State private var movingItemIdleTask: Task<Void, Never>?
     @State private var requestedReceiptSource: ReceiptSourceOption?
     @State private var showingBookingPrompt = false
     @State private var pendingBooking: TransactionPrefill?
+    @State private var currentUserRecordNameRefreshToken = 0
 
     private var activeCategories: [ShoppingCategory] {
         if categories.isEmpty {
@@ -160,10 +180,14 @@ struct ShoppingListView: View {
                 ScrollView {
                 listContent
                     .padding()
+                    .disabled(!canEdit)
+            }
+            .refreshable {
+                ShoppingShareSyncService.shared.syncNow()
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(list.layout?.name ?? String(localized: "Layout wählen"))
+            .navigationTitle(layoutTitle)
             .navigationBarTitleDisplayMode(.inline)
             // Everything layout-related hangs off the title dropdown, so the
             // title reads as "which layout am I shopping with" and owns
@@ -188,15 +212,18 @@ struct ShoppingListView: View {
                     }
                 }
             }
-            .safeAreaInset(edge: .bottom) { bottomBar }
+            .safeAreaInset(edge: .bottom) { bottomBar.disabled(!canEdit) }
             .receiptCapture(requestedSource: $requestedReceiptSource, pendingBooking: $pendingBooking)
             .sheet(isPresented: $showingCategoryEditor) {
-                if let layout = selectedLayout {
+                if let layout = selectedLayout, !layout.isGuestLayout {
                     ShoppingCategoryEditor(layout: layout)
                 }
             }
             .sheet(isPresented: $showingLayoutsSheet) {
                 ShoppingLayoutsView()
+            }
+            .sheet(isPresented: $showingCollaborationSheet) {
+                ShoppingShareView(list: list)
             }
             .sheet(isPresented: $showingImportSheet) {
                 ShoppingListImportView(initialText: sharedImportText) { text in
@@ -223,6 +250,10 @@ struct ShoppingListView: View {
                 seedDefaultCategoriesIfNeeded()
                 if isShoppingMode {
                     updateShoppingLiveActivity()
+                }
+                if list.isShared {
+                    ShoppingShareSyncService.shared.syncNow()
+                    await resolveCurrentUserRecordNameIfNeeded()
                 }
             }
             .onChange(of: liveActivitySnapshot) { _, _ in
@@ -253,6 +284,9 @@ struct ShoppingListView: View {
     @ViewBuilder
     private var listContent: some View {
         VStack(spacing: 20) {
+            if list.isReadOnlyShare {
+                ShoppingReadOnlyBanner(ownerName: list.shareOwnerDisplayName)
+            }
             if items.isEmpty {
                 ContentUnavailableView(
                     "Keine Artikel",
@@ -268,6 +302,7 @@ struct ShoppingListView: View {
                             category: category,
                             items: categoryItems,
                             isShoppingMode: isShoppingMode,
+                            participantInfo: participantInfo,
                             onEdit: { editingItem = $0 },
                             onShowImage: { previewedImageItem = $0 },
                             onDelete: deleteItem,
@@ -283,6 +318,7 @@ struct ShoppingListView: View {
                 if isShoppingMode && !completedItems.isEmpty {
                     ShoppingCompletedSection(
                         items: completedItems,
+                        participantInfo: participantInfo,
                         onShowImage: { previewedImageItem = $0 },
                         onDelete: deleteItem,
                         onUncomplete: uncompleteItem
@@ -294,12 +330,14 @@ struct ShoppingListView: View {
 
     @ViewBuilder
     private var layoutTitleMenu: some View {
-                ForEach(allLayouts) { layoutOption in
+                ForEach(availableLayouts) { layoutOption in
                     Button {
                         switchLayout(to: layoutOption)
                     } label: {
                         if layoutOption.id == list.layout?.id {
                             Label(layoutOption.name, systemImage: "checkmark")
+                        } else if layoutOption.isGuestLayout {
+                            Label(layoutOption.name, systemImage: "person.2")
                         } else {
                             Text(layoutOption.name)
                         }
@@ -325,8 +363,13 @@ struct ShoppingListView: View {
         Button {
             showingCategoryEditor = true
         } label: {
-            Label("Kategorien bearbeiten", systemImage: "folder.badge.gearshape")
+            if isEditingGuestLayout {
+                Label("Kategorien (vom Eigentümer)", systemImage: "lock")
+            } else {
+                Label("Kategorien bearbeiten", systemImage: "folder.badge.gearshape")
+            }
         }
+        .disabled(isEditingGuestLayout)
 
         Divider()
 
@@ -338,8 +381,16 @@ struct ShoppingListView: View {
 
         if !items.isEmpty {
             ShareLink(item: exportText) {
-                Label("Liste teilen", systemImage: "square.and.arrow.up")
+                Label("Liste als Text teilen", systemImage: "square.and.arrow.up")
             }
+        }
+
+        Divider()
+
+        Button {
+            showingCollaborationSheet = true
+        } label: {
+            Label(list.isShared ? "Freigabe verwalten" : "Liste freigeben", systemImage: "person.2")
         }
     }
 
@@ -397,6 +448,69 @@ struct ShoppingListView: View {
         )
     }
 
+    private var canEdit: Bool {
+        !list.isReadOnlyShare
+    }
+
+    // Der Abgleich haengt sonst allein an `ModelContext.didSave`. Die Einkaufsliste sichert
+    // aber nicht selbst, sondern ueberlaesst das der Autosave -- und die laeuft nicht
+    // zuverlaessig gleich nach dem Tippen. Ohne diesen Anstoss blieb eine Aenderung liegen,
+    // bis zufaellig etwas anderes gesichert hat.
+    private func notifyShareOfLocalChange(_ reason: String) {
+        guard list.isShared else { return }
+        ShoppingShareSyncService.shared.requestPush(reason)
+    }
+
+    // Nicht in einer `@State`-Kopie festhalten: die wurde nur einmal beim Erscheinen der View
+    // gesetzt und blieb `nil` stehen, wenn genau dieser eine Aufloesungsversuch scheiterte
+    // (z. B. CloudKit-Konto noch nicht bereit) -- ein eigener Artikel galt dann dauerhaft als
+    // "von jemand anderem". Der Dienst haelt den Wert selbst zwischengespeichert; hier wird er
+    // bei jeder Berechnung frisch gelesen. `currentUserRecordNameRefreshToken` sorgt dafuer,
+    // dass die View neu zeichnet, sobald die Aufloesung nachtraeglich durchkommt.
+    private var currentUserRecordName: String? {
+        _ = currentUserRecordNameRefreshToken
+        return ShoppingShareSyncService.shared.cachedCurrentUserRecordNameIfKnown
+    }
+
+    private func resolveCurrentUserRecordNameIfNeeded() async {
+        guard ShoppingShareSyncService.shared.cachedCurrentUserRecordNameIfKnown == nil else { return }
+        for attempt in 0..<5 {
+            if await ShoppingShareSyncService.shared.currentUserRecordName() != nil {
+                currentUserRecordNameRefreshToken += 1
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(600 * (attempt + 1)))
+        }
+    }
+
+    // "Du" faellt auch dann, wenn `addedByUserRecordName` noch fehlt -- lokal frisch angelegte
+    // Artikel tragen die eigene Nutzer-Kennung erst nach dem ersten erfolgreichen Senden.
+    private func participantInfo(for item: ShoppingListItem) -> ShoppingItemParticipantInfo? {
+        guard list.isShared else { return nil }
+        let creator = item.addedByUserRecordName
+        guard let creatorKey = creator,
+              !ShoppingShareSyncService.shared.isCurrentUser(recordName: creator, in: list) else {
+            return ShoppingItemParticipantInfo(
+                displayName: settings.first?.shareDisplayNameForAvatar ?? String(localized: "Du"),
+                identityKey: currentUserRecordName ?? "me",
+                colorSlot: settings.first?.shareAvatarColorSlot,
+                photoData: settings.first?.shareAvatarPhotoData
+            )
+        }
+        let profile = ShoppingShareSyncService.shared.participantProfile(forUserRecordName: creatorKey, in: list)
+        // Der selbst eingetragene Name geht vor: nur er steht auch dann zur Verfuegung, wenn
+        // CloudKit fuer diese Person keine Namensbestandteile herausgibt.
+        let name = profile?.displayName
+            ?? ShoppingShareSyncService.shared.displayName(forUserRecordName: creatorKey, in: list)
+            ?? String(localized: "Unbekannt")
+        return ShoppingItemParticipantInfo(
+            displayName: name,
+            identityKey: creatorKey,
+            colorSlot: profile?.colorSlot,
+            photoData: profile?.photoData
+        )
+    }
+
     private func itemsForCategory(_ categoryName: String) -> [ShoppingListItem] {
         activeItems
             .filter { $0.categoryName == categoryName }
@@ -404,7 +518,7 @@ struct ShoppingListView: View {
     }
 
     private func addItem() {
-        guard !trimmedItemName.isEmpty, !isResolvingCategory else { return }
+        guard canEdit, !trimmedItemName.isEmpty, !isResolvingCategory else { return }
         let pendingName = trimmedItemName
         let pendingQuantity = max(quantity ?? 1, 0.1)
         let pendingUnit = selectedUnit
@@ -425,7 +539,7 @@ struct ShoppingListView: View {
     }
 
     private func importParsedItems(_ parsedItems: [ShoppingItemParser.Result]) {
-        guard !parsedItems.isEmpty else { return }
+        guard canEdit, !parsedItems.isEmpty else { return }
 
         isResolvingCategory = true
         Task {
@@ -479,6 +593,7 @@ struct ShoppingListView: View {
         }
         rememberPreferredUnit(unit, for: name, categoryName: resolution.categoryName)
         rememberUsage(quantity: quantity, for: name)
+        notifyShareOfLocalChange("Artikel hinzugefuegt")
     }
 
     @MainActor
@@ -511,18 +626,22 @@ struct ShoppingListView: View {
     }
 
     private func deleteItem(_ item: ShoppingListItem) {
+        guard canEdit else { return }
         modelContext.delete(item)
+        notifyShareOfLocalChange("Artikel geloescht")
     }
 
     private func uncompleteItem(_ item: ShoppingListItem) {
+        guard canEdit else { return }
         withAnimation {
             item.isCompleted = false
         }
+        notifyShareOfLocalChange("Artikel wieder offen")
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
     private func handleDrop(_ itemIDs: [String], to categoryName: String) -> Bool {
-        guard !itemIDs.isEmpty else { return false }
+        guard canEdit, !itemIDs.isEmpty else { return false }
         stopMovingItem()
         
         // Delay the model update slightly to allow the drop animation to complete.
@@ -607,6 +726,7 @@ struct ShoppingListView: View {
 
         if didMove {
             try? modelContext.save()
+            notifyShareOfLocalChange("Artikel umsortiert")
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         }
     }
@@ -633,11 +753,17 @@ struct ShoppingListView: View {
     }
 
     private func finishShoppingMode() {
+        guard canEdit else {
+            shoppingSession.end()
+            endShoppingLiveActivity()
+            return
+        }
         let boughtSomething = !completedItems.isEmpty
 
         for item in completedItems {
             modelContext.delete(item)
         }
+        notifyShareOfLocalChange("Einkauf beendet")
         shoppingSession.end()
         endShoppingLiveActivity()
 
@@ -694,6 +820,7 @@ struct ShoppingListView: View {
     }
 
     private func switchLayout(to newLayout: ShoppingLayout) {
+        list.hasCustomLayoutChoice = !newLayout.isGuestLayout
         guard newLayout.id != list.layout?.id else { return }
         list.layout = newLayout
         Task { await recategorizeItemsForCurrentLayout() }
@@ -804,10 +931,18 @@ struct ShoppingListView: View {
     }
 }
 
+struct ShoppingItemParticipantInfo {
+    let displayName: String
+    let identityKey: String
+    let colorSlot: Int?
+    let photoData: Data?
+}
+
 private struct ShoppingCategorySection: View {
     let category: ShoppingCategory
     let items: [ShoppingListItem]
     let isShoppingMode: Bool
+    let participantInfo: (ShoppingListItem) -> ShoppingItemParticipantInfo?
     let onEdit: (ShoppingListItem) -> Void
     let onShowImage: (ShoppingListItem) -> Void
     let onDelete: (ShoppingListItem) -> Void
@@ -856,6 +991,7 @@ private struct ShoppingCategorySection: View {
                                 ShoppingItemRow(
                                     item: item,
                                     isShoppingMode: isShoppingMode,
+                                    participant: participantInfo(item),
                                     onShowImage: { onShowImage(item) }
                                 )
                                     .padding()
@@ -865,6 +1001,7 @@ private struct ShoppingCategorySection: View {
                                     .onTapGesture {
                                         if isShoppingMode {
                                             item.isCompleted.toggle()
+                                            ShoppingShareSyncService.shared.requestPush("Artikel abgehakt")
                                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                         } else {
                                             onEdit(item)
@@ -1341,6 +1478,7 @@ private struct ShoppingBottomBar: View {
 
 private struct ShoppingCompletedSection: View {
     let items: [ShoppingListItem]
+    let participantInfo: (ShoppingListItem) -> ShoppingItemParticipantInfo?
     let onShowImage: (ShoppingListItem) -> Void
     let onDelete: (ShoppingListItem) -> Void
     let onUncomplete: (ShoppingListItem) -> Void
@@ -1373,6 +1511,7 @@ private struct ShoppingCompletedSection: View {
             ShoppingItemRow(
                 item: item,
                 isShoppingMode: true,
+                participant: participantInfo(item),
                 onShowImage: { onShowImage(item) }
             )
                 .padding()
@@ -1389,6 +1528,7 @@ private struct ShoppingItemRow: View {
     @Environment(\.measurementSystem) private var measurementSystem
     @Bindable var item: ShoppingListItem
     let isShoppingMode: Bool
+    let participant: ShoppingItemParticipantInfo?
     let onShowImage: () -> Void
 
     private var themeAccent: Color {
@@ -1430,6 +1570,16 @@ private struct ShoppingItemRow: View {
             }
 
             Spacer()
+
+            if let participant {
+                ShoppingParticipantAvatar(
+                    displayName: participant.displayName,
+                    identityKey: participant.identityKey,
+                    colorSlot: participant.colorSlot,
+                    photoData: participant.photoData,
+                    diameter: 22
+                )
+            }
         }
         .padding(.vertical, 2)
     }
@@ -2166,6 +2316,35 @@ enum ShoppingLayoutRefiler {
     }
 }
 
+private struct ShoppingReadOnlyBanner: View {
+    let ownerName: String?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "eye")
+                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Nur lesen")
+                    .font(.subheadline.weight(.semibold))
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var subtitle: String {
+        guard let ownerName, !ownerName.isEmpty else {
+            return String(localized: "Diese Liste wurde dir nur zum Lesen freigegeben.")
+        }
+        return String(localized: "\(ownerName) hat dir diese Liste nur zum Lesen freigegeben.")
+    }
+}
+
 enum ShoppingCategoryResolver {
     static func resolve(
         itemName: String,
@@ -2225,10 +2404,11 @@ enum ShoppingCategoryResolver {
             return ShoppingCategoryResolution(categoryName: learnedCategory, shouldRemember: false)
         }
 
-        guard let embedding = NLEmbedding.sentenceEmbedding(for: .german)
-            ?? NLEmbedding.sentenceEmbedding(for: .english) else {
+        guard let embedding = ShoppingCategoryEmbedding.best() else {
+            ShoppingCategoryDiagnostics.reportNoEmbedding()
             return ShoppingCategoryResolution(categoryName: fallbackName, shouldRemember: false)
         }
+        ShoppingCategoryDiagnostics.reportEmbedding(embedding.kind)
 
         let candidates = categoryNames.map { categoryName in
             let matchingItems = existingItems
@@ -2248,7 +2428,7 @@ enum ShoppingCategoryResolver {
             let distances = candidate.phrases.compactMap { phrase -> Double? in
                 let normalizedPhrase = ShoppingCategoryDefaults.normalized(phrase)
                 guard !normalizedPhrase.isEmpty else { return nil }
-                let distance = embedding.distance(between: normalizedName, and: normalizedPhrase, distanceType: .cosine)
+                let distance = embedding.distance(between: normalizedName, and: normalizedPhrase)
                 guard distance.isFinite, distance < 1.5 else { return nil }
                 return distance
             }
@@ -2264,13 +2444,110 @@ enum ShoppingCategoryResolver {
         }
 
         let secondBestDistance = scoredCandidates.dropFirst().first?.distance ?? 2.0
-        let requiredDistance = bestCandidate.hasLearnedEvidence ? 0.56 : 0.34
+        let requiredDistance = embedding.requiredDistance(hasLearnedEvidence: bestCandidate.hasLearnedEvidence)
         guard bestCandidate.distance <= requiredDistance,
               secondBestDistance - bestCandidate.distance >= 0.08 else {
             return ShoppingCategoryResolution(categoryName: fallbackName, shouldRemember: false)
         }
 
         return ShoppingCategoryResolution(categoryName: bestCandidate.categoryName, shouldRemember: true)
+    }
+}
+
+// Ohne Satzvektoren fiel die Einordnung bisher sofort auf "Sonstiges" zurueck. Wortvektoren
+// gibt es auf mehr Geraeten und in mehr Sprachen, und fuer einwortige Artikelnamen sind sie
+// ohnehin das passendere Mass -- sie kennen aber nur einzelne Woerter, deshalb der Vergleich
+// Wort gegen Wort.
+nonisolated struct ShoppingCategoryEmbedding {
+    enum Kind {
+        case sentence
+        case word
+    }
+
+    let embedding: NLEmbedding
+    let kind: Kind
+
+    static func best(language: NLLanguage = .german) -> ShoppingCategoryEmbedding? {
+        if let sentence = NLEmbedding.sentenceEmbedding(for: language) {
+            return ShoppingCategoryEmbedding(embedding: sentence, kind: .sentence)
+        }
+        if let word = NLEmbedding.wordEmbedding(for: language) {
+            return ShoppingCategoryEmbedding(embedding: word, kind: .word)
+        }
+        if let sentence = NLEmbedding.sentenceEmbedding(for: .english) {
+            return ShoppingCategoryEmbedding(embedding: sentence, kind: .sentence)
+        }
+        if let word = NLEmbedding.wordEmbedding(for: .english) {
+            return ShoppingCategoryEmbedding(embedding: word, kind: .word)
+        }
+        return nil
+    }
+
+    func distance(between item: String, and phrase: String) -> Double {
+        switch kind {
+        case .sentence:
+            return embedding.distance(between: item, and: phrase, distanceType: .cosine)
+        case .word:
+            let itemWords = item.split(separator: " ").map(String.init)
+            let phraseWords = phrase.split(separator: " ").map(String.init)
+            var best = Double.infinity
+            for itemWord in itemWords {
+                for phraseWord in phraseWords {
+                    let distance = embedding.distance(between: itemWord, and: phraseWord, distanceType: .cosine)
+                    guard distance.isFinite else { continue }
+                    best = min(best, distance)
+                }
+            }
+            return best
+        }
+    }
+
+    // Wortvektoren liegen naeher beieinander als Satzvektoren; mit der Schwelle der
+    // Satzvektoren wuerde nie etwas durchkommen.
+    func requiredDistance(hasLearnedEvidence: Bool) -> Double {
+        switch kind {
+        case .sentence: return hasLearnedEvidence ? 0.56 : 0.34
+        case .word: return hasLearnedEvidence ? 0.86 : 0.72
+        }
+    }
+}
+
+nonisolated enum ShoppingCategoryDiagnostics {
+    nonisolated(unsafe) private static var reportedModel = false
+    nonisolated(unsafe) private static var reportedEmbedding = false
+
+    #if canImport(FoundationModels)
+    @available(iOS 26.0, *)
+    static func reportModelUnavailable(_ availability: SystemLanguageModel.Availability) {
+        guard !reportedModel else { return }
+        reportedModel = true
+        let reason: String
+        switch availability {
+        case .available:
+            reason = "verfuegbar"
+        case .unavailable(.deviceNotEligible):
+            reason = "Geraet nicht geeignet"
+        case .unavailable(.appleIntelligenceNotEnabled):
+            reason = "Apple Intelligence nicht eingeschaltet"
+        case .unavailable(.modelNotReady):
+            reason = "Modell noch nicht geladen"
+        case .unavailable:
+            reason = "unbekannter Grund"
+        }
+        print("[YuTrack] Kategorie: On-Device-Modell nicht nutzbar -- \(reason)")
+    }
+    #endif
+
+    static func reportNoEmbedding() {
+        guard !reportedEmbedding else { return }
+        reportedEmbedding = true
+        print("[YuTrack] Kategorie: kein NLEmbedding verfuegbar -- alles faellt auf \(ShoppingCategoryDefaults.fallbackName)")
+    }
+
+    static func reportEmbedding(_ kind: ShoppingCategoryEmbedding.Kind) {
+        guard !reportedEmbedding else { return }
+        reportedEmbedding = true
+        print("[YuTrack] Kategorie: NLEmbedding \(kind == .sentence ? "Satzvektoren" : "Wortvektoren")")
     }
 }
 
@@ -2303,7 +2580,10 @@ enum FoundationShoppingCategoryClassifier {
         fallbackName: String
     ) async -> String? {
         let model = SystemLanguageModel.default
-        guard model.isAvailable else { return nil }
+        guard model.isAvailable else {
+            ShoppingCategoryDiagnostics.reportModelUnavailable(model.availability)
+            return nil
+        }
 
         let allowedCategories = categoryNames.joined(separator: "\n- ")
         let instructions = """
@@ -2462,9 +2742,14 @@ struct ShoppingLayoutsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
-    @Query(sort: \ShoppingLayout.createdAt) private var layouts: [ShoppingLayout]
+    @Query(sort: \ShoppingLayout.createdAt) private var allLayouts: [ShoppingLayout]
     @State private var newLayoutName = ""
     @State private var blockedDeletionMessage: String?
+
+    // Gast-Layouts gehoeren einer geteilten Liste und werden nicht hier verwaltet.
+    private var layouts: [ShoppingLayout] {
+        allLayouts.filter { !$0.isGuestLayout }
+    }
 
     var body: some View {
         NavigationStack {
@@ -2591,8 +2876,17 @@ enum ShoppingListEditorMode: Identifiable {
 struct ShoppingListEditorView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
-    @Query(sort: \ShoppingLayout.createdAt) private var layouts: [ShoppingLayout]
+    @Query(sort: \ShoppingLayout.createdAt) private var allLayouts: [ShoppingLayout]
     @Query(sort: \ShoppingList.createdAt) private var allLists: [ShoppingList]
+
+    private var layouts: [ShoppingLayout] {
+        allLayouts.filter { !$0.isGuestLayout || $0.sharedFromListID == editedListID }
+    }
+
+    private var editedListID: UUID? {
+        if case .edit(let list) = mode { return list.id }
+        return nil
+    }
     @Query(sort: \TransactionCategory.sortOrder) private var financeCategories: [TransactionCategory]
 
     let mode: ShoppingListEditorMode
@@ -2746,6 +3040,9 @@ struct ShoppingListEditorView: View {
             list.defaultFinanceCategoryName = selectedFinanceCategoryName
             let previousLayoutID = list.layout?.id
             list.layout = resolvedLayout
+            if let resolvedLayout, previousLayoutID != resolvedLayout.id {
+                list.hasCustomLayoutChoice = !resolvedLayout.isGuestLayout
+            }
             // Same rule as the layout dropdown on the list screen: changing a
             // list's layout has to re-file its items, or they'd keep pointing
             // at categories that don't exist in the new layout and drop out of
@@ -2792,6 +3089,7 @@ struct ShoppingListsHomeView: View {
 
     @State private var path: [ShoppingList] = []
     @State private var editingList: ShoppingList?
+    @State private var sharingList: ShoppingList?
     @State private var showingNewListSheet = false
     @State private var blockedDeletionMessage: String?
     // The auto-open must fire exactly once per app launch. `.task` on the root
@@ -2810,12 +3108,7 @@ struct ShoppingListsHomeView: View {
             List {
                 ForEach(lists) { list in
                     NavigationLink(value: list) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(list.name)
-                            Text(list.layout?.name ?? String(localized: "Kein Layout"))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                        ShoppingListRow(list: list)
                     }
                     .swipeActions(edge: .leading) {
                         Button {
@@ -2824,9 +3117,19 @@ struct ShoppingListsHomeView: View {
                             Label("Bearbeiten", systemImage: "pencil")
                         }
                         .tint(.orange)
+
+                        Button {
+                            sharingList = list
+                        } label: {
+                            Label("Freigeben", systemImage: "person.2")
+                        }
+                        .tint(.blue)
                     }
                 }
                 .onDelete(perform: deleteLists)
+            }
+            .refreshable {
+                ShoppingShareSyncService.shared.syncNow()
             }
             .navigationTitle("Meine Listen")
             .toolbar {
@@ -2851,6 +3154,9 @@ struct ShoppingListsHomeView: View {
                     path = lists.first(where: { $0.id == resultID }).map { [$0] } ?? []
                 }
             }
+            .sheet(item: $sharingList) { list in
+                ShoppingShareView(list: list)
+            }
             .sheet(isPresented: $showingNewListSheet) {
                 ShoppingListEditorView(mode: .create) { newID in
                     if let newList = lists.first(where: { $0.id == newID }) {
@@ -2870,6 +3176,7 @@ struct ShoppingListsHomeView: View {
                 Text(blockedDeletionMessage ?? "")
             }
             .task {
+                ShoppingShareSyncService.shared.syncNow()
                 navigateToInitialListIfNeeded()
                 requestSiriAccessIfNeeded()
                 refreshSiriListVocabulary()
@@ -2940,6 +3247,16 @@ struct ShoppingListsHomeView: View {
         }
     }
 
+    // Ohne diesen Schritt bliebe die Zone in iCloud stehen und die eingeladenen Personen
+    // haetten weiter eine Liste, die es hier nicht mehr gibt.
+    private func endSharingBeforeDeleting(_ list: ShoppingList) {
+        guard let zoneID = list.shareZoneID else { return }
+        let isOwner = list.isSharedByMe
+        Task {
+            try? await ShoppingShareCoordinator.removeZone(zoneID, isOwner: isOwner)
+        }
+    }
+
     private func deleteLists(offsets: IndexSet) {
         for index in offsets {
             guard lists.count > 1 else {
@@ -2949,6 +3266,7 @@ struct ShoppingListsHomeView: View {
             let list = lists[index]
             let wasInPath = path.contains { $0.id == list.id }
             shoppingSession.endIfRunning(for: list.id)
+            endSharingBeforeDeleting(list)
             modelContext.delete(list)
             path.removeAll { $0.id == list.id }
             if lastUsedListIDString == list.id.uuidString {
@@ -2960,6 +3278,46 @@ struct ShoppingListsHomeView: View {
         }
         try? modelContext.save()
         refreshSiriListVocabulary()
+    }
+}
+
+private struct ShoppingListRow: View {
+    let list: ShoppingList
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(list.name)
+                if list.isShared {
+                    Image(systemName: "person.2.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Text(subtitle)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var subtitle: String {
+        let layoutName = list.layout?.name ?? String(localized: "Kein Layout")
+        guard list.isShared else { return layoutName }
+        return "\(layoutName) · \(shareDescription)"
+    }
+
+    private var shareDescription: String {
+        if list.isSharedByMe {
+            let count = list.shareParticipantCount
+            if count == 0 { return String(localized: "Freigegeben") }
+            return count == 1
+                ? String(localized: "Freigegeben für 1 Person")
+                : String(localized: "Freigegeben für \(count) Personen")
+        }
+        guard let owner = list.shareOwnerDisplayName, !owner.isEmpty else {
+            return String(localized: "Für dich freigegeben")
+        }
+        return String(localized: "Von \(owner) freigegeben")
     }
 }
 

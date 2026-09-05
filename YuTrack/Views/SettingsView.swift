@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftData
 import SwiftUI
 import UIKit
@@ -117,6 +118,8 @@ struct SettingsView: View {
                                         }
                                     }
                                 }
+
+                                ShoppingShareProfileSettingsSection(settings: userSettings)
 
                                 Section("Über YuTrack") {
                                     LabeledContent("Version", value: "0.1.0 (MVP)")
@@ -618,7 +621,7 @@ private struct AppStartSettingsSection: View {
         } header: {
             Text("Start")
         } footer: {
-            Text("\u{201E}Letzte Seite\u{201C} öffnet den Bereich, der zuletzt benutzt wurde.")
+            Text("„Letzte Seite“ öffnet den Bereich, der zuletzt benutzt wurde.")
         }
     }
 }
@@ -745,6 +748,110 @@ private struct HeightInputRow: View {
             }
         }
     }
+}
+
+private struct ShoppingShareProfileSettingsSection: View {
+    @Bindable var settings: UserSettings
+    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var isPreparingPhoto = false
+    @State private var pendingCropImage: UIImage?
+
+    private var effectiveSlot: Int {
+        settings.shareAvatarColorSlot ?? ShoppingParticipantColorSlot.pickableSlots[0]
+    }
+
+    var body: some View {
+        Section {
+            HStack(spacing: 16) {
+                ShoppingParticipantAvatar(
+                    displayName: settings.shareDisplayNameForAvatar ?? String(localized: "Du"),
+                    identityKey: "me",
+                    colorSlot: effectiveSlot,
+                    photoData: settings.shareAvatarPhotoData,
+                    diameter: 56
+                )
+
+                VStack(alignment: .leading, spacing: 8) {
+                    PhotosPicker(selection: $selectedPhoto, matching: .images) {
+                        Label(
+                            settings.shareAvatarPhotoData == nil ? "Foto hinzufügen" : "Foto ändern",
+                            systemImage: "photo"
+                        )
+                    }
+
+                    if settings.shareAvatarPhotoData != nil {
+                        Button("Foto entfernen", role: .destructive) {
+                            settings.shareAvatarPhotoData = nil
+                        }
+                    }
+                }
+            }
+            .padding(.vertical, 4)
+
+            TextField("Dein Name", text: Binding(
+                get: { settings.shareDisplayName ?? "" },
+                set: { settings.shareDisplayName = $0.nilIfEmpty }
+            ))
+            .textContentType(.name)
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
+                ForEach(ShoppingParticipantColorSlot.pickableSlots, id: \.self) { slot in
+                    Button {
+                        settings.shareAvatarColorSlot = slot
+                    } label: {
+                        Circle()
+                            .fill(ShoppingParticipantColorSlot.color(forSlot: slot, anchorHue: settings.theme.primaryAccent.categoryPaletteHue))
+                            .frame(width: 30, height: 30)
+                            .overlay {
+                                if slot == effectiveSlot {
+                                    Image(systemName: "checkmark")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(.white)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 4)
+        } header: {
+            Text("Profil in geteilten Listen")
+        } footer: {
+            Text("So erscheinst du an Artikeln in geteilten Listen. Deinen Namen kennt iCloud nur für die anderen, nicht für dich selbst – ohne Eintrag stehen deine eigenen Artikel bei dir als „Du“. Ohne Farbauswahl bekommst du beim ersten Teilen eine zufällige.")
+        }
+        .onChange(of: selectedPhoto) { _, photo in
+            guard let photo else { return }
+            selectedPhoto = nil
+            isPreparingPhoto = true
+            Task {
+                defer { isPreparingPhoto = false }
+                guard let data = try? await photo.loadTransferable(type: Data.self),
+                      let image = UIImage(data: data) else { return }
+                pendingCropImage = image
+            }
+        }
+        // Ein eigener Vollbild-Schritt zum Zuschneiden statt den automatischen Mittenzuschnitt
+        // sofort zu uebernehmen -- bei einem nicht mittig stehenden Gesicht traf der sonst
+        // daneben, und ohne die Wahl wirkte das Ergebnis zufaellig zugeschnitten.
+        .fullScreenCover(item: Binding(
+            get: { pendingCropImage.map(ShoppingParticipantPhotoCropRequest.init) },
+            set: { pendingCropImage = $0?.image }
+        )) { request in
+            ShoppingParticipantPhotoCropView(
+                image: request.image,
+                onDone: { data in
+                    settings.shareAvatarPhotoData = data
+                    pendingCropImage = nil
+                },
+                onCancel: { pendingCropImage = nil }
+            )
+        }
+    }
+}
+
+private struct ShoppingParticipantPhotoCropRequest: Identifiable {
+    let id = UUID()
+    let image: UIImage
 }
 
 private struct MeasurementSettingsSection: View {

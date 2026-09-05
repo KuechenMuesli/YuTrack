@@ -216,7 +216,36 @@ nonisolated enum ShoppingSiriListResolver {
 final class YuTrackAppDelegate: NSObject, UIApplicationDelegate {
     private let shoppingTasksHandler = ShoppingSiriTasksHandler()
 
+    // Ohne APNs-Registrierung erreicht die App keine CloudKit-Push-Nachricht, und
+    // CKSyncEngine holt fremde Aenderungen dann nur, wenn wir selbst `fetchChanges`
+    // aufrufen -- geteilte Listen blieben so stehen, bis jemand die App neu oeffnet.
+    // Fuer stille Pushes braucht es keine Erlaubnis des Nutzers.
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        application.registerForRemoteNotifications()
+        return true
+    }
+
+    func application(
+        _ application: UIApplication,
+        didFailToRegisterForRemoteNotificationsWithError error: any Error
+    ) {
+        print("[YuTrack] Freigabe: Push-Registrierung fehlgeschlagen: \(error.localizedDescription)")
+    }
+
     func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {
         intent is INAddTasksIntent ? shoppingTasksHandler : nil
+    }
+
+    func application(
+        _ application: UIApplication,
+        configurationForConnecting connectingSceneSession: UISceneSession,
+        options: UIScene.ConnectionOptions
+    ) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+        configuration.delegateClass = YuTrackSceneDelegate.self
+        return configuration
     }
 }

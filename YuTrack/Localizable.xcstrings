@@ -88,6 +88,16 @@
         }
       }
     },
+    "%@ hat dir diese Liste nur zum Lesen freigegeben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ shared this list with you for reading only."
+          }
+        }
+      }
+    },
     "%@ ist auf %@." : {
       "localizations" : {
         "de" : {
@@ -1173,6 +1183,16 @@
         }
       }
     },
+    "Ausschnitt wählen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose crop"
+          }
+        }
+      }
+    },
     "Auswahl" : {
       "localizations" : {
         "en" : {
@@ -1329,6 +1349,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Calculated from fully logged days (%@); 0 kcal and incomplete days are ignored."
+          }
+        }
+      }
+    },
+    "Berechtigung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permission"
           }
         }
       }
@@ -1617,6 +1647,16 @@
         }
       }
     },
+    "Dein Name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your name"
+          }
+        }
+      }
+    },
     "Der Barcode ist ungültig." : {
       "localizations" : {
         "en" : {
@@ -1717,6 +1757,27 @@
         }
       }
     },
+    "Die Adresse muss die einer Apple-ID sein." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The address must belong to an Apple ID."
+          }
+        }
+      }
+    },
+    "Die Adresse muss die einer Apple-ID sein. Die Person wird eingetragen, aber nicht benachrichtigt – schick ihr danach den Einladungslink." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The address must belong to an Apple ID. The person is added but not notified — send them the invitation link afterwards."
+          }
+        }
+      }
+    },
     "Die Aufnahme konnte nicht gestartet werden." : {
       "localizations" : {
         "en" : {
@@ -1787,6 +1848,26 @@
         }
       }
     },
+    "Die Freigabe dieser Liste ist gerade nicht erreichbar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This list's share cannot be reached right now."
+          }
+        }
+      }
+    },
+    "Die Freigabe konnte nicht geladen werden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The share could not be loaded."
+          }
+        }
+      }
+    },
     "Die gespeicherte Datei konnte nicht geöffnet werden." : {
       "localizations" : {
         "en" : {
@@ -1847,6 +1928,26 @@
         }
       }
     },
+    "Die Liste bleibt auf diesem Gerät erhalten und ist danach wieder privat." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list stays on this device and becomes private again."
+          }
+        }
+      }
+    },
+    "Die Liste steht für jeden mit dem Link offen. Einzelne Berechtigungen und das Entfernen von Personen gibt es erst wieder, wenn die Freigabe auf \"Nur eingeladene Personen\" steht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This list is open to anyone with the link. Per-person permissions and removing people are available again once the share is set to \"Only invited people\"."
+          }
+        }
+      }
+    },
     "Die MacroFactor-Datei enthält nicht die erwarteten Spalten." : {
       "localizations" : {
         "en" : {
@@ -1895,6 +1996,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This action cannot be undone."
+          }
+        }
+      }
+    },
+    "Diese Liste wurde dir nur zum Lesen freigegeben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This list was shared with you for reading only."
           }
         }
       }
@@ -1949,6 +2060,16 @@
         }
       }
     },
+    "Du" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You"
+          }
+        }
+      }
+    },
     "Dunkel" : {
       "localizations" : {
         "en" : {
@@ -1965,6 +2086,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dynamic targets"
+          }
+        }
+      }
+    },
+    "E-Mail oder Telefonnummer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email or phone number"
           }
         }
       }
@@ -2019,12 +2150,73 @@
         }
       }
     },
+    "Eigentümer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Owner"
+          }
+        }
+      }
+    },
     "Ein Artikel pro Zeile. Mengen und Einheiten werden erkannt." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "One item per line. Quantities and units are recognized."
+          }
+        }
+      }
+    },
+    "Ein kopierter Link allein lädt niemanden ein. Wer nur eingeladene Personen zulässt, trägt sie oben ein oder verschickt den Link über Nachrichten bzw. Mail." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A copied link on its own invites nobody. If only invited people may join, add them above or send the link through Messages or Mail."
+          }
+        }
+      }
+    },
+    "Eine eingeladene Person bekommt von iCloud keine Nachricht. Schick ihr diesen Link, damit sie beitreten kann. Wer nicht eingeladen ist, kann ihn nicht öffnen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud does not notify the people you invite. Send them this link so they can join. Anyone who was not invited cannot open it."
+          }
+        }
+      }
+    },
+    "Eingeladen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invited"
+          }
+        }
+      }
+    },
+    "Eingeladene Person" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invited person"
+          }
+        }
+      }
+    },
+    "Eingeladene Personen sehen dieselbe Liste. Wer abhakt oder etwas hinzufügt, sieht das beim anderen ebenfalls." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invited people see the same list. Whatever anyone checks off or adds shows up for everyone else."
           }
         }
       }
@@ -2150,6 +2342,36 @@
         }
       }
     },
+    "Einladen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite"
+          }
+        }
+      }
+    },
+    "Einladungslink" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitation link"
+          }
+        }
+      }
+    },
+    "Einladungslink senden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send invitation link"
+          }
+        }
+      }
+    },
     "Einnahme" : {
       "localizations" : {
         "en" : {
@@ -2240,6 +2462,26 @@
         }
       }
     },
+    "Entfernen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
+    "Entfernt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed"
+          }
+        }
+      }
+    },
     "Entsperre deine Finanzen." : {
       "localizations" : {
         "en" : {
@@ -2326,6 +2568,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Food log"
+          }
+        }
+      }
+    },
+    "Erneut versuchen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
           }
         }
       }
@@ -2631,12 +2883,112 @@
         }
       }
     },
+    "Foto ändern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change photo"
+          }
+        }
+      }
+    },
     "Foto aufnehmen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Take photo"
+          }
+        }
+      }
+    },
+    "Foto entfernen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove photo"
+          }
+        }
+      }
+    },
+    "Foto hinzufügen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add photo"
+          }
+        }
+      }
+    },
+    "Freigabe beenden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop sharing"
+          }
+        }
+      }
+    },
+    "Freigabe verwalten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage share"
+          }
+        }
+      }
+    },
+    "Freigabe wird geladen …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading share …"
+          }
+        }
+      }
+    },
+    "Freigeben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share"
+          }
+        }
+      }
+    },
+    "Freigegeben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared"
+          }
+        }
+      }
+    },
+    "Freigegeben für %lld Personen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared with %lld people"
+          }
+        }
+      }
+    },
+    "Freigegeben für 1 Person" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared with 1 person"
           }
         }
       }
@@ -2677,6 +3029,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "There are no matching transactions for the selected period."
+          }
+        }
+      }
+    },
+    "Für dich freigegeben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared with you"
           }
         }
       }
@@ -2745,6 +3107,16 @@
         }
       }
     },
+    "Gemeinsam einkaufen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shop together"
+          }
+        }
+      }
+    },
     "Gerät" : {
       "localizations" : {
         "en" : {
@@ -2807,6 +3179,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yesterday"
+          }
+        }
+      }
+    },
+    "Geteilte Liste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared list"
           }
         }
       }
@@ -3214,6 +3596,16 @@
         }
       }
     },
+    "Kategorien (vom Eigentümer)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categories (owner's)"
+          }
+        }
+      }
+    },
     "Kategorien bearbeiten" : {
       "localizations" : {
         "en" : {
@@ -3551,6 +3943,17 @@
         }
       }
     },
+    "Layout des Eigentümers" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Owner's layout"
+          }
+        }
+      }
+    },
     "Layout kann nicht gelöscht werden" : {
       "localizations" : {
         "en" : {
@@ -3567,6 +3970,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Layout name"
+          }
+        }
+      }
+    },
+    "Layout von %@" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@'s layout"
           }
         }
       }
@@ -3652,6 +4066,16 @@
         }
       }
     },
+    "Lesen und schreiben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read and write"
+          }
+        }
+      }
+    },
     "letzte %lld %@ · %@" : {
       "localizations" : {
         "de" : {
@@ -3718,6 +4142,26 @@
         }
       }
     },
+    "Link kopieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy link"
+          }
+        }
+      }
+    },
+    "Link kopiert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link copied"
+          }
+        }
+      }
+    },
     "Liste" : {
       "localizations" : {
         "en" : {
@@ -3728,12 +4172,32 @@
         }
       }
     },
+    "Liste als Text teilen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share list as text"
+          }
+        }
+      }
+    },
     "Liste bearbeiten" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edit list"
+          }
+        }
+      }
+    },
+    "Liste freigeben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share list"
           }
         }
       }
@@ -3779,11 +4243,22 @@
       }
     },
     "Liste teilen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Share list"
+          }
+        }
+      }
+    },
+    "Liste verlassen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave list"
           }
         }
       }
@@ -4254,6 +4729,16 @@
         }
       }
     },
+    "Nur lesen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read only"
+          }
+        }
+      }
+    },
     "Ø %.0f g" : {
       "localizations" : {
         "en" : {
@@ -4361,6 +4846,16 @@
         }
       }
     },
+    "Ohne angemeldeten iCloud-Account lässt sich keine Liste freigeben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lists can only be shared while signed in to iCloud."
+          }
+        }
+      }
+    },
     "Ohne Code auf dem Gerät bleiben die Finanzen offen." : {
       "localizations" : {
         "en" : {
@@ -4407,6 +4902,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "P"
+          }
+        }
+      }
+    },
+    "Person einladen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite a person"
+          }
+        }
+      }
+    },
+    "Personen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "People"
+          }
+        }
+      }
+    },
+    "Personen einladen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite people"
           }
         }
       }
@@ -4458,6 +4983,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profile"
+          }
+        }
+      }
+    },
+    "Profil in geteilten Listen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile in shared lists"
           }
         }
       }
@@ -4697,6 +5232,37 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sedentary"
+          }
+        }
+      }
+    },
+    "So erscheinst du an Artikeln in geteilten Listen. Deinen Namen kennt iCloud nur für die anderen, nicht für dich selbst – ohne Eintrag stehen deine eigenen Artikel bei dir als „Du“. Ohne Farbauswahl bekommst du beim ersten Teilen eine zufällige." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is how you appear on items in shared lists. iCloud only reveals your name to others, never to you — without an entry, your own items show up as “You” on your device. Without a color choice, you get a random one the first time you share."
+          }
+        }
+      }
+    },
+    "So erscheinst du für andere Personen an Artikeln, die du in einer geteilten Liste hinzufügst. Ohne Auswahl bekommst du beim ersten Teilen eine zufällige Farbe." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is how you appear to others on items you add in a shared list. Without a choice, you get a random color the first time you share."
+          }
+        }
+      }
+    },
+    "Solange die Liste für jeden mit dem Link offen steht, lassen sich keine einzelnen Personen einladen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While the list is open to anyone with the link, individual people cannot be invited."
           }
         }
       }
@@ -4952,6 +5518,16 @@
         }
       }
     },
+    "Teilnimmt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Participating"
+          }
+        }
+      }
+    },
     "Teller" : {
       "localizations" : {
         "en" : {
@@ -5093,6 +5669,16 @@
         }
       }
     },
+    "Über Nachrichten oder Mail teilen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share via Messages or Mail"
+          }
+        }
+      }
+    },
     "Über YuTrack" : {
       "localizations" : {
         "en" : {
@@ -5119,6 +5705,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Left"
+          }
+        }
+      }
+    },
+    "Unbekannt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown"
+          }
+        }
+      }
+    },
+    "Unbekannte Person" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown person"
           }
         }
       }
@@ -5263,6 +5869,16 @@
         }
       }
     },
+    "Von %@ freigegeben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared by %@"
+          }
+        }
+      }
+    },
     "Vorhandene Layouts" : {
       "localizations" : {
         "en" : {
@@ -5340,6 +5956,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continue recording"
+          }
+        }
+      }
+    },
+    "Weitere Personen einladen" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite more people"
           }
         }
       }
@@ -5630,6 +6257,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Added to %@"
+          }
+        }
+      }
+    },
+    "Zu dieser Adresse gibt es keinen iCloud-Account." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is no iCloud account for this address."
           }
         }
       }

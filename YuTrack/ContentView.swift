@@ -71,6 +71,7 @@ struct ContentView: View {
             }
             .task {
                 YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
+                ShoppingShareSyncService.shared.start()
                 await syncHealthDataIfPossible(settings: settings)
             }
             .onChange(of: scenePhase) { _, newPhase in
@@ -79,6 +80,7 @@ struct ContentView: View {
                     YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
                 }
                 guard newPhase == .active else { return }
+                ShoppingShareSyncService.shared.syncNow()
                 Task {
                     await syncHealthDataIfPossible(settings: settings)
                 }

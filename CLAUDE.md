@@ -356,6 +356,36 @@ Datenmodell-Besonderheiten Einkauf: `ShoppingLayout` (Ladenlayout) → `Shopping
 `ShoppingList` referenziert ein Layout. Ein `ShoppingListItem` speichert `categoryName` als **String**, der
 nur innerhalb seines Layouts gültig ist – beim Layout-Wechsel muss `ShoppingLayoutRefiler` laufen.
 
+### Vorgeschlagene Artikel (Einkauf)
+
+Bei **leerem** Eingabefeld stehen in der Vorschlagsleiste über der Tastatur die Artikel vorn, die
+nach der Kaufhistorie gerade wieder fällig sind – dahinter wie bisher die häufigsten. Sobald etwas
+im Feld steht, zählt nur noch die Übereinstimmung mit der Eingabe.
+
+- **Die Historie ist ein eigener Datensatz je Hinzufügen** (`ShoppingPurchaseEvent` in
+  [ShoppingPurchaseHistory.swift](YuTrack/ShoppingPurchaseHistory.swift)) – SwiftData führt keine
+  Tombstones, und `finishShoppingMode` löscht die abgehakten Artikel, es gäbe sonst nichts mehr,
+  woraus sich ein Rhythmus ablesen ließe. Geschrieben wird sie an **jedem lokalen** Weg, der einen
+  Artikel anlegt (`addSingleItem`, `AddShoppingListItemIntent`, `ShoppingSiriTaskWriter`,
+  „Auf die Einkaufsliste" im Kalorienteil) – wer einen weiteren baut, ruft
+  `ShoppingPurchaseHistory.record(name:listID:in:)` mit auf. **Nicht** aus `ShoppingShareSync`
+  heraus: ein Gerät, das eine geteilte Liste zum ersten Mal empfängt, würde sonst die ganze Liste
+  als „heute gekauft" verbuchen.
+- **Ereignisse gehören zu einer Liste** (`listID`) und werden nur dort ausgewertet – der Rhythmus
+  des Wocheneinkaufs sagt nichts über die Baumarktliste. Beim Löschen einer Liste räumt
+  `deleteEvents(forListID:in:)` auf; der Datensatz hängt bewusst an keiner Beziehung, damit er
+  CloudKit nicht in die Quere kommt.
+- **Die Bewertung ist reine Logik** (`ShoppingDueSuggestionRanker` in
+  [ShoppingDueSuggestions.swift](YuTrack/ShoppingDueSuggestions.swift)) und lässt sich isoliert per
+  `swift` gegen Beispiele laufen: Median der Abstände als Rhythmus, logistische Kurve um diesen
+  Abstand als Fälligkeit, dazu Abschläge für wenige Belege und unregelmäßige Abstände. Zwei Teile
+  sind kein Beiwerk: Käufe innerhalb eines halben Tages zählen als **ein** Einkauf (sonst stünde
+  eine Null in den Abständen), und was länger als das Dreifache seines Rhythmus aussteht, klingt ab
+  (sonst stünden aufgegebene Gewohnheiten für immer ganz vorn, weil sie am überfälligsten sind).
+- **Berechnet wird nur bei leerem Feld.** Die Aufrufstelle in `bottomBar` reicht sonst eine leere
+  Liste durch – `ShoppingListView.body` läuft bei jedem Tastendruck, die Auswertung der Historie
+  soll das nicht mitmachen.
+
 `ShoppingDefaultsResolver` ist die einzige Quelle für „welche Liste" – für App-Start, Live Activity und
 Siri gleichermaßen. Kaskade: explizit übergebene ID (`resolveList(withID:in:)`) → zuletzt benutzte Liste
 (`lastUsedListID`, geteilter `UserDefaults`-Key mit dem `@AppStorage` in `ShoppingListsHomeView`) →

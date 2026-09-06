@@ -46,6 +46,7 @@ enum YuTrackModelContainer {
             ShoppingCategory.self,
             ShoppingListItem.self,
             ShoppingCategoryRule.self,
+            ShoppingPurchaseEvent.self,
             WeightLog.self,
             UserSettings.self,
             TransactionCategory.self,

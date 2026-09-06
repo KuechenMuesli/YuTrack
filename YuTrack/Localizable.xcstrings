@@ -69,6 +69,16 @@
     "%@" : {
       "shouldTranslate" : false
     },
+    "%@ · %lld von %lld erledigt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$lld of %3$lld done"
+          }
+        }
+      }
+    },
     "%@ %@" : {
       "shouldTranslate" : false
     },
@@ -188,16 +198,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ was saved as %@ with %@ in %@."
-          }
-        }
-      }
-    },
-    "%@ · %lld von %lld erledigt" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$lld of %3$lld done"
           }
         }
       }
@@ -1324,6 +1324,7 @@
       }
     },
     "Benachrichtigung" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2528,6 +2529,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reminder"
+          }
+        }
+      }
+    },
+    "Erinnerung entfernen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove reminder"
           }
         }
       }

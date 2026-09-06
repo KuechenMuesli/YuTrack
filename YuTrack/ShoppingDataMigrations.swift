@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 enum ShoppingDataMigrations {
-    private static let currentVersion = 3
+    private static let currentVersion = 4
     private static let versionKey = "shoppingDataMigrationVersion"
 
     @MainActor
@@ -25,6 +25,10 @@ enum ShoppingDataMigrations {
 
         if installedVersion < 3 {
             clearStaleShareState(in: context)
+        }
+
+        if installedVersion < 4 {
+            migrateSingleReminderToList(in: context)
         }
 
         UserDefaults.standard.set(currentVersion, forKey: versionKey)
@@ -55,6 +59,28 @@ enum ShoppingDataMigrations {
                 context.delete(category)
                 didChange = true
             }
+        }
+
+        if didChange {
+            try? context.save()
+        }
+    }
+
+    @MainActor
+    private static func migrateSingleReminderToList(in context: ModelContext) {
+        guard let recurringTransactions = try? context.fetch(FetchDescriptor<RecurringTransaction>()) else {
+            return
+        }
+
+        var didChange = false
+        for recurringTransaction in recurringTransactions {
+            guard let minutes = recurringTransaction.reminderLeadTimeMinutes else { continue }
+            if recurringTransaction.reminderLeadTimes.isEmpty,
+               let leadTime = RecurringTransactionReminderLeadTime(minutes: minutes) {
+                recurringTransaction.reminderLeadTimes = [leadTime]
+            }
+            recurringTransaction.reminderLeadTimeMinutes = nil
+            didChange = true
         }
 
         if didChange {

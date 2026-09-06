@@ -1049,7 +1049,7 @@ private struct RecurringTransactionSettingsRow: View {
                             .font(.caption2)
                             .foregroundStyle(.tertiary)
                     }
-                    if recurringTransaction.reminderLeadTimeMinutes != nil {
+                    if !recurringTransaction.reminderLeadTimes.isEmpty {
                         Label(recurringTransaction.reminderDescription, systemImage: "bell")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
@@ -1087,18 +1087,13 @@ private struct EditRecurringTransactionView: View {
     @Bindable var recurringTransaction: RecurringTransaction
     @State private var cents: Int
     @State private var transactionType: RecurringTransactionType
-    @State private var reminderEnabled: Bool
-    @State private var reminderLeadTime: RecurringTransactionReminderLeadTime
+    @State private var reminderLeadTimes: [RecurringTransactionReminderLeadTime]
     
     init(recurringTransaction: RecurringTransaction) {
         self.recurringTransaction = recurringTransaction
         _cents = State(initialValue: Int((abs(recurringTransaction.amount) * 100).rounded()))
         _transactionType = State(initialValue: recurringTransaction.amount >= 0 ? .income : .expense)
-        let leadTime = RecurringTransactionReminderLeadTime.allCases.first {
-            $0.rawValue == recurringTransaction.reminderLeadTimeMinutes
-        } ?? .oneDay
-        _reminderEnabled = State(initialValue: recurringTransaction.reminderLeadTimeMinutes != nil)
-        _reminderLeadTime = State(initialValue: leadTime)
+        _reminderLeadTimes = State(initialValue: recurringTransaction.reminderLeadTimes)
     }
     
     var body: some View {
@@ -1138,15 +1133,7 @@ private struct EditRecurringTransactionView: View {
                 }
 
                 Section("Erinnerung") {
-                    Toggle("Benachrichtigung", isOn: $reminderEnabled.animation())
-
-                    if reminderEnabled {
-                        Picker("Benachrichtigen", selection: $reminderLeadTime) {
-                            ForEach(RecurringTransactionReminderLeadTime.allCases) { leadTime in
-                                Text(leadTime.title).tag(leadTime)
-                            }
-                        }
-                    }
+                    RecurringReminderEditor(leadTimes: $reminderLeadTimes)
                 }
             }
             .scrollDismissesKeyboard(.interactively)
@@ -1159,9 +1146,9 @@ private struct EditRecurringTransactionView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Speichern") {
                         recurringTransaction.amount = transactionType == .income ? Double(cents) / 100 : -Double(cents) / 100
-                        recurringTransaction.reminderLeadTimeMinutes = reminderEnabled ? reminderLeadTime.rawValue : nil
+                        recurringTransaction.reminderLeadTimes = reminderLeadTimes
                         Task {
-                            if reminderEnabled {
+                            if !reminderLeadTimes.isEmpty {
                                 await RecurringTransactionService().scheduleReminderNotifications(for: recurringTransaction)
                             } else {
                                 await RecurringTransactionService().removeReminderNotifications(for: recurringTransaction)

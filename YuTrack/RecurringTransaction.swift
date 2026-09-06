@@ -11,7 +11,10 @@ class RecurringTransaction {
     var intervalValue: Int = 0
     var intervalUnitRawValue: String = ""
     var isActive: Bool = true
+    // Vorgaenger der Liste unten: eine einzelne Erinnerung. Bleibt als Quelle der Migration
+    // (ShoppingDataMigrations, Schritt 4) stehen und wird sonst nirgends mehr gelesen.
     var reminderLeadTimeMinutes: Int?
+    var reminderLeadTimesRaw: String = ""
     var createdAt: Date = Date()
     
     init(
@@ -22,7 +25,7 @@ class RecurringTransaction {
         intervalValue: Int,
         intervalUnit: RecurringTransactionIntervalUnit,
         isActive: Bool = true,
-        reminderLeadTimeMinutes: Int? = nil,
+        reminderLeadTimes: [RecurringTransactionReminderLeadTime] = [],
         createdAt: Date = Date()
     ) {
         self.title = title
@@ -32,7 +35,7 @@ class RecurringTransaction {
         self.intervalValue = intervalValue
         self.intervalUnitRawValue = intervalUnit.rawValue
         self.isActive = isActive
-        self.reminderLeadTimeMinutes = reminderLeadTimeMinutes
+        self.reminderLeadTimesRaw = RecurringTransactionReminderLeadTime.encode(reminderLeadTimes)
         self.createdAt = createdAt
     }
     
@@ -49,13 +52,15 @@ class RecurringTransaction {
         }
     }
 
-    var reminderDescription: String {
-        guard let reminderLeadTimeMinutes,
-              let leadTime = RecurringTransactionReminderLeadTime(minutes: reminderLeadTimeMinutes) else {
-            return String(localized: "Keine Erinnerung")
-        }
+    var reminderLeadTimes: [RecurringTransactionReminderLeadTime] {
+        get { RecurringTransactionReminderLeadTime.decode(reminderLeadTimesRaw) }
+        set { reminderLeadTimesRaw = RecurringTransactionReminderLeadTime.encode(newValue) }
+    }
 
-        return leadTime.title
+    var reminderDescription: String {
+        let leadTimes = reminderLeadTimes
+        guard !leadTimes.isEmpty else { return String(localized: "Keine Erinnerung") }
+        return leadTimes.map(\.title).joined(separator: ", ")
     }
 }
 
@@ -81,6 +86,25 @@ enum RecurringTransactionReminderLeadTime: Int, CaseIterable, Identifiable, Coda
         case .threeDays: String(localized: "3 Tage vorher")
         case .oneWeek: String(localized: "1 Woche vorher")
         }
+    }
+
+    // Reihenfolge ist die des Nutzers, nicht sortiert -- eine gerade angelegte Zeile soll nicht
+    // wegspringen, sobald man ihren Zeitraum aendert.
+    static func decode(_ raw: String) -> [RecurringTransactionReminderLeadTime] {
+        var seen = Set<Int>()
+        return raw
+            .split(separator: ",")
+            .compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+            .filter { seen.insert($0).inserted }
+            .compactMap { RecurringTransactionReminderLeadTime(minutes: $0) }
+    }
+
+    static func encode(_ leadTimes: [RecurringTransactionReminderLeadTime]) -> String {
+        var seen = Set<Int>()
+        return leadTimes
+            .filter { seen.insert($0.rawValue).inserted }
+            .map { String($0.rawValue) }
+            .joined(separator: ",")
     }
 }
 

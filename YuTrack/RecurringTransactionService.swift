@@ -64,50 +64,74 @@ struct RecurringTransactionService {
     func scheduleReminderNotifications(for recurringTransaction: RecurringTransaction) async {
         await removeReminderNotifications(for: recurringTransaction)
 
-        guard recurringTransaction.isActive,
-              let leadTimeMinutes = recurringTransaction.reminderLeadTimeMinutes,
-              leadTimeMinutes > 0 else { return }
+        let leadTimes = recurringTransaction.reminderLeadTimes
+        guard recurringTransaction.isActive, !leadTimes.isEmpty else { return }
 
         let center = UNUserNotificationCenter.current()
         do {
             let granted = try await center.requestAuthorization(options: [.alert, .sound])
             guard granted else { return }
 
-            var occurrenceDate = nextOccurrence(for: recurringTransaction) ?? calendar.startOfDay(for: recurringTransaction.startDate)
-            let now = Date()
-            var scheduledCount = 0
+            for reminder in pendingReminders(for: recurringTransaction, leadTimes: leadTimes) {
+                let content = UNMutableNotificationContent()
+                content.title = String(localized: "Wiederkehrende Buchung")
+                content.body = String(localized: "\(recurringTransaction.title) wird am \(reminder.occurrenceDate.formatted(DateDisplay.styled(.dateTime.day().month().year()))) gebucht.")
+                content.sound = .default
 
-            while scheduledCount < scheduledOccurrenceCount {
-                let notificationDate = occurrenceDate.addingTimeInterval(TimeInterval(-leadTimeMinutes * 60))
-                if notificationDate > now {
-                    let content = UNMutableNotificationContent()
-                    content.title = String(localized: "Wiederkehrende Buchung")
-                    content.body = String(localized: "\(recurringTransaction.title) wird am \(occurrenceDate.formatted(DateDisplay.styled(.dateTime.day().month().year()))) gebucht.")
-                    content.sound = .default
-
-                    let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: notificationDate)
-                    let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
-                    let request = UNNotificationRequest(
-                        identifier: notificationIdentifier(for: recurringTransaction, occurrenceDate: occurrenceDate),
-                        content: content,
-                        trigger: trigger
-                    )
-                    try await center.add(request)
-                    scheduledCount += 1
-                }
-
-                guard let nextDate = calendar.date(
-                    byAdding: recurringTransaction.intervalUnit.calendarComponent,
-                    value: recurringTransaction.intervalValue,
-                    to: occurrenceDate
-                ) else {
-                    return
-                }
-                occurrenceDate = calendar.startOfDay(for: nextDate)
+                let components = calendar.dateComponents(
+                    [.year, .month, .day, .hour, .minute],
+                    from: reminder.notificationDate
+                )
+                let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+                let request = UNNotificationRequest(
+                    identifier: notificationIdentifier(
+                        for: recurringTransaction,
+                        occurrenceDate: reminder.occurrenceDate,
+                        leadTime: reminder.leadTime
+                    ),
+                    content: content,
+                    trigger: trigger
+                )
+                try await center.add(request)
             }
         } catch {
             return
         }
+    }
+
+    // Mehrere Erinnerungen vervielfachen die Benachrichtigungen, iOS nimmt aber nur 64 offene je
+    // App. Deshalb bleibt das Budget je Buchung dasselbe wie mit einer Erinnerung: die
+    // naechstliegenden Termine gewinnen, weiter entfernte Wiederholungen kommen beim naechsten
+    // Planen dran.
+    private func pendingReminders(
+        for recurringTransaction: RecurringTransaction,
+        leadTimes: [RecurringTransactionReminderLeadTime],
+        now: Date = Date()
+    ) -> [(occurrenceDate: Date, leadTime: RecurringTransactionReminderLeadTime, notificationDate: Date)] {
+        var occurrenceDate = nextOccurrence(for: recurringTransaction) ?? calendar.startOfDay(for: recurringTransaction.startDate)
+        var reminders: [(occurrenceDate: Date, leadTime: RecurringTransactionReminderLeadTime, notificationDate: Date)] = []
+
+        for _ in 0..<scheduledOccurrenceCount {
+            for leadTime in leadTimes {
+                let notificationDate = occurrenceDate.addingTimeInterval(TimeInterval(-leadTime.rawValue * 60))
+                guard notificationDate > now else { continue }
+                reminders.append((occurrenceDate, leadTime, notificationDate))
+            }
+
+            guard let nextDate = calendar.date(
+                byAdding: recurringTransaction.intervalUnit.calendarComponent,
+                value: recurringTransaction.intervalValue,
+                to: occurrenceDate
+            ) else {
+                break
+            }
+            occurrenceDate = calendar.startOfDay(for: nextDate)
+        }
+
+        return reminders
+            .sorted { $0.notificationDate < $1.notificationDate }
+            .prefix(scheduledOccurrenceCount)
+            .map { $0 }
     }
 
     func removeReminderNotifications(for recurringTransaction: RecurringTransaction) async {
@@ -150,7 +174,11 @@ struct RecurringTransactionService {
         "\(notificationPrefix)-\(recurringTransaction.id.uuidString)-"
     }
 
-    private func notificationIdentifier(for recurringTransaction: RecurringTransaction, occurrenceDate: Date) -> String {
-        "\(notificationIdentifierPrefix(for: recurringTransaction))\(Int(occurrenceDate.timeIntervalSince1970))"
+    private func notificationIdentifier(
+        for recurringTransaction: RecurringTransaction,
+        occurrenceDate: Date,
+        leadTime: RecurringTransactionReminderLeadTime
+    ) -> String {
+        "\(notificationIdentifierPrefix(for: recurringTransaction))\(Int(occurrenceDate.timeIntervalSince1970))-\(leadTime.rawValue)"
     }
 }

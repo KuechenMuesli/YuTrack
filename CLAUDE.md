@@ -699,6 +699,15 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   Die **drei Dateien im Repo-Root** (`AddShoppingListItemIntent.swift`, `FinanceShortcutIntents.swift`,
   `HealthDataSync.swift`) sind dagegen explizite Referenzen in `project.pbxproj`. Neue Root-Dateien
   werden **nicht** automatisch gebaut → lieber unter `YuTrack/` anlegen.
+- **Erinnerungen an wiederkehrende Buchungen sind eine Liste**, kein einzelner Wert:
+  `RecurringTransaction.reminderLeadTimes` liegt als Minuten-Liste im String `reminderLeadTimesRaw`
+  (Muster wie `intervalUnitRawValue`), bearbeitet über `RecurringReminderEditor` – dieselbe
+  Komponente in `AddTransactionView` und in den Einstellungen. Die Reihenfolge ist die des Nutzers
+  und wird **nicht** sortiert, ein Zeitraum kann nur einmal vorkommen. `reminderLeadTimeMinutes`
+  bleibt als Quelle der Migration (Schritt 4) im Modell stehen und wird sonst nicht mehr gelesen.
+  **Das Benachrichtigungsbudget je Buchung bleibt bei 12**: iOS stellt nur 64 offene
+  Benachrichtigungen je App zu, und mehrere Erinnerungen vervielfachen sie. `pendingReminders`
+  plant deshalb die zeitlich nächsten 12 – mit drei Erinnerungen also vier Termine statt zwölf.
 - **Kalorienziele:** `NutritionTargetCalculator` nimmt den Erhaltungsbedarf primär aus Gewichtstrend +
   Kalorienhistorie. Nur solange dafür keine Daten da sind, greift `BMR × activityFactor`
   (Mifflin-St Jeor). Der Aktivitätsgrad kommt aus `UserSettings.activityFactor`, in den Einstellungen

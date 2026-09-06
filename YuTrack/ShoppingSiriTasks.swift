@@ -115,6 +115,7 @@ nonisolated enum ShoppingSiriTaskWriter {
                     list: selectedList
                 )
                 context.insert(item)
+                ShoppingPurchaseHistory.record(name: result.name, listID: selectedList.id, in: context)
                 addedTasks.append(task(for: item, listName: selectedList.name))
 
                 guard resolution.shouldRemember, let layout = selectedList.layout else { continue }

@@ -49,4 +49,23 @@ nonisolated enum ShoppingSuggestionBuilder {
             }
             .map(\.suggestion)
     }
+
+    static func dueSuggestions(
+        _ dues: [ShoppingDueSuggestion],
+        categoryRules: [ShoppingCategoryRule]
+    ) -> [ShoppingSuggestion] {
+        let ruleByName = Dictionary(
+            categoryRules.map { ($0.normalizedItemName, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+
+        return dues.map { due in
+            let rule = ruleByName[due.normalizedName]
+            let displayName = rule.map { $0.displayName.isEmpty ? due.displayName : $0.displayName } ?? due.displayName
+            let quantity = rule.map { $0.preferredQuantity > 0 ? $0.preferredQuantity : 1 } ?? 1
+            let unit = rule.map { $0.preferredUnit.isEmpty ? ShoppingUnit.defaultUnit : $0.preferredUnit } ?? ShoppingUnit.defaultUnit
+
+            return ShoppingSuggestion(name: displayName, quantity: quantity, unit: unit)
+        }
+    }
 }

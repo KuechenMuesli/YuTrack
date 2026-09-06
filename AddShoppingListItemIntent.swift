@@ -141,6 +141,7 @@ struct AddShoppingListItemIntent: AppIntent {
                 )
             )
             addedNames.append(result.name)
+            ShoppingPurchaseHistory.record(name: result.name, listID: listID, in: context)
 
             guard categoryResolution.shouldRemember else { continue }
             let normalizedName = ShoppingCategoryDefaults.normalized(result.name)

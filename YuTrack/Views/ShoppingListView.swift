@@ -47,6 +47,7 @@ struct ShoppingListView: View {
     @Query(sort: \ShoppingCategory.sortOrder) private var allCategories: [ShoppingCategory]
     @Query(sort: \ShoppingListItem.createdAt, order: .reverse) private var allItems: [ShoppingListItem]
     @Query(sort: \ShoppingCategoryRule.updatedAt, order: .reverse) private var allCategoryRules: [ShoppingCategoryRule]
+    @Query(sort: \ShoppingPurchaseEvent.occurredAt) private var allPurchaseEvents: [ShoppingPurchaseEvent]
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
 
     @State private var showingLayoutsSheet = false
@@ -421,6 +422,7 @@ struct ShoppingListView: View {
                 selectedUnit: $selectedUnit,
                 inputFocusToken: $inputFocusToken,
                 suggestions: shoppingSuggestions,
+                dueSuggestions: trimmedItemName.isEmpty ? dueSuggestions : [],
                 canAdd: !trimmedItemName.isEmpty && !isResolvingCategory,
                 onAdd: addItem,
                 onVoiceInput: { showingVoiceInput = true },
@@ -573,6 +575,18 @@ struct ShoppingListView: View {
         ShoppingSuggestionBuilder.build(items: allItems, categoryRules: allCategoryRules)
     }
 
+    // Was schon auf der Liste steht, ist nicht faellig -- auch nicht, wenn es abgehakt im
+    // laufenden Einkauf haengt. Ausgewertet wird nur bei leerem Eingabefeld (siehe
+    // Aufrufstelle), sonst liefe die Kaufhistorie bei jedem Tastendruck erneut durch.
+    private var dueSuggestions: [ShoppingSuggestion] {
+        let onList = Set(items.map { ShoppingCategoryDefaults.normalized($0.name) })
+        let due = ShoppingDueSuggestionRanker.rank(
+            records: ShoppingPurchaseHistory.records(from: allPurchaseEvents, listID: list.id),
+            excludedNormalizedNames: onList
+        )
+        return ShoppingSuggestionBuilder.dueSuggestions(due, categoryRules: allCategoryRules)
+    }
+
     @MainActor
     private func addSingleItem(name: String, quantity: Double, unit: String) async {
         seedDefaultCategoriesIfNeeded()
@@ -593,6 +607,7 @@ struct ShoppingListView: View {
         }
         rememberPreferredUnit(unit, for: name, categoryName: resolution.categoryName)
         rememberUsage(quantity: quantity, for: name)
+        ShoppingPurchaseHistory.record(name: name, listID: list.id, in: modelContext)
         notifyShareOfLocalChange("Artikel hinzugefuegt")
     }
 
@@ -1245,6 +1260,7 @@ private struct ShoppingInputBar: View {
     @Binding var inputFocusToken: UUID?
 
     let suggestions: [ShoppingSuggestion]
+    let dueSuggestions: [ShoppingSuggestion]
     let canAdd: Bool
     let onAdd: () -> Void
     let onVoiceInput: () -> Void
@@ -1261,22 +1277,28 @@ private struct ShoppingInputBar: View {
 
     private var suggestionsByID: [String: ShoppingSuggestion] {
         Dictionary(
-            suggestions.map { (SuggestionMatcher.normalized($0.name), $0) },
+            (dueSuggestions + suggestions).map { (SuggestionMatcher.normalized($0.name), $0) },
             uniquingKeysWith: { first, _ in first }
         )
     }
 
     private var matchedSuggestions: [InputSuggestion] {
-        SuggestionMatcher.matches(
-            suggestions.map { suggestion in
-                InputSuggestion(
-                    id: SuggestionMatcher.normalized(suggestion.name),
-                    title: suggestion.name,
-                    detail: detail(for: suggestion)
-                )
-            },
-            query: itemName
-        )
+        let matches = SuggestionMatcher.matches(chips(for: suggestions), query: itemName)
+        guard trimmedName.isEmpty else { return matches }
+
+        let due = chips(for: dueSuggestions)
+        let dueIDs = Set(due.map(\.id))
+        return Array((due + matches.filter { !dueIDs.contains($0.id) }).prefix(12))
+    }
+
+    private func chips(for suggestions: [ShoppingSuggestion]) -> [InputSuggestion] {
+        suggestions.map { suggestion in
+            InputSuggestion(
+                id: SuggestionMatcher.normalized(suggestion.name),
+                title: suggestion.name,
+                detail: detail(for: suggestion)
+            )
+        }
     }
 
     private func detail(for suggestion: ShoppingSuggestion) -> String? {
@@ -1427,6 +1449,7 @@ private struct ShoppingBottomBar: View {
     @Binding var selectedUnit: String
     @Binding var inputFocusToken: UUID?
     let suggestions: [ShoppingSuggestion]
+    let dueSuggestions: [ShoppingSuggestion]
     let canAdd: Bool
     let onAdd: () -> Void
     let onVoiceInput: () -> Void
@@ -1467,6 +1490,7 @@ private struct ShoppingBottomBar: View {
                 selectedUnit: $selectedUnit,
                 inputFocusToken: $inputFocusToken,
                 suggestions: suggestions,
+                dueSuggestions: dueSuggestions,
                 canAdd: canAdd,
                 onAdd: onAdd,
                 onVoiceInput: onVoiceInput
@@ -3063,6 +3087,7 @@ struct ShoppingListEditorView: View {
     private func deleteList() {
         guard case .edit(let list) = mode, !isLastRemainingList else { return }
         let remainingList = allLists.first { $0.id != list.id }
+        ShoppingPurchaseHistory.deleteEvents(forListID: list.id, in: modelContext)
         modelContext.delete(list)
         try? modelContext.save()
         refreshSiriListVocabulary()
@@ -3267,6 +3292,7 @@ struct ShoppingListsHomeView: View {
             let wasInPath = path.contains { $0.id == list.id }
             shoppingSession.endIfRunning(for: list.id)
             endSharingBeforeDeleting(list)
+            ShoppingPurchaseHistory.deleteEvents(forListID: list.id, in: modelContext)
             modelContext.delete(list)
             path.removeAll { $0.id == list.id }
             if lastUsedListIDString == list.id.uuidString {

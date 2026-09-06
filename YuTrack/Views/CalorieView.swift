@@ -4079,6 +4079,7 @@ private struct FoodMacroDetailView: View {
             list: targetList
         )
         modelContext.insert(newItem)
+        ShoppingPurchaseHistory.record(name: shoppingName, listID: targetList.id, in: modelContext)
 		UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 1.0)
         if categoryResolution.shouldRemember {
             rememberShoppingCategory(

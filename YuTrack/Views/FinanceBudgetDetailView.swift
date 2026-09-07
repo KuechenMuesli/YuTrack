@@ -67,19 +67,26 @@ struct FinanceBudgetDetailView: View {
                 id: budget.id,
                 name: budget.name,
                 categoryNames: budget.categoryNames,
+                    titleFilters: budget.titleFilters,
                 limits: budget.limits,
                 sortOrder: budget.sortOrder
             ),
             period: activePeriod,
             expenses: expenses.map {
-                FinanceBudgetCalculator.Expense(categoryName: $0.category, amount: $0.amount, date: $0.date)
+                FinanceBudgetCalculator.Expense(categoryName: $0.category, title: $0.title, amount: $0.amount, date: $0.date)
             },
             sectionCount: activePeriod.historySectionCount
         )
     }
 
+    // Kategorien und Wortfilter stehen nebeneinander -- beides bestimmt, was in dieses Budget faellt.
+    private var scopeDescription: String {
+        let parts = budget.categoryNames + budget.titleFilters.map { "„\($0)“" }
+        return parts.joined(separator: ", ")
+    }
+
     private var recomputeKey: String {
-        "\(activePeriod.rawValue)|\(expenses.count)|\(budget.limitsRaw)|\(budget.categoryNamesRaw)"
+        "\(activePeriod.rawValue)|\(expenses.count)|\(budget.limitsRaw)|\(budget.categoryNamesRaw)|\(budget.titleFiltersRaw)"
     }
 
     var body: some View {
@@ -112,7 +119,7 @@ struct FinanceBudgetDetailView: View {
                     )
                 }
             } header: {
-                Text(budget.categoryNames.joined(separator: ", "))
+                Text(scopeDescription)
             }
 
             // Bewusst kein Leerzustand: ein Zeitraum ohne Ausgaben ist ein guter Zeitraum, keine
@@ -204,9 +211,12 @@ struct FinanceBudgetDetailView: View {
             for: section.start
         ) else { return [] }
 
-        let wanted = Set(budget.categoryNames.map(normalized))
+        let matcher = FinanceBudgetMatcher(
+            categoryNames: budget.categoryNames,
+            titleFilters: budget.titleFilters
+        )
         return expenses
-            .filter { interval.contains($0.date) && wanted.contains(normalized($0.category)) }
+            .filter { interval.contains($0.date) && matcher.matches(categoryName: $0.category, title: $0.title) }
             .sorted { $0.date > $1.date }
     }
 
@@ -230,13 +240,6 @@ struct FinanceBudgetDetailView: View {
         dismiss()
     }
 
-    private func normalized(_ value: String) -> String {
-        value
-            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-            .components(separatedBy: CharacterSet.alphanumerics.inverted)
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
-    }
 }
 
 private struct BudgetReceiptRequest: Identifiable {

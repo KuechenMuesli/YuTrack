@@ -23,14 +23,14 @@ struct FinanceBudgetOverviewView: View {
 
     private var recomputeKey: String {
         let periods = budgets
-            .map { "\($0.id)\(selectedPeriods[$0.id]?.rawValue ?? "")\($0.limitsRaw)\($0.categoryNamesRaw)" }
+            .map { "\($0.id)\(selectedPeriods[$0.id]?.rawValue ?? "")\($0.limitsRaw)\($0.categoryNamesRaw)\($0.titleFiltersRaw)" }
             .joined()
         return "\(expenses.count)|\(periods)"
     }
 
     private func recomputeSections() -> [UUID: BudgetHistorySection] {
         let calculatorExpenses = expenses.map {
-            FinanceBudgetCalculator.Expense(categoryName: $0.category, amount: $0.amount, date: $0.date)
+            FinanceBudgetCalculator.Expense(categoryName: $0.category, title: $0.title, amount: $0.amount, date: $0.date)
         }
 
         var result: [UUID: BudgetHistorySection] = [:]
@@ -45,6 +45,7 @@ struct FinanceBudgetOverviewView: View {
                     id: budget.id,
                     name: budget.name,
                     categoryNames: budget.categoryNames,
+                    titleFilters: budget.titleFilters,
                     limits: budget.limits,
                     sortOrder: budget.sortOrder
                 ),
@@ -121,6 +122,10 @@ private struct FinanceBudgetOverviewCard: View {
         budget.limits.map(\.period).sorted { $0.sortOrder < $1.sortOrder }
     }
 
+    // Kategorien und Wortfilter stehen nebeneinander -- beides bestimmt, was hineinfaellt.
+    private var scopeDescription: String {
+        (budget.categoryNames + budget.titleFilters.map { "„\($0)“" }).joined(separator: ", ")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -129,7 +134,7 @@ private struct FinanceBudgetOverviewCard: View {
                     Text(budget.name)
                         .font(.headline)
 
-                    Text(budget.categoryNames.joined(separator: ", "))
+                    Text(scopeDescription)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -201,7 +206,7 @@ struct FinanceBudgetLink: View {
     private var theme: AppTheme { settings.first?.theme ?? .standard }
 
     private var recomputeKey: String {
-        "\(expenses.count)|\(budgets.map { $0.limitsRaw + $0.categoryNamesRaw }.joined())"
+        "\(expenses.count)|\(budgets.map { $0.limitsRaw + $0.categoryNamesRaw + $0.titleFiltersRaw }.joined())"
     }
 
     // Diese Zeile sitzt im Kopf der Finanzuebersicht, deren Body oft neu ausgewertet wird. Die
@@ -213,12 +218,13 @@ struct FinanceBudgetLink: View {
                     id: $0.id,
                     name: $0.name,
                     categoryNames: $0.categoryNames,
+                    titleFilters: $0.titleFilters,
                     limits: $0.limits,
                     sortOrder: $0.sortOrder
                 )
             },
             expenses: expenses.map {
-                FinanceBudgetCalculator.Expense(categoryName: $0.category, amount: $0.amount, date: $0.date)
+                FinanceBudgetCalculator.Expense(categoryName: $0.category, title: $0.title, amount: $0.amount, date: $0.date)
             }
         )
     }

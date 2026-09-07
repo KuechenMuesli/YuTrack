@@ -106,18 +106,24 @@ final class FinanceBudget {
     var name: String = ""
     var sortOrder: Int = 0
     var categoryNamesRaw: String = ""
+    // Freitext-Treffer im Buchungstitel, zusaetzlich zu den Kategorien: "Ticket" nimmt auch
+    // "Konzerttickets" mit. Wie die Kategorienamen zeilenweise abgelegt, damit ein Filter ein
+    // Komma enthalten darf.
+    var titleFiltersRaw: String = ""
     var limitsRaw: String = ""
     var createdAt: Date = Date()
 
     init(
         name: String,
         categoryNames: [String] = [],
+        titleFilters: [String] = [],
         limits: [FinanceBudgetLimit] = [],
         sortOrder: Int = 0,
         createdAt: Date = Date()
     ) {
         self.name = name
         self.categoryNamesRaw = FinanceBudget.encode(categoryNames: categoryNames)
+        self.titleFiltersRaw = FinanceBudget.encode(categoryNames: titleFilters)
         self.limitsRaw = FinanceBudgetLimit.encode(limits)
         self.sortOrder = sortOrder
         self.createdAt = createdAt
@@ -126,6 +132,11 @@ final class FinanceBudget {
     var categoryNames: [String] {
         get { FinanceBudget.decode(categoryNames: categoryNamesRaw) }
         set { categoryNamesRaw = FinanceBudget.encode(categoryNames: newValue) }
+    }
+
+    var titleFilters: [String] {
+        get { FinanceBudget.decode(categoryNames: titleFiltersRaw) }
+        set { titleFiltersRaw = FinanceBudget.encode(categoryNames: newValue) }
     }
 
     var limits: [FinanceBudgetLimit] {

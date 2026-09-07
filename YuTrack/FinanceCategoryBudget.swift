@@ -54,11 +54,50 @@ nonisolated struct BudgetHistorySection: Identifiable, Equatable, Sendable {
     var overspend: Double { max(spent - limit, 0) }
 }
 
+// Ob eine Buchung in ein Budget faellt, entscheidet **nur** diese Regel -- Rechner, Verlauf und
+// Buchungsliste fragen dieselbe, sonst zeigt die Liste andere Buchungen, als die Summe zaehlt.
+//
+// Kategorie **oder** Titeltreffer: die Entscheidung faellt je Buchung einmal, deshalb kann eine
+// Buchung, auf die beides zutrifft, nicht doppelt zaehlen.
+nonisolated struct FinanceBudgetMatcher: Sendable {
+    private let categoryKeys: Set<String>
+    private let titleNeedles: [String]
+
+    init(categoryNames: [String], titleFilters: [String]) {
+        categoryKeys = Set(categoryNames.map(FinanceBudgetMatcher.normalized))
+        titleNeedles = titleFilters
+            .map(FinanceBudgetMatcher.normalized)
+            .filter { !$0.isEmpty }
+    }
+
+    var isEmpty: Bool { categoryKeys.isEmpty && titleNeedles.isEmpty }
+
+    func matches(categoryName: String, title: String) -> Bool {
+        if categoryKeys.contains(FinanceBudgetMatcher.normalized(categoryName)) { return true }
+        guard !titleNeedles.isEmpty else { return false }
+
+        let haystack = FinanceBudgetMatcher.normalized(title)
+        guard !haystack.isEmpty else { return false }
+        return titleNeedles.contains { haystack.contains($0) }
+    }
+
+    // Faltet Gross-/Kleinschreibung und Diakritika und ersetzt alles Nicht-Alphanumerische durch
+    // ein Leerzeichen. "Konzert-Tickets" wird damit zu "konzert tickets" und enthaelt "ticket".
+    static func normalized(_ value: String) -> String {
+        value
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
+}
+
 nonisolated enum FinanceBudgetCalculator {
     struct Budget: Equatable, Sendable {
         let id: UUID
         let name: String
         let categoryNames: [String]
+        let titleFilters: [String]
         let limits: [FinanceBudgetLimit]
         let sortOrder: Int
 
@@ -66,22 +105,36 @@ nonisolated enum FinanceBudgetCalculator {
             id: UUID,
             name: String,
             categoryNames: [String],
+            titleFilters: [String] = [],
             limits: [FinanceBudgetLimit],
             sortOrder: Int = 0
         ) {
             self.id = id
             self.name = name
             self.categoryNames = categoryNames
+            self.titleFilters = titleFilters
             self.limits = limits
             self.sortOrder = sortOrder
+        }
+
+        var matcher: FinanceBudgetMatcher {
+            FinanceBudgetMatcher(categoryNames: categoryNames, titleFilters: titleFilters)
         }
     }
 
     struct Expense: Equatable, Sendable {
         let categoryName: String
+        let title: String
         // Vorzeichen wie in `Transaction`: negativ ist eine Ausgabe.
         let amount: Double
         let date: Date
+
+        init(categoryName: String, title: String = "", amount: Double, date: Date) {
+            self.categoryName = categoryName
+            self.title = title
+            self.amount = amount
+            self.date = date
+        }
     }
 
     // Jeder Zeitraum wird gegen **seinen eigenen** laufenden Abschnitt gerechnet -- das Tagesbudget
@@ -99,8 +152,10 @@ nonisolated enum FinanceBudgetCalculator {
     ) -> [BudgetProgress] {
         budgets
             .map { budget in
-                let wanted = Set(budget.categoryNames.map(normalized))
-                let relevant = expenses.filter { $0.amount < 0 && wanted.contains(normalized($0.categoryName)) }
+                let matcher = budget.matcher
+                let relevant = expenses.filter {
+                    $0.amount < 0 && matcher.matches(categoryName: $0.categoryName, title: $0.title)
+                }
 
                 let periods = budget.limits
                     .sorted { $0.period.sortOrder < $1.period.sortOrder }
@@ -145,8 +200,10 @@ nonisolated enum FinanceBudgetCalculator {
               let limit = budget.limits.first(where: { $0.period == period })
         else { return [] }
 
-        let wanted = Set(budget.categoryNames.map(normalized))
-        let relevant = expenses.filter { $0.amount < 0 && wanted.contains(normalized($0.categoryName)) }
+        let matcher = budget.matcher
+        let relevant = expenses.filter {
+            $0.amount < 0 && matcher.matches(categoryName: $0.categoryName, title: $0.title)
+        }
 
         return (0..<sectionCount).reversed().compactMap { offset in
             guard let anchorDate = calendar.date(
@@ -181,14 +238,6 @@ nonisolated enum FinanceBudgetCalculator {
         return expenses
             .filter { interval.contains($0.date) }
             .reduce(0) { $0 - $1.amount }
-    }
-
-    private static func normalized(_ value: String) -> String {
-        value
-            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-            .components(separatedBy: CharacterSet.alphanumerics.inverted)
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
     }
 
     // Wie weit der laufende Abschnitt fortgeschritten ist -- damit sich sagen laesst, ob man fuer

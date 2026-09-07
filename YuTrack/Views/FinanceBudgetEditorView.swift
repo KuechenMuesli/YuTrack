@@ -11,6 +11,7 @@ struct FinanceBudgetEditorView: View {
 
     @State private var name: String
     @State private var selectedCategoryNames: Set<String>
+    @State private var titleFilters: [String]
     @State private var limits: [FinanceBudgetLimit]
 
     private let budget: FinanceBudget?
@@ -19,6 +20,7 @@ struct FinanceBudgetEditorView: View {
         self.budget = budget
         _name = State(initialValue: budget?.name ?? "")
         _selectedCategoryNames = State(initialValue: Set(budget?.categoryNames ?? []))
+        _titleFilters = State(initialValue: budget?.titleFilters ?? [])
         _limits = State(initialValue: budget?.limits ?? [])
     }
 
@@ -26,11 +28,18 @@ struct FinanceBudgetEditorView: View {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private var cleanedTitleFilters: [String] {
+        titleFilters
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+
     // Ein Betrag von 0 waere kein Budget -- `FinanceBudgetLimit.encode` wirft ihn ohnehin weg,
-    // also darf er hier auch nicht als gueltige Eingabe durchgehen.
+    // also darf er hier auch nicht als gueltige Eingabe durchgehen. Kategorien und Wortfilter
+    // sind gleichwertig: eines von beiden genuegt.
     private var canSave: Bool {
         !trimmedName.isEmpty
-            && !selectedCategoryNames.isEmpty
+            && !(selectedCategoryNames.isEmpty && cleanedTitleFilters.isEmpty)
             && limits.contains { $0.amount > 0 }
     }
 
@@ -73,6 +82,14 @@ struct FinanceBudgetEditorView: View {
                     Text("Alle Ausgaben der gewählten Kategorien zählen zusammen gegen dieses Budget.")
                 }
 
+                Section {
+                    FinanceBudgetTitleFilterEditor(filters: $titleFilters)
+                } header: {
+                    Text("Wortfilter")
+                } footer: {
+                    Text("Zusätzlich zählt jede Buchung, deren Beschreibung eines dieser Wörter enthält – Groß- und Kleinschreibung egal, Wortteile genügen. „Ticket“ nimmt also auch „Konzerttickets“ mit. Eine Buchung zählt höchstens einmal.")
+                }
+
                 if budget != nil {
                     Section {
                         Button("Budget löschen", role: .destructive, action: deleteBudget)
@@ -112,6 +129,7 @@ struct FinanceBudgetEditorView: View {
         if let budget {
             budget.name = trimmedName
             budget.categoryNames = orderedSelection
+            budget.titleFilters = cleanedTitleFilters
             budget.limits = limits
         } else {
             let nextSortOrder = (budgets.map(\.sortOrder).max() ?? -1) + 1
@@ -119,6 +137,7 @@ struct FinanceBudgetEditorView: View {
                 FinanceBudget(
                     name: trimmedName,
                     categoryNames: orderedSelection,
+                    titleFilters: cleanedTitleFilters,
                     limits: limits,
                     sortOrder: nextSortOrder
                 )
@@ -230,6 +249,66 @@ private struct FinanceBudgetLimitEditor: View {
         guard limits.indices.contains(index) else { return }
         withAnimation(.easeInOut(duration: 0.2)) {
             limits.remove(at: index)
+        }
+    }
+}
+
+private struct FinanceBudgetTitleFilterEditor: View {
+    @Binding var filters: [String]
+    @FocusState private var focusedIndex: Int?
+
+    var body: some View {
+        ForEach(Array(filters.enumerated()), id: \.offset) { index, _ in
+            HStack(spacing: 12) {
+                Image(systemName: "text.magnifyingglass")
+                    .foregroundStyle(.secondary)
+
+                TextField("Wort", text: binding(at: index))
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .focused($focusedIndex, equals: index)
+
+                Button {
+                    remove(at: index)
+                } label: {
+                    Image(systemName: "minus.circle.fill")
+                        .foregroundStyle(.red)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Wortfilter entfernen")
+            }
+        }
+
+        Button(action: add) {
+            Label("Wortfilter", systemImage: "plus.circle.fill")
+        }
+        .buttonStyle(.borderless)
+    }
+
+    private func binding(at index: Int) -> Binding<String> {
+        Binding(
+            get: { filters.indices.contains(index) ? filters[index] : "" },
+            set: { newValue in
+                guard filters.indices.contains(index) else { return }
+                filters[index] = newValue
+            }
+        )
+    }
+
+    // Der neue Eintrag bekommt den Fokus: sonst tippt man auf "+" und muss danach noch einmal in
+    // das leere Feld tippen.
+    private func add() {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            filters.append("")
+        }
+        focusedIndex = filters.count - 1
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
+    }
+
+    private func remove(at index: Int) {
+        guard filters.indices.contains(index) else { return }
+        withAnimation(.easeInOut(duration: 0.2)) {
+            filters.remove(at: index)
         }
     }
 }

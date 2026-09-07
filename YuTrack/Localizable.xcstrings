@@ -6781,6 +6781,50 @@
           }
         }
       }
+    },
+    "Wortfilter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Word filters"
+          }
+        }
+      }
+    },
+    "Wortfilter entfernen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove word filter"
+          }
+        }
+      }
+    },
+    "Wort" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Word"
+          }
+        }
+      }
+    },
+    "Zusätzlich zählt jede Buchung, deren Beschreibung eines dieser Wörter enthält – Groß- und Kleinschreibung egal, Wortteile genügen. „Ticket“ nimmt also auch „Konzerttickets“ mit. Eine Buchung zählt höchstens einmal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In addition, every transaction whose description contains one of these words counts – case does not matter and partial words are enough. So “Ticket” also picks up “Konzerttickets”. A transaction counts at most once."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

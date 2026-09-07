@@ -12,6 +12,119 @@ enum FinanceQuickAction: String {
     }
 }
 
+// Das Budget gilt je Kalendermonat und haengt deshalb bewusst **nicht** am Zeitraumfilter des
+// Diagramms: gegen "letzte 365 Tage" gerechnet waere der Balken sinnlos. Die Buchungen holt der
+// Abschnitt sich darum selbst, gefiltert auf den laufenden Monat.
+private struct FinanceBudgetSection: View {
+    let categories: [TransactionCategory]
+    let theme: AppTheme
+
+    @Query private var monthExpenses: [Transaction]
+
+    init(categories: [TransactionCategory], theme: AppTheme) {
+        self.categories = categories
+        self.theme = theme
+
+        // Bewusst ab dem Vormonat statt exakt ab dem Monatsersten: der Zeitraum wird einmal beim
+        // Erstellen der View berechnet, und ein Monatswechsel bei geoeffneter App liesse den
+        // Abschnitt sonst auf leere Zahlen laufen. Die genaue Grenze zieht der Rechner.
+        let calendar = Calendar.current
+        let start = calendar.date(byAdding: .month, value: -1, to: calendar.startOfDay(for: Date()))
+            ?? Date.distantPast
+        _monthExpenses = Query(
+            filter: #Predicate<Transaction> { $0.date >= start && $0.amount < 0 }
+        )
+    }
+
+    private var progress: [CategoryBudgetProgress] {
+        CategoryBudgetCalculator.progress(
+            budgets: categories.map {
+                CategoryBudgetCalculator.Budget(
+                    categoryName: $0.name,
+                    emoji: $0.emoji,
+                    monthlyBudget: $0.monthlyBudget
+                )
+            },
+            expenses: monthExpenses.map {
+                CategoryBudgetCalculator.Expense(
+                    categoryName: $0.category,
+                    amount: $0.amount,
+                    date: $0.date
+                )
+            },
+            in: Date()
+        )
+    }
+
+    var body: some View {
+        if !progress.isEmpty {
+            Section("Budget diesen Monat") {
+                ForEach(progress) { item in
+                    CategoryBudgetRow(progress: item, theme: theme)
+                }
+            }
+        }
+    }
+}
+
+private struct CategoryBudgetRow: View {
+    let progress: CategoryBudgetProgress
+    let theme: AppTheme
+
+    private var barColor: Color {
+        progress.isExceeded ? theme.expenseColor : theme.primaryAccent
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("\(progress.emoji) \(progress.categoryName)")
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+
+                Spacer(minLength: 4)
+
+                Text(progress.spent, format: .currency(code: "EUR"))
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(progress.isExceeded ? theme.expenseColor : .primary)
+
+                Text(verbatim: "/")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Text(progress.budget, format: .currency(code: "EUR"))
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+
+            ProgressView(value: progress.fraction)
+                .tint(barColor)
+
+            remainder
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+
+    // Ueber `String(format:)` statt per Text-Interpolation: so steht der Schluessel eindeutig
+    // als "%@ ueber dem Budget" im Katalog, statt vom Interpolationsverhalten abzuhaengen.
+    private var remainderText: String {
+        let value = progress.isExceeded ? progress.overspend : progress.remaining
+        let amount = value.formatted(.currency(code: "EUR"))
+        return progress.isExceeded
+            ? String(format: String(localized: "%@ über dem Budget"), amount)
+            : String(format: String(localized: "%@ übrig"), amount)
+    }
+
+    private var remainder: some View {
+        Text(remainderText)
+            .font(.caption)
+            .foregroundStyle(progress.isExceeded ? theme.expenseColor : .secondary)
+    }
+}
+
 struct FinanceView: View {
     @Binding var requestsAddTransaction: Bool
 
@@ -260,7 +373,9 @@ struct FinanceView: View {
                 }
                 .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                 .listRowBackground(Color(uiColor: .systemGroupedBackground))
-                
+
+                FinanceBudgetSection(categories: categories, theme: theme)
+
                 if aggregateStore.hasLoaded && displayedCount == 0 {
                     Section {
                         ContentUnavailableView(

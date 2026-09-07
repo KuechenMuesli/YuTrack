@@ -3276,12 +3276,14 @@ struct ShoppingListsHomeView: View {
         }
     }
 
+    // Nur waehrend eines Zuges eingefaerbt. Sonst der Hintergrund der Liste selbst -- eine eigene
+    // Flaeche je Zeile laesst die Seitenleiste wie eine Sammlung von Kaesten aussehen.
     @ViewBuilder
     private func dropHighlight(for list: ShoppingList) -> some View {
         if dropTargetListID == list.id {
             (settings.first?.theme.primaryAccent ?? .blue).opacity(0.15)
         } else {
-            Color(uiColor: .secondarySystemGroupedBackground)
+            Color.clear
         }
     }
 
@@ -3294,13 +3296,22 @@ struct ShoppingListsHomeView: View {
     var body: some View {
         Group {
             if horizontalSizeClass == .regular {
-                NavigationSplitView {
+                // Feste Zweispaltigkeit: die Listen sind der Einstieg in den Bereich, sie
+                // wegklappen zu koennen hiesse, ihn ohne Einstieg zu lassen. Deshalb auch kein
+                // Umschalter in der Leiste.
+                NavigationSplitView(columnVisibility: .constant(.doubleColumn)) {
                     listColumn
+                        // In einer Seitenleiste stehen Zeilen, keine Karten -- der gruppierte
+                        // Stil des iPhones gibt jeder Liste eine eigene Flaeche.
+                        .listStyle(.sidebar)
+                        .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 380)
+                        .toolbar(removing: .sidebarToggle)
                 } detail: {
                     NavigationStack {
                         detailColumn
                     }
                 }
+                .navigationSplitViewStyle(.balanced)
             } else {
                 NavigationStack(path: stackPath) {
                     listColumn
@@ -3403,10 +3414,15 @@ struct ShoppingListsHomeView: View {
         .refreshable {
             ShoppingShareSyncService.shared.syncNow()
         }
-        .navigationTitle("Meine Listen")
-        // Ausdruecklich gross: der Standardwert haengt vom Umfeld ab, und auf dem iPad blieb
-        // die Ueberschrift damit aus -- anders als auf dem iPhone.
-        .navigationBarTitleDisplayMode(.large)
+        // In der Seitenleiste steht der Bereichsname schon in der Tab-Leiste, und die Ueberschrift
+        // draengt die Listen nach unten. Auf dem iPhone ist sie dagegen die einzige Beschriftung
+        // des Bildschirms -- dort ausdruecklich gross, weil der Standardwert vom Umfeld abhaengt.
+        .navigationTitle(horizontalSizeClass == .regular ? Text(verbatim: "") : Text("Meine Listen"))
+        .navigationBarTitleDisplayMode(horizontalSizeClass == .regular ? .inline : .large)
+        // Ohne das bleibt der Streifen hinter der Statusleiste im hellen Modus weiss, statt die
+        // Flaeche der App zu zeigen.
+        .scrollContentBackground(.hidden)
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {

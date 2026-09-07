@@ -3301,7 +3301,7 @@ struct ShoppingListsHomeView: View {
     private func dropHighlight(for list: ShoppingList) -> AnyView? {
         guard dropTargetListID == list.id else { return nil }
         return AnyView(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            ConcentricRectangle()
                 .fill((settings.first?.theme.primaryAccent ?? .blue).opacity(0.18))
         )
     }
@@ -3322,6 +3322,8 @@ struct ShoppingListsHomeView: View {
                     listColumn
                         .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 380)
                         .toolbar(removing: .sidebarToggle)
+                        .toolbar(.hidden, for: .navigationBar)
+                        .safeAreaInset(edge: .top) { sidebarHeader }
                 } detail: {
                     NavigationStack {
                         detailColumn
@@ -3433,8 +3435,7 @@ struct ShoppingListsHomeView: View {
         // In der Seitenleiste steht der Bereichsname schon in der Tab-Leiste, und die Ueberschrift
         // draengt die Listen nach unten. Auf dem iPhone ist sie dagegen die einzige Beschriftung
         // des Bildschirms -- dort ausdruecklich gross, weil der Standardwert vom Umfeld abhaengt.
-        .navigationTitle(horizontalSizeClass == .regular ? Text(verbatim: "") : Text("Meine Listen"))
-        .toolbarTitleDisplayMode(horizontalSizeClass == .regular ? .inline : .large)
+        .navigationTitle("Meine Listen")
 
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -3445,6 +3446,21 @@ struct ShoppingListsHomeView: View {
                 }
             }
         }
+    }
+
+    private var sidebarHeader: some View {
+        HStack {
+            Spacer(minLength: 0)
+            Button {
+                showingNewListSheet = true
+            } label: {
+                Image(systemName: "plus")
+                    .font(.title3)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Neue Liste")
+        }
+        .padding(.trailing, 8)
     }
 
     @ViewBuilder

@@ -46,8 +46,18 @@ struct FinanceView: View {
     @AppStorage("financeChartCollapsed") private var isChartCollapsed = false
     @AppStorage(FinanceTransactionSortStorage.key) private var transactionSortRaw = FinanceTransactionSort.default.rawValue
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var availableWidth: CGFloat = 0
 
     private static let pageSize = 60
+    // Ab dieser Breite stehen Uebersicht und Buchungen nebeneinander -- iPad-Querformat liegt
+    // deutlich darueber, ein schmales Splitview darunter.
+    private static let wideLayoutThreshold: CGFloat = 820
+
+    // Layout **und** Titel haengen an derselben Entscheidung: sonst verschwindet der Titel auch
+    // dort, wo noch einspaltig gezeichnet wird -- etwa in einem schmalen Splitview.
+    private var isWideLayout: Bool {
+        horizontalSizeClass == .regular && availableWidth >= Self.wideLayoutThreshold
+    }
 
     private var transactionSort: FinanceTransactionSort {
         FinanceTransactionSort(rawValue: transactionSortRaw) ?? .default
@@ -265,17 +275,13 @@ struct FinanceView: View {
     // leer. Beide Layouts zeigen dieselben Bausteine, nur anders angeordnet.
     var body: some View {
         NavigationStack {
-            GeometryReader { proxy in
-                let isWide = horizontalSizeClass == .regular && proxy.size.width >= 820
-
-                if isWide {
+            Group {
+                if isWideLayout {
                     HStack(spacing: 0) {
                         List {
                             overviewSections
                         }
-                        .frame(width: max(proxy.size.width * 0.42, 360))
-
-                        Divider()
+                        .frame(width: max(availableWidth * 0.42, 360))
 
                         List {
                             transactionSections
@@ -288,7 +294,13 @@ struct FinanceView: View {
                     }
                 }
             }
-            .navigationTitle("Finanzen")
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.width
+            } action: { newWidth in
+                availableWidth = newWidth
+            }
+            .navigationTitle(isWideLayout ? Text(verbatim: "") : Text("Finanzen"))
+            .navigationBarTitleDisplayMode(isWideLayout ? .inline : .large)
             .navigationDestination(for: FinanceBudgetDestination.self) { _ in
                 FinanceBudgetOverviewView()
             }
@@ -481,6 +493,9 @@ struct FinanceView: View {
         Section {
             FinanceBudgetLink()
         }
+        // Sonst steht der uebliche Abschnittsabstand zwischen der Zeile und dem Diagramm
+        // darunter -- fuer eine einzelne Zeile ist das zu viel Luft.
+        .listSectionSpacing(8)
 
         Section {
             FinanceOverviewHeader(

@@ -1390,6 +1390,18 @@ private struct ShoppingInputBar: View {
     var body: some View {
             HStack(spacing: InputBarStyle.barSpacing) {
                 VStack(alignment: .leading, spacing: 8) {
+                    // Die Vorschlaege stehen hier und nicht mehr als `inputAccessoryView` an der
+                    // Tastatur: dort zaehlte ihre Hoehe fuer SwiftUI nicht mit, und die Leiste
+                    // rutschte genau um diese Hoehe hinter sie.
+                    if shouldExpand, !matchedSuggestions.isEmpty {
+                        SuggestionChipsRow(
+                            suggestions: matchedSuggestions,
+                            accent: accent,
+                            onSelect: applySuggestion
+                        )
+                        .frame(height: 34)
+                    }
+
                     HStack(spacing: InputBarStyle.fieldContentSpacing) {
                         Image(systemName: "cart")
                             .font(.body.weight(.medium))
@@ -1404,11 +1416,7 @@ private struct ShoppingInputBar: View {
                             borderStyle: .none,
                             selectsAllOnFocus: false,
                             font: InputBarStyle.textFieldFont,
-                            suggestions: matchedSuggestions,
-                            suggestionAccent: accent,
-                            suggestionBackground: .systemGroupedBackground,
                             suppressesSystemSuggestions: true,
-                            onSelectSuggestion: applySuggestion,
                             onSubmit: {
                                 if canAdd {
                                     onAdd()
@@ -1783,11 +1791,7 @@ private struct SelectAllShoppingTextField: UIViewRepresentable {
     var borderStyle: UITextField.BorderStyle = .roundedRect
     var selectsAllOnFocus: Bool = true
     var font: UIFont = .preferredFont(forTextStyle: .body)
-    var suggestions: [InputSuggestion] = []
-    var suggestionAccent: Color = .accentColor
-    var suggestionBackground: UIColor?
     var suppressesSystemSuggestions: Bool = false
-    var onSelectSuggestion: (InputSuggestion) -> Void = { _ in }
     let onSubmit: () -> Void
 
     func makeUIView(context: Context) -> UITextField {
@@ -1815,14 +1819,6 @@ private struct SelectAllShoppingTextField: UIViewRepresentable {
             uiView.text = text
         }
 
-        context.coordinator.accessory.apply(
-            suggestions: suggestions,
-            accent: suggestionAccent,
-            background: suggestionBackground,
-            to: uiView,
-            onSelect: onSelectSuggestion
-        )
-
         if focusedField == field, !uiView.isFirstResponder {
             uiView.becomeFirstResponder()
         } else if focusedField != field, uiView.isFirstResponder {
@@ -1836,26 +1832,9 @@ private struct SelectAllShoppingTextField: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: SelectAllShoppingTextField
-        let accessory = SuggestionAccessoryController()
 
         init(parent: SelectAllShoppingTextField) {
             self.parent = parent
-        }
-
-        // Die Vorschlagsleiste haengt als `inputAccessoryView` an der Tastatur und macht sie
-        // hoeher. Wird sie erst gesetzt, nachdem das Feld First Responder ist, hat SwiftUI die
-        // Tastatur schon mit der kleineren Hoehe vermessen -- die Eingabeleiste rutschte dann
-        // teilweise dahinter. Beim Antippen meldet erst `didBeginEditing` den Fokus nach oben,
-        // also waere sie ohne diesen Schritt immer zu spaet dran.
-        func textFieldShouldBeginEditing(_ textField: UITextField) -> Bool {
-            accessory.apply(
-                suggestions: parent.suggestions,
-                accent: parent.suggestionAccent,
-                background: parent.suggestionBackground,
-                to: textField,
-                onSelect: parent.onSelectSuggestion
-            )
-            return true
         }
 
         func textFieldDidBeginEditing(_ textField: UITextField) {

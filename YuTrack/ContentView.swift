@@ -5,7 +5,6 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
-    @Query(sort: \WeightLog.date, order: .reverse) private var weightLogs: [WeightLog]
 
     @State private var selectedTab: AppTab?
     @AppStorage(AppStartDefaults.lastUsedTabKey) private var lastUsedTabRaw: String = AppTab.shopping.rawValue
@@ -61,6 +60,7 @@ struct ContentView: View {
             .preferredColorScheme(settings.appearance.colorScheme)
             .tint(settings.theme.primaryAccent)
             .environment(financeLock)
+            .environment(\.appTheme, settings.theme)
             .environment(\.measurementSystem, settings.measurementSystem)
             .environment(\.dateDisplayFormat, settings.dateDisplayFormat)
             .onChange(of: settings.measurementSystem, initial: true) { _, newSystem in
@@ -210,12 +210,19 @@ struct ContentView: View {
         }
     }
 
+    // Bewusst geholt statt als `@Query` am Wurzel-View: der Bestand wird nur beim Abgleich mit
+    // Health gebraucht, als Abfrage haenge er dagegen an der TabView und liesse sie bei jedem
+    // neuen Gewichtseintrag neu auswerten.
     @MainActor
     private func apply(_ imported: ImportedHealthProfile, to settings: UserSettings) {
+        let existingLogs = (try? modelContext.fetch(
+            FetchDescriptor<WeightLog>(sortBy: [SortDescriptor(\.date, order: .reverse)])
+        )) ?? []
+
         _ = HealthDataSync.mergeWeightSamples(
             imported.weightSamples,
             into: modelContext,
-            existingLogs: weightLogs
+            existingLogs: existingLogs
         )
 
         if let height = imported.heightCentimeters {

@@ -82,6 +82,21 @@ enum AppTheme: String, CaseIterable, Codable, Identifiable {
     var destructiveColor: Color { .red }
 }
 
+// Das Theme kommt einmal aus `ContentView` in die Umgebung, statt dass jede Zeile den Singleton
+// selbst abfragt: eine `@Query` je Zeile heisst eine Abfrage je Zeile und ein Neuzeichnen aller
+// Zeilen bei jedem Sichern -- genau der Ruckler beim Scrollen. Dasselbe Muster wie
+// `measurementSystem` und `dateDisplayFormat`.
+private struct AppThemeEnvironmentKey: EnvironmentKey {
+    nonisolated static let defaultValue = AppTheme.standard
+}
+
+nonisolated extension EnvironmentValues {
+    var appTheme: AppTheme {
+        get { self[AppThemeEnvironmentKey.self] }
+        set { self[AppThemeEnvironmentKey.self] = newValue }
+    }
+}
+
 enum AppStartPage: String, CaseIterable, Codable, Identifiable {
     case last = "Letzte Seite"
     case calories = "Kalorien"

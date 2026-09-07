@@ -124,12 +124,10 @@ struct FinanceBudgetOverviewView: View {
 }
 
 private struct FinanceBudgetOverviewCard: View {
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
 
     let budget: FinanceBudget
     let current: BudgetHistorySection?
-
-    private var theme: AppTheme { settings.first?.theme ?? .standard }
 
     // Kategorien und Wortfilter stehen nebeneinander -- beides bestimmt, was hineinfaellt.
     private var scopeDescription: String {
@@ -192,7 +190,7 @@ nonisolated enum FinanceBudgetDestination: Hashable {
 struct FinanceBudgetLink: View {
     @Query(sort: \FinanceBudget.sortOrder) private var budgets: [FinanceBudget]
     @Query private var expenses: [Transaction]
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
 
     init() {
         let calendar = Calendar.current
@@ -202,8 +200,6 @@ struct FinanceBudgetLink: View {
     }
 
     @State private var progress: [BudgetProgress] = []
-
-    private var theme: AppTheme { settings.first?.theme ?? .standard }
 
     private var recomputeKey: String {
         "\(expenses.count)|\(budgets.map { $0.limitsRaw + $0.categoryNamesRaw + $0.titleFiltersRaw }.joined())"

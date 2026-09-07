@@ -1130,13 +1130,13 @@ private struct ShoppingCategorySection: View {
 // Die Frage nach der Buchung gehoert in die Leiste, nicht in ein Blatt darueber: ein Dialog, der
 // nach dem Einkauf aufspringt, unterbricht und gehoert strukturell zu nichts.
 private struct ShoppingBookingBar: View {
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     let onPickReceiptSource: (ReceiptSourceOption) -> Void
     let onBookAmount: () -> Void
     let onDismiss: () -> Void
 
     private var accent: Color {
-        settings.first?.theme.primaryAccent ?? .blue
+        theme.primaryAccent
     }
 
     var body: some View {
@@ -1235,14 +1235,14 @@ struct ShoppingCategoryToast: View {
 /// live progress readout (the same information the Live Activity shows) with
 /// the exit sitting exactly where the entry was.
 private struct ShoppingModeBar: View {
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     let isShoppingMode: Bool
     let activeCount: Int
     let completedCount: Int
     let onToggle: () -> Void
 
     private var accent: Color {
-        settings.first?.theme.primaryAccent ?? .blue
+        theme.primaryAccent
     }
 
     private var totalCount: Int {
@@ -1326,7 +1326,7 @@ private struct ShoppingModeBar: View {
 }
 
 private struct ShoppingInputBar: View {
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     @Environment(\.measurementSystem) private var measurementSystem
     @Binding var itemName: String
     @Binding var quantity: Double?
@@ -1349,7 +1349,7 @@ private struct ShoppingInputBar: View {
     }
 
     private var accent: Color {
-        settings.first?.theme.primaryAccent ?? .blue
+        theme.primaryAccent
     }
 
     private var suggestionsByID: [String: ShoppingSuggestion] {
@@ -1674,7 +1674,7 @@ private struct ShoppingCompletedSection: View {
 }
 
 private struct ShoppingItemRow: View {
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     @Environment(\.measurementSystem) private var measurementSystem
     @Bindable var item: ShoppingListItem
     let isShoppingMode: Bool
@@ -1682,7 +1682,7 @@ private struct ShoppingItemRow: View {
     let onShowImage: () -> Void
 
     private var themeAccent: Color {
-        settings.first?.theme.primaryAccent ?? .orange
+        theme.primaryAccent
     }
 
     var body: some View {

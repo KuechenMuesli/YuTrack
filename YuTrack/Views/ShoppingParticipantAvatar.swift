@@ -177,7 +177,7 @@ nonisolated enum ShoppingParticipantColorSlot {
 /// Die Farbe kommt aus dem Ankerfarbton des aktiven Themes, der Slot ist stabil je Person
 /// (`ShoppingParticipantColorSlot`), damit dieselbe Person auf jedem Geraet dieselbe Farbe hat.
 struct ShoppingParticipantAvatar: View {
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
 
     let displayName: String
     let identityKey: String
@@ -187,10 +187,6 @@ struct ShoppingParticipantAvatar: View {
     var colorSlot: Int?
     var photoData: Data?
     var diameter: CGFloat = 22
-
-    private var theme: AppTheme {
-        settings.first?.theme ?? .standard
-    }
 
     var body: some View {
         Circle()

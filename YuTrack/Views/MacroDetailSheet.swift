@@ -3,7 +3,7 @@ import SwiftData
 
 struct MacroDetailSheet: View {
     @Environment(\.dateDisplayFormat) private var dateDisplayFormat
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     @Query(sort: \FoodIconRule.updatedAt, order: .reverse) private var foodIconRules: [FoodIconRule]
     @Environment(\.dismiss) private var dismiss
 
@@ -18,10 +18,6 @@ struct MacroDetailSheet: View {
         self.initialDate = initialDate
         self.logs = logs
         self._selectedDate = State(initialValue: initialDate)
-    }
-
-    private var theme: AppTheme {
-        settings.first?.theme ?? .standard
     }
 
     private var macroColor: Color {

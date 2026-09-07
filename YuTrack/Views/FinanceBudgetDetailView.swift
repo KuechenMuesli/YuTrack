@@ -13,7 +13,7 @@ struct FinanceBudgetDetailView: View {
 
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
     @Query private var expenses: [Transaction]
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     // Nur die aelteste Buchung, nicht der ganze Bestand: `fetchLimit` haelt das billig.
     @Query(FinanceBudgetDetailView.firstTransactionDescriptor) private var firstTransaction: [Transaction]
 
@@ -69,8 +69,6 @@ struct FinanceBudgetDetailView: View {
             }
         )
     }
-
-    private var theme: AppTheme { settings.first?.theme ?? .standard }
 
     private var availablePeriods: [FinanceBudgetPeriod] {
         budget.limits.map(\.period).sorted { $0.sortOrder < $1.sortOrder }

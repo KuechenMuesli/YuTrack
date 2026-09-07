@@ -738,7 +738,7 @@ private struct WeightTrendChart: View {
 
 private struct WeightTrendChartContent: View {
     @Environment(\.dateDisplayFormat) private var dateDisplayFormat
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     @Environment(\.measurementSystem) private var measurementSystem
     let chartData: WeightChartData
     @Binding var selectedRange: WeightChartRange
@@ -785,7 +785,7 @@ private struct WeightTrendChartContent: View {
                             .foregroundStyle(.secondary)
                         Text(verbatim: String(format: "%.1f %@", selectedPoint.weight, BodyMeasurement.weightUnit(measurementSystem)))
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(settings.first?.theme.primaryAccent ?? .blue)
+                            .foregroundStyle(theme.primaryAccent)
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
@@ -794,7 +794,7 @@ private struct WeightTrendChartContent: View {
                             .foregroundStyle(.secondary)
                         Text(selectedPoint.trendWeight.map { String(format: "%.1f %@", $0, BodyMeasurement.weightUnit(measurementSystem)) } ?? "-")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(settings.first?.theme.proteinColor ?? .orange)
+                            .foregroundStyle(theme.proteinColor)
                     }
                 }
             }
@@ -826,7 +826,7 @@ private struct WeightTrendChartContent: View {
                     )
                     .foregroundStyle(by: .value("Reihe", WeightSeriesLabel.trend))
                     .lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 4]))
-                    .opacity(settings.first?.theme == .monochrome ? 0.5 : 1.0)
+                    .opacity(theme == .monochrome ? 0.5 : 1.0)
                 }
 
                 if let selectedPoint {
@@ -838,7 +838,7 @@ private struct WeightTrendChartContent: View {
                         x: .value("Datum", selectedPoint.date),
                         y: .value("Gewicht", selectedPoint.weight)
                     )
-                    .foregroundStyle(settings.first?.theme.primaryAccent ?? .blue)
+                    .foregroundStyle(theme.primaryAccent)
                     .symbolSize(70)
 
                     if let trendWeight = selectedPoint.trendWeight {
@@ -846,7 +846,7 @@ private struct WeightTrendChartContent: View {
                             x: .value("Datum", selectedPoint.date),
                             y: .value("Trendgewicht", trendWeight)
                         )
-                        .foregroundStyle(settings.first?.theme.proteinColor ?? .orange)
+                        .foregroundStyle(theme.proteinColor)
                         .symbolSize(70)
                     }
                 }
@@ -854,8 +854,8 @@ private struct WeightTrendChartContent: View {
             .frame(height: 210)
             .chartYScale(domain: chartData.yDomain)
             .chartForegroundStyleScale([
-                WeightSeriesLabel.measured: settings.first?.theme.primaryAccent ?? .blue,
-                WeightSeriesLabel.trend: settings.first?.theme.proteinColor ?? .orange
+                WeightSeriesLabel.measured: theme.primaryAccent,
+                WeightSeriesLabel.trend: theme.proteinColor
             ])
             .chartXSelection(value: $selectedDate)
             .chartXAxis {
@@ -996,7 +996,7 @@ private struct EnergyExpenditureChart: View {
 
 private struct EnergyExpenditureChartContent: View {
     @Environment(\.dateDisplayFormat) private var dateDisplayFormat
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     let chartData: EnergyExpenditureChartData
     @Binding var selectedRange: WeightChartRange
 
@@ -1040,7 +1040,7 @@ private struct EnergyExpenditureChartContent: View {
                         .foregroundStyle(.secondary)
                     Text(selectedPoint.averageCalories.map { "\(Int($0.rounded())) kcal" } ?? "-")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(settings.first?.theme.proteinColor ?? .blue)
+                        .foregroundStyle(theme.proteinColor)
                 }
             }
 
@@ -1051,7 +1051,7 @@ private struct EnergyExpenditureChartContent: View {
                             x: .value("Datum", point.date),
                             y: .value("Verbrauch", averageCalories)
                         )
-                        .foregroundStyle(settings.first?.theme.proteinColor ?? .blue)
+                        .foregroundStyle(theme.proteinColor)
                         .lineStyle(StrokeStyle(lineWidth: 2.5))
                         .interpolationMethod(.catmullRom)
                     }
@@ -1066,7 +1066,7 @@ private struct EnergyExpenditureChartContent: View {
                         x: .value("Datum", selectedPoint.date),
                         y: .value("Verbrauch", averageCalories)
                     )
-                    .foregroundStyle(settings.first?.theme.proteinColor ?? .blue)
+                    .foregroundStyle(theme.proteinColor)
                     .symbolSize(70)
                 }
             }
@@ -1220,7 +1220,7 @@ private struct CalorieIntakeChart: View {
 
 private struct CalorieIntakeChartContent: View {
     @Environment(\.dateDisplayFormat) private var dateDisplayFormat
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     let chartData: CalorieIntakeChartData
     @Binding var selectedRange: WeightChartRange
 
@@ -1265,7 +1265,7 @@ private struct CalorieIntakeChartContent: View {
                             .foregroundStyle(.secondary)
                         Text("\(selectedPoint.calories) kcal")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(settings.first?.theme.primaryAccent ?? .orange)
+                            .foregroundStyle(theme.primaryAccent)
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
@@ -1274,7 +1274,7 @@ private struct CalorieIntakeChartContent: View {
                             .foregroundStyle(.secondary)
                         Text(selectedPoint.targetCalories.map { "\($0) kcal" } ?? "-")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(settings.first?.theme.proteinColor ?? .blue)
+                            .foregroundStyle(theme.proteinColor)
                     }
                 }
             }
@@ -1287,7 +1287,7 @@ private struct CalorieIntakeChartContent: View {
                         yStart: .value("Basis", 0),
                         yEnd: .value("Gegessen", point.calories)
                     )
-                    .foregroundStyle(settings.first?.theme.primaryAccent ?? .orange)
+                    .foregroundStyle(theme.primaryAccent)
                     .opacity(0.75)
                 }
 
@@ -1297,7 +1297,7 @@ private struct CalorieIntakeChartContent: View {
                             x: .value("Datum", point.midDate),
                             y: .value("Ziel", targetCalories)
                         )
-                        .foregroundStyle(settings.first?.theme.proteinColor ?? .blue)
+                        .foregroundStyle(theme.proteinColor)
                         .lineStyle(StrokeStyle(lineWidth: 2.5))
                         .interpolationMethod(.catmullRom)
                     }
@@ -1313,7 +1313,7 @@ private struct CalorieIntakeChartContent: View {
                             x: .value("Datum", selectedPoint.midDate),
                             y: .value("Ziel", targetCalories)
                         )
-                        .foregroundStyle(settings.first?.theme.proteinColor ?? .blue)
+                        .foregroundStyle(theme.proteinColor)
                         .symbolSize(70)
                     }
                 }
@@ -2208,16 +2208,12 @@ private enum CalorieSummaryMode: String, CaseIterable, Identifiable {
 }
 
 private struct CalorieGoalRing: View {
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     let calories: Int
     let remainingCalories: Int
     let calorieGoal: Int
     let consumedProgress: Double
     let mode: CalorieSummaryMode
-
-    private var theme: AppTheme {
-        settings.first?.theme ?? .standard
-    }
 
     private var isOverGoal: Bool {
         calorieGoal > 0 && remainingCalories < 0
@@ -2425,15 +2421,11 @@ private enum RingDirection {
 }
 
 private struct MacroSummaryPill: View {
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     let kind: MacroKind
     let value: Double
     let goal: Double
     let mode: CalorieSummaryMode
-
-    private var theme: AppTheme {
-        settings.first?.theme ?? .standard
-    }
 
     private var macroColor: Color {
         switch kind {
@@ -2763,7 +2755,7 @@ private struct FoodProductSearchModifier: ViewModifier {
 
 private struct ProductSearchResultsPanel: View {
     @Query(sort: \FoodIconRule.updatedAt, order: .reverse) private var foodIconRules: [FoodIconRule]
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     let title: LocalizedStringResource
     let emptyMessage: LocalizedStringResource
     let localProducts: [ScannedFoodProduct]
@@ -2774,10 +2766,6 @@ private struct ProductSearchResultsPanel: View {
 
     private var hasResults: Bool {
         !localProducts.isEmpty || !remoteProducts.isEmpty
-    }
-
-    private var theme: AppTheme {
-        settings.first?.theme ?? .standard
     }
 
     var body: some View {
@@ -2906,7 +2894,7 @@ private struct ProductSuggestionRow: View {
 }
 
 private struct FoodSearchBar: View {
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     @Binding var searchText: String
     @Binding var isSearchFocused: Bool
     let isSearching: Bool
@@ -2938,7 +2926,7 @@ private struct FoodSearchBar: View {
             
             AccentCircleButton(
                 systemImage: "barcode.viewfinder",
-                accent: settings.first?.theme.primaryAccent ?? .orange
+                accent: theme.primaryAccent
             ) {
                 isSearchFocused = false
                 onScan()
@@ -2949,12 +2937,12 @@ private struct FoodSearchBar: View {
 }
 
 private struct MacroValueChip: View {
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     let kind: MacroKind
     let value: Double?
 
     private var macroColor: Color {
-        let theme = settings.first?.theme ?? .standard
+        let theme = theme
         switch kind {
         case .protein: return theme.proteinColor
         case .fat: return theme.fatColor
@@ -3045,12 +3033,12 @@ struct SelectAllSearchField: UIViewRepresentable {
 }
 
 private struct MacroInputRow: View {
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     let kind: MacroKind
     @Binding var value: Double?
 
     private var macroColor: Color {
-        let theme = settings.first?.theme ?? .standard
+        let theme = theme
         switch kind {
         case .protein: return theme.proteinColor
         case .fat: return theme.fatColor

@@ -4,7 +4,7 @@ import UIKit
 
 struct ShoppingVoiceInputView: View {
     @Environment(\.dismiss) private var dismiss
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     @Query(sort: \ShoppingListItem.createdAt, order: .reverse) private var allItems: [ShoppingListItem]
     @Query(sort: \ShoppingCategoryRule.updatedAt, order: .reverse) private var categoryRules: [ShoppingCategoryRule]
     @Query(sort: \CustomFoodRecipe.createdAt, order: .reverse) private var recipes: [CustomFoodRecipe]
@@ -24,10 +24,6 @@ struct ShoppingVoiceInputView: View {
     @State private var isReviewing = false
     @State private var isPulsing = false
     @State private var isInterpreting = false
-
-    private var theme: AppTheme {
-        settings.first?.theme ?? .standard
-    }
 
     private var isFinalizing: Bool {
         recognizer.state == .finishing || isInterpreting

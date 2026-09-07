@@ -10,7 +10,7 @@ struct AddTransactionView: View {
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
     @Query private var transactions: [Transaction]
     @Query private var recurringTransactions: [RecurringTransaction]
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     @Query private var merchantRules: [ReceiptMerchantRule]
     
     @State private var cents: Int
@@ -86,7 +86,7 @@ struct AddTransactionView: View {
     }
     
     private var accent: Color {
-        settings.first?.theme.primaryAccent ?? .blue
+        theme.primaryAccent
     }
 
     private var matchedTitleSuggestions: [InputSuggestion] {

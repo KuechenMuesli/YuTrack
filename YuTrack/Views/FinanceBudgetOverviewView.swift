@@ -11,7 +11,6 @@ struct FinanceBudgetOverviewView: View {
     @Query private var expenses: [Transaction]
 
     @State private var showingNewBudget = false
-    @State private var selectedPeriods: [UUID: FinanceBudgetPeriod] = [:]
     // Einmal je Aenderung berechnet statt in jeder Karte bei jeder Body-Auswertung: der Durchlauf
     // geht ueber den gesamten geladenen Bestand, und mehrere Karten vervielfachen ihn.
     @State private var currentSections: [UUID: BudgetHistorySection] = [:]
@@ -25,7 +24,7 @@ struct FinanceBudgetOverviewView: View {
 
     private var recomputeKey: String {
         let periods = budgets
-            .map { "\($0.id)\(selectedPeriods[$0.id]?.rawValue ?? "")\($0.limitsRaw)\($0.categoryNamesRaw)\($0.titleFiltersRaw)" }
+            .map { "\($0.id)\($0.selectedPeriodRaw)\($0.limitsRaw)\($0.categoryNamesRaw)\($0.titleFiltersRaw)" }
             .joined()
         return "\(expenses.count)|\(periods)"
     }
@@ -37,10 +36,7 @@ struct FinanceBudgetOverviewView: View {
 
         var result: [UUID: BudgetHistorySection] = [:]
         for budget in budgets {
-            let periods = budget.limits.map(\.period).sorted { $0.sortOrder < $1.sortOrder }
-            let selected = selectedPeriods[budget.id]
-            let period = selected.flatMap { periods.contains($0) ? $0 : nil } ?? periods.first
-            guard let period else { continue }
+            guard let period = budget.activePeriod else { continue }
 
             result[budget.id] = FinanceBudgetCalculator.history(
                 budget: FinanceBudgetCalculator.Budget(
@@ -77,8 +73,7 @@ struct FinanceBudgetOverviewView: View {
                     ForEach(budgets) { budget in
                         FinanceBudgetOverviewCard(
                             budget: budget,
-                            current: currentSections[budget.id],
-                            selectedPeriod: periodBinding(for: budget)
+                            current: currentSections[budget.id]
                         )
                         .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
                     }
@@ -98,7 +93,7 @@ struct FinanceBudgetOverviewView: View {
         .navigationTitle("Budgets")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: FinanceBudget.self) { budget in
-            FinanceBudgetDetailView(budget: budget, selectedPeriod: storedPeriodBinding(for: budget))
+            FinanceBudgetDetailView(budget: budget)
         }
         .sheet(isPresented: $showingNewBudget) {
             FinanceBudgetEditorView()
@@ -126,21 +121,6 @@ struct FinanceBudgetOverviewView: View {
         }
         try? modelContext.save()
     }
-
-    private func storedPeriodBinding(for budget: FinanceBudget) -> Binding<FinanceBudgetPeriod?> {
-        Binding(
-            get: { selectedPeriods[budget.id] },
-            set: { selectedPeriods[budget.id] = $0 }
-        )
-    }
-
-    private func periodBinding(for budget: FinanceBudget) -> Binding<FinanceBudgetPeriod> {
-        let fallback = budget.limits.first?.period ?? .monthly
-        return Binding(
-            get: { selectedPeriods[budget.id] ?? fallback },
-            set: { selectedPeriods[budget.id] = $0 }
-        )
-    }
 }
 
 private struct FinanceBudgetOverviewCard: View {
@@ -148,13 +128,8 @@ private struct FinanceBudgetOverviewCard: View {
 
     let budget: FinanceBudget
     let current: BudgetHistorySection?
-    @Binding var selectedPeriod: FinanceBudgetPeriod
 
     private var theme: AppTheme { settings.first?.theme ?? .standard }
-
-    private var availablePeriods: [FinanceBudgetPeriod] {
-        budget.limits.map(\.period).sorted { $0.sortOrder < $1.sortOrder }
-    }
 
     // Kategorien und Wortfilter stehen nebeneinander -- beides bestimmt, was hineinfaellt.
     private var scopeDescription: String {
@@ -173,15 +148,6 @@ private struct FinanceBudgetOverviewCard: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-            }
-
-            if availablePeriods.count > 1 {
-                Picker("Zeitraum", selection: $selectedPeriod) {
-                    ForEach(availablePeriods) { period in
-                        Text(period.title).tag(period)
-                    }
-                }
-                .pickerStyle(.segmented)
             }
 
             if let current {

@@ -133,6 +133,9 @@ final class FinanceBudget {
     // Komma enthalten darf.
     var titleFiltersRaw: String = ""
     var limitsRaw: String = ""
+    // Welcher Zeitraum angezeigt wird, gehoert zum Budget und nicht zur Sitzung: gewaehlt wird er
+    // in der Detailansicht, die Uebersicht zeigt danach denselben Stand -- auch nach einem Neustart.
+    var selectedPeriodRaw: String = ""
     var createdAt: Date = Date()
 
     init(
@@ -164,6 +167,22 @@ final class FinanceBudget {
     var limits: [FinanceBudgetLimit] {
         get { FinanceBudgetLimit.decode(limitsRaw) }
         set { limitsRaw = FinanceBudgetLimit.encode(newValue) }
+    }
+
+    // Ein Zeitraum, dessen Betrag inzwischen geloescht wurde, gilt als nicht gewaehlt -- sonst
+    // zeigte die Uebersicht ein Budget ohne Grenze an.
+    var selectedPeriod: FinanceBudgetPeriod? {
+        get {
+            guard let period = FinanceBudgetPeriod(rawValue: selectedPeriodRaw),
+                  limits.contains(where: { $0.period == period })
+            else { return nil }
+            return period
+        }
+        set { selectedPeriodRaw = newValue?.rawValue ?? "" }
+    }
+
+    var activePeriod: FinanceBudgetPeriod? {
+        selectedPeriod ?? limits.first?.period
     }
 
     // Der Zeilenumbruch trennt, weil ein Kategoriename ein Komma enthalten darf.

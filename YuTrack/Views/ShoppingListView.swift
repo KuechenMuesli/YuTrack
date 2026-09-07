@@ -3301,7 +3301,7 @@ struct ShoppingListsHomeView: View {
     private func dropHighlight(for list: ShoppingList) -> AnyView? {
         guard dropTargetListID == list.id else { return nil }
         return AnyView(
-            ConcentricRectangle()
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill((settings.first?.theme.primaryAccent ?? .blue).opacity(0.18))
         )
     }
@@ -3324,6 +3324,7 @@ struct ShoppingListsHomeView: View {
                         .toolbar(removing: .sidebarToggle)
                         .toolbar(.hidden, for: .navigationBar)
                         .safeAreaInset(edge: .top) { sidebarHeader }
+                        .ignoresSafeArea(.container, edges: .top)
                 } detail: {
                     NavigationStack {
                         detailColumn

@@ -78,6 +78,7 @@ struct ContentView: View {
                 if newPhase == .background {
                     financeLock.lock()
                     YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
+                    ShoppingShareSyncService.shared.flushPersistedState()
                 }
                 guard newPhase == .active else { return }
                 ShoppingShareSyncService.shared.syncNow()

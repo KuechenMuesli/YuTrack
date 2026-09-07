@@ -36,11 +36,16 @@ nonisolated enum ReceiptInterpreter {
             merchant = scan.merchant
         }
 
+        // Auch ohne erkannten Haendler sagt der Bon oft, um was fuer ein Geschaeft es sich
+        // handelt. Die Branche ist dann das Einzige, was zwischen der richtigen Kategorie und
+        // dem Rueckfall auf die meistgenutzte steht.
+        let branchCategory = ReceiptMerchantCategories.categoryName(inReceiptText: text, in: categoryNames)
+
         guard let merchant, !merchant.isEmpty else {
             return ReceiptSuggestion(
                 merchant: nil,
                 amount: scan.amount,
-                categoryName: nil,
+                categoryName: branchCategory,
                 shouldRememberCategory: false
             )
         }
@@ -86,9 +91,21 @@ nonisolated enum ReceiptInterpreter {
             )
         }
 
+        // Vor dem Modell: die Branche steht im Bon selbst und ist nachpruefbar, waehrend das
+        // Modell nur den Haendlernamen zu sehen bekaeme -- und der ist bei einem unbekannten
+        // Laden oft nur eine Adresse.
+        if let branchCategory {
+            return ReceiptSuggestion(
+                merchant: merchant,
+                amount: scan.amount,
+                categoryName: branchCategory,
+                shouldRememberCategory: false
+            )
+        }
+
         let fallback = categoryNames.first { $0 == fallbackCategoryName } ?? categoryNames.first
 
-        guard let modelCategory = await classify(merchant: merchant, categoryNames: categoryNames) else {
+        guard let modelCategory = await classify(merchant: merchant, receiptText: text, categoryNames: categoryNames) else {
             return ReceiptSuggestion(
                 merchant: merchant,
                 amount: scan.amount,
@@ -135,18 +152,25 @@ nonisolated enum ReceiptInterpreter {
         }
     }
 
-    private static func classify(merchant: String, categoryNames: [String]) async -> String? {
+    // Der Bontext gehoert in den Prompt, nicht nur der Haendlername: bei einem unbekannten Laden
+    // ist der Name wenig mehr als eine Adresse, waehrend die Positionen darunter eindeutig sagen,
+    // was gekauft wurde.
+    private static func classify(merchant: String, receiptText: String, categoryNames: [String]) async -> String? {
         guard !categoryNames.isEmpty, SystemLanguageModel.default.isAvailable else { return nil }
 
         let allowed = categoryNames.joined(separator: "\n- ")
         let fallback = categoryNames.first { $0 == fallbackCategoryName } ?? categoryNames[0]
         let instructions = """
         Du ordnest eine Ausgabe bei einem Geschaeft genau einer vorhandenen Kategorie zu.
+        Stuetze dich auf den Namen des Geschaefts und auf die gekauften Posten.
         Antworte ausschliesslich mit einem exakten Kategorienamen aus der Liste.
         Wenn keine Kategorie eindeutig passt, antworte mit \(fallback).
         """
         let prompt = """
         Geschaeft: \(merchant)
+
+        Bon:
+        \(receiptText.prefix(600))
 
         Vorhandene Kategorien:
         - \(allowed)
@@ -163,7 +187,7 @@ nonisolated enum ReceiptInterpreter {
     }
     #else
     private static func refinedMerchant(_ candidate: String?, in text: String) async -> String? { nil }
-    private static func classify(merchant: String, categoryNames: [String]) async -> String? { nil }
+    private static func classify(merchant: String, receiptText: String, categoryNames: [String]) async -> String? { nil }
     #endif
 
     // Der Name muss im erkannten Bontext vorkommen. Damit faellt jede Erfindung des

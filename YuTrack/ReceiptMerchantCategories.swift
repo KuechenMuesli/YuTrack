@@ -19,16 +19,16 @@ nonisolated enum ReceiptMerchantCategories {
             switch self {
             case .groceries: ["lebensmittel", "supermarkt", "einkauf", "essen", "groceries", "food", "haushalt"]
             case .drugstore: ["drogerie", "drugstore", "kosmetik", "koerperpflege", "pflege"]
-            case .restaurant: ["restaurant", "gastronomie", "essen gehen", "auswaerts", "cafe", "lieferdienst", "dining"]
+            case .restaurant: ["restaurant", "gastronomie", "gastro", "essen gehen", "auswaerts", "cafe", "lieferdienst", "dining", "ausgehen", "kneipe", "imbiss"]
             case .fuel: ["tanken", "benzin", "kraftstoff", "sprit", "tankstelle", "fuel"]
             case .transport: ["transport", "mobilitaet", "auto", "bahn", "nahverkehr", "reise", "travel"]
-            case .electronics: ["elektronik", "technik", "electronics"]
-            case .hardware: ["baumarkt", "werkzeug", "renovierung", "hardware"]
-            case .furniture: ["moebel", "einrichtung", "wohnen", "furniture"]
-            case .pharmacy: ["apotheke", "gesundheit", "medizin", "pharmacy", "health"]
+            case .electronics: ["elektronik", "technik", "electronics", "homeoffice", "home office", "computer", "buero", "arbeitszimmer", "it"]
+            case .hardware: ["baumarkt", "werkzeug", "renovierung", "hardware", "heimwerken"]
+            case .furniture: ["moebel", "einrichtung", "wohnen", "furniture", "haushalt"]
+            case .pharmacy: ["apotheke", "gesundheit", "medizin", "pharmacy", "health", "arzt"]
             case .fitness: ["fitness", "sport", "gym"]
-            case .clothing: ["kleidung", "bekleidung", "mode", "clothing"]
-            case .entertainment: ["freizeit", "unterhaltung", "kultur", "entertainment", "hobby"]
+            case .clothing: ["kleidung", "bekleidung", "mode", "clothing", "schuhe"]
+            case .entertainment: ["freizeit", "unterhaltung", "kultur", "entertainment", "hobby", "kino", "buecher"]
             }
         }
 
@@ -43,8 +43,17 @@ nonisolated enum ReceiptMerchantCategories {
         let kind: Kind
     }
 
+    // "McDonald's" wird von `merchantKey` zu "mcdonald s" -- der Apostroph zaehlt als Trenner, und
+    // der Eintrag "mcdonalds" traf damit nie. Fuer die Markensuche faellt er deshalb vorher weg.
+    // `ReceiptParser.merchantKey` bleibt unveraendert: daran haengt der gespeicherte Schluessel
+    // gelernter Haendlerregeln.
+    static func brandKey(_ value: String) -> String {
+        let withoutApostrophes = value.components(separatedBy: CharacterSet(charactersIn: "'\u{2019}\u{02BC}`")).joined()
+        return ReceiptParser.merchantKey(withoutApostrophes)
+    }
+
     static func match(forMerchant merchant: String) -> Match? {
-        let key = ReceiptParser.merchantKey(merchant)
+        let key = brandKey(merchant)
         let words = Set(key.components(separatedBy: " ").filter { !$0.isEmpty })
         guard !words.isEmpty else { return nil }
 
@@ -60,7 +69,7 @@ nonisolated enum ReceiptMerchantCategories {
     // durchsucht, aber nur ein eindeutiges Ergebnis akzeptiert - Werbung auf einem Bon nennt
     // durchaus fremde Marken.
     static func match(inReceiptText text: String) -> Match? {
-        let key = ReceiptParser.merchantKey(text)
+        let key = brandKey(text)
         let words = key.components(separatedBy: " ").filter { !$0.isEmpty }
         guard !words.isEmpty else { return nil }
 
@@ -84,6 +93,179 @@ nonisolated enum ReceiptMerchantCategories {
         let runnerUp = ranked[1]
         return best.count >= max(2, runnerUp * 2) ? best.match : nil
     }
+
+    // Ein Bon verraet die Branche auch ohne bekannte Marke: auf der Rechnung eines Restaurants
+    // stehen Tisch, Bedienung und Gedeck, auf einem Elektronikbon HDMI und SSD. Ohne diesen Schritt
+    // fiel jeder Haendler, den die Markentabelle nicht kennt -- also jedes lokale Lokal --, auf die
+    // erste Kategorie zurueck, und das ist die meistgenutzte: Lebensmittel.
+    //
+    // Gewertet wird jedes Signalwort genau einmal, damit ein oft wiederholtes Wort die Branche
+    // nicht allein traegt. Uebernommen wird das Ergebnis nur bei deutlichem Vorsprung -- ein Bon,
+    // der zu zwei Branchen gleich gut passt, gehoert vor das Modell, nicht in eine geratene
+    // Kategorie.
+    static func kind(inReceiptText text: String) -> Kind? {
+        let key = brandKey(text)
+        let words = Set(key.components(separatedBy: " ").filter { !$0.isEmpty })
+        guard !words.isEmpty else { return nil }
+
+        var scores: [Kind: Int] = [:]
+        for signal in branchSignals {
+            let hit = signal.token.contains(" ") ? key.contains(signal.token) : words.contains(signal.token)
+            guard hit else { continue }
+            scores[signal.kind, default: 0] += signal.weight
+        }
+
+        let ranked = scores.sorted { $0.value > $1.value }
+        guard let best = ranked.first, best.value >= minimumBranchScore else { return nil }
+
+        let runnerUp = ranked.count > 1 ? ranked[1].value : 0
+        guard best.value >= runnerUp + requiredBranchLead else { return nil }
+        return best.key
+    }
+
+    static func categoryName(inReceiptText text: String, in categoryNames: [String]) -> String? {
+        guard let kind = kind(inReceiptText: text) else { return nil }
+        if let match = categoryName(for: kind, in: categoryNames) { return match }
+        guard let broader = kind.broader else { return nil }
+        return categoryName(for: broader, in: categoryNames)
+    }
+
+    private static let minimumBranchScore = 4
+    private static let requiredBranchLead = 3
+
+    private struct BranchSignal {
+        let token: String
+        let kind: Kind
+        let weight: Int
+
+        init(_ token: String, _ kind: Kind, _ weight: Int = 2) {
+            self.token = token
+            self.kind = kind
+            self.weight = weight
+        }
+    }
+
+    // Gewicht 3 tragen Woerter, die praktisch nur in dieser Branche vorkommen, Gewicht 1 solche,
+    // die auch anderswo auftauchen koennen. Bewusst *nicht* aufgenommen: "bar" (Zahlart auf jedem
+    // Bon), "total" und "summe" (jede Rechnung), "liter" (steht auch auf jeder Milchpackung).
+    private static let branchSignals: [BranchSignal] = [
+        BranchSignal("tisch", .restaurant, 3),
+        BranchSignal("tischnr", .restaurant, 3),
+        BranchSignal("bedienung", .restaurant, 3),
+        BranchSignal("kellner", .restaurant, 3),
+        BranchSignal("kellnerin", .restaurant, 3),
+        BranchSignal("servicekraft", .restaurant, 3),
+        BranchSignal("gedeck", .restaurant, 3),
+        BranchSignal("couvert", .restaurant, 3),
+        BranchSignal("trinkgeld", .restaurant, 3),
+        BranchSignal("bewirtung", .restaurant, 3),
+        BranchSignal("gasthaus", .restaurant, 3),
+        BranchSignal("gaststaette", .restaurant, 3),
+        BranchSignal("wirtshaus", .restaurant, 3),
+        BranchSignal("brauhaus", .restaurant, 3),
+        BranchSignal("biergarten", .restaurant, 3),
+        BranchSignal("ristorante", .restaurant, 3),
+        BranchSignal("trattoria", .restaurant, 3),
+        BranchSignal("taverna", .restaurant, 3),
+        BranchSignal("speisekarte", .restaurant, 3),
+        BranchSignal("vorspeise", .restaurant, 3),
+        BranchSignal("hauptspeise", .restaurant, 3),
+        BranchSignal("nachspeise", .restaurant, 3),
+        BranchSignal("hauptgang", .restaurant, 3),
+        BranchSignal("restaurant", .restaurant, 3),
+        BranchSignal("pizzeria", .restaurant, 3),
+        BranchSignal("bistro", .restaurant, 2),
+        BranchSignal("cafe", .restaurant, 2),
+        BranchSignal("gast", .restaurant, 1),
+        BranchSignal("gaeste", .restaurant, 2),
+        BranchSignal("menue", .restaurant, 1),
+
+        BranchSignal("hdmi", .electronics, 3),
+        BranchSignal("usb", .electronics, 3),
+        BranchSignal("ssd", .electronics, 3),
+        BranchSignal("festplatte", .electronics, 3),
+        BranchSignal("grafikkarte", .electronics, 3),
+        BranchSignal("arbeitsspeicher", .electronics, 3),
+        BranchSignal("netzteil", .electronics, 3),
+        BranchSignal("monitor", .electronics, 3),
+        BranchSignal("tastatur", .electronics, 3),
+        BranchSignal("notebook", .electronics, 3),
+        BranchSignal("laptop", .electronics, 3),
+        BranchSignal("drucker", .electronics, 3),
+        BranchSignal("toner", .electronics, 3),
+        BranchSignal("druckerpatrone", .electronics, 3),
+        BranchSignal("kopfhoerer", .electronics, 3),
+        BranchSignal("webcam", .electronics, 3),
+        BranchSignal("router", .electronics, 3),
+        BranchSignal("ladegeraet", .electronics, 2),
+        BranchSignal("adapter", .electronics, 2),
+        BranchSignal("kabel", .electronics, 2),
+        BranchSignal("bildschirm", .electronics, 2),
+        BranchSignal("garantie", .electronics, 1),
+
+        BranchSignal("duebel", .hardware, 3),
+        BranchSignal("schrauben", .hardware, 3),
+        BranchSignal("bohrer", .hardware, 3),
+        BranchSignal("silikon", .hardware, 3),
+        BranchSignal("fliesen", .hardware, 3),
+        BranchSignal("zement", .hardware, 3),
+        BranchSignal("estrich", .hardware, 3),
+        BranchSignal("dispersion", .hardware, 3),
+        BranchSignal("schleifpapier", .hardware, 3),
+        BranchSignal("winkelschleifer", .hardware, 3),
+        BranchSignal("lack", .hardware, 2),
+        BranchSignal("dichtmasse", .hardware, 3),
+        BranchSignal("holzlatte", .hardware, 3),
+
+        BranchSignal("pzn", .pharmacy, 3),
+        BranchSignal("arzneimittel", .pharmacy, 3),
+        BranchSignal("packungsbeilage", .pharmacy, 3),
+        BranchSignal("zuzahlung", .pharmacy, 3),
+        BranchSignal("rezept", .pharmacy, 2),
+        BranchSignal("apotheke", .pharmacy, 3),
+
+        BranchSignal("diesel", .fuel, 3),
+        BranchSignal("e10", .fuel, 3),
+        BranchSignal("e5", .fuel, 3),
+        BranchSignal("zapfsaeule", .fuel, 3),
+        BranchSignal("kraftstoff", .fuel, 3),
+        BranchSignal("superbenzin", .fuel, 3),
+        BranchSignal("tankstelle", .fuel, 3),
+
+        BranchSignal("fahrschein", .transport, 3),
+        BranchSignal("fahrkarte", .transport, 3),
+        BranchSignal("bahncard", .transport, 3),
+        BranchSignal("streckenticket", .transport, 3),
+        BranchSignal("abfahrt", .transport, 2),
+        BranchSignal("ankunft", .transport, 2),
+        BranchSignal("reservierung", .transport, 1),
+
+        BranchSignal("konfektionsgroesse", .clothing, 3),
+        BranchSignal("umkleide", .clothing, 3),
+        BranchSignal("bekleidung", .clothing, 3),
+        BranchSignal("textil", .clothing, 2),
+        BranchSignal("damen", .clothing, 1),
+        BranchSignal("herren", .clothing, 1),
+
+        BranchSignal("vorstellung", .entertainment, 3),
+        BranchSignal("kinosaal", .entertainment, 3),
+        BranchSignal("isbn", .entertainment, 3),
+        BranchSignal("taschenbuch", .entertainment, 3),
+        BranchSignal("leinwand", .entertainment, 2),
+
+        BranchSignal("mitgliedsbeitrag", .fitness, 3),
+        BranchSignal("trainingsvertrag", .fitness, 3),
+        BranchSignal("fitnessstudio", .fitness, 3),
+
+        BranchSignal("pfand", .groceries, 3),
+        BranchSignal("leergut", .groceries, 3),
+        BranchSignal("obst", .groceries, 2),
+        BranchSignal("gemuese", .groceries, 2),
+        BranchSignal("tiefkuehl", .groceries, 3),
+        BranchSignal("molkerei", .groceries, 2),
+        BranchSignal("eigenmarke", .groceries, 2),
+        BranchSignal("payback", .groceries, 1),
+    ]
 
     private static func occurrences(of needle: String, in haystack: String) -> Int {
         guard !needle.isEmpty else { return 0 }

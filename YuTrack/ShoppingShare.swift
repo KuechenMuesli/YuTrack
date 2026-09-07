@@ -315,6 +315,10 @@ nonisolated struct ShoppingSharePersistedState: Codable, Sendable {
 nonisolated final class ShoppingShareStore: @unchecked Sendable {
     private let fileURL: URL
     private var cached: ShoppingSharePersistedState
+    private let writeQueue = DispatchQueue(label: "YuTrack.ShoppingShareStore", qos: .utility)
+    private let pendingLock = NSLock()
+    private var pendingSnapshot: ShoppingSharePersistedState?
+    private var isWriteScheduled = false
 
     init(fileURL: URL = URL.applicationSupportDirectory.appending(path: "ShoppingShareSync.json")) {
         self.fileURL = fileURL
@@ -396,8 +400,50 @@ nonisolated final class ShoppingShareStore: @unchecked Sendable {
         persist()
     }
 
+    // Dieser Zustand wird bei jedem Ereignis der Sync-Engine gesichert, und er traegt die
+    // Systemfelder jedes Datensatzes sowie die Profilfotos aller Teilnehmer -- schnell einige
+    // hundert Kilobyte. Ihn synchron zu kodieren und atomar zu schreiben hielt dabei jedes Mal
+    // den Main-Thread an; das war der spuerbare Ruckler beim Abhaken und beim Abgleich.
+    // Geschrieben wird deshalb im Hintergrund, und ein Schwall von Aenderungen faellt zu einem
+    // einzigen Schreibvorgang mit dem neuesten Stand zusammen.
     private func persist() {
-        guard let data = try? JSONEncoder().encode(cached) else { return }
+        pendingLock.lock()
+        pendingSnapshot = cached
+        let wasScheduled = isWriteScheduled
+        isWriteScheduled = true
+        pendingLock.unlock()
+
+        guard !wasScheduled else { return }
+        writeQueue.async { [weak self] in
+            self?.writePendingSnapshots()
+        }
+    }
+
+    // Vor dem Wechsel in den Hintergrund einmal ausschreiben. Ohne das koennte der zuletzt
+    // gemerkte Stand fehlen, wenn das System die App aus dem Speicher wirft -- und ohne ihn
+    // weiss der naechste Push nicht mehr, was bereits hochgeladen war.
+    func flush() {
+        writeQueue.sync {
+            writePendingSnapshots()
+        }
+    }
+
+    private func writePendingSnapshots() {
+        while true {
+            pendingLock.lock()
+            guard let snapshot = pendingSnapshot else {
+                isWriteScheduled = false
+                pendingLock.unlock()
+                return
+            }
+            pendingSnapshot = nil
+            pendingLock.unlock()
+            write(snapshot)
+        }
+    }
+
+    private func write(_ state: ShoppingSharePersistedState) {
+        guard let data = try? JSONEncoder().encode(state) else { return }
         try? FileManager.default.createDirectory(
             at: fileURL.deletingLastPathComponent(),
             withIntermediateDirectories: true

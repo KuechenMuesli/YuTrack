@@ -76,6 +76,10 @@ final class ShoppingShareSyncService {
         !store.zones.isEmpty
     }
 
+    func flushPersistedState() {
+        store.flush()
+    }
+
     func start() {
         log("Start, Container \(YuTrackModelContainer.sharingCloudKitContainerIdentifier)")
         observeLocalSaves()
@@ -173,7 +177,7 @@ final class ShoppingShareSyncService {
         isApplyingRemoteChanges = false
 
         log("Vollabgleich \(zoneName.suffix(8)): \(records.count) Datensaetze gelesen")
-        YuTrackWidgetSnapshotWriter.refresh(in: context)
+        YuTrackWidgetSnapshotWriter.refreshSoon(in: context)
     }
 
     // CKSyncEngine bricht die App ab, wenn `fetchChanges`/`sendChanges` aus einer
@@ -585,7 +589,7 @@ final class ShoppingShareSyncService {
         store.replaceZoneStates(zones)
         isApplyingRemoteChanges = false
 
-        YuTrackWidgetSnapshotWriter.refresh(in: context)
+        YuTrackWidgetSnapshotWriter.refreshSoon(in: context)
     }
 
     // Der Listen-Datensatz traegt das Layout. Kaeme ein Artikel vorher an, wuerde er gegen
@@ -606,7 +610,7 @@ final class ShoppingShareSyncService {
         if let payload = ShoppingShareRecords.listPayload(from: record) {
             let list = ensureList(for: zones[index], name: payload.name)
             if !list.isSharedByMe {
-                list.name = payload.name
+                if list.name != payload.name { list.name = payload.name }
                 applyGuestLayout(payload, to: list)
             }
             zones[index].recordSystemFields[record.recordID.recordName] = ShoppingShareSystemFields.encode(record)
@@ -644,13 +648,20 @@ final class ShoppingShareSyncService {
             return created
         }()
 
-        item.name = payload.name
-        item.quantity = payload.quantity
-        item.unit = ShoppingUnit.canonical(payload.unit)
-        item.isCompleted = payload.isCompleted
-        item.createdAt = payload.createdAt
-        item.list = list
-        item.categoryName = localCategoryName(for: payload, in: list)
+        // Nur zuweisen, was sich wirklich unterscheidet. Der ausdrueckliche Vollabgleich liest
+        // jede Zone einmal ganz und reicht auch die unveraenderten Datensaetze hier durch --
+        // blind gesetzt, meldet SwiftData sie alle als Aenderung, sichert sie, stoesst darueber
+        // einen Push an und laesst jede @Query-View neu rechnen. Genau das war der Ruckler beim
+        // Aktualisieren, obwohl sich nichts geaendert hatte.
+        let canonicalUnit = ShoppingUnit.canonical(payload.unit)
+        let resolvedCategoryName = localCategoryName(for: payload, in: list)
+        if item.name != payload.name { item.name = payload.name }
+        if item.quantity != payload.quantity { item.quantity = payload.quantity }
+        if item.unit != canonicalUnit { item.unit = canonicalUnit }
+        if item.isCompleted != payload.isCompleted { item.isCompleted = payload.isCompleted }
+        if item.createdAt != payload.createdAt { item.createdAt = payload.createdAt }
+        if item.list?.id != list.id { item.list = list }
+        if item.categoryName != resolvedCategoryName { item.categoryName = resolvedCategoryName }
         if item.addedByUserRecordName == nil {
             item.addedByUserRecordName = record.creatorUserRecordID?.recordName
         }
@@ -679,20 +690,22 @@ final class ShoppingShareSyncService {
         updateParticipantDirectory(from: share, into: &state)
 
         guard let list = list(withID: state.listID) else { return }
-        list.shareZoneName = state.zoneName
-        list.shareZoneOwnerName = state.ownerName
-        list.shareParticipantCount = max(share.participants.count - 1, 0)
+        let participantCount = max(share.participants.count - 1, 0)
+        if list.shareZoneName != state.zoneName { list.shareZoneName = state.zoneName }
+        if list.shareZoneOwnerName != state.ownerName { list.shareZoneOwnerName = state.ownerName }
+        if list.shareParticipantCount != participantCount { list.shareParticipantCount = participantCount }
 
         guard !state.isOwnedByCurrentUser else { return }
         // Nur ueberschreiben, wenn CloudKit wirklich einen Namen liefert -- sonst bliebe der
         // aus der Einladung gemerkte stehen und wuerde durch "Unbekannte Person" ersetzt.
         if let name = ShoppingShareParticipantFormatter.name(of: share.owner.userIdentity) {
-            list.shareOwnerDisplayName = name
+            if list.shareOwnerDisplayName != name { list.shareOwnerDisplayName = name }
         } else if let remembered = state.ownerDisplayName, !remembered.isEmpty {
-            list.shareOwnerDisplayName = remembered
+            if list.shareOwnerDisplayName != remembered { list.shareOwnerDisplayName = remembered }
         }
         if let permission = share.currentUserParticipant?.permission {
-            list.sharePermissionRaw = ShoppingSharePermission(permission)?.rawValue
+            let raw = ShoppingSharePermission(permission)?.rawValue
+            if list.sharePermissionRaw != raw { list.sharePermissionRaw = raw }
         }
     }
 
@@ -905,10 +918,10 @@ final class ShoppingShareSyncService {
             context.insert(layout)
         }
 
-        layout.name = payload.layoutName
+        if layout.name != payload.layoutName { layout.name = payload.layoutName }
         syncCategories(of: layout, to: payload.layoutCategories)
 
-        if !list.hasCustomLayoutChoice {
+        if !list.hasCustomLayoutChoice, list.layout?.id != layout.id {
             list.layout = layout
         }
     }
@@ -918,7 +931,7 @@ final class ShoppingShareSyncService {
         for (index, name) in names.enumerated() {
             if let matchIndex = remaining.firstIndex(where: { $0.name == name }) {
                 let category = remaining.remove(at: matchIndex)
-                category.sortOrder = index
+                if category.sortOrder != index { category.sortOrder = index }
             } else {
                 context.insert(ShoppingCategory(name: name, sortOrder: index, layout: layout))
             }

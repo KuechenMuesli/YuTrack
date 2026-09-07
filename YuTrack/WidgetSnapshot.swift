@@ -61,12 +61,40 @@ enum YuTrackWidgetSnapshotStore {
 
 enum YuTrackWidgetSnapshotWriter {
     @MainActor
+    private static let targetsCache = NutritionTargetsCache()
+    @MainActor
+    private static var scheduledRefresh: Task<Void, Never>?
+
+    @MainActor
     static func refresh() {
         refresh(in: ModelContext(YuTrackModelContainer.shared))
     }
 
     @MainActor
     static func refresh(in context: ModelContext) {
+        scheduledRefresh?.cancel()
+        scheduledRefresh = nil
+        write(in: context)
+    }
+
+    // Der Abgleich geteilter Listen meldet jede empfangene Aenderung einzeln, und ein
+    // Schnappschuss liest dabei den gesamten Ernaehrungs- und Einkaufsbestand. Diese
+    // Aufrufe fallen deshalb zu einem einzigen Schreibvorgang zusammen. Wer den Schnappschuss
+    // sofort braucht -- Intents und der Wechsel in den Hintergrund, wo der Prozess gleich
+    // darauf endet --, nimmt weiterhin `refresh(in:)`.
+    @MainActor
+    static func refreshSoon(in context: ModelContext) {
+        scheduledRefresh?.cancel()
+        scheduledRefresh = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            scheduledRefresh = nil
+            write(in: context)
+        }
+    }
+
+    @MainActor
+    private static func write(in context: ModelContext) {
         guard let snapshot = makeSnapshot(in: context) else { return }
         YuTrackWidgetSnapshotStore.write(snapshot)
         WidgetCenter.shared.reloadAllTimelines()
@@ -92,12 +120,24 @@ enum YuTrackWidgetSnapshotWriter {
             activityFactor: settings?.activityFactor ?? ActivityLevel.light.factor
         )
 
-        let targets = NutritionTargetCalculator().targets(
-            profile: profile,
-            weightLogs: weightLogs,
-            foodLogs: foodLogs,
-            dayStatuses: dayStatuses
-        )
+        // Ueber `NutritionTargetsCache`, nicht direkt: die Berechnung laeuft ueber bis zu ein
+        // Jahr Gewichts- und Kalorienhistorie und lief hier bei jedem Schnappschuss erneut --
+        // auch dann, wenn nur ein Einkaufsartikel abgehakt wurde.
+        let targets = targetsCache.targets(
+            fingerprint: NutritionTargetsFingerprint.make(
+                profile: profile,
+                weightLogs: weightLogs,
+                foodLogs: foodLogs,
+                dayStatuses: dayStatuses
+            )
+        ) {
+            NutritionTargetCalculator().targets(
+                profile: profile,
+                weightLogs: weightLogs,
+                foodLogs: foodLogs,
+                dayStatuses: dayStatuses
+            )
+        }
 
         let today = Calendar.current.startOfDay(for: Date())
         let todaysLogs = foodLogs.filter { Calendar.current.isDate($0.date, inSameDayAs: today) }

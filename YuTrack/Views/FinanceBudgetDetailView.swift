@@ -17,7 +17,9 @@ struct FinanceBudgetDetailView: View {
     // Nur die aelteste Buchung, nicht der ganze Bestand: `fetchLimit` haelt das billig.
     @Query(FinanceBudgetDetailView.firstTransactionDescriptor) private var firstTransaction: [Transaction]
 
-    @State private var selectedPeriod: FinanceBudgetPeriod?
+    // Geteilt mit der Uebersicht: wer dort "Taeglich" gewaehlt hat, meint das auch hier -- und
+    // ein Wechsel auf dieser Seite steht beim Zurueckgehen ebenfalls richtig.
+    @Binding var selectedPeriod: FinanceBudgetPeriod?
     @State private var selectedSectionStart: Date?
     @State private var sections: [BudgetHistorySection] = []
     @State private var visibleTransactionLimit = FinanceBudgetDetailView.transactionPageSize
@@ -29,8 +31,9 @@ struct FinanceBudgetDetailView: View {
     // Nur so weit zurueck, wie der laengste Zeitraum dieses Budgets es braucht. Vorher holte die
     // Seite pauschal drei Jahre -- bei einem gewachsenen Bestand sind das zehntausende Buchungen,
     // die SwiftData beim Oeffnen alle erzeugt, obwohl ein Tagesbudget vierzehn Tage braucht.
-    init(budget: FinanceBudget) {
+    init(budget: FinanceBudget, selectedPeriod: Binding<FinanceBudgetPeriod?>) {
         self.budget = budget
+        _selectedPeriod = selectedPeriod
         let start = FinanceBudgetDetailView.historyStart(for: budget)
         _expenses = Query(filter: #Predicate<Transaction> { $0.date >= start && $0.amount < 0 })
     }

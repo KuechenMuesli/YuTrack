@@ -3151,6 +3151,9 @@ struct ShoppingListsHomeView: View {
                 ShoppingShareSyncService.shared.syncNow()
             }
             .navigationTitle("Meine Listen")
+            // Ausdruecklich gross: der Standardwert haengt vom Umfeld ab, und auf dem iPad blieb
+            // die Ueberschrift damit aus -- anders als auf dem iPhone.
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {

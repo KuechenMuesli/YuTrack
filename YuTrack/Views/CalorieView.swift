@@ -8,6 +8,7 @@ import FoundationModels
 #endif
 
 struct CalorieView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     let onOpenShoppingItem: (UUID) -> Void
 
     @Query(sort: \FoodLog.date, order: .reverse) private var logs: [FoodLog]
@@ -231,7 +232,10 @@ struct CalorieView: View {
                     }
                 }
             )
-            .navigationTitle("Kalorien & Makros")
+            // Auf breiten Schirmen traegt die Tab-Leiste den Bereichsnamen schon; der grosse Titel
+            // kostet dort nur Hoehe und schiebt sich beim Scrollen ueber den Inhalt.
+            .navigationTitle(horizontalSizeClass == .regular ? Text(verbatim: "") : Text("Kalorien & Makros"))
+            .navigationBarTitleDisplayMode(horizontalSizeClass == .regular ? .inline : .large)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {

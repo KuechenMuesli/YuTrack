@@ -154,28 +154,6 @@
         }
       }
     },
-    "%@ über dem Budget" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ over budget"
-          }
-        }
-      }
-    },
-    "%@ übrig" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ left"
-          }
-        }
-      }
-    },
     "%@ und %@ sind auf %@." : {
       "localizations" : {
         "de" : {
@@ -4522,17 +4500,6 @@
         }
       }
     },
-    "Monatsbudget" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Monthly budget"
-          }
-        }
-      }
-    },
     "Monee Excel-Export (.xlsx) oder CSV mit Datum, Betrag, Beschreibung und Kategorie." : {
       "localizations" : {
         "en" : {
@@ -4907,17 +4874,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lists can only be shared while signed in to iCloud."
-          }
-        }
-      }
-    },
-    "Ohne Betrag wird für diese Kategorie kein Budget angezeigt." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Without an amount, no budget is shown for this category."
           }
         }
       }
@@ -6572,17 +6528,6 @@
         }
       }
     },
-    "Trage bei einer Kategorie ein Monatsbudget ein, dann steht es hier." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Set a monthly budget on a category and it will show up here."
-          }
-        }
-      }
-    },
     "Diagramm einblenden" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6601,6 +6546,204 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hide chart"
+          }
+        }
+      }
+    },
+    "heute" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "today"
+          }
+        }
+      }
+    },
+    "diese Woche" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "this week"
+          }
+        }
+      }
+    },
+    "diesen Monat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "this month"
+          }
+        }
+      }
+    },
+    "dieses Jahr" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "this year"
+          }
+        }
+      }
+    },
+    "Budgets" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budgets"
+          }
+        }
+      }
+    },
+    "Budget hinzufügen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add budget"
+          }
+        }
+      }
+    },
+    "Budget erstellen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create budget"
+          }
+        }
+      }
+    },
+    "Budget bearbeiten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit budget"
+          }
+        }
+      }
+    },
+    "Budget löschen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete budget"
+          }
+        }
+      }
+    },
+    "Keine Budgets" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No budgets"
+          }
+        }
+      }
+    },
+    "Ein Budget fasst eine oder mehrere Kategorien zusammen und bekommt je Zeitraum einen Betrag." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A budget groups one or more categories and gets an amount per period."
+          }
+        }
+      }
+    },
+    "Beträge" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amounts"
+          }
+        }
+      }
+    },
+    "Jeder Zeitraum zählt für sich: ein Tagesbetrag gilt für heute, ein Monatsbetrag für den laufenden Monat." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each period counts on its own: a daily amount applies to today, a monthly amount to the current month."
+          }
+        }
+      }
+    },
+    "Alle Ausgaben der gewählten Kategorien zählen zusammen gegen dieses Budget." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All expenses in the selected categories count together against this budget."
+          }
+        }
+      }
+    },
+    "Betrag entfernen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove amount"
+          }
+        }
+      }
+    },
+    "Unter Einstellungen → Finanzen → Budgets lässt sich eines anlegen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can create one under Settings → Finances → Budgets."
+          }
+        }
+      }
+    },
+    "%1$@ über dem Budget %2$@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ over budget %2$@"
+          }
+        }
+      }
+    },
+    "%1$@ übrig %2$@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ left %2$@"
           }
         }
       }

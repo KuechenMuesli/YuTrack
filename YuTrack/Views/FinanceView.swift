@@ -12,51 +12,52 @@ enum FinanceQuickAction: String {
     }
 }
 
-// Das Budget gilt je Kalendermonat und haengt deshalb bewusst **nicht** am Zeitraumfilter des
-// Diagramms: gegen "letzte 365 Tage" gerechnet waere der Balken sinnlos. Die Buchungen holt es
-// sich darum selbst, gefiltert auf den laufenden Monat.
+// Ein Budget bringt seinen Bezugsrahmen selbst mit: der Tagesbetrag gilt fuer heute, der
+// Monatsbetrag fuer den laufenden Monat. Deshalb haengt dieser Teil bewusst **nicht** am
+// Zeitraumfilter des Diagramms und holt sich seine Buchungen selbst.
 //
-// Es steht als eigener Diagrammtyp in derselben Auswahl wie Kreis und Verlauf, nicht als
+// Er steht als eigener Diagrammtyp in derselben Auswahl wie Kreis und Verlauf, nicht als
 // zusaetzlicher Abschnitt darunter: ein Dauerabschnitt haette den Weg zu den Buchungen bei jedem
 // Blick in die Finanzen verlaengert, auch wenn man gar kein Budget ansehen wollte.
 private struct FinanceBudgetChart: View {
-    let categories: [TransactionCategory]
     let theme: AppTheme
 
-    @Query private var monthExpenses: [Transaction]
+    @Query(sort: \FinanceBudget.sortOrder) private var budgets: [FinanceBudget]
+    @Query private var recentExpenses: [Transaction]
 
-    init(categories: [TransactionCategory], theme: AppTheme) {
-        self.categories = categories
+    init(theme: AppTheme) {
         self.theme = theme
 
-        // Bewusst ab dem Vormonat statt exakt ab dem Monatsersten: der Zeitraum wird einmal beim
-        // Erstellen der View berechnet, und ein Monatswechsel bei geoeffneter App liesse den
-        // Abschnitt sonst auf leere Zahlen laufen. Die genaue Grenze zieht der Rechner.
+        // Ein Jahr zurueck, weil ein Budget auch jaehrlich sein kann; die genauen Grenzen je
+        // Zeitraum zieht der Rechner. Bewusst grosszuegig statt exakt: der Zeitraum wird einmal
+        // beim Erstellen der View bestimmt, und ein Tages- oder Monatswechsel bei geoeffneter App
+        // liesse eine knapp gesetzte Grenze sonst auf leere Zahlen laufen.
         let calendar = Calendar.current
-        let start = calendar.date(byAdding: .month, value: -1, to: calendar.startOfDay(for: Date()))
+        let start = calendar.date(byAdding: .year, value: -1, to: calendar.startOfDay(for: Date()))
             ?? Date.distantPast
-        _monthExpenses = Query(
+        _recentExpenses = Query(
             filter: #Predicate<Transaction> { $0.date >= start && $0.amount < 0 }
         )
     }
 
-    private var progress: [CategoryBudgetProgress] {
-        CategoryBudgetCalculator.progress(
-            budgets: categories.map {
-                CategoryBudgetCalculator.Budget(
-                    categoryName: $0.name,
-                    emoji: $0.emoji,
-                    monthlyBudget: $0.monthlyBudget
+    private var progress: [BudgetProgress] {
+        FinanceBudgetCalculator.progress(
+            budgets: budgets.map {
+                FinanceBudgetCalculator.Budget(
+                    id: $0.id,
+                    name: $0.name,
+                    categoryNames: $0.categoryNames,
+                    limits: $0.limits,
+                    sortOrder: $0.sortOrder
                 )
             },
-            expenses: monthExpenses.map {
-                CategoryBudgetCalculator.Expense(
+            expenses: recentExpenses.map {
+                FinanceBudgetCalculator.Expense(
                     categoryName: $0.category,
                     amount: $0.amount,
                     date: $0.date
                 )
-            },
-            in: Date()
+            }
         )
     }
 
@@ -67,21 +68,45 @@ private struct FinanceBudgetChart: View {
             ContentUnavailableView(
                 "Keine Budgets festgelegt",
                 systemImage: "gauge.with.dots.needle.bottom.50percent",
-                description: Text("Trage bei einer Kategorie ein Monatsbudget ein, dann steht es hier.")
+                description: Text("Unter Einstellungen → Finanzen → Budgets lässt sich eines anlegen.")
             )
             .frame(minHeight: 220)
         } else {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 18) {
                 ForEach(items) { item in
-                    CategoryBudgetRow(progress: item, theme: theme)
+                    FinanceBudgetProgressCard(progress: item, theme: theme)
                 }
             }
         }
     }
 }
 
-private struct CategoryBudgetRow: View {
-    let progress: CategoryBudgetProgress
+private struct FinanceBudgetProgressCard: View {
+    let progress: BudgetProgress
+    let theme: AppTheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(progress.name)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+
+                Text(progress.categoryNames.joined(separator: ", "))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            ForEach(progress.periods) { period in
+                FinanceBudgetPeriodRow(progress: period, theme: theme)
+            }
+        }
+    }
+}
+
+private struct FinanceBudgetPeriodRow: View {
+    let progress: BudgetPeriodProgress
     let theme: AppTheme
 
     private var barColor: Color {
@@ -89,11 +114,11 @@ private struct CategoryBudgetRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("\(progress.emoji) \(progress.categoryName)")
-                    .font(.subheadline.weight(.medium))
-                    .lineLimit(1)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(progress.period.title)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
 
                 Spacer(minLength: 4)
 
@@ -106,7 +131,7 @@ private struct CategoryBudgetRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                Text(progress.budget, format: .currency(code: "EUR"))
+                Text(progress.limit, format: .currency(code: "EUR"))
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -115,26 +140,21 @@ private struct CategoryBudgetRow: View {
             ProgressView(value: progress.fraction)
                 .tint(barColor)
 
-            remainder
+            Text(remainderText)
+                .font(.caption2)
+                .foregroundStyle(progress.isExceeded ? theme.expenseColor : .secondary)
         }
-        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
 
-    // Ueber `String(format:)` statt per Text-Interpolation: so steht der Schluessel eindeutig
-    // als "%@ ueber dem Budget" im Katalog, statt vom Interpolationsverhalten abzuhaengen.
+    // Ueber `String(format:)` statt per Text-Interpolation: so stehen die Schluessel eindeutig im
+    // Katalog, statt vom Interpolationsverhalten abzuhaengen.
     private var remainderText: String {
-        let value = progress.isExceeded ? progress.overspend : progress.remaining
-        let amount = value.formatted(.currency(code: "EUR"))
+        let amount = (progress.isExceeded ? progress.overspend : progress.remaining)
+            .formatted(.currency(code: "EUR"))
         return progress.isExceeded
-            ? String(format: String(localized: "%@ über dem Budget"), amount)
-            : String(format: String(localized: "%@ übrig"), amount)
-    }
-
-    private var remainder: some View {
-        Text(remainderText)
-            .font(.caption)
-            .foregroundStyle(progress.isExceeded ? theme.expenseColor : .secondary)
+            ? String(format: String(localized: "%1$@ über dem Budget %2$@"), amount, progress.period.currentPeriodTitle)
+            : String(format: String(localized: "%1$@ übrig %2$@"), amount, progress.period.currentPeriodTitle)
     }
 }
 
@@ -385,7 +405,6 @@ struct FinanceView: View {
                         },
                         aggregates: aggregates,
                         expenseSlices: expenseSlices,
-                        budgetCategories: categories,
                         isCollapsed: $isChartCollapsed
                     )
                 }
@@ -695,7 +714,6 @@ private struct FinanceOverviewHeader: View {
     
     let aggregates: FinanceAggregates
     let expenseSlices: [CategoryExpenseSlice]
-    let budgetCategories: [TransactionCategory]
     @Binding var isCollapsed: Bool
 
 
@@ -807,7 +825,7 @@ private struct FinanceOverviewHeader: View {
                         granularity: aggregates.balanceGranularity
                     )
             case .budgets:
-                FinanceBudgetChart(categories: budgetCategories, theme: theme)
+                FinanceBudgetChart(theme: theme)
             }
         }
     }

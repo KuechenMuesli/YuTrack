@@ -692,7 +692,6 @@ struct AddTransactionCategoryView: View {
     
     @State private var name: String
     @State private var emoji: String
-    @State private var budgetCents: Int
     
     private let category: TransactionCategory?
     private let originalName: String?
@@ -702,7 +701,6 @@ struct AddTransactionCategoryView: View {
         self.originalName = category?.name
         _name = State(initialValue: category?.name ?? "")
         _emoji = State(initialValue: category?.emoji ?? "💰")
-        _budgetCents = State(initialValue: Int(((category?.monthlyBudget ?? 0) * 100).rounded()))
     }
     
     private var navigationTitle: String {
@@ -724,23 +722,6 @@ struct AddTransactionCategoryView: View {
                     }
                     .padding(.vertical, 4)
                 }
-
-                Section {
-                    // Nicht automatisch fokussieren: der Name ist das Feld, weswegen man hier ist.
-                    CentAmountInput(cents: $budgetCents, fontSize: 34, autoFocus: false)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 4)
-
-                    if budgetCents > 0 {
-                        Button("Budget entfernen", role: .destructive) {
-                            budgetCents = 0
-                        }
-                    }
-                } header: {
-                    Text("Monatsbudget")
-                } footer: {
-                    Text("Ohne Betrag wird für diese Kategorie kein Budget angezeigt.")
-                }
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(navigationTitle)
@@ -759,10 +740,6 @@ struct AddTransactionCategoryView: View {
         }
     }
     
-    private var monthlyBudget: Double {
-        Double(budgetCents) / 100
-    }
-
     private func saveCategory() {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         
@@ -774,16 +751,11 @@ struct AddTransactionCategoryView: View {
             }
             category.name = trimmedName
             category.emoji = emoji
-            category.monthlyBudget = monthlyBudget
         } else {
             let nextSortOrder = (categories.map(\.sortOrder).max() ?? -1) + 1
-            let newCat = TransactionCategory(
-                name: trimmedName,
-                emoji: emoji,
-                sortOrder: nextSortOrder,
-                monthlyBudget: monthlyBudget
+            modelContext.insert(
+                TransactionCategory(name: trimmedName, emoji: emoji, sortOrder: nextSortOrder)
             )
-            modelContext.insert(newCat)
         }
         
         dismiss()

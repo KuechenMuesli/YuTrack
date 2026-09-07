@@ -1,75 +1,142 @@
 import Foundation
 
-nonisolated struct CategoryBudgetProgress: Identifiable, Equatable {
-    let categoryName: String
-    let emoji: String
-    let budget: Double
+nonisolated struct BudgetPeriodProgress: Identifiable, Equatable, Sendable {
+    let period: FinanceBudgetPeriod
+    let limit: Double
     let spent: Double
 
-    var id: String { categoryName }
+    var id: FinanceBudgetPeriod { period }
 
-    var remaining: Double { budget - spent }
-    var overspend: Double { max(spent - budget, 0) }
-    var isExceeded: Bool { spent > budget }
+    var remaining: Double { limit - spent }
+    var overspend: Double { max(spent - limit, 0) }
+    var isExceeded: Bool { spent > limit }
 
     // Der Balken laeuft nur bis zum Anschlag; um wie viel darueber, sagt der Text daneben.
     var fraction: Double {
-        guard budget > 0 else { return 0 }
-        return min(spent / budget, 1)
+        guard limit > 0 else { return 0 }
+        return min(spent / limit, 1)
     }
 }
 
-nonisolated enum CategoryBudgetCalculator {
-    struct Budget: Equatable {
-        let categoryName: String
-        let emoji: String
-        let monthlyBudget: Double
+nonisolated struct BudgetProgress: Identifiable, Equatable, Sendable {
+    let id: UUID
+    let name: String
+    let categoryNames: [String]
+    let periods: [BudgetPeriodProgress]
+
+    // Fuer die Sortierung zaehlt der am weitesten aufgebrauchte Zeitraum: ein Budget, dessen
+    // Tagessatz schon weg ist, gehoert nach oben, auch wenn der Monat noch Luft hat.
+    var highestShare: Double {
+        periods.map { $0.limit > 0 ? $0.spent / $0.limit : 0 }.max() ?? 0
     }
 
-    struct Expense: Equatable {
+    var isExceeded: Bool { periods.contains { $0.isExceeded } }
+}
+
+nonisolated enum FinanceBudgetCalculator {
+    struct Budget: Equatable, Sendable {
+        let id: UUID
+        let name: String
+        let categoryNames: [String]
+        let limits: [FinanceBudgetLimit]
+        let sortOrder: Int
+
+        init(
+            id: UUID,
+            name: String,
+            categoryNames: [String],
+            limits: [FinanceBudgetLimit],
+            sortOrder: Int = 0
+        ) {
+            self.id = id
+            self.name = name
+            self.categoryNames = categoryNames
+            self.limits = limits
+            self.sortOrder = sortOrder
+        }
+    }
+
+    struct Expense: Equatable, Sendable {
         let categoryName: String
         // Vorzeichen wie in `Transaction`: negativ ist eine Ausgabe.
         let amount: Double
         let date: Date
     }
 
-    // Gerechnet wird immer gegen den laufenden Kalendermonat, nicht gegen den Zeitraum, den der
-    // Nutzer im Diagramm eingestellt hat: ein Monatsbudget gegen "letzte 365 Tage" gehalten
-    // ergaebe eine Zahl, die nichts aussagt.
+    // Jeder Zeitraum wird gegen **seinen eigenen** laufenden Abschnitt gerechnet -- das Tagesbudget
+    // gegen heute, das Monatsbudget gegen diesen Monat. Deshalb steht hier kein Zeitraumfilter von
+    // aussen: ein Budget hat seinen Bezugsrahmen selbst.
     //
-    // Sortiert wird nach Auslastung absteigend -- was aufgebraucht oder ueberschritten ist, ist
-    // das, wonach man schaut. Der Name als zweiter Schluessel haelt die Reihenfolge stabil,
-    // damit nicht zwei gleich ausgelastete Kategorien bei jeder Neuberechnung springen.
+    // Kategorien werden ueber den normalisierten Namen zugeordnet, damit Gross-/Kleinschreibung
+    // und Umlaute keinen Unterschied machen; dieselbe Ausgabe zaehlt fuer jedes Budget, das ihre
+    // Kategorie fuehrt -- "Lebensmittel" darf gleichzeitig in "Ernaehrung" und "Fixkosten" stecken.
     static func progress(
         budgets: [Budget],
         expenses: [Expense],
-        in month: Date,
+        now: Date = Date(),
         calendar: Calendar = .current
-    ) -> [CategoryBudgetProgress] {
-        guard let interval = calendar.dateInterval(of: .month, for: month) else { return [] }
-
-        var spentByCategory: [String: Double] = [:]
-        for expense in expenses where expense.amount < 0 {
-            guard interval.contains(expense.date) else { continue }
-            spentByCategory[expense.categoryName, default: 0] -= expense.amount
-        }
-
-        return budgets
-            .filter { $0.monthlyBudget > 0 }
+    ) -> [BudgetProgress] {
+        budgets
             .map { budget in
-                CategoryBudgetProgress(
-                    categoryName: budget.categoryName,
-                    emoji: budget.emoji,
-                    budget: budget.monthlyBudget,
-                    spent: spentByCategory[budget.categoryName] ?? 0
+                let wanted = Set(budget.categoryNames.map(normalized))
+                let relevant = expenses.filter { $0.amount < 0 && wanted.contains(normalized($0.categoryName)) }
+
+                let periods = budget.limits
+                    .sorted { $0.period.sortOrder < $1.period.sortOrder }
+                    .map { limit in
+                        BudgetPeriodProgress(
+                            period: limit.period,
+                            limit: limit.amount,
+                            spent: spent(in: relevant, period: limit.period, now: now, calendar: calendar)
+                        )
+                    }
+
+                return BudgetProgress(
+                    id: budget.id,
+                    name: budget.name,
+                    categoryNames: budget.categoryNames,
+                    periods: periods
                 )
             }
+            .filter { !$0.periods.isEmpty }
             .sorted { lhs, rhs in
-                let lhsShare = lhs.spent / lhs.budget
-                let rhsShare = rhs.spent / rhs.budget
-                return lhsShare == rhsShare
-                    ? lhs.categoryName.localizedStandardCompare(rhs.categoryName) == .orderedAscending
-                    : lhsShare > rhsShare
+                lhs.highestShare == rhs.highestShare
+                    ? lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+                    : lhs.highestShare > rhs.highestShare
             }
+    }
+
+    private static func spent(
+        in expenses: [Expense],
+        period: FinanceBudgetPeriod,
+        now: Date,
+        calendar: Calendar
+    ) -> Double {
+        guard let interval = calendar.dateInterval(of: period.calendarComponent, for: now) else { return 0 }
+        return expenses
+            .filter { interval.contains($0.date) }
+            .reduce(0) { $0 - $1.amount }
+    }
+
+    private static func normalized(_ value: String) -> String {
+        value
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
+
+    // Wie weit der laufende Abschnitt fortgeschritten ist -- damit sich sagen laesst, ob man fuer
+    // den Zeitpunkt im Monat zu schnell unterwegs ist. 0 am ersten Moment, 1 am letzten.
+    static func elapsedShare(
+        of period: FinanceBudgetPeriod,
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> Double {
+        guard let interval = calendar.dateInterval(of: period.calendarComponent, for: now),
+              interval.duration > 0
+        else { return 0 }
+        let elapsed = now.timeIntervalSince(interval.start) / interval.duration
+        return min(max(elapsed, 0), 1)
     }
 }

@@ -1317,6 +1317,8 @@ private struct ShoppingInputBar: View {
     let onAdd: () -> Void
     let onVoiceInput: () -> Void
     let onPhotoInput: () -> Void
+    // Nach oben gemeldet: die Zeile ueber der Eingabe weicht, solange getippt wird.
+    @Binding var isExpanded: Bool
 
     @State private var focusedField: ShoppingInputField?
 
@@ -1372,13 +1374,13 @@ private struct ShoppingInputBar: View {
     // Solange niemand im Feld steht und nichts drinsteht, ist die Leiste eine Zeile mit zwei
     // Wegen hinein: tippen, sprechen oder fotografieren. Menge und Einheit gehoeren erst dazu,
     // wenn es einen Artikel gibt, auf den sie sich beziehen koennen.
-    private var isExpanded: Bool {
+    private var shouldExpand: Bool {
         focusedField != nil || !trimmedName.isEmpty
     }
 
     private var primaryAction: ShoppingInputBarAction {
         if canAdd { return .add }
-        return isExpanded ? .disabled : .voiceInput
+        return shouldExpand ? .disabled : .voiceInput
     }
 
 
@@ -1418,7 +1420,7 @@ private struct ShoppingInputBar: View {
                         .frame(height: InputBarStyle.fieldHeight)
                     }
 
-                    if isExpanded {
+                    if shouldExpand {
                         HStack(spacing: 8) {
                             SelectAllShoppingDecimalField(
                                 placeholder: "Menge",
@@ -1469,7 +1471,7 @@ private struct ShoppingInputBar: View {
                 
                 // Zwei gleich grosse Knoepfe dicht nebeneinander: sie sind zwei Wege in dieselbe
                 // Eingabe und sollen als Paar lesbar sein, nicht als Haupt- und Nebenknopf.
-                if !isExpanded, CameraPhotoPicker.isAvailable {
+                if !shouldExpand, CameraPhotoPicker.isAvailable {
                     AccentCircleButton(systemImage: "camera.fill", accent: accent) {
                         focusedField = nil
                         onPhotoInput()
@@ -1497,7 +1499,9 @@ private struct ShoppingInputBar: View {
                 .accessibilityLabel(primaryAction.accessibilityLabel)
                 .animation(.easeInOut(duration: 0.18), value: primaryAction)
             }
-            .animation(.easeInOut(duration: 0.2), value: isExpanded)
+            .onChange(of: shouldExpand, initial: true) { _, newValue in
+                isExpanded = newValue
+            }
             .padding(.horizontal)
             .padding(.vertical, InputBarStyle.barVerticalPadding)
             .onChange(of: inputFocusToken, initial: true) { _, token in
@@ -1529,6 +1533,8 @@ private struct ShoppingBottomBar: View {
     let onVoiceInput: () -> Void
     let onPhotoInput: () -> Void
 
+    @State private var isInputExpanded = false
+
     var showsBookingPrompt: Bool = false
     var onPickReceiptSource: (ReceiptSourceOption) -> Void = { _ in }
     var onBookAmount: () -> Void = {}
@@ -1549,15 +1555,19 @@ private struct ShoppingBottomBar: View {
                     .padding(.leading, 16)
             }
 
-            ShoppingModeBar(
-                isShoppingMode: isShoppingMode,
-                activeCount: activeCount,
-                completedCount: completedCount,
-                onToggle: onToggleShoppingMode
-            )
+            // Waehrend getippt wird, zaehlt nur die Eingabe. Die Zeile weicht ihr -- das haelt
+            // nebenbei die Hoehe der Leiste stabil, weil dafuer Menge und Einheit erscheinen.
+            if !isInputExpanded {
+                ShoppingModeBar(
+                    isShoppingMode: isShoppingMode,
+                    activeCount: activeCount,
+                    completedCount: completedCount,
+                    onToggle: onToggleShoppingMode
+                )
 
-            Divider()
-                .padding(.leading, 16)
+                Divider()
+                    .padding(.leading, 16)
+            }
 
             ShoppingInputBar(
                 itemName: $itemName,
@@ -1569,7 +1579,8 @@ private struct ShoppingBottomBar: View {
                 canAdd: canAdd,
                 onAdd: onAdd,
                 onVoiceInput: onVoiceInput,
-                onPhotoInput: onPhotoInput
+                onPhotoInput: onPhotoInput,
+                isExpanded: $isInputExpanded
             )
         }
         .background(Color(uiColor: .systemGroupedBackground))
@@ -1829,6 +1840,22 @@ private struct SelectAllShoppingTextField: UIViewRepresentable {
 
         init(parent: SelectAllShoppingTextField) {
             self.parent = parent
+        }
+
+        // Die Vorschlagsleiste haengt als `inputAccessoryView` an der Tastatur und macht sie
+        // hoeher. Wird sie erst gesetzt, nachdem das Feld First Responder ist, hat SwiftUI die
+        // Tastatur schon mit der kleineren Hoehe vermessen -- die Eingabeleiste rutschte dann
+        // teilweise dahinter. Beim Antippen meldet erst `didBeginEditing` den Fokus nach oben,
+        // also waere sie ohne diesen Schritt immer zu spaet dran.
+        func textFieldShouldBeginEditing(_ textField: UITextField) -> Bool {
+            accessory.apply(
+                suggestions: parent.suggestions,
+                accent: parent.suggestionAccent,
+                background: parent.suggestionBackground,
+                to: textField,
+                onSelect: parent.onSelectSuggestion
+            )
+            return true
         }
 
         func textFieldDidBeginEditing(_ textField: UITextField) {

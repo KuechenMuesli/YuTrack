@@ -3017,6 +3017,7 @@ struct ShoppingListEditorView: View {
     var onSave: (UUID) -> Void = { _ in }
 
     @State private var name: String
+    @State private var emoji: String
     @State private var selectedLayoutID: UUID?
     @State private var selectedFinanceCategoryName: String?
     @State private var showingNewLayoutAlert = false
@@ -3029,10 +3030,12 @@ struct ShoppingListEditorView: View {
         switch mode {
         case .create:
             _name = State(initialValue: "")
+            _emoji = State(initialValue: ShoppingList.fallbackEmoji)
             _selectedLayoutID = State(initialValue: nil)
             _selectedFinanceCategoryName = State(initialValue: nil)
         case .edit(let list):
             _name = State(initialValue: list.name)
+            _emoji = State(initialValue: list.displayEmoji)
             _selectedLayoutID = State(initialValue: list.layout?.id)
             _selectedFinanceCategoryName = State(initialValue: list.defaultFinanceCategoryName)
         }
@@ -3060,7 +3063,10 @@ struct ShoppingListEditorView: View {
         NavigationStack {
             Form {
                 Section("Name") {
-                    TextField("Listenname", text: $name)
+                    HStack(spacing: 12) {
+                        EmojiKeyboardButton(emoji: $emoji)
+                        TextField("Listenname", text: $name)
+                    }
                 }
 
                 Section {
@@ -3157,10 +3163,12 @@ struct ShoppingListEditorView: View {
                 layout: resolvedLayout,
                 defaultFinanceCategoryName: selectedFinanceCategoryName
             )
+            newList.emoji = emoji
             modelContext.insert(newList)
             onSave(newList.id)
         case .edit(let list):
             list.name = trimmedName
+            list.emoji = emoji
             list.defaultFinanceCategoryName = selectedFinanceCategoryName
             let previousLayoutID = list.layout?.id
             list.layout = resolvedLayout
@@ -3276,15 +3284,11 @@ struct ShoppingListsHomeView: View {
         }
     }
 
-    // Nur waehrend eines Zuges eingefaerbt. Sonst der Hintergrund der Liste selbst -- eine eigene
-    // Flaeche je Zeile laesst die Seitenleiste wie eine Sammlung von Kaesten aussehen.
-    @ViewBuilder
-    private func dropHighlight(for list: ShoppingList) -> some View {
-        if dropTargetListID == list.id {
-            (settings.first?.theme.primaryAccent ?? .blue).opacity(0.15)
-        } else {
-            Color.clear
-        }
+    // `nil` heisst: das System zeichnet die Zeile selbst -- samt seiner Auswahl-Hervorhebung.
+    // Eine eigene Farbe, auch eine durchsichtige, wuerde sie ersetzen.
+    private func dropHighlight(for list: ShoppingList) -> Color? {
+        guard dropTargetListID == list.id else { return nil }
+        return (settings.first?.theme.primaryAccent ?? .blue).opacity(0.15)
     }
 
     private let shoppingSession = ShoppingSessionStore.shared
@@ -3301,9 +3305,6 @@ struct ShoppingListsHomeView: View {
                 // Umschalter in der Leiste.
                 NavigationSplitView(columnVisibility: .constant(.doubleColumn)) {
                     listColumn
-                        // In einer Seitenleiste stehen Zeilen, keine Karten -- der gruppierte
-                        // Stil des iPhones gibt jeder Liste eine eigene Flaeche.
-                        .listStyle(.sidebar)
                         .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 380)
                         .toolbar(removing: .sidebarToggle)
                 } detail: {
@@ -3311,7 +3312,6 @@ struct ShoppingListsHomeView: View {
                         detailColumn
                     }
                 }
-                .navigationSplitViewStyle(.balanced)
             } else {
                 NavigationStack(path: stackPath) {
                     listColumn
@@ -3321,6 +3321,7 @@ struct ShoppingListsHomeView: View {
                 }
             }
         }
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
         .sheet(item: $editingList) { list in
             ShoppingListEditorView(mode: .edit(list)) { resultID in
                 guard selectedList?.id == list.id else { return }
@@ -3419,10 +3420,7 @@ struct ShoppingListsHomeView: View {
         // des Bildschirms -- dort ausdruecklich gross, weil der Standardwert vom Umfeld abhaengt.
         .navigationTitle(horizontalSizeClass == .regular ? Text(verbatim: "") : Text("Meine Listen"))
         .navigationBarTitleDisplayMode(horizontalSizeClass == .regular ? .inline : .large)
-        // Ohne das bleibt der Streifen hinter der Statusleiste im hellen Modus weiss, statt die
-        // Flaeche der App zu zeigen.
-        .scrollContentBackground(.hidden)
-        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -3545,18 +3543,24 @@ private struct ShoppingListRow: View {
     let list: ShoppingList
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
-                Text(list.name)
-                if list.isShared {
-                    Image(systemName: "person.2.fill")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+        HStack(spacing: 12) {
+            Text(list.displayEmoji)
+                .font(.title3)
+                .frame(width: 28)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(list.name)
+                    if list.isShared {
+                        Image(systemName: "person.2.fill")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                 }
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            Text(subtitle)
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
     }
 

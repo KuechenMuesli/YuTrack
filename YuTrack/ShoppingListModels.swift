@@ -56,6 +56,14 @@ class ShoppingList {
     // behalten damit ihre bisherige Ordnung nach `createdAt`, bis einmal umsortiert wird.
     var sortOrder: Int = 0
     
+    var emoji: String = ""
+
+    static let fallbackEmoji = "\u{1F6D2}"
+
+    var displayEmoji: String {
+        emoji.isEmpty ? ShoppingList.fallbackEmoji : emoji
+    }
+
     var layout: ShoppingLayout?
     var defaultFinanceCategoryName: String?
     var hasCustomLayoutChoice: Bool = false

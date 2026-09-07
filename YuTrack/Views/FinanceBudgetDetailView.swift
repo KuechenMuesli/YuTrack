@@ -1,0 +1,353 @@
+import Charts
+import SwiftData
+import SwiftUI
+
+// Der Verlauf allein sagt nur *dass* ein Zeitraum gerissen wurde. Die Buchungen darunter sagen
+// **wodurch** -- deshalb liegen beide auf derselben Seite, und die Auswahl im Diagramm steuert,
+// welcher Abschnitt unten steht.
+struct FinanceBudgetDetailView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+
+    @Bindable var budget: FinanceBudget
+
+    @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
+    @Query private var expenses: [Transaction]
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+
+    @State private var selectedPeriod: FinanceBudgetPeriod?
+    @State private var selectedSectionStart: Date?
+    @State private var showingEditor = false
+    @State private var editingTransaction: Transaction?
+    @State private var shownReceipts: BudgetReceiptRequest?
+
+    init(budget: FinanceBudget) {
+        self.budget = budget
+        let calendar = Calendar.current
+        let start = calendar.date(byAdding: .year, value: -3, to: calendar.startOfDay(for: Date()))
+            ?? Date.distantPast
+        _expenses = Query(filter: #Predicate<Transaction> { $0.date >= start && $0.amount < 0 })
+    }
+
+    private var theme: AppTheme { settings.first?.theme ?? .standard }
+
+    private var availablePeriods: [FinanceBudgetPeriod] {
+        budget.limits.map(\.period).sorted { $0.sortOrder < $1.sortOrder }
+    }
+
+    private var activePeriod: FinanceBudgetPeriod {
+        if let selectedPeriod, availablePeriods.contains(selectedPeriod) { return selectedPeriod }
+        return availablePeriods.first ?? .monthly
+    }
+
+    private var sections: [BudgetHistorySection] {
+        FinanceBudgetCalculator.history(
+            budget: FinanceBudgetCalculator.Budget(
+                id: budget.id,
+                name: budget.name,
+                categoryNames: budget.categoryNames,
+                limits: budget.limits,
+                sortOrder: budget.sortOrder
+            ),
+            period: activePeriod,
+            expenses: expenses.map {
+                FinanceBudgetCalculator.Expense(categoryName: $0.category, amount: $0.amount, date: $0.date)
+            },
+            sectionCount: activePeriod.historySectionCount
+        )
+    }
+
+    var body: some View {
+        let sections = sections
+        let active = activeSection(in: sections)
+
+        List {
+            Section {
+                if availablePeriods.count > 1 {
+                    Picker("Zeitraum", selection: periodBinding) {
+                        ForEach(availablePeriods) { period in
+                            Text(period.title).tag(period)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+
+                if let active {
+                    FinanceBudgetSectionState(
+                        section: active,
+                        isSelected: selectedSectionStart != nil,
+                        theme: theme
+                    )
+                }
+
+                if sections.count > 1 {
+                    FinanceBudgetHistoryChart(
+                        sections: sections,
+                        selectedStart: $selectedSectionStart,
+                        theme: theme
+                    )
+                }
+            } header: {
+                Text(budget.categoryNames.joined(separator: ", "))
+            }
+
+            // Bewusst kein Leerzustand: ein Zeitraum ohne Ausgaben ist ein guter Zeitraum, keine
+            // Fehlermeldung. Dann steht dort einfach nichts.
+            if let active {
+                let visible = transactions(in: active)
+                if !visible.isEmpty {
+                    Section {
+                        ForEach(visible) { transaction in
+                            Button {
+                                editingTransaction = transaction
+                            } label: {
+                                FinanceTransactionRow(
+                                    transaction: transaction,
+                                    categories: categories,
+                                    onOpenReceipts: { openReceipts(for: transaction) }
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    } header: {
+                        Text(sectionTitle(for: active))
+                    }
+                }
+            }
+        }
+        .navigationTitle(budget.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button {
+                        showingEditor = true
+                    } label: {
+                        Label("Budget bearbeiten", systemImage: "pencil")
+                    }
+
+                    Button(role: .destructive, action: deleteBudget) {
+                        Label("Budget löschen", systemImage: "trash")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+            }
+        }
+        .sheet(isPresented: $showingEditor) {
+            FinanceBudgetEditorView(budget: budget)
+        }
+        .sheet(item: $editingTransaction) { transaction in
+            AddTransactionView(transaction: transaction)
+        }
+        .sheet(item: $shownReceipts) { request in
+            ReceiptViewer(documents: request.documents)
+        }
+        .onChange(of: activePeriod) { _, _ in
+            selectedSectionStart = nil
+        }
+    }
+
+    private var periodBinding: Binding<FinanceBudgetPeriod> {
+        Binding(get: { activePeriod }, set: { selectedPeriod = $0 })
+    }
+
+    // Ohne Auswahl steht der laufende Abschnitt unten -- das ist der Fall, den man beim Oeffnen
+    // sehen will.
+    private func activeSection(in sections: [BudgetHistorySection]) -> BudgetHistorySection? {
+        guard let selectedSectionStart else { return sections.last }
+        return sections.first { $0.start == selectedSectionStart } ?? sections.last
+    }
+
+    private func transactions(in section: BudgetHistorySection) -> [Transaction] {
+        guard let interval = Calendar.current.dateInterval(
+            of: section.period.calendarComponent,
+            for: section.start
+        ) else { return [] }
+
+        let wanted = Set(budget.categoryNames.map(normalized))
+        return expenses
+            .filter { interval.contains($0.date) && wanted.contains(normalized($0.category)) }
+            .sorted { $0.date > $1.date }
+    }
+
+    private func sectionTitle(for section: BudgetHistorySection) -> String {
+        section.isCurrent
+            ? String(format: String(localized: "Buchungen %@"), section.period.currentPeriodTitle)
+            : String(localized: "Buchungen im gewählten Zeitraum")
+    }
+
+    private func openReceipts(for transaction: Transaction) {
+        let documents = transaction.attachments
+            .sorted { $0.createdAt < $1.createdAt }
+            .compactMap(ReceiptDocument.init)
+        guard !documents.isEmpty else { return }
+        shownReceipts = BudgetReceiptRequest(documents: documents)
+    }
+
+    private func deleteBudget() {
+        modelContext.delete(budget)
+        try? modelContext.save()
+        dismiss()
+    }
+
+    private func normalized(_ value: String) -> String {
+        value
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
+}
+
+private struct BudgetReceiptRequest: Identifiable {
+    let id = UUID()
+    let documents: [ReceiptDocument]
+}
+
+private struct FinanceBudgetSectionState: View {
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
+
+    let section: BudgetHistorySection
+    let isSelected: Bool
+    let theme: AppTheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(section.spent, format: .currency(code: "EUR"))
+                    .font(.title3.weight(.bold))
+                    .monospacedDigit()
+                    .foregroundStyle(section.isExceeded ? theme.expenseColor : .primary)
+
+                Text(verbatim: "/")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+
+                Text(section.limit, format: .currency(code: "EUR"))
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+
+                Spacer(minLength: 4)
+
+                Text(label)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            ProgressView(value: section.fraction)
+                .tint(section.isExceeded ? theme.expenseColor : theme.primaryAccent)
+
+            Text(remainderText)
+                .font(.caption)
+                .foregroundStyle(section.isExceeded ? theme.expenseColor : .secondary)
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var label: String {
+        guard isSelected && !section.isCurrent else { return section.period.currentPeriodTitle }
+        return section.start.formatted(DateDisplay.styled(sectionFormat, format: dateDisplayFormat))
+    }
+
+    private var sectionFormat: Date.FormatStyle {
+        switch section.period {
+        case .daily, .weekly: .dateTime.day().month(.abbreviated)
+        case .monthly: .dateTime.month(.wide).year()
+        case .yearly: .dateTime.year()
+        }
+    }
+
+    private var remainderText: String {
+        let amount = (section.isExceeded ? section.overspend : (section.limit - section.spent))
+            .formatted(.currency(code: "EUR"))
+        return section.isExceeded
+            ? String(format: String(localized: "%@ über dem Budget"), amount)
+            : String(format: String(localized: "%@ übrig"), amount)
+    }
+}
+
+// Die Auswahl bleibt nach dem Loslassen stehen -- wie in den anderen Finanzdiagrammen. Geaendert
+// wird dabei nur die Auswahl, nie die Datenquelle des Charts (siehe die Notiz zu Swift Charts in
+// CLAUDE.md).
+private struct FinanceBudgetHistoryChart: View {
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
+
+    let sections: [BudgetHistorySection]
+    @Binding var selectedStart: Date?
+    let theme: AppTheme
+
+    var body: some View {
+        Chart {
+            ForEach(sections) { section in
+                BarMark(
+                    x: .value("Zeitraum", section.start, unit: section.period.calendarComponent),
+                    y: .value("Ausgaben", section.spent)
+                )
+                .foregroundStyle(color(for: section))
+                .opacity(opacity(for: section))
+                .cornerRadius(3)
+            }
+
+            if let limit = sections.first?.limit {
+                RuleMark(y: .value("Budget", limit))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .chartXSelection(value: selectionBinding)
+        .chartYAxis {
+            AxisMarks(position: .leading)
+        }
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 4)) { value in
+                AxisGridLine()
+                AxisValueLabel {
+                    if let date = value.as(Date.self) {
+                        Text(date.formatted(DateDisplay.styled(axisFormat, format: dateDisplayFormat)))
+                    }
+                }
+            }
+        }
+        .frame(height: 170)
+        .padding(.vertical, 4)
+    }
+
+    // Charts meldet den rohen Zeitpunkt unter dem Finger; gebraucht wird der Abschnitt, in den er
+    // faellt. Ohne dieses Einrasten waehlte ein Tippen zwischen zwei Balken gar nichts aus.
+    private var selectionBinding: Binding<Date?> {
+        Binding(
+            get: { selectedStart },
+            set: { newValue in
+                guard let newValue else { return }
+                selectedStart = section(containing: newValue)?.start
+            }
+        )
+    }
+
+    private func section(containing date: Date) -> BudgetHistorySection? {
+        sections.min { lhs, rhs in
+            abs(lhs.start.timeIntervalSince(date)) < abs(rhs.start.timeIntervalSince(date))
+        }
+    }
+
+    private var axisFormat: Date.FormatStyle {
+        switch sections.first?.period ?? .monthly {
+        case .daily, .weekly: .dateTime.day().month(.abbreviated)
+        case .monthly: .dateTime.month(.abbreviated)
+        case .yearly: .dateTime.year()
+        }
+    }
+
+    private func color(for section: BudgetHistorySection) -> Color {
+        section.isExceeded ? theme.expenseColor : theme.primaryAccent
+    }
+
+    private func opacity(for section: BudgetHistorySection) -> Double {
+        if let selectedStart {
+            return section.start == selectedStart ? 1 : 0.35
+        }
+        return section.isCurrent ? 0.55 : 1
+    }
+}

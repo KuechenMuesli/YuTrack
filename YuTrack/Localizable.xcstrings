@@ -154,6 +154,28 @@
         }
       }
     },
+    "%@ über dem Budget" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ over budget"
+          }
+        }
+      }
+    },
+    "%@ übrig" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ left"
+          }
+        }
+      }
+    },
     "%@ und %@ sind auf %@." : {
       "localizations" : {
         "de" : {
@@ -246,6 +268,17 @@
         }
       }
     },
+    "%1$lld von %2$lld abgeschlossenen Zeiträumen eingehalten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld completed periods kept"
+          }
+        }
+      }
+    },
     "%02d Uhr" : {
       "localizations" : {
         "en" : {
@@ -331,6 +364,17 @@
         }
       }
     },
+    "%lld Buchungen endgültig löschen?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanently delete %lld transactions?"
+          }
+        }
+      }
+    },
     "%lld Buchungen gelöscht." : {
       "localizations" : {
         "en" : {
@@ -364,6 +408,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld records · %@"
+          }
+        }
+      }
+    },
+    "%lld doppelte Buchungen entfernt." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed %lld duplicate transactions."
+          }
+        }
+      }
+    },
+    "%lld Duplikate entfernen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove %lld duplicates"
           }
         }
       }
@@ -483,6 +549,28 @@
         }
       }
     },
+    "%lld löschen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete %lld"
+          }
+        }
+      }
+    },
+    "%lld mehrfach erfasste Buchungen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld transactions recorded more than once"
+          }
+        }
+      }
+    },
     "%lld offen" : {
       "localizations" : {
         "en" : {
@@ -547,6 +635,17 @@
     },
     "%lld/%lld" : {
       "shouldTranslate" : false
+    },
+    "%lld× erfasst" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "recorded %lld×"
+          }
+        }
+      }
     },
     "•" : {
       "shouldTranslate" : false
@@ -826,6 +925,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "All items on this list will be deleted as well."
+          }
+        }
+      }
+    },
+    "Alle Ausgaben der gewählten Kategorien zählen zusammen gegen dieses Budget." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All expenses in the selected categories count together against this budget."
           }
         }
       }
@@ -1384,6 +1494,28 @@
         }
       }
     },
+    "Betrag entfernen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove amount"
+          }
+        }
+      }
+    },
+    "Beträge" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amounts"
+          }
+        }
+      }
+    },
     "Bild" : {
       "localizations" : {
         "en" : {
@@ -1535,6 +1667,18 @@
         }
       }
     },
+    "Budget" : {},
+    "Budget bearbeiten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit budget"
+          }
+        }
+      }
+    },
     "Budget entfernen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1542,6 +1686,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove budget"
+          }
+        }
+      }
+    },
+    "Budget erstellen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create budget"
+          }
+        }
+      }
+    },
+    "Budget hinzufügen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add budget"
+          }
+        }
+      }
+    },
+    "Budget löschen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete budget"
+          }
+        }
+      }
+    },
+    "Budgets" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budgets"
           }
         }
       }
@@ -1585,6 +1773,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "CSV with recognizable columns for date, description, amount and optionally category."
+          }
+        }
+      }
+    },
+    "Das lässt sich nicht rückgängig machen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This cannot be undone."
           }
         }
       }
@@ -1765,6 +1964,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chart"
+          }
+        }
+      }
+    },
+    "Diagramm ausblenden" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide chart"
+          }
+        }
+      }
+    },
+    "Diagramm einblenden" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show chart"
           }
         }
       }
@@ -2022,6 +2243,28 @@
         }
       }
     },
+    "diese Woche" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "this week"
+          }
+        }
+      }
+    },
+    "diesen Monat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "this month"
+          }
+        }
+      }
+    },
     "Dieser Dateityp wird fuer den gewaehlten Anbieter nicht unterstuetzt." : {
       "localizations" : {
         "en" : {
@@ -2042,12 +2285,34 @@
         }
       }
     },
+    "dieses Jahr" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "this year"
+          }
+        }
+      }
+    },
     "Diktieren" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dictate"
+          }
+        }
+      }
+    },
+    "Doppelte Buchungen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicate transactions"
           }
         }
       }
@@ -2178,6 +2443,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "One item per line. Quantities and units are recognized."
+          }
+        }
+      }
+    },
+    "Ein Budget fasst eine oder mehrere Kategorien zusammen und bekommt je Zeitraum einen Betrag." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A budget groups one or more categories and gets an amount per period."
           }
         }
       }
@@ -2640,6 +2916,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Creates a new transaction in the finance tracker. The transaction type determines whether the value is saved as income or as an expense."
+          }
+        }
+      }
+    },
+    "Es gibt keine Buchungen mit gleichem Datum, Betrag und Beschreibung." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no transactions sharing the same date, amount and description."
           }
         }
       }
@@ -3356,6 +3643,17 @@
         }
       }
     },
+    "heute" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "today"
+          }
+        }
+      }
+    },
     "Heute" : {
       "localizations" : {
         "en" : {
@@ -3503,6 +3801,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yearly"
+          }
+        }
+      }
+    },
+    "Jeder Zeitraum zählt für sich: ein Tagesbetrag gilt für heute, ein Monatsbetrag für den laufenden Monat." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each period counts on its own: a daily amount applies to today, a monthly amount to the current month."
           }
         }
       }
@@ -3718,12 +4027,45 @@
         }
       }
     },
+    "Keine Budgets" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No budgets"
+          }
+        }
+      }
+    },
+    "Keine Budgets festgelegt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No budgets set"
+          }
+        }
+      }
+    },
     "Keine Daten" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No data"
+          }
+        }
+      }
+    },
+    "Keine doppelten Buchungen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No duplicate transactions"
           }
         }
       }
@@ -4878,6 +5220,17 @@
         }
       }
     },
+    "Ohne Beschreibung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No description"
+          }
+        }
+      }
+    },
     "Ohne Code auf dem Gerät bleiben die Finanzen offen." : {
       "localizations" : {
         "en" : {
@@ -5901,6 +6254,17 @@
         }
       }
     },
+    "Von jeder Buchung bleibt eine erhalten – die mit den meisten Angaben, also mit Beleg oder Verknüpfung zu einer wiederkehrenden Buchung." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One of each transaction is kept – the one with the most detail, meaning with a receipt or a link to a recurring transaction."
+          }
+        }
+      }
+    },
     "Vorhandene Layouts" : {
       "localizations" : {
         "en" : {
@@ -6363,365 +6727,46 @@
         }
       }
     },
-    "Doppelte Buchungen" : {
+    "Buchungen %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Duplicate transactions"
+            "value" : "Transactions %@"
           }
         }
       }
     },
-    "Keine doppelten Buchungen" : {
+    "Buchungen im gewählten Zeitraum" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No duplicate transactions"
+            "value" : "Transactions in the selected period"
           }
         }
       }
     },
-    "Es gibt keine Buchungen mit gleichem Datum, Betrag und Beschreibung." : {
+    "%lld überschritten" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "There are no transactions sharing the same date, amount and description."
+            "value" : "%lld over budget"
           }
         }
       }
     },
-    "%lld mehrfach erfasste Buchungen" : {
+    "%lld im Rahmen" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld transactions recorded more than once"
-          }
-        }
-      }
-    },
-    "Von jeder Buchung bleibt eine erhalten – die mit den meisten Angaben, also mit Beleg oder Verknüpfung zu einer wiederkehrenden Buchung." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "One of each transaction is kept – the one with the most detail, meaning with a receipt or a link to a recurring transaction."
-          }
-        }
-      }
-    },
-    "%lld Duplikate entfernen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove %lld duplicates"
-          }
-        }
-      }
-    },
-    "%lld Buchungen endgültig löschen?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Permanently delete %lld transactions?"
-          }
-        }
-      }
-    },
-    "%lld löschen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete %lld"
-          }
-        }
-      }
-    },
-    "Das lässt sich nicht rückgängig machen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This cannot be undone."
-          }
-        }
-      }
-    },
-    "%lld doppelte Buchungen entfernt." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Removed %lld duplicate transactions."
-          }
-        }
-      }
-    },
-    "Ohne Beschreibung" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No description"
-          }
-        }
-      }
-    },
-    "%lld× erfasst" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "recorded %lld×"
-          }
-        }
-      }
-    },
-    "Keine Budgets festgelegt" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No budgets set"
-          }
-        }
-      }
-    },
-    "Diagramm einblenden" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show chart"
-          }
-        }
-      }
-    },
-    "Diagramm ausblenden" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hide chart"
-          }
-        }
-      }
-    },
-    "heute" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "today"
-          }
-        }
-      }
-    },
-    "diese Woche" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "this week"
-          }
-        }
-      }
-    },
-    "diesen Monat" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "this month"
-          }
-        }
-      }
-    },
-    "dieses Jahr" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "this year"
-          }
-        }
-      }
-    },
-    "Budgets" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Budgets"
-          }
-        }
-      }
-    },
-    "Budget hinzufügen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add budget"
-          }
-        }
-      }
-    },
-    "Budget erstellen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create budget"
-          }
-        }
-      }
-    },
-    "Budget bearbeiten" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit budget"
-          }
-        }
-      }
-    },
-    "Budget löschen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete budget"
-          }
-        }
-      }
-    },
-    "Keine Budgets" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No budgets"
-          }
-        }
-      }
-    },
-    "Ein Budget fasst eine oder mehrere Kategorien zusammen und bekommt je Zeitraum einen Betrag." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A budget groups one or more categories and gets an amount per period."
-          }
-        }
-      }
-    },
-    "Beträge" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Amounts"
-          }
-        }
-      }
-    },
-    "Jeder Zeitraum zählt für sich: ein Tagesbetrag gilt für heute, ein Monatsbetrag für den laufenden Monat." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Each period counts on its own: a daily amount applies to today, a monthly amount to the current month."
-          }
-        }
-      }
-    },
-    "Alle Ausgaben der gewählten Kategorien zählen zusammen gegen dieses Budget." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All expenses in the selected categories count together against this budget."
-          }
-        }
-      }
-    },
-    "Betrag entfernen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove amount"
-          }
-        }
-      }
-    },
-    "%@ über dem Budget" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ over budget"
-          }
-        }
-      }
-    },
-    "%@ übrig" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ left"
-          }
-        }
-      }
-    },
-    "%1$lld von %2$lld abgeschlossenen Zeiträumen eingehalten" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld of %2$lld completed periods kept"
+            "value" : "%lld on track"
           }
         }
       }

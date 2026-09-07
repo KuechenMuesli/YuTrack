@@ -265,6 +265,10 @@ struct FinanceView: View {
                 .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                 .listRowBackground(Color(uiColor: .systemGroupedBackground))
 
+                Section {
+                    FinanceBudgetLink()
+                }
+
                 if aggregateStore.hasLoaded && displayedCount == 0 {
                     Section {
                         ContentUnavailableView(
@@ -319,15 +323,6 @@ struct FinanceView: View {
             }
             .navigationTitle("Finanzen")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink {
-                        FinanceBudgetOverviewView()
-                    } label: {
-                        Image(systemName: "gauge.with.dots.needle.bottom.50percent")
-                    }
-                    .accessibilityLabel("Budgets")
-                }
-
                 ToolbarItem(placement: .topBarTrailing) {
                     if let preparingExport {
                         ProgressView()
@@ -1929,7 +1924,9 @@ private struct FinanceTransactionsHeader: View {
     }
 }
 
-private struct FinanceTransactionRow: View {
+// Nicht `private`: die Budget-Detailseite zeigt dieselbe Zeile, damit eine Buchung ueberall
+// gleich aussieht.
+struct FinanceTransactionRow: View {
     @Environment(\.dateDisplayFormat) private var dateDisplayFormat
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let transaction: Transaction

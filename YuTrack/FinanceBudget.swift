@@ -36,6 +36,18 @@ nonisolated enum FinanceBudgetPeriod: String, CaseIterable, Identifiable, Codabl
         }
     }
 
+    // Wie weit der Verlauf zurueckreicht. Bewusst je Zeitraum verschieden: 14 Tage sind ein
+    // Gefuehl fuer den Alltag, 12 Monate ein Jahr -- und weiter als drei Jahre holt die Abfrage
+    // der Detailseite ohnehin nicht.
+    var historySectionCount: Int {
+        switch self {
+        case .daily: 14
+        case .weekly: 8
+        case .monthly: 12
+        case .yearly: 3
+        }
+    }
+
     // Vom kurzen zum langen Zeitraum -- so steht das Tagesbudget ueber dem Monatsbudget, und das
     // ist die Reihenfolge, in der man darauf schaut.
     var sortOrder: Int {

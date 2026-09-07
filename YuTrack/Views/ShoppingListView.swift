@@ -103,6 +103,7 @@ struct ShoppingListView: View {
     @State private var editingItem: ShoppingListItem?
     @State private var previewedImageItem: ShoppingListItem?
     private let shoppingSession = ShoppingSessionStore.shared
+
     @State private var inputFocusToken: UUID?
     @State private var isResolvingCategory = false
     @State private var categoryToastMessage: String?
@@ -3201,6 +3202,49 @@ struct ShoppingListsHomeView: View {
     // a different list landed on top of it and you saw list 2 flash by before
     // list 1, as if you'd navigated 2 -> 1.
     @State private var didAutoNavigate = false
+    @State private var dropTargetListID: UUID?
+
+    private func moveDroppedItems(_ urls: [URL], to list: ShoppingList) -> Bool {
+        guard !list.isReadOnlyShare else { return false }
+        let ids = urls.compactMap(ShoppingItemMover.itemID(from:))
+        guard !ids.isEmpty else { return false }
+
+        let moved = ShoppingItemMover.move(itemIDs: ids, to: list, in: modelContext)
+        guard !moved.isEmpty else { return false }
+
+        UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 0.8)
+        // Beide Listen haben sich geaendert -- die Quelle hat den Artikel verloren.
+        ShoppingShareSyncService.shared.requestPush("Artikel verschoben")
+        YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
+        refreshLiveActivityIfNeeded(movedFrom: moved)
+        return true
+    }
+
+    // Laeuft gerade ein Einkauf, kann ein verschobener Artikel aus genau dieser Liste stammen --
+    // der Sperrbildschirm zeigte ihn sonst weiter an.
+    private func refreshLiveActivityIfNeeded(movedFrom moved: [ShoppingListItem]) {
+        guard let activeListID = shoppingSession.activeListID,
+              let activeList = lists.first(where: { $0.id == activeListID })
+        else { return }
+
+        let items = activeList.items
+        let categoryOrder = (activeList.layout?.categories ?? [])
+            .sorted { $0.sortOrder < $1.sortOrder }
+            .map(\.name)
+
+        Task {
+            await ShoppingLiveActivityController.update(items: items, categoryOrder: categoryOrder)
+        }
+    }
+
+    @ViewBuilder
+    private func dropHighlight(for list: ShoppingList) -> some View {
+        if dropTargetListID == list.id {
+            (settings.first?.theme.primaryAccent ?? .blue).opacity(0.15)
+        } else {
+            Color(uiColor: .secondarySystemGroupedBackground)
+        }
+    }
 
     private let shoppingSession = ShoppingSessionStore.shared
 
@@ -3213,6 +3257,16 @@ struct ShoppingListsHomeView: View {
                     NavigationLink(value: list) {
                         ShoppingListRow(list: list)
                     }
+                    // Ein Artikel laesst sich aus einer Liste heraus aufnehmen, hierher
+                    // zurueckwandern und auf einer anderen Liste ablegen. Eine nur lesbare
+                    // Freigabe nimmt nichts an -- sonst faenge man einen Artikel ein, den der
+                    // Server gleich wieder zurueckweist.
+                    .dropDestination(for: URL.self) { urls, _ in
+                        moveDroppedItems(urls, to: list)
+                    } isTargeted: { isTargeted in
+                        dropTargetListID = isTargeted ? list.id : (dropTargetListID == list.id ? nil : dropTargetListID)
+                    }
+                    .listRowBackground(dropHighlight(for: list))
                     .swipeActions(edge: .leading) {
                         Button {
                             editingList = list

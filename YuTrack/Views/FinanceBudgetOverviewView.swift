@@ -76,6 +76,9 @@ struct FinanceBudgetOverviewView: View {
                             selectedPeriod: periodBinding(for: budget)
                         )
                     }
+                    // Der uebliche Abschnittsabstand trennt hier zwei gleichartige Karten und
+                    // laesst die Liste weiter wirken, als sie ist.
+                    .listSectionSpacing(12)
                 }
             }
 
@@ -90,7 +93,7 @@ struct FinanceBudgetOverviewView: View {
         .navigationTitle("Budgets")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: FinanceBudget.self) { budget in
-            FinanceBudgetDetailView(budget: budget)
+            FinanceBudgetDetailView(budget: budget, selectedPeriod: storedPeriodBinding(for: budget))
         }
         .sheet(isPresented: $showingNewBudget) {
             FinanceBudgetEditorView()
@@ -98,6 +101,13 @@ struct FinanceBudgetOverviewView: View {
         .task(id: recomputeKey) {
             currentSections = recomputeSections()
         }
+    }
+
+    private func storedPeriodBinding(for budget: FinanceBudget) -> Binding<FinanceBudgetPeriod?> {
+        Binding(
+            get: { selectedPeriods[budget.id] },
+            set: { selectedPeriods[budget.id] = $0 }
+        )
     }
 
     private func periodBinding(for budget: FinanceBudget) -> Binding<FinanceBudgetPeriod> {

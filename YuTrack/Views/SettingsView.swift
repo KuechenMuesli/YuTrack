@@ -304,6 +304,12 @@ struct SettingsView: View {
                                         } label: {
                                             Label("Wiederkehrende Buchungen", systemImage: "arrow.triangle.2.circlepath")
                                         }
+
+                                        NavigationLink {
+                                            FinanceDuplicateCleanupView()
+                                        } label: {
+                                            Label("Doppelte Buchungen", systemImage: "doc.on.doc")
+                                        }
                                     }
 
                                     Section("Buchungen löschen") {
@@ -523,35 +529,46 @@ struct SettingsView: View {
         }
     }
 
+    // Ueber welche Zeilen ueberhaupt entschieden wird, steht **vor** der Kategorie fest. Vorher
+    // ging die vom Modell bestimmte Kategorie in den Vergleichsschluessel ein -- beim zweiten
+    // Import derselben Datei fiel sie anders aus, der Schluessel passte nicht mehr, und jede Zeile
+    // wurde erneut angelegt. Nebenbei spart das die Modellaufrufe fuer uebersprungene Zeilen.
     private func apply(_ importedTransactions: [ImportedFinanceTransaction]) async -> FinanceImportSummary {
         ensureDefaultTransactionCategoriesIfNeeded()
         let categoryNames = activeTransactionCategoryNames
-        var existingKeys = Set(transactions.map(transactionKey))
+
+        let decisions = FinanceDuplicateFinder.importDecisions(
+            existing: transactions.map {
+                FinanceDuplicateKey(date: $0.date, amount: $0.amount, title: $0.title)
+            },
+            incoming: importedTransactions.map {
+                FinanceDuplicateKey(date: $0.date, amount: $0.amount, title: $0.title)
+            }
+        )
+
         var insertedCount = 0
         var skippedDuplicateCount = 0
 
-        for importedTransaction in importedTransactions {
+        for (importedTransaction, shouldInsert) in zip(importedTransactions, decisions) {
+            guard shouldInsert else {
+                skippedDuplicateCount += 1
+                continue
+            }
+
             let resolution = await FinanceCategoryResolver.resolve(
                 sourceCategory: importedTransaction.sourceCategory,
                 title: importedTransaction.title,
                 categoryNames: categoryNames,
                 existingTransactions: transactions
             )
-            let transaction = Transaction(
-                title: importedTransaction.title,
-                amount: importedTransaction.amount,
-                date: importedTransaction.date,
-                category: resolution.categoryName
+            modelContext.insert(
+                Transaction(
+                    title: importedTransaction.title,
+                    amount: importedTransaction.amount,
+                    date: importedTransaction.date,
+                    category: resolution.categoryName
+                )
             )
-            let key = transactionKey(transaction)
-
-            guard !existingKeys.contains(key) else {
-                skippedDuplicateCount += 1
-                continue
-            }
-
-            modelContext.insert(transaction)
-            existingKeys.insert(key)
             insertedCount += 1
         }
 
@@ -591,13 +608,6 @@ struct SettingsView: View {
         }
     }
 
-    private func transactionKey(_ transaction: Transaction) -> String {
-        let day = Calendar.current.startOfDay(for: transaction.date).timeIntervalSince1970
-        let cents = Int((transaction.amount * 100).rounded())
-        let title = FinanceCategoryResolver.normalized(transaction.title)
-        let category = FinanceCategoryResolver.normalized(transaction.category)
-        return "\(Int(day))|\(cents)|\(title)|\(category)"
-    }
 }
 
 private struct AppStartSettingsSection: View {

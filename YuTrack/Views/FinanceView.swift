@@ -1426,7 +1426,7 @@ private struct FinanceCategoryPieChart: View {
     }
 
     private static let darkLightness = 0.72
-    private static let lightLightness = 0.62
+    private static let lightLightness = 0.68
 }
 
 extension Color {

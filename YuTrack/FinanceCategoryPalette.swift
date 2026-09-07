@@ -9,8 +9,14 @@ nonisolated enum FinanceCategoryPalette {
     // Farbkreis, statt als benachbarte Farbtoene nebeneinander zu liegen.
     private static let hueStride = 5
 
-    private static let chroma = 0.16
-    private static let secondaryLightnessFactor = 0.78
+    private static let chroma = 0.24
+
+    // Der zweite Durchgang liegt zwischen den Farbtoenen des ersten und etwas *heller*. Dunkler
+    // hiess bei warmen Farbtoenen zwangslaeufig braun oder oliv -- damit bestand die halbe Palette
+    // daraus. Der halbe Farbtonschritt haelt die beiden Durchgaenge trotz gleicher Richtung
+    // auseinander.
+    private static let secondaryLightnessFactor = 1.10
+    private static let secondaryHueOffsetSteps = 0.5
 
     static func components(
         forSlot slot: Int,
@@ -19,9 +25,11 @@ nonisolated enum FinanceCategoryPalette {
     ) -> (red: Double, green: Double, blue: Double) {
         let wrapped = ((slot % slotCount) + slotCount) % slotCount
         let hueIndex = ((wrapped % hueCount) * hueStride) % hueCount
-        let hue = anchorHue + 2 * .pi * Double(hueIndex) / Double(hueCount)
-        let step = wrapped / hueCount
-        let adjustedLightness = lightness * pow(secondaryLightnessFactor, Double(step))
+        let step = Double(wrapped / hueCount)
+        let hue = anchorHue
+            + 2 * .pi * Double(hueIndex) / Double(hueCount)
+            + 2 * .pi * secondaryHueOffsetSteps * step / Double(hueCount)
+        let adjustedLightness = lightness * pow(secondaryLightnessFactor, step)
 
         return displayable(lightness: adjustedLightness, chroma: chroma, hue: hue)
     }

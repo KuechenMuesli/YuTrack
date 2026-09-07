@@ -59,6 +59,14 @@ struct FinanceBudgetEditorView: View {
                 }
 
                 Section {
+                    FinanceBudgetTitleFilterEditor(filters: $titleFilters)
+                } header: {
+                    Text("Wortfilter")
+                } footer: {
+                    Text("Zusätzlich zählt jede Buchung, deren Beschreibung eines dieser Wörter enthält – Groß- und Kleinschreibung egal, Wortteile genügen. „Ticket“ nimmt also auch „Konzerttickets“ mit. Eine Buchung zählt höchstens einmal.")
+                }
+
+                Section {
                     ForEach(categories) { category in
                         Button {
                             toggle(category.name)
@@ -80,14 +88,6 @@ struct FinanceBudgetEditorView: View {
                     Text("Kategorien")
                 } footer: {
                     Text("Alle Ausgaben der gewählten Kategorien zählen zusammen gegen dieses Budget.")
-                }
-
-                Section {
-                    FinanceBudgetTitleFilterEditor(filters: $titleFilters)
-                } header: {
-                    Text("Wortfilter")
-                } footer: {
-                    Text("Zusätzlich zählt jede Buchung, deren Beschreibung eines dieser Wörter enthält – Groß- und Kleinschreibung egal, Wortteile genügen. „Ticket“ nimmt also auch „Konzerttickets“ mit. Eine Buchung zählt höchstens einmal.")
                 }
 
                 if budget != nil {

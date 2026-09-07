@@ -36,15 +36,37 @@ nonisolated enum FinanceBudgetPeriod: String, CaseIterable, Identifiable, Codabl
         }
     }
 
-    // Wie weit der Verlauf zurueckreicht. Bewusst je Zeitraum verschieden: 14 Tage sind ein
-    // Gefuehl fuer den Alltag, 12 Monate ein Jahr -- und weiter als drei Jahre holt die Abfrage
-    // der Detailseite ohnehin nicht.
+    // Wie viele Abschnitte im Diagramm **sichtbar** sind. Bewusst je Zeitraum verschieden:
+    // 14 Tage sind ein Gefuehl fuer den Alltag, 12 Monate ein Jahr.
     var historySectionCount: Int {
         switch self {
         case .daily: 14
         case .weekly: 8
         case .monthly: 12
         case .yearly: 3
+        }
+    }
+
+    // Wie weit sich zurueckscrollen laesst. Weiter zu gehen hiesse, entsprechend mehr Buchungen zu
+    // laden -- und der Verlauf endet ohnehin bei der ersten Buchung, die es ueberhaupt gibt.
+    var maximumHistorySectionCount: Int {
+        switch self {
+        case .daily: 60
+        case .weekly: 26
+        case .monthly: 36
+        case .yearly: 10
+        }
+    }
+
+    // Naeherung fuer das sichtbare Fenster des scrollbaren Diagramms. Monate und Jahre sind
+    // unterschiedlich lang; fuer die Fensterbreite genuegt der Mittelwert.
+    var visibleDomainLength: TimeInterval {
+        let day: TimeInterval = 86_400
+        switch self {
+        case .daily: return Double(historySectionCount) * day
+        case .weekly: return Double(historySectionCount) * 7 * day
+        case .monthly: return Double(historySectionCount) * 30.44 * day
+        case .yearly: return Double(historySectionCount) * 365.25 * day
         }
     }
 

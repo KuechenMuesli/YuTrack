@@ -14,6 +14,8 @@ struct FinanceBudgetDetailView: View {
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
     @Query private var expenses: [Transaction]
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    // Nur die aelteste Buchung, nicht der ganze Bestand: `fetchLimit` haelt das billig.
+    @Query(FinanceBudgetDetailView.firstTransactionDescriptor) private var firstTransaction: [Transaction]
 
     @State private var selectedPeriod: FinanceBudgetPeriod?
     @State private var selectedSectionStart: Date?
@@ -22,6 +24,7 @@ struct FinanceBudgetDetailView: View {
     @State private var showingEditor = false
     @State private var editingTransaction: Transaction?
     @State private var shownReceipts: BudgetReceiptRequest?
+    @AppStorage(FinanceTransactionSortStorage.key) private var transactionSortRaw = FinanceTransactionSort.default.rawValue
 
     // Nur so weit zurueck, wie der laengste Zeitraum dieses Budgets es braucht. Vorher holte die
     // Seite pauschal drei Jahre -- bei einem gewachsenen Bestand sind das zehntausende Buchungen,
@@ -30,6 +33,12 @@ struct FinanceBudgetDetailView: View {
         self.budget = budget
         let start = FinanceBudgetDetailView.historyStart(for: budget)
         _expenses = Query(filter: #Predicate<Transaction> { $0.date >= start && $0.amount < 0 })
+    }
+
+    private static var firstTransactionDescriptor: FetchDescriptor<Transaction> {
+        var descriptor = FetchDescriptor<Transaction>(sortBy: [SortDescriptor(\.date)])
+        descriptor.fetchLimit = 1
+        return descriptor
     }
 
     private static func historyStart(for budget: FinanceBudget) -> Date {
@@ -41,12 +50,26 @@ struct FinanceBudgetDetailView: View {
 
         return calendar.date(
             byAdding: longest.calendarComponent,
-            value: -longest.historySectionCount,
+            value: -longest.maximumHistorySectionCount,
             to: today
         ) ?? Date.distantPast
     }
 
     private static let transactionPageSize = 50
+
+    private var transactionSort: FinanceTransactionSort {
+        FinanceTransactionSort(rawValue: transactionSortRaw) ?? .default
+    }
+
+    private var sortBinding: Binding<FinanceTransactionSort> {
+        Binding(
+            get: { transactionSort },
+            set: { newSort in
+                transactionSortRaw = newSort.rawValue
+                visibleTransactionLimit = Self.transactionPageSize
+            }
+        )
+    }
 
     private var theme: AppTheme { settings.first?.theme ?? .standard }
 
@@ -75,7 +98,8 @@ struct FinanceBudgetDetailView: View {
             expenses: expenses.map {
                 FinanceBudgetCalculator.Expense(categoryName: $0.category, title: $0.title, amount: $0.amount, date: $0.date)
             },
-            sectionCount: activePeriod.historySectionCount
+            sectionCount: activePeriod.maximumHistorySectionCount,
+            notBefore: firstTransaction.first?.date
         )
     }
 
@@ -86,7 +110,7 @@ struct FinanceBudgetDetailView: View {
     }
 
     private var recomputeKey: String {
-        "\(activePeriod.rawValue)|\(expenses.count)|\(budget.limitsRaw)|\(budget.categoryNamesRaw)|\(budget.titleFiltersRaw)"
+        "\(activePeriod.rawValue)|\(expenses.count)|\(budget.limitsRaw)|\(budget.categoryNamesRaw)|\(budget.titleFiltersRaw)|\(firstTransaction.first?.date.timeIntervalSince1970 ?? 0)"
     }
 
     var body: some View {
@@ -150,7 +174,11 @@ struct FinanceBudgetDetailView: View {
                             }
                         }
                     } header: {
-                        Text(sectionTitle(for: active))
+                        HStack {
+                            Text(sectionTitle(for: active))
+                            Spacer()
+                            FinanceTransactionSortMenu(sort: sortBinding)
+                        }
                     }
                 }
             }
@@ -216,9 +244,9 @@ struct FinanceBudgetDetailView: View {
             categoryNames: budget.categoryNames,
             titleFilters: budget.titleFilters
         )
-        return expenses
+        let matching = expenses
             .filter { interval.contains($0.date) && matcher.matches(categoryName: $0.category, title: $0.title) }
-            .sorted { $0.date > $1.date }
+        return transactionSort.sorted(matching)
     }
 
     private func sectionTitle(for section: BudgetHistorySection) -> String {
@@ -346,6 +374,11 @@ private struct FinanceBudgetHistoryChart: View {
             }
         }
         .chartXSelection(value: selectionBinding)
+        // Sichtbar sind die letzten Abschnitte; weiter zurueck kommt man durch Scrollen. Der
+        // Bestand reicht so weit, wie geladen wurde -- laengstens bis zur ersten Buchung.
+        .chartScrollableAxes(.horizontal)
+        .chartXVisibleDomain(length: visibleDomain)
+        .chartScrollPosition(initialX: initialScrollPosition)
         .chartYAxis {
             AxisMarks(position: .leading)
         }
@@ -381,6 +414,21 @@ private struct FinanceBudgetHistoryChart: View {
         sections.min { lhs, rhs in
             abs(lhs.start.timeIntervalSince(date)) < abs(rhs.start.timeIntervalSince(date))
         }
+    }
+
+    private var period: FinanceBudgetPeriod {
+        sections.first?.period ?? .monthly
+    }
+
+    private var visibleDomain: TimeInterval {
+        period.visibleDomainLength
+    }
+
+    // Beim Oeffnen steht der juengste Abschnitt rechts -- man schaut auf das Jetzt und scrollt von
+    // dort in die Vergangenheit.
+    private var initialScrollPosition: Date {
+        guard let last = sections.last?.start else { return Date() }
+        return last.addingTimeInterval(-visibleDomain)
     }
 
     private var axisFormat: Date.FormatStyle {

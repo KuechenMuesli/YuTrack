@@ -188,17 +188,26 @@ nonisolated enum FinanceBudgetCalculator {
     //
     // Der laufende Abschnitt ist immer dabei, aber als `isCurrent` gekennzeichnet: er ist noch
     // nicht vorbei, und ein halb verbrauchter Tag ist kein eingehaltenes Budget.
+    // `notBefore` ist der Zeitpunkt der **ersten Buchung ueberhaupt** -- nicht der ersten in diesem
+    // Budget. Abschnitte davor gab es die App noch gar nicht; sie als leer zu zeigen wuerde den
+    // Durchschnitt beliebig nach unten ziehen. Eine Luecke *danach* bleibt dagegen ein echter
+    // Abschnitt mit 0 und zaehlt mit: da war die App da, es wurde nur nichts ausgegeben.
     static func history(
         budget: Budget,
         period: FinanceBudgetPeriod,
         expenses: [Expense],
         sectionCount: Int,
+        notBefore: Date? = nil,
         now: Date = Date(),
         calendar: Calendar = .current
     ) -> [BudgetHistorySection] {
         guard sectionCount > 0,
               let limit = budget.limits.first(where: { $0.period == period })
         else { return [] }
+
+        let earliestStart = notBefore.flatMap {
+            calendar.dateInterval(of: period.calendarComponent, for: $0)?.start
+        }
 
         let matcher = budget.matcher
         let relevant = expenses.filter {
@@ -213,6 +222,8 @@ nonisolated enum FinanceBudgetCalculator {
             ), let interval = calendar.dateInterval(of: period.calendarComponent, for: anchorDate) else {
                 return nil
             }
+
+            if let earliestStart, interval.start < earliestStart { return nil }
 
             let spent = relevant
                 .filter { interval.contains($0.date) }

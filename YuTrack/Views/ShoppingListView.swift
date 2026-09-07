@@ -1369,9 +1369,16 @@ private struct ShoppingInputBar: View {
         UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
     }
 
+    // Solange niemand im Feld steht und nichts drinsteht, ist die Leiste eine Zeile mit zwei
+    // Wegen hinein: tippen, sprechen oder fotografieren. Menge und Einheit gehoeren erst dazu,
+    // wenn es einen Artikel gibt, auf den sie sich beziehen koennen.
+    private var isExpanded: Bool {
+        focusedField != nil || !trimmedName.isEmpty
+    }
+
     private var primaryAction: ShoppingInputBarAction {
         if canAdd { return .add }
-        return trimmedName.isEmpty ? .voiceInput : .disabled
+        return isExpanded ? .disabled : .voiceInput
     }
 
     private static let nameFont = UIFontMetrics(forTextStyle: .body).scaledFont(
@@ -1382,7 +1389,7 @@ private struct ShoppingInputBar: View {
     // ShoppingBottomBar owns the bar chrome so the mode row and this input row
     // read as one surface instead of two stacked, unrelated elements.
     var body: some View {
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 8) {
                     SelectAllShoppingTextField(
                         placeholder: "Artikel hinzufügen",
@@ -1407,60 +1414,63 @@ private struct ShoppingInputBar: View {
                         }
                     )
 
-                    HStack(spacing: 8) {
-                        SelectAllShoppingDecimalField(
-                            placeholder: "Menge",
-                            value: $quantity,
-                            focusedField: $focusedField,
-                            field: .quantity,
-                            onSubmit: {
-                                if canAdd {
-                                    onAdd()
-                                    focusedField = .name
+                    if isExpanded {
+                        HStack(spacing: 8) {
+                            SelectAllShoppingDecimalField(
+                                placeholder: "Menge",
+                                value: $quantity,
+                                focusedField: $focusedField,
+                                field: .quantity,
+                                onSubmit: {
+                                    if canAdd {
+                                        onAdd()
+                                        focusedField = .name
+                                    }
                                 }
-                            }
-                        )
-                        .frame(width: 44, height: 28)
-                        .padding(.horizontal, 8)
-                        .background(.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                            )
+                            .frame(width: 44, height: 28)
+                            .padding(.horizontal, 8)
+                            .background(.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
                         
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 6) {
-                                ForEach(ShoppingUnit.quickUnits(for: measurementSystem), id: \.self) { unit in
-                                    Button(ShoppingUnit.displayName(unit)) {
-                                        withAnimation(nil) {
-                                            selectedUnit = unit
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 6) {
+                                    ForEach(ShoppingUnit.quickUnits(for: measurementSystem), id: \.self) { unit in
+                                        Button(ShoppingUnit.displayName(unit)) {
+                                            withAnimation(nil) {
+                                                selectedUnit = unit
+                                            }
+                                        }
+                                        .font(.caption2.weight(.semibold))
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background(
+                                            selectedUnit == unit ? (settings.first?.theme.primaryAccent ?? Color.blue) : Color.secondary.opacity(0.1),
+                                            in: Capsule()
+                                        )
+                                        .foregroundStyle(selectedUnit == unit ? .white : .primary)
+                                        .transaction { transaction in
+                                            transaction.animation = nil
+                                            transaction.disablesAnimations = true
                                         }
                                     }
-                                    .font(.caption2.weight(.semibold))
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(
-                                        selectedUnit == unit ? (settings.first?.theme.primaryAccent ?? Color.blue) : Color.secondary.opacity(0.1),
-                                        in: Capsule()
-                                    )
-                                    .foregroundStyle(selectedUnit == unit ? .white : .primary)
-                                    .transaction { transaction in
-                                        transaction.animation = nil
-                                        transaction.disablesAnimations = true
-                                    }
                                 }
                             }
+                            .frame(height: 28)
                         }
-                        .frame(height: 28)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 
-                // Steht schon etwas im Feld, ist "Hinzufuegen" gemeint -- dann waere ein Foto
-                // ein Umweg. Deshalb erscheint die Kamera nur neben dem Mikrofon.
-                if primaryAction == .voiceInput, CameraPhotoPicker.isAvailable {
+                // Zwei gleich grosse Knoepfe dicht nebeneinander: sie sind zwei Wege in dieselbe
+                // Eingabe und sollen als Paar lesbar sein, nicht als Haupt- und Nebenknopf.
+                if !isExpanded, CameraPhotoPicker.isAvailable {
                     Button {
                         focusedField = nil
                         onPhotoInput()
                     } label: {
                         Image(systemName: "camera.circle.fill")
-                            .font(.system(size: 26))
+                            .font(.system(size: 32))
                             .foregroundStyle(accent)
                     }
                     .accessibilityLabel("Artikel fotografieren")
@@ -1489,6 +1499,7 @@ private struct ShoppingInputBar: View {
                 .accessibilityLabel(primaryAction.accessibilityLabel)
                 .animation(.easeInOut(duration: 0.18), value: primaryAction)
             }
+            .animation(.easeInOut(duration: 0.2), value: isExpanded)
             .padding(12)
             .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .padding(.horizontal)

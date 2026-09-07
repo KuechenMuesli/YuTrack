@@ -6351,6 +6351,138 @@
           }
         }
       }
+    },
+    "Doppelte Buchungen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicate transactions"
+          }
+        }
+      }
+    },
+    "Keine doppelten Buchungen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No duplicate transactions"
+          }
+        }
+      }
+    },
+    "Es gibt keine Buchungen mit gleichem Datum, Betrag und Beschreibung." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no transactions sharing the same date, amount and description."
+          }
+        }
+      }
+    },
+    "%lld mehrfach erfasste Buchungen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld transactions recorded more than once"
+          }
+        }
+      }
+    },
+    "Von jeder Buchung bleibt eine erhalten – die mit den meisten Angaben, also mit Beleg oder Verknüpfung zu einer wiederkehrenden Buchung." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One of each transaction is kept – the one with the most detail, meaning with a receipt or a link to a recurring transaction."
+          }
+        }
+      }
+    },
+    "%lld Duplikate entfernen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove %lld duplicates"
+          }
+        }
+      }
+    },
+    "%lld Buchungen endgültig löschen?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanently delete %lld transactions?"
+          }
+        }
+      }
+    },
+    "%lld löschen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete %lld"
+          }
+        }
+      }
+    },
+    "Das lässt sich nicht rückgängig machen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This cannot be undone."
+          }
+        }
+      }
+    },
+    "%lld doppelte Buchungen entfernt." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed %lld duplicate transactions."
+          }
+        }
+      }
+    },
+    "Ohne Beschreibung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No description"
+          }
+        }
+      }
+    },
+    "%lld× erfasst" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "recorded %lld×"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

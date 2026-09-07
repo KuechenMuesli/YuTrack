@@ -586,19 +586,18 @@ struct FinanceView: View {
                 onReachEnd: showMoreTransactions
             )
         } else {
-            Section {
-                FinanceTransactionRows(
-                    filter: transactionFilter,
-                    limit: visibleLimit,
-                    sort: transactionSort,
-                    categories: categories,
-                    onSelect: { editingTransaction = $0 },
-                    onOpenReceipts: showReceipts(for:),
-                    onDelete: deleteTransactions,
-                    onReachEnd: showMoreTransactions
-                )
-            } header: {
+            FinanceTransactionRows(
+                filter: transactionFilter,
+                limit: visibleLimit,
+                sort: transactionSort,
+                categories: categories,
+                onSelect: { editingTransaction = $0 },
+                onOpenReceipts: showReceipts(for:),
+                onDelete: deleteTransactions,
+                onReachEnd: showMoreTransactions
+            ) { month in
                 FinanceTransactionsHeader(
+                    month: month,
                     count: displayedCount,
                     selectedCategory: selectedCategory,
                     selectedDateLabel: chartDateSelection?.label,
@@ -1784,14 +1783,21 @@ private struct FinanceAggregateRefreshKey: Hashable {
     let revision: Int
 }
 
-private struct FinanceTransactionRows: View {
+// Jeder Monat ist ein eigener Abschnitt, keine Zwischenzeile in einer durchgehenden Liste: die
+// Liste soll an der Monatsgrenze sichtbar abreissen, und der Monat steht als Kopf ueber seinem
+// Block. Den Kopf der Liste (Anzahl, Filter, Sortierung) traegt der erste Abschnitt mit.
+private struct FinanceTransactionRows<Header: View>: View {
     @Query private var transactions: [Transaction]
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
 
+    let sort: FinanceTransactionSort
     let categories: [TransactionCategory]
     let onSelect: (Transaction) -> Void
     let onOpenReceipts: (Transaction) -> Void
     let onDelete: ([Transaction]) -> Void
     let onReachEnd: () -> Void
+    // Bekommt den Monatstitel, sobald die Liste geteilt ist -- sonst nil.
+    let header: (String?) -> Header
 
     init(
         filter: FinanceTransactionFilter,
@@ -1801,18 +1807,67 @@ private struct FinanceTransactionRows: View {
         onSelect: @escaping (Transaction) -> Void,
         onOpenReceipts: @escaping (Transaction) -> Void,
         onDelete: @escaping ([Transaction]) -> Void,
-        onReachEnd: @escaping () -> Void
+        onReachEnd: @escaping () -> Void,
+        @ViewBuilder header: @escaping (String?) -> Header
     ) {
         _transactions = Query(filter.descriptor(limit: limit, sort: sort))
+        self.sort = sort
         self.categories = categories
         self.onSelect = onSelect
         self.onOpenReceipts = onOpenReceipts
         self.onDelete = onDelete
         self.onReachEnd = onReachEnd
+        self.header = header
+    }
+
+    private var monthGroups: [FinanceMonthGroup<Transaction>] {
+        FinanceTransactionMonthGrouping.groups(transactions) { $0.date }
     }
 
     var body: some View {
-        ForEach(transactions) { transaction in
+        let groups = monthGroups
+
+        // Ein Zeitraum innerhalb eines Monats braucht keine Ueberschrift -- sie stuende dann
+        // einmal ganz oben und sagte nichts, was der Zeitraum-Schalter nicht schon sagt.
+        if sort.groupsByMonth && groups.count > 1 {
+            ForEach(groups) { group in
+                Section {
+                    rows(in: group.elements)
+                } header: {
+                    monthHeader(for: group, isFirst: group.id == groups.first?.id)
+                }
+            }
+        } else {
+            Section {
+                rows(in: transactions)
+            } header: {
+                header(nil)
+            }
+        }
+    }
+
+    // Sortierung und Filterchips traegt nur der erste Abschnitt -- sie gelten fuer alle Monate,
+    // und dreimal dasselbe Menue waere dreimal dieselbe Frage. Dasselbe Muster wie bei den
+    // Fixkosten-Gruppen.
+    @ViewBuilder
+    private func monthHeader(for group: FinanceMonthGroup<Transaction>, isFirst: Bool) -> some View {
+        let title = group.start.formatted(
+            DateDisplay.styled(.dateTime.month(.wide).year(), format: dateDisplayFormat)
+        )
+
+        if isFirst {
+            header(title)
+        } else {
+            Text(title)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    // Geloescht wird ueber die Indizes der jeweiligen Gruppe, nicht der ganzen Abfrage: `onDelete`
+    // meldet die Position innerhalb *seines* ForEach.
+    @ViewBuilder
+    private func rows(in group: [Transaction]) -> some View {
+        ForEach(group) { transaction in
             Button {
                 onSelect(transaction)
             } label: {
@@ -1830,7 +1885,7 @@ private struct FinanceTransactionRows: View {
             }
         }
         .onDelete { offsets in
-            onDelete(offsets.compactMap { transactions.indices.contains($0) ? transactions[$0] : nil })
+            onDelete(offsets.compactMap { group.indices.contains($0) ? group[$0] : nil })
         }
     }
 }
@@ -2045,6 +2100,10 @@ struct FinanceTransactionSortMenu: View {
 }
 
 private struct FinanceTransactionsHeader: View {
+    // Ist die Liste nach Monaten geteilt, ist der Monat die Ueberschrift -- sonst stuenden zwei
+    // Ueberschriften uebereinander. Die Anzahl entfaellt dann: neben einem Monatsnamen laese man
+    // sie als Anzahl dieses Monats, gezaehlt ist aber der ganze Zeitraum.
+    var month: String?
     let count: Int
     let selectedCategory: String?
     let selectedDateLabel: String?
@@ -2054,9 +2113,13 @@ private struct FinanceTransactionsHeader: View {
 
     var body: some View {
         HStack {
-            Text("Buchungen")
-            Text("\(count)")
-                .foregroundStyle(.secondary)
+            if let month {
+                Text(month)
+            } else {
+                Text("Buchungen")
+                Text("\(count)")
+                    .foregroundStyle(.secondary)
+            }
             Spacer()
             FinanceTransactionSortMenu(sort: $sort)
             if let selectedDateLabel {

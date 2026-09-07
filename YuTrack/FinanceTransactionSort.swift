@@ -36,6 +36,12 @@ nonisolated enum FinanceTransactionSort: String, CaseIterable, Identifiable, Sen
         }
     }
 
+    // Monatskoepfe ergeben nur bei einer Sortierung nach Datum einen Sinn -- nach Betrag oder
+    // Beschreibung springen die Monate hin und her, und jede zweite Zeile bekaeme eine Ueberschrift.
+    var groupsByMonth: Bool {
+        self == .dateNewest || self == .dateOldest
+    }
+
     var systemImage: String {
         switch self {
         case .dateNewest, .dateOldest: "calendar"

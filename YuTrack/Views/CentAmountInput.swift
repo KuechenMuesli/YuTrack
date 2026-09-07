@@ -1,12 +1,16 @@
 import SwiftUI
 import UIKit
 
-struct CentAmountInput: View {
+struct CentAmountInput<KeyboardLeading: View>: View {
     @Binding var cents: Int
     var fontSize: CGFloat = 48
     // Steht schon ein Betrag da - etwa aus einem gelesenen Beleg - waere die Tastatur nur im Weg.
     var autoFocus: Bool = true
     var onNext: (() -> Void)?
+    // Zusatz links in der Tastaturleiste. Er gehoert hier hinein und nicht in eine zweite
+    // `.toolbar(placement: .keyboard)` beim Aufrufer: SwiftUI fasst die Leisten einer Hierarchie
+    // ohnehin zu einer zusammen, und nur hier haengt die Sichtbarkeit am Fokus dieses Feldes.
+    @ViewBuilder var keyboardLeading: () -> KeyboardLeading
     @FocusState private var isFocused: Bool
     
     private var formattedAmount: String {
@@ -44,6 +48,8 @@ struct CentAmountInput: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 if isFocused {
+                    keyboardLeading()
+
                     Spacer()
                     
                     if let onNext {
@@ -59,6 +65,23 @@ struct CentAmountInput: View {
                 }
             }
         }
+    }
+}
+
+extension CentAmountInput where KeyboardLeading == EmptyView {
+    init(
+        cents: Binding<Int>,
+        fontSize: CGFloat = 48,
+        autoFocus: Bool = true,
+        onNext: (() -> Void)? = nil
+    ) {
+        self.init(
+            cents: cents,
+            fontSize: fontSize,
+            autoFocus: autoFocus,
+            onNext: onNext,
+            keyboardLeading: { EmptyView() }
+        )
     }
 }
 

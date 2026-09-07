@@ -1882,7 +1882,7 @@ private struct ShoppingCategoryEditor: View {
     var body: some View {
         NavigationStack {
             List {
-                ShoppingCategoryListEditor(layout: layout, autoFocusOnAppear: true)
+                ShoppingCategoryListEditor(layout: layout)
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Kategorien")
@@ -1905,7 +1905,6 @@ private struct ShoppingCategoryEditor: View {
 private struct ShoppingCategoryListEditor: View {
     @Environment(\.modelContext) private var modelContext
     @Bindable var layout: ShoppingLayout
-    var autoFocusOnAppear: Bool = false
 
     // Fetched unfiltered and scoped down below: categories/rules/items are shared
     // model types across ALL layouts, so a naive global query here would let a
@@ -1976,11 +1975,6 @@ private struct ShoppingCategoryListEditor: View {
                     .onMove(perform: moveCategories)
                     .onDelete(perform: deleteCategories)
                 }
-            }
-        }
-        .onAppear {
-            if autoFocusOnAppear {
-                isTextFieldFocused = true
             }
         }
     }

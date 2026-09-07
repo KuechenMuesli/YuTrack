@@ -163,7 +163,8 @@ private struct ShoppingLiveActivityLockScreenView: View {
             ShoppingLiveActivityProgressView(
                 activeCount: context.state.activeCount,
                 completedCount: context.state.completedCount,
-                accent: context.state.accent
+                accent: context.state.accent,
+                style: .lockScreen
             )
 
             if context.state.nextItems.isEmpty {
@@ -181,10 +182,58 @@ private struct ShoppingLiveActivityLockScreenView: View {
     }
 }
 
+private enum ShoppingLiveActivityProgressStyle {
+    case lockScreen
+    case compact
+
+    var symbolFont: Font {
+        switch self {
+        case .lockScreen: return .subheadline
+        case .compact: return .caption2
+        }
+    }
+
+    var headlineFont: Font {
+        switch self {
+        case .lockScreen: return .title3.weight(.bold)
+        case .compact: return .caption.weight(.semibold)
+        }
+    }
+
+    var detailFont: Font {
+        switch self {
+        case .lockScreen: return .footnote
+        case .compact: return .caption2
+        }
+    }
+
+    var percentFont: Font {
+        switch self {
+        case .lockScreen: return .subheadline.weight(.semibold)
+        case .compact: return .caption2.weight(.semibold)
+        }
+    }
+
+    var barHeight: CGFloat {
+        switch self {
+        case .lockScreen: return 5
+        case .compact: return 3
+        }
+    }
+
+    var spacing: CGFloat {
+        switch self {
+        case .lockScreen: return 7
+        case .compact: return 5
+        }
+    }
+}
+
 private struct ShoppingLiveActivityProgressView: View {
     let activeCount: Int
     let completedCount: Int
     let accent: Color
+    var style: ShoppingLiveActivityProgressStyle = .compact
 
     private var totalCount: Int {
         activeCount + completedCount
@@ -200,20 +249,20 @@ private struct ShoppingLiveActivityProgressView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: style.spacing) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: "cart.fill")
-                    .font(.caption2)
+                    .font(style.symbolFont)
                     .foregroundStyle(accent)
 
                 Text(activeCount == 0 ? "Alles erledigt" : "\(activeCount) offen")
-                    .font(.caption.weight(.semibold))
+                    .font(style.headlineFont)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
 
                 Text("\(completedCount)/\(totalCount) erledigt")
-                    .font(.caption2)
+                    .font(style.detailFont)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -221,7 +270,7 @@ private struct ShoppingLiveActivityProgressView: View {
                 Spacer(minLength: 6)
 
                 Text("\(progressPercent) %")
-                    .font(.caption2.weight(.semibold))
+                    .font(style.percentFont)
                     .monospacedDigit()
                     .foregroundStyle(accent)
                     .lineLimit(1)
@@ -236,7 +285,7 @@ private struct ShoppingLiveActivityProgressView: View {
                         .frame(width: proxy.size.width * progress)
                 }
             }
-            .frame(height: 3)
+            .frame(height: style.barHeight)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(completedCount) von \(totalCount) Artikeln erledigt, \(activeCount) offen")

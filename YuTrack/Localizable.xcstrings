@@ -1557,17 +1557,6 @@
         }
       }
     },
-    "Budget diesen Monat" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Budget this month"
-          }
-        }
-      }
-    },
     "Budget entfernen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6546,6 +6535,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "recorded %lld×"
+          }
+        }
+      }
+    },
+    "Budgets im laufenden Monat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budgets this month"
+          }
+        }
+      }
+    },
+    "Budget" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget"
+          }
+        }
+      }
+    },
+    "Keine Budgets festgelegt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No budgets set"
+          }
+        }
+      }
+    },
+    "Trage bei einer Kategorie ein Monatsbudget ein, dann steht es hier." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set a monthly budget on a category and it will show up here."
+          }
+        }
+      }
+    },
+    "Diagramm einblenden" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show chart"
+          }
+        }
+      }
+    },
+    "Diagramm ausblenden" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide chart"
           }
         }
       }

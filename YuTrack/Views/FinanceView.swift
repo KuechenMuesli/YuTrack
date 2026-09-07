@@ -13,9 +13,13 @@ enum FinanceQuickAction: String {
 }
 
 // Das Budget gilt je Kalendermonat und haengt deshalb bewusst **nicht** am Zeitraumfilter des
-// Diagramms: gegen "letzte 365 Tage" gerechnet waere der Balken sinnlos. Die Buchungen holt der
-// Abschnitt sich darum selbst, gefiltert auf den laufenden Monat.
-private struct FinanceBudgetSection: View {
+// Diagramms: gegen "letzte 365 Tage" gerechnet waere der Balken sinnlos. Die Buchungen holt es
+// sich darum selbst, gefiltert auf den laufenden Monat.
+//
+// Es steht als eigener Diagrammtyp in derselben Auswahl wie Kreis und Verlauf, nicht als
+// zusaetzlicher Abschnitt darunter: ein Dauerabschnitt haette den Weg zu den Buchungen bei jedem
+// Blick in die Finanzen verlaengert, auch wenn man gar kein Budget ansehen wollte.
+private struct FinanceBudgetChart: View {
     let categories: [TransactionCategory]
     let theme: AppTheme
 
@@ -57,9 +61,18 @@ private struct FinanceBudgetSection: View {
     }
 
     var body: some View {
-        if !progress.isEmpty {
-            Section("Budget diesen Monat") {
-                ForEach(progress) { item in
+        let items = progress
+
+        if items.isEmpty {
+            ContentUnavailableView(
+                "Keine Budgets festgelegt",
+                systemImage: "gauge.with.dots.needle.bottom.50percent",
+                description: Text("Trage bei einer Kategorie ein Monatsbudget ein, dann steht es hier.")
+            )
+            .frame(minHeight: 220)
+        } else {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(items) { item in
                     CategoryBudgetRow(progress: item, theme: theme)
                 }
             }
@@ -154,6 +167,9 @@ struct FinanceView: View {
     @State private var preparingExport: FinanceExportFormat?
     @State private var preparedExport: FinancePreparedExport?
     @State private var exportErrorMessage: String?
+    // Ueber `@AppStorage`, damit der Zustand einen Neustart und den Wechsel zwischen den Tabs
+    // ueberlebt: wer die Finanzen als Buchungsliste benutzt, will nicht jedes Mal neu zuklappen.
+    @AppStorage("financeChartCollapsed") private var isChartCollapsed = false
 
     private static let pageSize = 60
 
@@ -261,7 +277,7 @@ struct FinanceView: View {
 
     private var chartDateSelection: FinanceChartDateSelection? {
         switch selectedChart {
-        case .categories:
+        case .categories, .budgets:
             return nil
         case .trend:
             return trendDateSelection
@@ -368,13 +384,13 @@ struct FinanceView: View {
                             aggregates.bucketSelection(at: $0)
                         },
                         aggregates: aggregates,
-                        expenseSlices: expenseSlices
+                        expenseSlices: expenseSlices,
+                        budgetCategories: categories,
+                        isCollapsed: $isChartCollapsed
                     )
                 }
                 .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                 .listRowBackground(Color(uiColor: .systemGroupedBackground))
-
-                FinanceBudgetSection(categories: categories, theme: theme)
 
                 if aggregateStore.hasLoaded && displayedCount == 0 {
                     Section {
@@ -679,6 +695,8 @@ private struct FinanceOverviewHeader: View {
     
     let aggregates: FinanceAggregates
     let expenseSlices: [CategoryExpenseSlice]
+    let budgetCategories: [TransactionCategory]
+    @Binding var isCollapsed: Bool
 
 
     private var cumulativePoints: [FinanceCumulativePoint] {
@@ -737,15 +755,28 @@ private struct FinanceOverviewHeader: View {
                 FinanceMetric(title: "Saldo", amount: displayedBalance, color: displayedBalance >= 0 ? theme.incomeColor : theme.expenseColor)
             }
             
-            Picker("Diagramm", selection: $selectedChart) {
-                ForEach(FinanceChartKind.allCases) { chart in
-                    Text(chart.shortTitle).tag(chart)
+            if !isCollapsed {
+                Picker("Diagramm", selection: $selectedChart) {
+                    ForEach(FinanceChartKind.allCases) { chart in
+                        Text(chart.shortTitle).tag(chart)
+                    }
                 }
+                .pickerStyle(.segmented)
+
+                chart
+                    .frame(height: selectedChart.hasFixedHeight ? 340 : nil)
             }
-            .pickerStyle(.segmented)
-            
-            Group {
-                switch selectedChart {
+
+            collapseToggle
+        }
+    }
+
+    // Zugeklappt wird das Diagramm gar nicht erst gebaut -- Swift Charts rechnet sonst im
+    // Verborgenen weiter, und genau davon wollte man ja weg.
+    @ViewBuilder
+    private var chart: some View {
+        Group {
+            switch selectedChart {
                 case .categories:
                     FinanceCategoryPieChart(
                         slices: expenseSlices,
@@ -775,22 +806,37 @@ private struct FinanceOverviewHeader: View {
                         buckets: aggregates.balanceBuckets,
                         granularity: aggregates.balanceGranularity
                     )
-                }
+            case .budgets:
+                FinanceBudgetChart(categories: budgetCategories, theme: theme)
             }
-            .frame(height: selectedChart == .categories ? nil : 340)
-            
+        }
+    }
+
+    // Die Zeile, die ohnehin schon Diagrammnamen und Anzahl trug, ist jetzt zugleich der Schalter.
+    // Wer die Buchungen sucht, klappt einmal zu und hat sie oben, statt an Diagramm und
+    // Kategorienliste vorbeizuscrollen -- Zeitraum und die drei Kennzahlen bleiben stehen.
+    private var collapseToggle: some View {
+        Button {
+            withAnimation(.snappy(duration: 0.25)) {
+                isCollapsed.toggle()
+            }
+        } label: {
             HStack {
                 Image(systemName: selectedChart.systemImage)
-                    .foregroundStyle(.secondary)
                 Text(selectedChart.title)
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
                 Spacer()
                 Text("\(totals.count) Buchungen")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .rotationEffect(.degrees(isCollapsed ? -90 : 0))
             }
+            .foregroundStyle(.secondary)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isCollapsed ? "Diagramm einblenden" : "Diagramm ausblenden")
     }
 }
 
@@ -2191,6 +2237,7 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
     case trend
     case fixedVsVariable
     case monthly
+    case budgets
 
     var id: Self { self }
 
@@ -2200,6 +2247,7 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
         case .trend: String(localized: "Verlauf")
         case .fixedVsVariable: String(localized: "Fixkosten & variable Ausgaben")
         case .monthly: String(localized: "Einnahmen & Ausgaben je Zeitraum")
+        case .budgets: String(localized: "Budgets im laufenden Monat")
         }
     }
 
@@ -2209,7 +2257,14 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
         case .trend: String(localized: "Verlauf")
         case .fixedVsVariable: String(localized: "Fix")
         case .monthly: String(localized: "Zeiträume")
+        case .budgets: String(localized: "Budget")
         }
+    }
+
+    // Diagramme mit Achsen brauchen eine feste Hoehe; Kreis und Budgets bringen ihre eigene mit
+    // und wuerden in 340 Punkten entweder gestaucht oder mit Leerraum stehen.
+    var hasFixedHeight: Bool {
+        self != .categories && self != .budgets
     }
 
     var systemImage: String {
@@ -2218,6 +2273,7 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
         case .trend: "chart.xyaxis.line"
         case .fixedVsVariable: "lock.rectangle.stack"
         case .monthly: "chart.bar.xaxis"
+        case .budgets: "gauge.with.dots.needle.bottom.50percent"
         }
     }
 }

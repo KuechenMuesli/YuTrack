@@ -6935,6 +6935,83 @@
           }
         }
       }
+    },
+    "Zum Löschen nach links wischen. Buchungen der gelöschten Kategorie ziehen um, sie gehen nicht verloren." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swipe left to delete. Transactions in the deleted category move over, nothing is lost."
+          }
+        }
+      }
+    },
+    "Kategorie löschen?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete category?"
+          }
+        }
+      }
+    },
+    "„%@“ löschen?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete “%@”?"
+          }
+        }
+      }
+    },
+    "Die Kategorie wird entfernt." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The category will be removed."
+          }
+        }
+      }
+    },
+    "%1$lld Buchungen wechseln zu „%2$@“." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld transactions move to “%2$@”."
+          }
+        }
+      }
+    },
+    "%1$lld wiederkehrende Buchungen wechseln zu „%2$@“." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld recurring transactions move to “%2$@”."
+          }
+        }
+      }
+    },
+    "%lld Budgets verlieren diese Kategorie." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld budgets lose this category."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

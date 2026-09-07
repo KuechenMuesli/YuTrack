@@ -933,10 +933,16 @@ private struct FinanceImportSummary {
 }
 
 private struct FinanceCategorySettingsView: View {
+    @Environment(\.modelContext) private var modelContext
+
     let categories: [TransactionCategory]
     @Binding var showingAddCategory: Bool
     @Binding var editingCategory: TransactionCategory?
-    
+
+    @State private var categoryToDelete: TransactionCategory?
+    @State private var pendingImpact: FinanceCategoryRemoval.Impact?
+    @State private var replacementName: String?
+
     var body: some View {
         Form {
             Section {
@@ -962,7 +968,22 @@ private struct FinanceCategorySettingsView: View {
                             }
                         }
                         .buttonStyle(.plain)
+                        .swipeActions(edge: .trailing) {
+                            // Die letzte Kategorie bleibt: eine Buchung ohne Kategorie kann es
+                            // nicht geben, und es gaebe nichts, worauf sie umziehen koennte.
+                            if categories.count > 1 {
+                                Button(role: .destructive) {
+                                    prepareDeletion(of: category)
+                                } label: {
+                                    Label("Löschen", systemImage: "trash")
+                                }
+                            }
+                        }
                     }
+                }
+            } footer: {
+                if categories.count > 1 {
+                    Text("Zum Löschen nach links wischen. Buchungen der gelöschten Kategorie ziehen um, sie gehen nicht verloren.")
                 }
             }
             
@@ -975,6 +996,84 @@ private struct FinanceCategorySettingsView: View {
             }
         }
         .navigationTitle("Kategorien")
+        .confirmationDialog(
+            deletionTitle,
+            isPresented: deletionDialogBinding,
+            titleVisibility: .visible
+        ) {
+            Button("Löschen", role: .destructive, action: confirmDeletion)
+            Button("Abbrechen", role: .cancel) { categoryToDelete = nil }
+        } message: {
+            Text(deletionMessage)
+        }
+    }
+
+    private var deletionDialogBinding: Binding<Bool> {
+        Binding(
+            get: { categoryToDelete != nil },
+            set: { if !$0 { categoryToDelete = nil } }
+        )
+    }
+
+    private var deletionTitle: String {
+        guard let categoryToDelete else { return String(localized: "Kategorie löschen?") }
+        return String(format: String(localized: "„%@“ löschen?"), categoryToDelete.name)
+    }
+
+    // Der Dialog sagt, was passiert -- nicht nur, dass etwas passiert: Buchungen ziehen um,
+    // Budgets verlieren die Kategorie aus ihrer Auswahl.
+    private var deletionMessage: String {
+        guard let pendingImpact, let replacementName else {
+            return String(localized: "Die Kategorie wird entfernt.")
+        }
+
+        var parts: [String] = []
+        if pendingImpact.transactionCount > 0 {
+            parts.append(
+                String(
+                    format: String(localized: "%1$lld Buchungen wechseln zu „%2$@“."),
+                    pendingImpact.transactionCount,
+                    replacementName
+                )
+            )
+        }
+        if pendingImpact.recurringCount > 0 {
+            parts.append(
+                String(
+                    format: String(localized: "%1$lld wiederkehrende Buchungen wechseln zu „%2$@“."),
+                    pendingImpact.recurringCount,
+                    replacementName
+                )
+            )
+        }
+        if pendingImpact.budgetCount > 0 {
+            parts.append(
+                String(
+                    format: String(localized: "%lld Budgets verlieren diese Kategorie."),
+                    pendingImpact.budgetCount
+                )
+            )
+        }
+
+        guard !parts.isEmpty else { return String(localized: "Die Kategorie wird entfernt.") }
+        return parts.joined(separator: " ")
+    }
+
+    private func prepareDeletion(of category: TransactionCategory) {
+        pendingImpact = FinanceCategoryRemoval.impact(of: category, in: modelContext)
+        replacementName = FinanceCategoryRemoval.replacementName(
+            for: category.name,
+            in: categories.map(\.name)
+        )
+        categoryToDelete = category
+    }
+
+    private func confirmDeletion() {
+        guard let categoryToDelete else { return }
+        _ = FinanceCategoryRemoval.delete(categoryToDelete, in: modelContext)
+        self.categoryToDelete = nil
+        pendingImpact = nil
+        replacementName = nil
     }
 }
 

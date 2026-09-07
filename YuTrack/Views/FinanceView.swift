@@ -347,7 +347,7 @@ struct FinanceView: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
-                    .tint(.secondary)
+                    .tint(theme.primaryAccent)
                 }
                 .controlSize(.regular)
                 .padding(.horizontal, 16)

@@ -7078,6 +7078,28 @@
           }
         }
       }
+    },
+    "Keine Liste gewählt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No list selected"
+          }
+        }
+      }
+    },
+    "Wähle links eine Liste aus." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a list on the left."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

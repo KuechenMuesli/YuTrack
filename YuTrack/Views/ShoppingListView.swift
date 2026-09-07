@@ -780,22 +780,43 @@ struct ShoppingListView: View {
     }
 
     private func moveDroppedItems(_ itemIDs: [String], to categoryName: String) {
+        guard !list.isReadOnlyShare else { return }
+
         var didMove = false
+        var cameFromOtherList = false
+
         for itemID in itemIDs {
             guard let id = UUID(uuidString: itemID) else { continue }
-            
+
             let descriptor = FetchDescriptor<ShoppingListItem>(predicate: #Predicate { $0.id == id })
-            if let item = try? modelContext.fetch(descriptor).first, item.categoryName != categoryName {
+            guard let item = try? modelContext.fetch(descriptor).first else { continue }
+
+            // Der Artikel kann aus einer anderen Liste stammen: aufgenommen, hierher navigiert und
+            // auf einer Kategorie abgelegt. Ohne das Umhaengen bekaeme er nur die neue Kategorie
+            // und bliebe in seiner alten Liste -- dort, wo es diese Kategorie vielleicht gar nicht
+            // gibt.
+            if item.list?.id != list.id {
+                item.list = list
+                cameFromOtherList = true
+                didMove = true
+            }
+
+            if item.categoryName != categoryName {
                 item.categoryName = categoryName
                 rememberCategory(categoryName, for: item.name)
                 didMove = true
             }
         }
 
-        if didMove {
-            try? modelContext.save()
-            notifyShareOfLocalChange("Artikel umsortiert")
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        guard didMove else { return }
+
+        try? modelContext.save()
+        notifyShareOfLocalChange(cameFromOtherList ? "Artikel verschoben" : "Artikel umsortiert")
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+
+        // Kam er aus einer anderen Liste, hat sich auch dort etwas geaendert.
+        if cameFromOtherList {
+            YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
         }
     }
 
@@ -3185,13 +3206,18 @@ struct ShoppingListEditorView: View {
 /// what you land on again via the back arrow.
 struct ShoppingListsHomeView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query(sort: \ShoppingList.createdAt) private var lists: [ShoppingList]
+    @Query(
+        sort: [SortDescriptor(\ShoppingList.sortOrder), SortDescriptor(\ShoppingList.createdAt)]
+    ) private var lists: [ShoppingList]
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
 
     @Binding var scrollTargetItemID: UUID?
     @Binding var pendingQuickAction: ShoppingQuickAction?
 
-    @State private var path: [ShoppingList] = []
+    // Eine Auswahl statt eines Pfades: auf dem iPhone wird daraus der Stapel, auf dem iPad die
+    // Spalte rechts. Beide Layouts arbeiten damit auf demselben Zustand.
+    @State private var selectedList: ShoppingList?
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var editingList: ShoppingList?
     @State private var sharingList: ShoppingList?
     @State private var showingNewListSheet = false
@@ -3203,6 +3229,19 @@ struct ShoppingListsHomeView: View {
     // list 1, as if you'd navigated 2 -> 1.
     @State private var didAutoNavigate = false
     @State private var dropTargetListID: UUID?
+
+    // Ohne Bearbeitungsmodus: ein langer Druck hebt die Zeile auf. Sie traegt zwar auch ein
+    // Ablageziel fuer Artikel, aber das greift nur, wenn tatsaechlich ein Artikel gezogen wird.
+    private func moveLists(from source: IndexSet, to destination: Int) {
+        var ordered = lists
+        ordered.move(fromOffsets: source, toOffset: destination)
+        for (index, list) in ordered.enumerated() where list.sortOrder != index {
+            list.sortOrder = index
+        }
+        try? modelContext.save()
+        ShoppingShareSyncService.shared.requestPush("Listen umsortiert")
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 0.8)
+    }
 
     private func moveDroppedItems(_ urls: [URL], to list: ShoppingList) -> Bool {
         guard !list.isReadOnlyShare else { return false }
@@ -3250,110 +3289,154 @@ struct ShoppingListsHomeView: View {
 
     @AppStorage(ShoppingDefaultsResolver.lastUsedListIDKey) private var lastUsedListIDString: String = ""
 
+    // Auf breiten Schirmen stehen die Listen links und die geoeffnete rechts daneben; sonst
+    // fuehrt die Auswahl wie bisher einen Stapel weiter. Beide Zweige zeigen denselben Inhalt.
     var body: some View {
-        NavigationStack(path: $path) {
-            List {
-                ForEach(lists) { list in
-                    NavigationLink(value: list) {
-                        ShoppingListRow(list: list)
+        Group {
+            if horizontalSizeClass == .regular {
+                NavigationSplitView {
+                    listColumn
+                } detail: {
+                    NavigationStack {
+                        detailColumn
                     }
-                    // Ein Artikel laesst sich aus einer Liste heraus aufnehmen, hierher
-                    // zurueckwandern und auf einer anderen Liste ablegen. Eine nur lesbare
-                    // Freigabe nimmt nichts an -- sonst faenge man einen Artikel ein, den der
-                    // Server gleich wieder zurueckweist.
-                    .dropDestination(for: URL.self) { urls, _ in
-                        moveDroppedItems(urls, to: list)
-                    } isTargeted: { isTargeted in
-                        dropTargetListID = isTargeted ? list.id : (dropTargetListID == list.id ? nil : dropTargetListID)
-                    }
-                    .listRowBackground(dropHighlight(for: list))
-                    .swipeActions(edge: .leading) {
-                        Button {
-                            editingList = list
-                        } label: {
-                            Label("Bearbeiten", systemImage: "pencil")
+                }
+            } else {
+                NavigationStack(path: stackPath) {
+                    listColumn
+                        .navigationDestination(for: ShoppingList.self) { list in
+                            listDetail(for: list)
                         }
-                        .tint(.orange)
-
-                        Button {
-                            sharingList = list
-                        } label: {
-                            Label("Freigeben", systemImage: "person.2")
-                        }
-                        .tint(.blue)
-                    }
                 }
-                .onDelete(perform: deleteLists)
-            }
-            .refreshable {
-                ShoppingShareSyncService.shared.syncNow()
-            }
-            .navigationTitle("Meine Listen")
-            // Ausdruecklich gross: der Standardwert haengt vom Umfeld ab, und auf dem iPad blieb
-            // die Ueberschrift damit aus -- anders als auf dem iPhone.
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showingNewListSheet = true
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                }
-            }
-            .navigationDestination(for: ShoppingList.self) { list in
-                ShoppingListView(
-                    list: list,
-                    scrollTargetItemID: $scrollTargetItemID,
-                    pendingQuickAction: $pendingQuickAction
-                )
-            }
-            .sheet(item: $editingList) { list in
-                ShoppingListEditorView(mode: .edit(list)) { resultID in
-                    guard path.contains(where: { $0.id == list.id }) else { return }
-                    path = lists.first(where: { $0.id == resultID }).map { [$0] } ?? []
-                }
-            }
-            .sheet(item: $sharingList) { list in
-                ShoppingShareView(list: list)
-            }
-            .sheet(isPresented: $showingNewListSheet) {
-                ShoppingListEditorView(mode: .create) { newID in
-                    if let newList = lists.first(where: { $0.id == newID }) {
-                        path = [newList]
-                    }
-                }
-            }
-            .alert(
-                "Liste kann nicht gelöscht werden",
-                isPresented: Binding(
-                    get: { blockedDeletionMessage != nil },
-                    set: { isPresented in if !isPresented { blockedDeletionMessage = nil } }
-                )
-            ) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(blockedDeletionMessage ?? "")
-            }
-            .task {
-                ShoppingShareSyncService.shared.syncNow()
-                navigateToInitialListIfNeeded()
-                requestSiriAccessIfNeeded()
-                refreshSiriListVocabulary()
-            }
-            .onChange(of: path) { _, newPath in
-                if let current = newPath.last {
-                    lastUsedListIDString = current.id.uuidString
-                }
-            }
-            .onChange(of: scrollTargetItemID) { _, itemID in
-                navigateToList(containing: itemID)
-            }
-            .onChange(of: pendingQuickAction, initial: true) { _, action in
-                guard let action else { return }
-                navigateToList(withID: action.listID)
             }
         }
+        .sheet(item: $editingList) { list in
+            ShoppingListEditorView(mode: .edit(list)) { resultID in
+                guard selectedList?.id == list.id else { return }
+                selectedList = lists.first { $0.id == resultID }
+            }
+        }
+        .sheet(item: $sharingList) { list in
+            ShoppingShareView(list: list)
+        }
+        .sheet(isPresented: $showingNewListSheet) {
+            ShoppingListEditorView(mode: .create) { newID in
+                if let newList = lists.first(where: { $0.id == newID }) {
+                    selectedList = newList
+                }
+            }
+        }
+        .alert(
+            "Liste kann nicht gelöscht werden",
+            isPresented: Binding(
+                get: { blockedDeletionMessage != nil },
+                set: { isPresented in if !isPresented { blockedDeletionMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(blockedDeletionMessage ?? "")
+        }
+        .task {
+            ShoppingShareSyncService.shared.syncNow()
+            navigateToInitialListIfNeeded()
+            requestSiriAccessIfNeeded()
+            refreshSiriListVocabulary()
+        }
+        .onChange(of: selectedList) { _, current in
+            guard let current else { return }
+            lastUsedListIDString = current.id.uuidString
+        }
+        .onChange(of: scrollTargetItemID) { _, itemID in
+            navigateToList(containing: itemID)
+        }
+        .onChange(of: pendingQuickAction, initial: true) { _, action in
+            guard let action else { return }
+            navigateToList(withID: action.listID)
+        }
+    }
+
+    // Der Stapel des iPhones ist die Auswahl als Pfad gelesen -- damit bleibt ein Zustand statt
+    // zweier, die auseinanderlaufen koennen.
+    private var stackPath: Binding<[ShoppingList]> {
+        Binding(
+            get: { selectedList.map { [$0] } ?? [] },
+            set: { selectedList = $0.last }
+        )
+    }
+
+    private var listColumn: some View {
+        List(selection: $selectedList) {
+            ForEach(lists) { list in
+                NavigationLink(value: list) {
+                    ShoppingListRow(list: list)
+                }
+                // Ein Artikel laesst sich aus einer Liste heraus aufnehmen, hierher
+                // zurueckwandern und auf einer anderen Liste ablegen. Eine nur lesbare
+                // Freigabe nimmt nichts an -- sonst faenge man einen Artikel ein, den der
+                // Server gleich wieder zurueckweist.
+                .dropDestination(for: URL.self) { urls, _ in
+                    moveDroppedItems(urls, to: list)
+                } isTargeted: { isTargeted in
+                    dropTargetListID = isTargeted ? list.id : (dropTargetListID == list.id ? nil : dropTargetListID)
+                }
+                .listRowBackground(dropHighlight(for: list))
+                .swipeActions(edge: .leading) {
+                    Button {
+                        editingList = list
+                    } label: {
+                        Label("Bearbeiten", systemImage: "pencil")
+                    }
+                    .tint(.orange)
+
+                    Button {
+                        sharingList = list
+                    } label: {
+                        Label("Freigeben", systemImage: "person.2")
+                    }
+                    .tint(.blue)
+                }
+            }
+            .onMove(perform: moveLists)
+            .onDelete(perform: deleteLists)
+        }
+        .refreshable {
+            ShoppingShareSyncService.shared.syncNow()
+        }
+        .navigationTitle("Meine Listen")
+        // Ausdruecklich gross: der Standardwert haengt vom Umfeld ab, und auf dem iPad blieb
+        // die Ueberschrift damit aus -- anders als auf dem iPhone.
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showingNewListSheet = true
+                } label: {
+                    Image(systemName: "plus")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var detailColumn: some View {
+        if let selectedList {
+            listDetail(for: selectedList)
+        } else {
+            ContentUnavailableView(
+                "Keine Liste gewählt",
+                systemImage: "cart",
+                description: Text("Wähle links eine Liste aus.")
+            )
+        }
+    }
+
+    private func listDetail(for list: ShoppingList) -> some View {
+        ShoppingListView(
+            list: list,
+            scrollTargetItemID: $scrollTargetItemID,
+            pendingQuickAction: $pendingQuickAction
+        )
     }
 
     /// Opens straight into the last-used list (falling back to the app's
@@ -3362,17 +3445,17 @@ struct ShoppingListsHomeView: View {
     private func navigateToInitialListIfNeeded() {
         guard !didAutoNavigate else { return }
         didAutoNavigate = true
-        guard path.isEmpty else { return }
+        guard selectedList == nil else { return }
 
         // Ein laufender Einkauf schlaegt das eingestellte Startverhalten -- sonst
         // landet man auf der Uebersicht, waehrend die Live Activity noch laeuft.
         if let running = runningShoppingList() {
-            path = [running]
+            selectedList = running
             return
         }
         guard !startsOnListOverview else { return }
 
-        path = [ShoppingDefaultsResolver.resolveDefaultList(in: modelContext)]
+        selectedList = ShoppingDefaultsResolver.resolveDefaultList(in: modelContext)
     }
 
     private func runningShoppingList() -> ShoppingList? {
@@ -3391,19 +3474,19 @@ struct ShoppingListsHomeView: View {
 
     private func navigateToList(withID listID: UUID?) {
         guard let target = lists.first(where: { $0.id == listID })
-            ?? (path.isEmpty ? ShoppingDefaultsResolver.resolveDefaultList(in: modelContext) : nil) else {
+            ?? (selectedList == nil ? ShoppingDefaultsResolver.resolveDefaultList(in: modelContext) : nil) else {
             return
         }
-        guard path.last?.id != target.id else { return }
-        path = [target]
+        guard selectedList?.id != target.id else { return }
+        selectedList = target
     }
 
     private func navigateToList(containing itemID: UUID?) {
         guard let itemID else { return }
         let descriptor = FetchDescriptor<ShoppingListItem>(predicate: #Predicate { $0.id == itemID })
         guard let item = try? modelContext.fetch(descriptor).first, let targetList = item.list else { return }
-        if path.last?.id != targetList.id {
-            path = [targetList]
+        if selectedList?.id != targetList.id {
+            selectedList = targetList
         }
     }
 
@@ -3424,17 +3507,17 @@ struct ShoppingListsHomeView: View {
                 continue
             }
             let list = lists[index]
-            let wasInPath = path.contains { $0.id == list.id }
+            let wasSelected = selectedList?.id == list.id
             shoppingSession.endIfRunning(for: list.id)
             endSharingBeforeDeleting(list)
             ShoppingPurchaseHistory.deleteEvents(forListID: list.id, in: modelContext)
             modelContext.delete(list)
-            path.removeAll { $0.id == list.id }
+            if selectedList?.id == list.id { selectedList = nil }
             if lastUsedListIDString == list.id.uuidString {
                 lastUsedListIDString = ""
             }
-            if wasInPath, path.isEmpty, let fallback = lists.first(where: { $0.id != list.id }) {
-                path = [fallback]
+            if wasSelected, selectedList == nil, let fallback = lists.first(where: { $0.id != list.id }) {
+                selectedList = fallback
             }
         }
         try? modelContext.save()

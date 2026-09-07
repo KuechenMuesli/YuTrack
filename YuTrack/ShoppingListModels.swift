@@ -52,6 +52,9 @@ class ShoppingList {
     var id: UUID = UUID()
     var name: String = ""
     var createdAt: Date = Date()
+    // Reihenfolge in der Uebersicht, vom Nutzer gezogen. Alle Bestandslisten stehen auf 0 und
+    // behalten damit ihre bisherige Ordnung nach `createdAt`, bis einmal umsortiert wird.
+    var sortOrder: Int = 0
     
     var layout: ShoppingLayout?
     var defaultFinanceCategoryName: String?

@@ -12,6 +12,7 @@ enum ShoppingDataMigrations {
         // Laeuft bei jedem Start und nicht in einem einmaligen Zweig: sobald ein zweites
         // Geraet dazukommt, kann der Abgleich jederzeit neue Doppel anlegen.
         deduplicateShoppingListsAndItems(in: context)
+        deduplicateCategories(in: context)
 
         guard installedVersion < currentVersion else { return }
 
@@ -34,36 +35,97 @@ enum ShoppingDataMigrations {
         UserDefaults.standard.set(currentVersion, forKey: versionKey)
     }
 
-    // Fuer iCloud mussten die beiden @Attribute(.unique) weichen -- CloudKit kennt sie nicht.
+    // Fuer iCloud mussten die @Attribute(.unique) weichen -- CloudKit kennt sie nicht.
     // Eindeutigkeit erzwingt jetzt der Code, nach demselben Muster wie
     // DailyCalorieTargetLog.upsert: aeltesten Treffer behalten, alle weiteren loeschen.
-    // Der Schritt muss idempotent bleiben; er laeuft auch nach jedem Geraet, das dazukommt.
+    // Die Kategorien liegen inzwischen in `deduplicateCategories`: sie brauchen den Namen als
+    // Kriterium und muessen bei jedem Start laufen, nicht nur einmal.
     @MainActor
     static func removeDuplicateSingletons(in context: ModelContext) {
+        guard let settings = try? context.fetch(
+            FetchDescriptor<UserSettings>(sortBy: [SortDescriptor(\.id)])
+        ), settings.count > 1 else { return }
+
+        for extra in settings.dropFirst() {
+            context.delete(extra)
+        }
+        try? context.save()
+    }
+
+    // Der Abgleich legt dieselbe Kategorie mehrfach an: ein neues Geraet findet beim ersten Blick
+    // in die Finanzen noch keine Kategorien, seedet die Standardliste und bekommt kurz darauf
+    // dieselben Namen aus iCloud -- mit anderen UUIDs. Verglichen wird deshalb der **Name**, nicht
+    // die id; nach id ist keines dieser Paare ein Duplikat, und genau darum blieben sie stehen.
+    // Bei Artikeln waere der Name das falsche Kriterium ("2x Brot"), bei einer Kategorie ist ein
+    // zweiter gleichen Namens immer ein Fehler.
+    //
+    // Welche Kopie ueberlebt, muss auf jedem Geraet dieselbe sein -- deshalb die id als letztes
+    // Ordnungsmerkmal. Ohne sie behaelt Geraet A die eine und Geraet B die andere, und nach dem
+    // naechsten Abgleich sind beide geloescht.
+    @MainActor
+    static func deduplicateCategories(in context: ModelContext) {
         var didChange = false
 
-        if let settings = try? context.fetch(
-            FetchDescriptor<UserSettings>(sortBy: [SortDescriptor(\.id)])
-        ), settings.count > 1 {
-            for extra in settings.dropFirst() {
-                context.delete(extra)
-            }
+        let transactionCategories = (try? context.fetch(FetchDescriptor<TransactionCategory>())) ?? []
+        let transactionCandidates = transactionCategories.map {
+            DuplicateCandidate(
+                key: ShoppingCategoryDefaults.normalized($0.name),
+                rank: Double($0.sortOrder),
+                id: $0.id.uuidString
+            )
+        }
+        for index in indicesToRemove(from: transactionCandidates) {
+            context.delete(transactionCategories[index])
             didChange = true
         }
 
-        if let categories = try? context.fetch(
-            FetchDescriptor<TransactionCategory>(sortBy: [SortDescriptor(\.sortOrder)])
-        ) {
-            var seen = Set<UUID>()
-            for category in categories where !seen.insert(category.id).inserted {
-                context.delete(category)
-                didChange = true
-            }
+        // Eine Einkaufskategorie gilt nur in ihrem Layout -- derselbe Name in zwei Layouts ist
+        // gewollt und darf nicht zusammenfallen.
+        let shoppingCategories = (try? context.fetch(FetchDescriptor<ShoppingCategory>())) ?? []
+        let shoppingCandidates = shoppingCategories.map { category -> DuplicateCandidate in
+            let name = ShoppingCategoryDefaults.normalized(category.name)
+            let layout = category.layout?.id.uuidString ?? "ohne Layout"
+            return DuplicateCandidate(
+                key: name.isEmpty ? "" : "\(layout)|\(name)",
+                rank: category.createdAt.timeIntervalSince1970,
+                id: category.id.uuidString
+            )
+        }
+        for index in indicesToRemove(from: shoppingCandidates) {
+            context.delete(shoppingCategories[index])
+            didChange = true
         }
 
         if didChange {
             try? context.save()
         }
+    }
+
+    nonisolated struct DuplicateCandidate {
+        let key: String
+        let rank: Double
+        let id: String
+    }
+
+    // Rein und ohne SwiftData, damit sich isoliert pruefen laesst, welche Kopie ueberlebt --
+    // an dieser Entscheidung haengt, ob am Ende eine Kategorie steht oder gar keine.
+    // Ein leerer Schluessel wird nie entfernt: ohne Namen laesst sich nichts vergleichen.
+    nonisolated static func indicesToRemove(from candidates: [DuplicateCandidate]) -> [Int] {
+        let ordered = candidates.indices.sorted { lhs, rhs in
+            let left = candidates[lhs]
+            let right = candidates[rhs]
+            return left.rank == right.rank ? left.id < right.id : left.rank < right.rank
+        }
+
+        var seen = Set<String>()
+        var removal: [Int] = []
+        for index in ordered {
+            let key = candidates[index].key
+            guard !key.isEmpty else { continue }
+            guard !seen.insert(key).inserted else { continue }
+            removal.append(index)
+        }
+        return removal
     }
 
     @MainActor

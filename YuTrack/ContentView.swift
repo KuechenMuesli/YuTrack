@@ -81,6 +81,9 @@ struct ContentView: View {
                     ShoppingShareSyncService.shared.flushPersistedState()
                 }
                 guard newPhase == .active else { return }
+                // Der Abgleich liefert Doppel auch dann, wenn die App schon laeuft -- beim Start
+                // allein aufzuraeumen liesse sie bis zum naechsten Kaltstart stehen.
+                ShoppingDataMigrations.deduplicateCategories(in: modelContext)
                 ShoppingShareSyncService.shared.syncNow()
                 Task {
                     await syncHealthDataIfPossible(settings: settings)

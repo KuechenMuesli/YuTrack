@@ -11,9 +11,9 @@ struct ShoppingPhotoItemSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.measurementSystem) private var measurementSystem
 
-    let imageData: Data
+    let draft: ShoppingPhotoDraft
     let accent: Color
-    let onAdd: (String, Double, String, Data) -> Void
+    let onAdd: (String, Double, String) -> Void
 
     @State private var words: [ShoppingPhotoWord] = []
     @State private var selected: Set<Int> = []
@@ -42,20 +42,20 @@ struct ShoppingPhotoItemSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Hinzufügen") {
-                        onAdd(trimmedName, max(quantity, 0.1), unit, imageData)
+                        onAdd(trimmedName, max(quantity, 0.1), unit)
                         dismiss()
                     }
                     .disabled(trimmedName.isEmpty)
                 }
             }
-            .task(id: imageData) { await readLabel() }
+            .task(id: draft.id) { await readLabel() }
         }
     }
 
     @ViewBuilder
     private var photoSection: some View {
         Section {
-            if let image = UIImage(data: imageData) {
+            if let image = UIImage(data: draft.imageData) {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
@@ -139,7 +139,7 @@ struct ShoppingPhotoItemSheet: View {
     }
 
     private func readLabel() async {
-        let found = await ShoppingPhotoRecognizer.words(in: imageData)
+        let found = await ShoppingPhotoRecognizer.words(in: draft.imageData)
         words = found
         isReading = false
 
@@ -196,7 +196,11 @@ struct ShoppingPhotoWordFlow: Layout {
     }
 }
 
+// Traegt beide Groessen: das Vollbild haengt am Artikel, das Vorschaubild zeigt die Zeile in der
+// Liste. Nur eines davon zu setzen hiesse, dass der Artikel zwar ein Bild hat, man es aber
+// nirgends sieht.
 nonisolated struct ShoppingPhotoDraft: Identifiable, Sendable {
     let id = UUID()
     let imageData: Data
+    let thumbnailData: Data
 }

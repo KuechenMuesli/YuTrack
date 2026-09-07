@@ -120,6 +120,7 @@ nonisolated enum ShoppingPhotoLabelReader {
                     && isLatin(token)
                     && !isNoiseToken(token)
             }
+            .map(titleCasedIfShouting)
     }
 
     private static func isUsable(_ line: ShoppingPhotoTextLine) -> Bool {
@@ -150,6 +151,29 @@ nonisolated enum ShoppingPhotoLabelReader {
     // nicht, denn "extra fit" oder "knusprig" gehoert in keinen Einkaufszettel.
     private static func isDecoration(_ token: String) -> Bool {
         decorationWords.contains(normalized(token))
+    }
+
+    // Produktnamen stehen auf der Packung oft ganz in Grossbuchstaben. Auf einem Einkaufszettel
+    // wirkt "HÄHNCHENBRUST" wie Geschrei, also zurueck in die uebliche Schreibweise -- und zwar
+    // nur, wenn das ganze Wort gross steht: "ja!", "Finesse" oder "XXL" bleiben, wie sie sind.
+    private static func titleCasedIfShouting(_ token: String) -> String {
+        let letters = token.filter(\.isLetter)
+        guard letters.count >= 2, letters.allSatisfy(\.isUppercase) else { return token }
+
+        // Jeder Teil eines zusammengesetzten Wortes faengt neu an: "WEIZEN-VOLLKORN" wird zu
+        // "Weizen-Vollkorn", nicht zu "Weizen-vollkorn".
+        var result = ""
+        var startsWord = true
+        for character in token {
+            if character.isLetter {
+                result.append(startsWord ? character : Character(character.lowercased()))
+                startsWord = false
+            } else {
+                result.append(character)
+                startsWord = true
+            }
+        }
+        return result
     }
 
     // Die Erkennung greift bei verzierten Schriften gelegentlich ins kyrillische oder griechische

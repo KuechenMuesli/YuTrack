@@ -627,7 +627,10 @@ struct ShoppingListView: View {
                 // Verkleinert wird sofort: das Rohbild der Kamera ist mehrere Megabyte gross,
                 // und es geht sowohl in die Erkennung als auch in den Datensatz.
                 guard let prepared = ShoppingItemImage.prepare(data) else { return }
-                photoForNewItem = ShoppingPhotoDraft(imageData: prepared.full)
+                photoForNewItem = ShoppingPhotoDraft(
+                    imageData: prepared.full,
+                    thumbnailData: prepared.thumbnail
+                )
             },
             onCancel: { showingPhotoCapture = false }
         )
@@ -636,22 +639,25 @@ struct ShoppingListView: View {
 
     private func photoItemSheet(for draft: ShoppingPhotoDraft) -> some View {
         ShoppingPhotoItemSheet(
-            imageData: draft.imageData,
+            draft: draft,
             accent: settings.first?.theme.primaryAccent ?? .blue
-        ) { name, quantity, unit, imageData in
-            addItemFromPhoto(name: name, quantity: quantity, unit: unit, imageData: imageData)
+        ) { name, quantity, unit in
+            addItemFromPhoto(name: name, quantity: quantity, unit: unit, draft: draft)
         }
     }
 
     // Derselbe Weg wie beim Tippen (`addSingleItem`), nur mit Bild: Kategorie lernen, Einheit
     // merken, Kaufhistorie schreiben und die Freigabe anstossen gehoeren auch hier dazu.
-    private func addItemFromPhoto(name: String, quantity: Double, unit: String, imageData: Data) {
+    private func addItemFromPhoto(name: String, quantity: Double, unit: String, draft: ShoppingPhotoDraft) {
         guard !list.isReadOnlyShare else { return }
         let canonicalUnit = ShoppingUnit.canonical(unit)
 
         Task { @MainActor in
             let created = await addSingleItem(name: name, quantity: quantity, unit: canonicalUnit)
-            created.imageData = imageData
+            // Beide Groessen wie beim Anhaengen im Editor: ohne das Vorschaubild bliebe die Zeile
+            // in der Liste ohne Bild, obwohl der Artikel eines hat.
+            created.imageData = draft.imageData
+            created.imageThumbnailData = draft.thumbnailData
             try? modelContext.save()
             notifyShareOfLocalChange("Artikel aus Foto")
         }

@@ -2913,8 +2913,8 @@ private struct FoodSearchBar: View {
     let onScan: () -> Void
     
     var body: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 8) {
+        HStack(spacing: InputBarStyle.barSpacing) {
+            HStack(spacing: InputBarStyle.fieldContentSpacing) {
                 Image(systemName: "magnifyingglass")
                     .font(.body.weight(.medium))
                     .foregroundStyle(.secondary)
@@ -2927,50 +2927,24 @@ private struct FoodSearchBar: View {
                         isSearchFocused = false
                     }
                 )
-                .frame(height: 24)
+                .frame(height: InputBarStyle.fieldHeight)
                 
                 if isSearching {
                     ProgressView()
                         .controlSize(.small)
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
-            .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
+            .inputFieldSurface()
             
-            Button {
+            AccentCircleButton(
+                systemImage: "barcode.viewfinder",
+                accent: settings.first?.theme.primaryAccent ?? .orange
+            ) {
                 isSearchFocused = false
                 onScan()
-            } label: {
-                Image(systemName: "barcode.viewfinder")
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(
-                        LinearGradient(
-                            colors: [
-                                settings.first?.theme.primaryAccent ?? .orange,
-                                (settings.first?.theme.primaryAccent ?? .orange).opacity(0.8)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        in: Circle()
-                    )
-                    .shadow(color: (settings.first?.theme.primaryAccent ?? .orange).opacity(0.3), radius: 8, y: 4)
             }
         }
-        .padding(.horizontal)
-        .padding(.vertical, 12)
-        .background {
-            Color(uiColor: .systemGroupedBackground)
-                .ignoresSafeArea()
-                .overlay(alignment: .top) {
-                    Divider()
-                }
-        }
-
+        .inputBarContainer()
     }
 }
 
@@ -3011,7 +2985,7 @@ struct SelectAllSearchField: UIViewRepresentable {
         textField.autocorrectionType = .no
         textField.returnKeyType = .search
         textField.clearButtonMode = .whileEditing
-        textField.font = UIFont.preferredFont(forTextStyle: .body)
+        textField.font = InputBarStyle.textFieldFont
         textField.adjustsFontForContentSizeCategory = true
         textField.setContentHuggingPriority(.defaultLow, for: .horizontal)
         textField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -3314,7 +3288,7 @@ struct SelectAllDecimalField: UIViewRepresentable {
         textField.placeholder = String(localized: placeholder)
         textField.keyboardType = .decimalPad
         textField.textAlignment = textAlignment
-        textField.font = UIFont.preferredFont(forTextStyle: .body)
+        textField.font = InputBarStyle.textFieldFont
         textField.adjustsFontForContentSizeCategory = true
         textField.inputAccessoryView = context.coordinator.makeAccessoryToolbar()
         textField.delegate = context.coordinator

@@ -97,6 +97,8 @@ struct ShoppingListView: View {
     @State private var showingCategoryEditor = false
     @State private var showingImportSheet = false
     @State private var showingVoiceInput = false
+    @State private var showingPhotoCapture = false
+    @State private var photoForNewItem: ShoppingPhotoDraft?
     @State private var sharedImportText: String = ""
     @State private var editingItem: ShoppingListItem?
     @State private var previewedImageItem: ShoppingListItem?
@@ -236,6 +238,8 @@ struct ShoppingListView: View {
                     importParsedItems(parsedItems)
                 }
             }
+            .fullScreenCover(isPresented: $showingPhotoCapture) { photoCaptureSheet }
+            .sheet(item: $photoForNewItem) { draft in photoItemSheet(for: draft) }
             .sheet(item: $editingItem) { item in
                 ShoppingItemEditor(item: item)
             }
@@ -426,6 +430,7 @@ struct ShoppingListView: View {
                 canAdd: !trimmedItemName.isEmpty && !isResolvingCategory,
                 onAdd: addItem,
                 onVoiceInput: { showingVoiceInput = true },
+                onPhotoInput: { showingPhotoCapture = true },
                 showsBookingPrompt: showingBookingPrompt,
                 onPickReceiptSource: { option in
                     dismissBookingPrompt()
@@ -588,7 +593,8 @@ struct ShoppingListView: View {
     }
 
     @MainActor
-    private func addSingleItem(name: String, quantity: Double, unit: String) async {
+    @discardableResult
+    private func addSingleItem(name: String, quantity: Double, unit: String) async -> ShoppingListItem {
         seedDefaultCategoriesIfNeeded()
         seedFallbackCategoryIfNeeded()
         let resolution = await categoryResolution(for: name)
@@ -609,6 +615,52 @@ struct ShoppingListView: View {
         rememberUsage(quantity: quantity, for: name)
         ShoppingPurchaseHistory.record(name: name, listID: list.id, in: modelContext)
         notifyShareOfLocalChange("Artikel hinzugefuegt")
+        return newItem
+    }
+
+    // Eigene Eigenschaften statt inline im Body: die Kette der Sheets bringt den Typechecker
+    // sonst zum Aufgeben (siehe die Notiz zu verschachtelten Bodies in CLAUDE.md).
+    private var photoCaptureSheet: some View {
+        CameraPhotoPicker(
+            onCapture: { data in
+                showingPhotoCapture = false
+                // Verkleinert wird sofort: das Rohbild der Kamera ist mehrere Megabyte gross,
+                // und es geht sowohl in die Erkennung als auch in den Datensatz.
+                guard let prepared = ShoppingItemImage.prepare(data) else { return }
+                photoForNewItem = ShoppingPhotoDraft(
+                    imageData: prepared.full,
+                    thumbnailData: prepared.thumbnail
+                )
+            },
+            onCancel: { showingPhotoCapture = false }
+        )
+        .ignoresSafeArea()
+    }
+
+    private func photoItemSheet(for draft: ShoppingPhotoDraft) -> some View {
+        ShoppingPhotoItemSheet(
+            draft: draft,
+            accent: settings.first?.theme.primaryAccent ?? .blue
+        ) { name, quantity, unit in
+            addItemFromPhoto(name: name, quantity: quantity, unit: unit, draft: draft)
+        }
+    }
+
+    // Derselbe Weg wie beim Tippen (`addSingleItem`), nur mit Bild: Kategorie lernen, Einheit
+    // merken, Kaufhistorie schreiben und die Freigabe anstossen gehoeren auch hier dazu.
+    private func addItemFromPhoto(name: String, quantity: Double, unit: String, draft: ShoppingPhotoDraft) {
+        guard !list.isReadOnlyShare else { return }
+        let canonicalUnit = ShoppingUnit.canonical(unit)
+
+        Task { @MainActor in
+            let created = await addSingleItem(name: name, quantity: quantity, unit: canonicalUnit)
+            // Beide Groessen wie beim Anhaengen im Editor: ohne das Vorschaubild bliebe die Zeile
+            // in der Liste ohne Bild, obwohl der Artikel eines hat.
+            created.imageData = draft.imageData
+            created.imageThumbnailData = draft.thumbnailData
+            try? modelContext.save()
+            notifyShareOfLocalChange("Artikel aus Foto")
+        }
     }
 
     @MainActor
@@ -1264,6 +1316,9 @@ private struct ShoppingInputBar: View {
     let canAdd: Bool
     let onAdd: () -> Void
     let onVoiceInput: () -> Void
+    let onPhotoInput: () -> Void
+    // Nach oben gemeldet: die Zeile ueber der Eingabe weicht, solange getippt wird.
+    @Binding var isExpanded: Bool
 
     @State private var focusedField: ShoppingInputField?
 
@@ -1316,121 +1371,161 @@ private struct ShoppingInputBar: View {
         UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
     }
 
-    private var primaryAction: ShoppingInputBarAction {
-        if canAdd { return .add }
-        return trimmedName.isEmpty ? .voiceInput : .disabled
+    // Solange niemand im Feld steht und nichts drinsteht, ist die Leiste eine Zeile mit zwei
+    // Wegen hinein: tippen, sprechen oder fotografieren. Menge und Einheit gehoeren erst dazu,
+    // wenn es einen Artikel gibt, auf den sie sich beziehen koennen.
+    private var inputRow: some View {
+        HStack(spacing: InputBarStyle.barSpacing) {
+            HStack(spacing: InputBarStyle.fieldContentSpacing) {
+                Image(systemName: "cart")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.secondary)
+
+                SelectAllShoppingTextField(
+                    placeholder: "Artikel hinzufügen",
+                    text: $itemName,
+                    focusedField: $focusedField,
+                    field: .name,
+                    returnKeyType: .done,
+                    borderStyle: .none,
+                    selectsAllOnFocus: false,
+                    font: InputBarStyle.textFieldFont,
+                    suppressesSystemSuggestions: true,
+                    onSubmit: {
+                        if canAdd {
+                            onAdd()
+                        } else if trimmedName.isEmpty {
+                            focusedField = nil
+                        }
+                    }
+                )
+                .frame(height: InputBarStyle.fieldHeight)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .inputFieldSurface()
+
+            // Zwei gleich grosse Knoepfe dicht nebeneinander: sie sind zwei Wege in dieselbe
+            // Eingabe und sollen als Paar lesbar sein, nicht als Haupt- und Nebenknopf.
+            if !shouldExpand, CameraPhotoPicker.isAvailable {
+                AccentCircleButton(systemImage: "camera.fill", accent: accent) {
+                    focusedField = nil
+                    onPhotoInput()
+                }
+                .accessibilityLabel("Artikel fotografieren")
+                .transition(.scale.combined(with: .opacity))
+            }
+
+            AccentCircleButton(
+                systemImage: primaryAction.systemImageName,
+                accent: accent,
+                isEnabled: primaryAction != .disabled
+            ) {
+                switch primaryAction {
+                case .add:
+                    onAdd()
+                    focusedField = .name
+                case .voiceInput:
+                    focusedField = nil
+                    onVoiceInput()
+                case .disabled:
+                    break
+                }
+            }
+            .accessibilityLabel(primaryAction.accessibilityLabel)
+            .animation(.easeInOut(duration: 0.18), value: primaryAction)
+        }
     }
 
-    private static let nameFont = UIFontMetrics(forTextStyle: .body).scaledFont(
-        for: .systemFont(ofSize: UIFont.labelFontSize, weight: .medium)
-    )
-
-    // No leading Divider / background of its own any more: the enclosing
-    // ShoppingBottomBar owns the bar chrome so the mode row and this input row
-    // read as one surface instead of two stacked, unrelated elements.
-    var body: some View {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 8) {
-                    SelectAllShoppingTextField(
-                        placeholder: "Artikel hinzufügen",
-                        text: $itemName,
-                        focusedField: $focusedField,
-                        field: .name,
-                        returnKeyType: .done,
-                        borderStyle: .none,
-                        selectsAllOnFocus: false,
-                        font: Self.nameFont,
-                        suggestions: matchedSuggestions,
-                        suggestionAccent: accent,
-                        suggestionBackground: .systemGroupedBackground,
-                        suppressesSystemSuggestions: true,
-                        onSelectSuggestion: applySuggestion,
-                        onSubmit: {
-                            if canAdd {
-                                onAdd()
-                            } else if trimmedName.isEmpty {
-                                focusedField = nil
-                            }
-                        }
-                    )
-
-                    HStack(spacing: 8) {
-                        SelectAllShoppingDecimalField(
-                            placeholder: "Menge",
-                            value: $quantity,
-                            focusedField: $focusedField,
-                            field: .quantity,
-                            onSubmit: {
-                                if canAdd {
-                                    onAdd()
-                                    focusedField = .name
-                                }
-                            }
-                        )
-                        .frame(width: 44, height: 28)
-                        .padding(.horizontal, 8)
-                        .background(.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
-                        
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 6) {
-                                ForEach(ShoppingUnit.quickUnits(for: measurementSystem), id: \.self) { unit in
-                                    Button(ShoppingUnit.displayName(unit)) {
-                                        withAnimation(nil) {
-                                            selectedUnit = unit
-                                        }
-                                    }
-                                    .font(.caption2.weight(.semibold))
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(
-                                        selectedUnit == unit ? (settings.first?.theme.primaryAccent ?? Color.blue) : Color.secondary.opacity(0.1),
-                                        in: Capsule()
-                                    )
-                                    .foregroundStyle(selectedUnit == unit ? .white : .primary)
-                                    .transaction { transaction in
-                                        transaction.animation = nil
-                                        transaction.disablesAnimations = true
-                                    }
-                                }
-                            }
-                        }
-                        .frame(height: 28)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                
-                Button {
-                    switch primaryAction {
-                    case .add:
+    // Menge und Einheit stehen frei unter der Zeile, nicht in der Kapsel: sie gehoeren zur
+    // Eingabe, sind aber kein Text -- und die Kapsel bleibt so immer einzeilig.
+    private var quantityRow: some View {
+        HStack(spacing: 8) {
+            SelectAllShoppingDecimalField(
+                placeholder: "Menge",
+                value: $quantity,
+                focusedField: $focusedField,
+                field: .quantity,
+                onSubmit: {
+                    if canAdd {
                         onAdd()
                         focusedField = .name
-                    case .voiceInput:
-                        focusedField = nil
-                        onVoiceInput()
-                    case .disabled:
-                        break
                     }
-                } label: {
-                    Image(systemName: primaryAction.systemImageName)
-                        .font(.system(size: 32))
-                        .foregroundStyle(primaryAction.tint(accent: settings.first?.theme.primaryAccent ?? .blue))
-                        .contentTransition(.symbolEffect(.replace))
-                        .symbolEffect(.bounce, value: itemName)
                 }
-                .disabled(primaryAction == .disabled)
-                .accessibilityLabel(primaryAction.accessibilityLabel)
-                .animation(.easeInOut(duration: 0.18), value: primaryAction)
+            )
+            .frame(width: 44, height: 28)
+            .padding(.horizontal, 8)
+            .background(.secondary.opacity(0.12), in: Capsule())
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(ShoppingUnit.quickUnits(for: measurementSystem), id: \.self) { unit in
+                        Button(ShoppingUnit.displayName(unit)) {
+                            withAnimation(nil) {
+                                selectedUnit = unit
+                            }
+                        }
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(
+                            selectedUnit == unit ? accent : Color.secondary.opacity(0.12),
+                            in: Capsule()
+                        )
+                        .foregroundStyle(selectedUnit == unit ? .white : .primary)
+                        .transaction { transaction in
+                            transaction.animation = nil
+                            transaction.disablesAnimations = true
+                        }
+                    }
+                }
             }
-            .padding(12)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .padding(.horizontal)
-            .padding(.top, 12)
-            .padding(.bottom, 6)
-            .onChange(of: inputFocusToken, initial: true) { _, token in
-                guard token != nil else { return }
-                focusedField = .name
-                inputFocusToken = nil
+            .frame(height: 30)
+        }
+    }
+
+    private var shouldExpand: Bool {
+        focusedField != nil || !trimmedName.isEmpty
+    }
+
+    private var primaryAction: ShoppingInputBarAction {
+        if canAdd { return .add }
+        return shouldExpand ? .disabled : .voiceInput
+    }
+
+
+    // Kein eigener Rahmen: den bringt die umschliessende ShoppingBottomBar mit, damit Modus-Zeile
+    // und Eingabe als eine Flaeche gelesen werden.
+    //
+    // Drei Ebenen statt eines Blocks: Vorschlaege darueber, die Eingabezeile mit ihren Knoepfen,
+    // Menge und Einheit darunter. Vorher steckte alles in derselben Kapsel -- die war fuer eine
+    // Zeile gedacht, wuchs zum Kasten und liess den Knopf daneben schweben.
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if shouldExpand, !matchedSuggestions.isEmpty {
+                SuggestionChipsRow(
+                    suggestions: matchedSuggestions,
+                    accent: accent,
+                    onSelect: applySuggestion
+                )
+                .frame(height: 32)
             }
+
+            inputRow
+
+            if shouldExpand {
+                quantityRow
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, InputBarStyle.barVerticalPadding)
+        .onChange(of: shouldExpand, initial: true) { _, newValue in
+            isExpanded = newValue
+        }
+        .onChange(of: inputFocusToken, initial: true) { _, token in
+            guard token != nil else { return }
+            focusedField = .name
+            inputFocusToken = nil
+        }
     }
 }
 
@@ -1453,6 +1548,9 @@ private struct ShoppingBottomBar: View {
     let canAdd: Bool
     let onAdd: () -> Void
     let onVoiceInput: () -> Void
+    let onPhotoInput: () -> Void
+
+    @State private var isInputExpanded = false
 
     var showsBookingPrompt: Bool = false
     var onPickReceiptSource: (ReceiptSourceOption) -> Void = { _ in }
@@ -1474,15 +1572,19 @@ private struct ShoppingBottomBar: View {
                     .padding(.leading, 16)
             }
 
-            ShoppingModeBar(
-                isShoppingMode: isShoppingMode,
-                activeCount: activeCount,
-                completedCount: completedCount,
-                onToggle: onToggleShoppingMode
-            )
+            // Waehrend getippt wird, zaehlt nur die Eingabe. Die Zeile weicht ihr -- das haelt
+            // nebenbei die Hoehe der Leiste stabil, weil dafuer Menge und Einheit erscheinen.
+            if !isInputExpanded {
+                ShoppingModeBar(
+                    isShoppingMode: isShoppingMode,
+                    activeCount: activeCount,
+                    completedCount: completedCount,
+                    onToggle: onToggleShoppingMode
+                )
 
-            Divider()
-                .padding(.leading, 16)
+                Divider()
+                    .padding(.leading, 16)
+            }
 
             ShoppingInputBar(
                 itemName: $itemName,
@@ -1493,7 +1595,9 @@ private struct ShoppingBottomBar: View {
                 dueSuggestions: dueSuggestions,
                 canAdd: canAdd,
                 onAdd: onAdd,
-                onVoiceInput: onVoiceInput
+                onVoiceInput: onVoiceInput,
+                onPhotoInput: onPhotoInput,
+                isExpanded: $isInputExpanded
             )
         }
         .background(Color(uiColor: .systemGroupedBackground))
@@ -1674,8 +1778,8 @@ private enum ShoppingInputBarAction: Equatable {
 
     var systemImageName: String {
         switch self {
-        case .add, .disabled: "plus.circle.fill"
-        case .voiceInput: "mic.circle.fill"
+        case .add, .disabled: "plus"
+        case .voiceInput: "mic.fill"
         }
     }
 
@@ -1683,13 +1787,6 @@ private enum ShoppingInputBarAction: Equatable {
         switch self {
         case .add, .disabled: String(localized: "Artikel hinzufügen")
         case .voiceInput: String(localized: "Artikel diktieren")
-        }
-    }
-
-    func tint(accent: Color) -> Color {
-        switch self {
-        case .add, .voiceInput: accent
-        case .disabled: .secondary.opacity(0.3)
         }
     }
 }
@@ -1703,11 +1800,7 @@ private struct SelectAllShoppingTextField: UIViewRepresentable {
     var borderStyle: UITextField.BorderStyle = .roundedRect
     var selectsAllOnFocus: Bool = true
     var font: UIFont = .preferredFont(forTextStyle: .body)
-    var suggestions: [InputSuggestion] = []
-    var suggestionAccent: Color = .accentColor
-    var suggestionBackground: UIColor?
     var suppressesSystemSuggestions: Bool = false
-    var onSelectSuggestion: (InputSuggestion) -> Void = { _ in }
     let onSubmit: () -> Void
 
     func makeUIView(context: Context) -> UITextField {
@@ -1735,14 +1828,6 @@ private struct SelectAllShoppingTextField: UIViewRepresentable {
             uiView.text = text
         }
 
-        context.coordinator.accessory.apply(
-            suggestions: suggestions,
-            accent: suggestionAccent,
-            background: suggestionBackground,
-            to: uiView,
-            onSelect: onSelectSuggestion
-        )
-
         if focusedField == field, !uiView.isFirstResponder {
             uiView.becomeFirstResponder()
         } else if focusedField != field, uiView.isFirstResponder {
@@ -1756,7 +1841,6 @@ private struct SelectAllShoppingTextField: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: SelectAllShoppingTextField
-        let accessory = SuggestionAccessoryController()
 
         init(parent: SelectAllShoppingTextField) {
             self.parent = parent

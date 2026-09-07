@@ -345,6 +345,8 @@ private struct ShoppingShareParticipantRow: View {
         isCurrentUser ? settings.first?.shareAvatarPhotoData : profile?.photoData
     }
 
+    private var theme: AppTheme { settings.first?.theme ?? .standard }
+
     var body: some View {
         HStack(spacing: 12) {
             ShoppingParticipantAvatar(
@@ -391,6 +393,7 @@ private struct ShoppingShareParticipantRow: View {
                 Button(role: .destructive, action: onRemove) {
                     Label("Entfernen", systemImage: "trash")
                 }
+                .tint(theme.destructiveColor)
             }
         }
     }

@@ -934,6 +934,7 @@ private struct FinanceImportSummary {
 
 private struct FinanceCategorySettingsView: View {
     @Environment(\.modelContext) private var modelContext
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
 
     let categories: [TransactionCategory]
     @Binding var showingAddCategory: Bool
@@ -942,6 +943,8 @@ private struct FinanceCategorySettingsView: View {
     @State private var categoryToDelete: TransactionCategory?
     @State private var pendingImpact: FinanceCategoryRemoval.Impact?
     @State private var replacementName: String?
+
+    private var theme: AppTheme { settings.first?.theme ?? .standard }
 
     var body: some View {
         Form {
@@ -977,6 +980,7 @@ private struct FinanceCategorySettingsView: View {
                                 } label: {
                                     Label("Löschen", systemImage: "trash")
                                 }
+                                .tint(theme.destructiveColor)
                             }
                         }
                     }

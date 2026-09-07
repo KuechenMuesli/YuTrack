@@ -75,6 +75,11 @@ enum AppTheme: String, CaseIterable, Codable, Identifiable {
     
     var incomeColor: Color { carbColor }
     var expenseColor: Color { fatColor }
+
+    // Als einzige Farbe bewusst unabhaengig vom Theme: Rot warnt vor dem Loeschen, es ist kein
+    // Schmuck. Noetig ist sie, weil der Akzent aus `ContentView` bis in die Wisch-Aktionen
+    // durchschlaegt und dort das Rot der destruktiven Rolle ueberschreibt.
+    var destructiveColor: Color { .red }
 }
 
 enum AppStartPage: String, CaseIterable, Codable, Identifiable {

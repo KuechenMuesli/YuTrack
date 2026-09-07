@@ -346,7 +346,9 @@ struct FinanceView: View {
                             .font(.subheadline.weight(.medium))
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    // Gefuellt, nicht getoent: die Primaeraktion sieht ueberall in der App gleich
+                    // aus, und `.bordered` mit Tint ergibt nur einen blassen Hintergrund.
+                    .buttonStyle(.borderedProminent)
                     .tint(theme.primaryAccent)
                 }
                 .controlSize(.regular)

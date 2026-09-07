@@ -241,6 +241,9 @@ struct NutritionTargetsFingerprint {
 }
 
 struct NutritionTargetCalculator {
+    // Weiter zurueck schaut keine der Auswertungen. Die Einstellungen holen genau dieses Fenster,
+    // statt den gesamten Bestand zu laden -- wer die Zahl hier aendert, muss sie dort mitziehen.
+    static let maximumHistoryDays = 365
     static let trendWindowDays = 28
     static let trendStalenessDays = 14
     static let minimumEnergyBalanceCoverage = 0.5
@@ -302,9 +305,9 @@ struct NutritionTargetCalculator {
     ) -> [EnergyExpenditurePoint] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
-        let calorieDays = completeLoggedCalorieDays(from: foodLogs, dayStatuses: dayStatuses, now: now, historyDays: 365)
+        let calorieDays = completeLoggedCalorieDays(from: foodLogs, dayStatuses: dayStatuses, now: now, historyDays: Self.maximumHistoryDays)
             .filter { $0.date < today }
-        let trendWeightPoints = trendWeightPoints(from: weightLogs, now: now, historyDays: 365)
+        let trendWeightPoints = trendWeightPoints(from: weightLogs, now: now, historyDays: Self.maximumHistoryDays)
             .filter { $0.date < today }
         guard calorieDays.count >= 2, trendWeightPoints.count >= 2 else { return [] }
 

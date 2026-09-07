@@ -17,10 +17,9 @@ struct FinanceView: View {
 
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
     @Query(sort: \RecurringTransaction.createdAt, order: .reverse) private var recurringTransactions: [RecurringTransaction]
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     @Environment(\.modelContext) private var modelContext
     
-    private var theme: AppTheme { settings.first?.theme ?? .standard }
     
     @State private var showingAddSheet = false
     @State private var editingTransaction: Transaction?
@@ -665,7 +664,7 @@ struct FinanceView: View {
 }
 
 private struct FinanceOverviewHeader: View {
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     @Binding var selectedPeriod: FinancePeriod
     @Binding var selectedChart: FinanceChartKind
     @Binding var selectedCategory: String?
@@ -673,7 +672,6 @@ private struct FinanceOverviewHeader: View {
     @Binding var selectedTrendDate: Date?
     @Binding var selectedBucketDate: Date?
     
-    private var theme: AppTheme { settings.first?.theme ?? .standard }
     
     let aggregates: FinanceAggregates
     let expenseSlices: [CategoryExpenseSlice]
@@ -1029,7 +1027,7 @@ private struct FinanceMetric: View {
 }
 
 private struct FinanceCategoryPieChart: View {
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     @Query(sort: \TransactionCategory.sortOrder) private var orderedCategories: [TransactionCategory]
     let slices: [CategoryExpenseSlice]
     @Binding var selectedCategory: String?
@@ -1042,8 +1040,6 @@ private struct FinanceCategoryPieChart: View {
     private static let maxVisibleSlices = 6
     /// Ab dieser Restanzahl lohnt sich das Bündeln überhaupt.
     private static let minCollapsedRemainder = 2
-
-    private var theme: AppTheme { settings.first?.theme ?? .standard }
 
     // Altbestand kann mehrfach sortOrder 0 haben; ohne den Namen als zweites Kriterium waere die
     // Reihenfolge dort undefiniert und die Farben wechselten zwischen App-Starts.
@@ -1448,12 +1444,10 @@ extension Color {
 
 private struct FinanceIncomeExpenseLineChart: View {
     @Environment(\.dateDisplayFormat) private var dateDisplayFormat
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     let points: [FinanceCumulativePoint]
     let activePoint: FinanceCumulativePoint?
     @Binding var selectedDate: Date?
-
-    private var theme: AppTheme { settings.first?.theme ?? .standard }
 
     var body: some View {
         let cumulativePoints = points
@@ -1559,7 +1553,7 @@ private enum FixedVariableSeriesLabel {
 }
 
 private struct FinanceFixedVariableChart: View {
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     @Binding var selectedDate: Date?
     let buckets: [FinanceBalanceBucket]
     let granularity: FinanceBalanceGranularity
@@ -1568,8 +1562,6 @@ private struct FinanceFixedVariableChart: View {
     let totalVariable: Double
     let committedShare: Double
     let averageDailyVariable: Double
-
-    private var theme: AppTheme { settings.first?.theme ?? .standard }
 
     private var selectedBucket: FinanceBalanceBucket? {
         guard let selectedDate else { return nil }
@@ -1665,12 +1657,10 @@ private struct FinanceFixedVariableChart: View {
 // MARK: - Einnahmen & Ausgaben je Periode
 
 private struct FinanceMonthlyBalanceChart: View {
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     @Binding var selectedDate: Date?
     let buckets: [FinanceBalanceBucket]
     let granularity: FinanceBalanceGranularity
-
-    private var theme: AppTheme { settings.first?.theme ?? .standard }
 
     private func selectedBucket(in buckets: [FinanceBalanceBucket]) -> FinanceBalanceBucket? {
         guard let selectedDate else { return nil }
@@ -2078,12 +2068,11 @@ private struct FinanceTransactionsHeader: View {
 // gleich aussieht.
 struct FinanceTransactionRow: View {
     @Environment(\.dateDisplayFormat) private var dateDisplayFormat
-    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
+    @Environment(\.appTheme) private var theme: AppTheme
     let transaction: Transaction
     let categories: [TransactionCategory]
     let onOpenReceipts: () -> Void
     
-    private var theme: AppTheme { settings.first?.theme ?? .standard }
     
     private var emoji: String {
         categories.first(where: { $0.name == transaction.category })?.emoji ?? "💰"

@@ -6,10 +6,10 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query(sort: \WeightLog.date, order: .reverse) private var weightLogs: [WeightLog]
-    @Query(sort: \FoodLog.date, order: .reverse) private var foodLogs: [FoodLog]
-    @Query(sort: \FoodLogDayStatus.date, order: .reverse) private var foodLogDayStatuses: [FoodLogDayStatus]
-    @Query(sort: \Transaction.date, order: .reverse) private var transactions: [Transaction]
+    @Query private var weightLogs: [WeightLog]
+    @Query private var foodLogs: [FoodLog]
+    @Query private var foodLogDayStatuses: [FoodLogDayStatus]
+    @Query(SettingsView.latestWeightDescriptor) private var latestWeightLogs: [WeightLog]
     @Query(sort: \TransactionCategory.sortOrder) private var transactionCategories: [TransactionCategory]
     @Query(sort: \RecurringTransaction.createdAt, order: .reverse) private var recurringTransactions: [RecurringTransaction]
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
@@ -27,6 +27,34 @@ struct SettingsView: View {
     @State private var showingDeleteFinanceTransactionsConfirmation = false
     @State private var selectedNutritionImportSource: NutritionImportSource = .macroFactor
     @State private var selectedFinanceImportSource: FinanceImportSource = .yuTrack
+    @State private var financeDeletionCount = 0
+
+    // Nur das Fenster, das die Zielwerte ueberhaupt auswerten -- der Einstellungen-Tab holte
+    // vorher jeden Eintrag, den es je gab, und das beim blossen Hinschauen.
+    init() {
+        let calendar = Calendar.current
+        let start = calendar.date(
+            byAdding: .day,
+            value: -NutritionTargetCalculator.maximumHistoryDays,
+            to: calendar.startOfDay(for: Date())
+        ) ?? Date.distantPast
+
+        _weightLogs = Query(filter: #Predicate<WeightLog> { $0.date >= start }, sort: \.date, order: .reverse)
+        _foodLogs = Query(filter: #Predicate<FoodLog> { $0.date >= start }, sort: \.date, order: .reverse)
+        _foodLogDayStatuses = Query(
+            filter: #Predicate<FoodLogDayStatus> { $0.date >= start },
+            sort: \.date,
+            order: .reverse
+        )
+    }
+
+    // Die aktuelle Wiegung darf aelter sein als das Auswertungsfenster, deshalb eine eigene
+    // Abfrage -- eine einzelne Zeile, nicht der Bestand.
+    private static var latestWeightDescriptor: FetchDescriptor<WeightLog> {
+        var descriptor = FetchDescriptor<WeightLog>(sortBy: [SortDescriptor(\.date, order: .reverse)])
+        descriptor.fetchLimit = 1
+        return descriptor
+    }
 
     private let healthProfileService = HealthProfileService()
     private let targetCalculator = NutritionTargetCalculator()
@@ -83,14 +111,22 @@ struct SettingsView: View {
     }
 
     private var latestWeight: WeightLog? {
-        weightLogs.first
+        latestWeightLogs.first
     }
 
-    private var financeTransactionsToDelete: [Transaction] {
+    private var financeDeletionDescriptor: FetchDescriptor<Transaction> {
         guard let interval = selectedFinanceDeletionPeriod.dateInterval else {
-            return transactions
+            return FetchDescriptor<Transaction>()
         }
-        return transactions.filter { interval.contains($0.date) }
+        let start = interval.start
+        let end = interval.end
+        return FetchDescriptor<Transaction>(predicate: #Predicate { $0.date >= start && $0.date < end })
+    }
+
+    // Gezaehlt statt geladen: fuer die Beschriftung braucht es die Buchungen nicht, und "alle"
+    // heisst hier wirklich alle.
+    private func refreshFinanceDeletionCount() {
+        financeDeletionCount = (try? modelContext.fetchCount(financeDeletionDescriptor)) ?? 0
     }
 
     var body: some View {
@@ -328,10 +364,10 @@ struct SettingsView: View {
                                         Button(role: .destructive) {
                                             showingDeleteFinanceTransactionsConfirmation = true
                                         } label: {
-                                            Label("\(financeTransactionsToDelete.count) Buchungen löschen", systemImage: "trash")
+                                            Label("\(financeDeletionCount) Buchungen löschen", systemImage: "trash")
                                                 .foregroundStyle(.red)
                                         }
-                                        .disabled(financeTransactionsToDelete.isEmpty)
+                                        .disabled(financeDeletionCount == 0)
                                     }
                                 }
                                 .confirmationDialog(
@@ -339,7 +375,7 @@ struct SettingsView: View {
                                     isPresented: $showingDeleteFinanceTransactionsConfirmation,
                                     titleVisibility: .visible
                                 ) {
-                                    Button("\(financeTransactionsToDelete.count) Buchungen endgültig löschen", role: .destructive) {
+                                    Button("\(financeDeletionCount) Buchungen endgültig löschen", role: .destructive) {
                                         deleteFinanceTransactionsInSelectedPeriod()
                                     }
                                     Button("Abbrechen", role: .cancel) { }
@@ -348,6 +384,9 @@ struct SettingsView: View {
                                 }
                             }
                             .navigationTitle("Finanzen")
+                            .task(id: selectedFinanceDeletionPeriod) {
+                                refreshFinanceDeletionCount()
+                            }
                         } label: {
                             Label("Finanzen", systemImage: "chart.pie")
                         }
@@ -417,7 +456,7 @@ struct SettingsView: View {
                     _ = HealthDataSync.mergeWeightSamples(
                         imported.weightSamples,
                         into: modelContext,
-                        existingLogs: weightLogs
+                        existingLogs: allWeightLogs()
                     )
                     if let height = imported.heightCentimeters {
                         userSettings.heightCentimeters = height
@@ -478,11 +517,11 @@ struct SettingsView: View {
         let calendar = Calendar.current
         let importedDates = Set(importedDays.map { calendar.startOfDay(for: $0.date) })
 
-        for log in foodLogs where importedDates.contains(calendar.startOfDay(for: log.date)) {
+        for log in allFoodLogs() where importedDates.contains(calendar.startOfDay(for: log.date)) {
             modelContext.delete(log)
         }
 
-        for status in foodLogDayStatuses where importedDates.contains(calendar.startOfDay(for: status.date)) {
+        for status in allFoodLogDayStatuses() where importedDates.contains(calendar.startOfDay(for: status.date)) {
             modelContext.delete(status)
         }
 
@@ -525,6 +564,7 @@ struct SettingsView: View {
                 let result = try FinanceImportService().importTransactions(from: url, source: source)
                 let summary = await apply(result.transactions)
                 isImportingFinance = false
+                refreshFinanceDeletionCount()
                 alertMessage = String(localized: "\(summary.insertedCount) Buchungen aus \(source.rawValue) importiert. \(summary.skippedDuplicateCount) Duplikate uebersprungen.")
             } catch {
                 await MainActor.run {
@@ -543,8 +583,9 @@ struct SettingsView: View {
         ensureDefaultTransactionCategoriesIfNeeded()
         let categoryNames = activeTransactionCategoryNames
 
+        let existingTransactions = allTransactions()
         let decisions = FinanceDuplicateFinder.importDecisions(
-            existing: transactions.map {
+            existing: existingTransactions.map {
                 FinanceDuplicateKey(date: $0.date, amount: $0.amount, title: $0.title)
             },
             incoming: importedTransactions.map {
@@ -565,7 +606,7 @@ struct SettingsView: View {
                 sourceCategory: importedTransaction.sourceCategory,
                 title: importedTransaction.title,
                 categoryNames: categoryNames,
-                existingTransactions: transactions
+                existingTransactions: existingTransactions
             )
             modelContext.insert(
                 Transaction(
@@ -579,6 +620,24 @@ struct SettingsView: View {
         }
 
         return FinanceImportSummary(insertedCount: insertedCount, skippedDuplicateCount: skippedDuplicateCount)
+    }
+
+    // Import und Abgleich brauchen den vollen Bestand, die Oberflaeche nicht: geholt wird er
+    // deshalb im Moment der Aktion und haengt nicht als Abfrage am Tab.
+    private func allWeightLogs() -> [WeightLog] {
+        (try? modelContext.fetch(FetchDescriptor<WeightLog>(sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []
+    }
+
+    private func allFoodLogs() -> [FoodLog] {
+        (try? modelContext.fetch(FetchDescriptor<FoodLog>())) ?? []
+    }
+
+    private func allFoodLogDayStatuses() -> [FoodLogDayStatus] {
+        (try? modelContext.fetch(FetchDescriptor<FoodLogDayStatus>())) ?? []
+    }
+
+    private func allTransactions() -> [Transaction] {
+        (try? modelContext.fetch(FetchDescriptor<Transaction>(sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []
     }
 
     private var activeTransactionCategoryNames: [String] {
@@ -600,11 +659,12 @@ struct SettingsView: View {
     }
 
     private func deleteFinanceTransactionsInSelectedPeriod() {
-        let deleteCount = financeTransactionsToDelete.count
-        for transaction in financeTransactionsToDelete {
+        let doomed = (try? modelContext.fetch(financeDeletionDescriptor)) ?? []
+        for transaction in doomed {
             modelContext.delete(transaction)
         }
-        alertMessage = String(localized: "\(deleteCount) Buchungen gelöscht.")
+        alertMessage = String(localized: "\(doomed.count) Buchungen gelöscht.")
+        refreshFinanceDeletionCount()
     }
 
     private func ensureDefaultTransactionCategoriesIfNeeded() {

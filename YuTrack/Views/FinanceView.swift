@@ -45,6 +45,7 @@ struct FinanceView: View {
     // ueberlebt: wer die Finanzen als Buchungsliste benutzt, will nicht jedes Mal neu zuklappen.
     @AppStorage("financeChartCollapsed") private var isChartCollapsed = false
     @AppStorage(FinanceTransactionSortStorage.key) private var transactionSortRaw = FinanceTransactionSort.default.rawValue
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     private static let pageSize = 60
 
@@ -259,86 +260,31 @@ struct FinanceView: View {
         return summary
     }
     
+    // Auf dem iPad im Querformat stehen Diagramme und Buchungen nebeneinander statt untereinander:
+    // Hochkant ist die Uebersicht ein langer Streifen, quer bliebe rechts sonst die halbe Flaeche
+    // leer. Beide Layouts zeigen dieselben Bausteine, nur anders angeordnet.
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    FinanceBudgetLink()
-                }
+            GeometryReader { proxy in
+                let isWide = horizontalSizeClass == .regular && proxy.size.width >= 820
 
-                Section {
-                    FinanceOverviewHeader(
-                        selectedPeriod: $selectedPeriod,
-                        selectedChart: $selectedChart,
-                        selectedCategory: $selectedCategory,
-                        selectedPieValue: $selectedPieValue,
-                        selectedTrendDate: chartSelectionBinding($selectedTrendDate) {
-                            aggregates.trendSelection(at: $0, periodStart: activeInterval.start)
-                        },
-                        selectedBucketDate: chartSelectionBinding($selectedBucketDate) {
-                            aggregates.bucketSelection(at: $0)
-                        },
-                        aggregates: aggregates,
-                        expenseSlices: expenseSlices,
-                        isCollapsed: $isChartCollapsed
-                    )
-                }
-                .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
-                .listRowBackground(Color(uiColor: .systemGroupedBackground))
+                if isWide {
+                    HStack(spacing: 0) {
+                        List {
+                            overviewSections
+                        }
+                        .frame(width: max(proxy.size.width * 0.42, 360))
 
-                if aggregateStore.hasLoaded && displayedCount == 0 {
-                    Section {
-                        ContentUnavailableView(
-                            selectedCategory == nil ? "Keine Buchungen" : "Keine Buchungen in dieser Kategorie",
-                            systemImage: "list.bullet.rectangle",
-                            description: Text("Für den gewählten Zeitraum gibt es keine passenden Buchungen.")
-                        )
-                        .frame(minHeight: 160)
-                    } header: {
-                        FinanceTransactionsHeader(
-                            count: displayedCount,
-                            selectedCategory: selectedCategory,
-                            selectedDateLabel: chartDateSelection?.label,
-                            clearCategory: clearCategoryFilter,
-                            clearDate: clearChartDateSelection,
-                            sort: sortBinding
-                        )
+                        Divider()
+
+                        List {
+                            transactionSections
+                        }
                     }
-                } else if selectedChart == .fixedVsVariable {
-                    FinanceFixedVariableSections(
-                        filter: transactionFilter,
-                        limit: visibleLimit,
-                        sort: sortBinding,
-                        categories: categories,
-                        grouping: expenseGrouping,
-                        selectedDateLabel: chartDateSelection?.label,
-                        clearDate: clearChartDateSelection,
-                        onSelect: { editingTransaction = $0 },
-                        onOpenReceipts: showReceipts(for:),
-                        onDelete: deleteTransactions,
-                        onReachEnd: showMoreTransactions
-                    )
                 } else {
-                    Section {
-                        FinanceTransactionRows(
-                            filter: transactionFilter,
-                            limit: visibleLimit,
-                            sort: transactionSort,
-                            categories: categories,
-                            onSelect: { editingTransaction = $0 },
-                            onOpenReceipts: showReceipts(for:),
-                            onDelete: deleteTransactions,
-                            onReachEnd: showMoreTransactions
-                        )
-                    } header: {
-                        FinanceTransactionsHeader(
-                            count: displayedCount,
-                            selectedCategory: selectedCategory,
-                            selectedDateLabel: chartDateSelection?.label,
-                            clearCategory: clearCategoryFilter,
-                            clearDate: clearChartDateSelection,
-                            sort: sortBinding
-                        )
+                    List {
+                        overviewSections
+                        transactionSections
                     }
                 }
             }
@@ -527,6 +473,93 @@ struct FinanceView: View {
     private func showMoreTransactions() {
         guard visibleLimit < displayedCount else { return }
         visibleLimit += Self.pageSize
+    }
+
+
+    @ViewBuilder
+    private var overviewSections: some View {
+        Section {
+            FinanceBudgetLink()
+        }
+
+        Section {
+            FinanceOverviewHeader(
+                selectedPeriod: $selectedPeriod,
+                selectedChart: $selectedChart,
+                selectedCategory: $selectedCategory,
+                selectedPieValue: $selectedPieValue,
+                selectedTrendDate: chartSelectionBinding($selectedTrendDate) {
+                    aggregates.trendSelection(at: $0, periodStart: activeInterval.start)
+                },
+                selectedBucketDate: chartSelectionBinding($selectedBucketDate) {
+                    aggregates.bucketSelection(at: $0)
+                },
+                aggregates: aggregates,
+                expenseSlices: expenseSlices,
+                isCollapsed: $isChartCollapsed
+            )
+        }
+        .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+        .listRowBackground(Color(uiColor: .systemGroupedBackground))
+    }
+
+    @ViewBuilder
+    private var transactionSections: some View {
+        if aggregateStore.hasLoaded && displayedCount == 0 {
+            Section {
+                ContentUnavailableView(
+                    selectedCategory == nil ? "Keine Buchungen" : "Keine Buchungen in dieser Kategorie",
+                    systemImage: "list.bullet.rectangle",
+                    description: Text("Für den gewählten Zeitraum gibt es keine passenden Buchungen.")
+                )
+                .frame(minHeight: 160)
+            } header: {
+                FinanceTransactionsHeader(
+                    count: displayedCount,
+                    selectedCategory: selectedCategory,
+                    selectedDateLabel: chartDateSelection?.label,
+                    clearCategory: clearCategoryFilter,
+                    clearDate: clearChartDateSelection,
+                    sort: sortBinding
+                )
+            }
+        } else if selectedChart == .fixedVsVariable {
+            FinanceFixedVariableSections(
+                filter: transactionFilter,
+                limit: visibleLimit,
+                sort: sortBinding,
+                categories: categories,
+                grouping: expenseGrouping,
+                selectedDateLabel: chartDateSelection?.label,
+                clearDate: clearChartDateSelection,
+                onSelect: { editingTransaction = $0 },
+                onOpenReceipts: showReceipts(for:),
+                onDelete: deleteTransactions,
+                onReachEnd: showMoreTransactions
+            )
+        } else {
+            Section {
+                FinanceTransactionRows(
+                    filter: transactionFilter,
+                    limit: visibleLimit,
+                    sort: transactionSort,
+                    categories: categories,
+                    onSelect: { editingTransaction = $0 },
+                    onOpenReceipts: showReceipts(for:),
+                    onDelete: deleteTransactions,
+                    onReachEnd: showMoreTransactions
+                )
+            } header: {
+                FinanceTransactionsHeader(
+                    count: displayedCount,
+                    selectedCategory: selectedCategory,
+                    selectedDateLabel: chartDateSelection?.label,
+                    clearCategory: clearCategoryFilter,
+                    clearDate: clearChartDateSelection,
+                    sort: sortBinding
+                )
+            }
+        }
     }
 
     private func persistChanges() {
@@ -918,6 +951,11 @@ private struct FinanceDatePickerRow: View {
     }
 }
 
+// Die drei wichtigsten Zahlen der Ansicht standen in `.caption` mit reichlich Spielraum nach
+// unten -- je nachdem, was das gewaehlte Diagramm an Platz beanspruchte, schrumpften sie
+// unterschiedlich stark. Die Groesse steht jetzt fest (dieselbe wie in `FinanceInlineMetric`),
+// der Rest an Spielraum faengt nur noch besonders lange Betraege ab, und `fixedSize` haelt die
+// Hoehe unabhaengig davon, was daneben oder darunter liegt.
 private struct FinanceMetric: View {
     let title: LocalizedStringResource
     let amount: Double
@@ -928,12 +966,14 @@ private struct FinanceMetric: View {
             Text(title)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
             Text(amount, format: .currency(code: "EUR"))
-                .font(.caption.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(color)
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.85)
         }
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))

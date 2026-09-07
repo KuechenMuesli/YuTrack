@@ -1381,47 +1381,51 @@ private struct ShoppingInputBar: View {
         return isExpanded ? .disabled : .voiceInput
     }
 
-    private static let nameFont = UIFontMetrics(forTextStyle: .body).scaledFont(
-        for: .systemFont(ofSize: UIFont.labelFontSize, weight: .medium)
-    )
 
     // No leading Divider / background of its own any more: the enclosing
     // ShoppingBottomBar owns the bar chrome so the mode row and this input row
     // read as one surface instead of two stacked, unrelated elements.
     var body: some View {
-            HStack(spacing: 8) {
+            HStack(spacing: InputBarStyle.barSpacing) {
                 VStack(alignment: .leading, spacing: 8) {
-                    SelectAllShoppingTextField(
-                        placeholder: "Artikel hinzufügen",
-                        text: $itemName,
-                        focusedField: $focusedField,
-                        field: .name,
-                        returnKeyType: .done,
-                        borderStyle: .none,
-                        selectsAllOnFocus: false,
-                        font: Self.nameFont,
-                        suggestions: matchedSuggestions,
-                        suggestionAccent: accent,
-                        suggestionBackground: .systemGroupedBackground,
-                        suppressesSystemSuggestions: true,
-                        onSelectSuggestion: applySuggestion,
-                        onSubmit: {
-                            if canAdd {
-                                onAdd()
-                            } else if trimmedName.isEmpty {
-                                focusedField = nil
+                    HStack(spacing: InputBarStyle.fieldContentSpacing) {
+                        Image(systemName: "cart")
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(.secondary)
+
+                        SelectAllShoppingTextField(
+                            placeholder: "Artikel hinzufügen",
+                            text: $itemName,
+                            focusedField: $focusedField,
+                            field: .name,
+                            returnKeyType: .done,
+                            borderStyle: .none,
+                            selectsAllOnFocus: false,
+                            font: InputBarStyle.textFieldFont,
+                            suggestions: matchedSuggestions,
+                            suggestionAccent: accent,
+                            suggestionBackground: .systemGroupedBackground,
+                            suppressesSystemSuggestions: true,
+                            onSelectSuggestion: applySuggestion,
+                            onSubmit: {
+                                if canAdd {
+                                    onAdd()
+                                } else if trimmedName.isEmpty {
+                                    focusedField = nil
+                                }
                             }
-                        }
-                    )
+                        )
+                        .frame(height: InputBarStyle.fieldHeight)
+                    }
 
                     if isExpanded {
                         HStack(spacing: 8) {
                             SelectAllShoppingDecimalField(
                                 placeholder: "Menge",
                                 value: $quantity,
-                                focusedField: $focusedField,
+                            focusedField: $focusedField,
                                 field: .quantity,
-                                onSubmit: {
+                            onSubmit: {
                                     if canAdd {
                                         onAdd()
                                         focusedField = .name
@@ -1460,23 +1464,13 @@ private struct ShoppingInputBar: View {
                         .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    Color(uiColor: .secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 22, style: .continuous)
-                )
-                .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
+                .inputFieldSurface()
                 
                 // Zwei gleich grosse Knoepfe dicht nebeneinander: sie sind zwei Wege in dieselbe
                 // Eingabe und sollen als Paar lesbar sein, nicht als Haupt- und Nebenknopf.
                 if !isExpanded, CameraPhotoPicker.isAvailable {
-                    ShoppingRoundActionButton(
-                        systemImage: "camera.fill",
-                        accent: accent,
-                        isEnabled: true
-                    ) {
+                    AccentCircleButton(systemImage: "camera.fill", accent: accent) {
                         focusedField = nil
                         onPhotoInput()
                     }
@@ -1484,7 +1478,7 @@ private struct ShoppingInputBar: View {
                     .transition(.scale.combined(with: .opacity))
                 }
 
-                ShoppingRoundActionButton(
+                AccentCircleButton(
                     systemImage: primaryAction.systemImageName,
                     accent: accent,
                     isEnabled: primaryAction != .disabled
@@ -1767,41 +1761,6 @@ private enum ShoppingInputBarAction: Equatable {
         case .add, .disabled: String(localized: "Artikel hinzufügen")
         case .voiceInput: String(localized: "Artikel diktieren")
         }
-    }
-}
-
-// Gleiche Gestalt wie der Scan-Knopf im Kalorienteil: 44 Punkte, Farbverlauf und ein farbiger
-// Schatten, der ihn von der Flaeche abhebt. Beide Bereiche sollen sich gleich anfuehlen.
-private struct ShoppingRoundActionButton: View {
-    let systemImage: String
-    let accent: Color
-    let isEnabled: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 20, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 44, height: 44)
-                .background(background, in: Circle())
-                .shadow(color: shadowColor, radius: 8, y: 4)
-                .contentTransition(.symbolEffect(.replace))
-        }
-        .disabled(!isEnabled)
-    }
-
-    private var background: LinearGradient {
-        let base = isEnabled ? accent : Color.secondary.opacity(0.35)
-        return LinearGradient(
-            colors: [base, base.opacity(0.8)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
-
-    private var shadowColor: Color {
-        isEnabled ? accent.opacity(0.3) : .clear
     }
 }
 

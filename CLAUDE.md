@@ -175,7 +175,7 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
   einmal pro Body-Auswertung. Ein Teilnehmer darf trotzdem jedes
   eigene Layout waehlen -- `hasCustomLayoutChoice` merkt sich das, damit die naechste
   Aenderung des Eigentuemers seine Wahl nicht ueberschreibt.
-- **Name und Layout gehoeren dem Eigentuemer**: ein Teilnehmer traegt den zuletzt
+- **Name, Symbol und Layout gehoeren dem Eigentuemer**: ein Teilnehmer traegt den zuletzt
   empfangenen Fingerabdruck des Listen-Datensatzes unveraendert wieder ein, statt ihn
   wegzulassen -- sonst plante der Vergleich ein *Loeschen* dieses Datensatzes.
 - **Listen-Datensaetze werden vor Artikeln angewendet** (`listRecordsFirst`). Kaeme ein
@@ -328,7 +328,7 @@ Datenbank (eigene Freigaben), eine auf der geteilten (fremde Freigaben).
   diese eine Liste auf den Hash-Rueckfall zurueck, das laesst sich mit CloudKits
   Berechtigungsmodell nicht umgehen.
 - Noch nicht mitgeteilt: **Artikelbilder** (`imageData`), das Layout selbst und die gelernten
-  Regeln. Geteilt werden Listenname und Artikel.
+  Regeln. Geteilt werden Listenname, Listensymbol und Artikel.
 
 ### Einstellungen
 

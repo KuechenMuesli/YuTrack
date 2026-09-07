@@ -66,6 +66,7 @@ nonisolated enum ShoppingShareRecords {
 
     enum ListField {
         static let name = "name"
+        static let emoji = "emoji"
         static let layoutName = "layoutName"
         static let layoutCategories = "layoutCategories"
         static let updatedAt = "updatedAt"
@@ -93,6 +94,7 @@ nonisolated enum ShoppingShareRecords {
     struct ListPayload: Equatable, Sendable {
         var id: UUID
         var name: String
+        var emoji: String
         var layoutName: String
         var layoutCategories: [String]
 
@@ -100,7 +102,7 @@ nonisolated enum ShoppingShareRecords {
             // Die Anzahl gehoert mit hinein: ohne sie ergibt ein Layoutname, der das
             // Trennzeichen enthaelt, denselben Abdruck wie eine zusaetzliche Kategorie.
             ShoppingShareRecords.fingerprint(
-                ["list", id.uuidString, name, layoutName, String(layoutCategories.count)] + layoutCategories
+                ["list", id.uuidString, name, emoji, layoutName, String(layoutCategories.count)] + layoutCategories
             )
         }
     }
@@ -176,6 +178,7 @@ nonisolated enum ShoppingShareRecords {
 
     static func apply(_ payload: ListPayload, to record: CKRecord) {
         record[ListField.name] = payload.name as CKRecordValue
+        record[ListField.emoji] = payload.emoji as CKRecordValue
         record[ListField.layoutName] = payload.layoutName as CKRecordValue
         record[ListField.layoutCategories] = payload.layoutCategories as CKRecordValue
         record[ListField.updatedAt] = Date() as CKRecordValue
@@ -208,6 +211,7 @@ nonisolated enum ShoppingShareRecords {
         return ListPayload(
             id: id,
             name: record[ListField.name] as? String ?? "",
+            emoji: record[ListField.emoji] as? String ?? "",
             layoutName: record[ListField.layoutName] as? String ?? "",
             layoutCategories: record[ListField.layoutCategories] as? [String] ?? []
         )

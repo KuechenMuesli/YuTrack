@@ -611,6 +611,7 @@ final class ShoppingShareSyncService {
             let list = ensureList(for: zones[index], name: payload.name)
             if !list.isSharedByMe {
                 if list.name != payload.name { list.name = payload.name }
+                if list.emoji != payload.emoji { list.emoji = payload.emoji }
                 applyGuestLayout(payload, to: list)
             }
             zones[index].recordSystemFields[record.recordID.recordName] = ShoppingShareSystemFields.encode(record)
@@ -1025,6 +1026,7 @@ final class ShoppingShareSyncService {
         return ShoppingShareRecords.ListPayload(
             id: list.id,
             name: list.name,
+            emoji: list.emoji,
             layoutName: layout?.name ?? "",
             layoutCategories: (layout?.categories ?? [])
                 .sorted { $0.sortOrder < $1.sortOrder }

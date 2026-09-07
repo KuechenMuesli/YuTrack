@@ -3054,6 +3054,11 @@ struct ShoppingListEditorView: View {
         !trimmedName.isEmpty
     }
 
+    private var isGuestShare: Bool {
+        guard case .edit(let list) = mode else { return false }
+        return list.isShared && !list.isSharedByMe
+    }
+
     private var isLastRemainingList: Bool {
         guard case .edit(let list) = mode else { return false }
         return allLists.count <= 1 && allLists.contains(where: { $0.id == list.id })
@@ -3062,10 +3067,17 @@ struct ShoppingListEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Name") {
+                Section {
                     HStack(spacing: 12) {
                         EmojiKeyboardButton(emoji: $emoji)
+                            .disabled(isGuestShare)
                         TextField("Listenname", text: $name)
+                    }
+                } header: {
+                    Text("Name")
+                } footer: {
+                    if isGuestShare {
+                        Text("Symbol und Name legt der Eigentümer der Liste fest.")
                     }
                 }
 
@@ -3285,10 +3297,13 @@ struct ShoppingListsHomeView: View {
     }
 
     // `nil` heisst: das System zeichnet die Zeile selbst -- samt seiner Auswahl-Hervorhebung.
-    // Eine eigene Farbe, auch eine durchsichtige, wuerde sie ersetzen.
-    private func dropHighlight(for list: ShoppingList) -> Color? {
+    // Eine eigene Flaeche, auch eine durchsichtige, wuerde sie ersetzen.
+    private func dropHighlight(for list: ShoppingList) -> AnyView? {
         guard dropTargetListID == list.id else { return nil }
-        return (settings.first?.theme.primaryAccent ?? .blue).opacity(0.15)
+        return AnyView(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill((settings.first?.theme.primaryAccent ?? .blue).opacity(0.18))
+        )
     }
 
     private let shoppingSession = ShoppingSessionStore.shared
@@ -3419,7 +3434,7 @@ struct ShoppingListsHomeView: View {
         // draengt die Listen nach unten. Auf dem iPhone ist sie dagegen die einzige Beschriftung
         // des Bildschirms -- dort ausdruecklich gross, weil der Standardwert vom Umfeld abhaengt.
         .navigationTitle(horizontalSizeClass == .regular ? Text(verbatim: "") : Text("Meine Listen"))
-        .navigationBarTitleDisplayMode(horizontalSizeClass == .regular ? .inline : .large)
+        .toolbarTitleDisplayMode(horizontalSizeClass == .regular ? .inline : .large)
 
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

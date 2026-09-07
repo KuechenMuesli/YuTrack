@@ -19,6 +19,8 @@ struct ReceiptCaptureModifier: ViewModifier {
     @Binding var requestedSource: ReceiptSourceOption?
     @Binding var incomingFile: ReceiptFileRequest?
     @Binding var pendingBooking: TransactionPrefill?
+    // Wer den Beleg von einer Liste aus scannt, muss danach die neue Buchung dort sehen.
+    var onCompletion: () -> Void = {}
 
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
     @Query private var merchantRules: [ReceiptMerchantRule]
@@ -68,10 +70,10 @@ struct ReceiptCaptureModifier: ViewModifier {
                     fileName: incomingFile.fileName
                 )
             }
-            .sheet(item: $draftBox) { box in
+            .sheet(item: $draftBox, onDismiss: onCompletion) { box in
                 AddTransactionView(receipt: box.draft)
             }
-            .sheet(item: $pendingBooking) { prefill in
+            .sheet(item: $pendingBooking, onDismiss: onCompletion) { prefill in
                 AddTransactionView(prefill: prefill)
             }
             .overlay {
@@ -151,13 +153,15 @@ extension View {
     func receiptCapture(
         requestedSource: Binding<ReceiptSourceOption?> = .constant(nil),
         incomingFile: Binding<ReceiptFileRequest?> = .constant(nil),
-        pendingBooking: Binding<TransactionPrefill?> = .constant(nil)
+        pendingBooking: Binding<TransactionPrefill?> = .constant(nil),
+        onCompletion: @escaping () -> Void = {}
     ) -> some View {
         modifier(
             ReceiptCaptureModifier(
                 requestedSource: requestedSource,
                 incomingFile: incomingFile,
-                pendingBooking: pendingBooking
+                pendingBooking: pendingBooking,
+                onCompletion: onCompletion
             )
         )
     }

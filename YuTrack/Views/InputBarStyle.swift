@@ -15,6 +15,9 @@ nonisolated enum InputBarStyle {
     static let fieldCornerRadius: CGFloat = 22
     static let buttonSize: CGFloat = 44
     static let buttonSymbolSize: CGFloat = 20
+    // Abstand der Leiste nach oben und unten. Er gehoert hierher, weil er den sichtbaren Abstand
+    // zur Tab-Leiste bestimmt -- im Einkauf war er unten kleiner, und die Leiste sass tiefer.
+    static let barVerticalPadding: CGFloat = 12
 
     @MainActor
     static var textFieldFont: UIFont { .preferredFont(forTextStyle: .body) }
@@ -33,9 +36,28 @@ private struct InputFieldSurface: ViewModifier {
     }
 }
 
+// Der Rahmen der Leiste: Flaeche bis in den Sicherheitsbereich, Trennlinie nach oben, gleiche
+// Abstaende. Auch das gehoert an eine Stelle, sonst sitzt dieselbe Leiste je Bereich anders.
+private struct InputBarContainer: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal)
+            .padding(.vertical, InputBarStyle.barVerticalPadding)
+            .background {
+                Color(uiColor: .systemGroupedBackground)
+                    .ignoresSafeArea()
+                    .overlay(alignment: .top) { Divider() }
+            }
+    }
+}
+
 extension View {
     func inputFieldSurface() -> some View {
         modifier(InputFieldSurface())
+    }
+
+    func inputBarContainer() -> some View {
+        modifier(InputBarContainer())
     }
 }
 

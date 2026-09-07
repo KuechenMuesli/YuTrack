@@ -2944,16 +2944,7 @@ private struct FoodSearchBar: View {
                 onScan()
             }
         }
-        .padding(.horizontal)
-        .padding(.vertical, 12)
-        .background {
-            Color(uiColor: .systemGroupedBackground)
-                .ignoresSafeArea()
-                .overlay(alignment: .top) {
-                    Divider()
-                }
-        }
-
+        .inputBarContainer()
     }
 }
 

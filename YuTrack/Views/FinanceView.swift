@@ -45,6 +45,7 @@ struct FinanceView: View {
     // ueberlebt: wer die Finanzen als Buchungsliste benutzt, will nicht jedes Mal neu zuklappen.
     @AppStorage("financeChartCollapsed") private var isChartCollapsed = false
     @AppStorage(FinanceTransactionSortStorage.key) private var transactionSortRaw = FinanceTransactionSort.default.rawValue
+    @State private var requestedReceiptSource: ReceiptSourceOption?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var availableWidth: CGFloat = 0
 
@@ -275,25 +276,7 @@ struct FinanceView: View {
     // leer. Beide Layouts zeigen dieselben Bausteine, nur anders angeordnet.
     var body: some View {
         NavigationStack {
-            Group {
-                if isWideLayout {
-                    HStack(spacing: 0) {
-                        List {
-                            overviewSections
-                        }
-                        .frame(width: max(availableWidth * 0.42, 360))
-
-                        List {
-                            transactionSections
-                        }
-                    }
-                } else {
-                    List {
-                        overviewSections
-                        transactionSections
-                    }
-                }
-            }
+            content
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.width
             } action: { newWidth in
@@ -306,60 +289,14 @@ struct FinanceView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    if let preparingExport {
-                        ProgressView()
-                            .accessibilityLabel("\(preparingExport.rawValue)-Export wird vorbereitet")
-                    } else {
-                        Menu {
-                            Section("\(displayedCount) gefilterte Buchungen") {
-                                ForEach(FinanceExportFormat.allCases) { format in
-                                    Button {
-                                        startExport(format)
-                                    } label: {
-                                        Label(format.menuTitle, systemImage: format.systemImageName)
-                                    }
-                                }
-                            }
-                        } label: {
-                            Image(systemName: "square.and.arrow.up")
-                        }
-                        .disabled(displayedCount == 0)
-                    }
+                    exportToolbarItem
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                HStack(spacing: 10) {
-                    Button {
-                        showingAdvancedFilters = true
-                    } label: {
-                        Label("Filtern", systemImage: filterState.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                            .font(.subheadline.weight(.medium))
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(filterState.isActive ? theme.primaryAccent : .secondary)
-                    
-                    Button {
-                        showingAddSheet = true
-                    } label: {
-                        Label("Hinzufügen", systemImage: "plus")
-                            .font(.subheadline.weight(.medium))
-                            .frame(maxWidth: .infinity)
-                    }
-                    // Gefuellt, nicht getoent: die Primaeraktion sieht ueberall in der App gleich
-                    // aus, und `.bordered` mit Tint ergibt nur einen blassen Hintergrund.
-                    .buttonStyle(.borderedProminent)
-                    .tint(theme.primaryAccent)
-                }
-                .controlSize(.regular)
-                .padding(.horizontal, 16)
-                .padding(.top, 6)
-                .padding(.bottom, 6)
-                .background(.thinMaterial)
-            }
+            .safeAreaInset(edge: .bottom) { financeActionBar }
             .sheet(isPresented: $showingAddSheet, onDismiss: persistChanges) {
                 AddTransactionView()
             }
+            .receiptCapture(requestedSource: $requestedReceiptSource, onCompletion: persistChanges)
             .onChange(of: requestsAddTransaction, initial: true) { _, isRequested in
                 guard isRequested else { return }
                 requestsAddTransaction = false
@@ -489,6 +426,100 @@ struct FinanceView: View {
         visibleLimit += Self.pageSize
     }
 
+
+    // Der Bildschirm besteht aus wenigen grossen Bausteinen; sie liegen einzeln vor, damit der
+    // Typechecker den Body noch bewaeltigt (siehe die Notiz zu verschachtelten Bodies in CLAUDE.md).
+    @ViewBuilder
+    private var content: some View {
+        if isWideLayout {
+            HStack(spacing: 0) {
+                List {
+                    overviewSections
+                }
+                .frame(width: max(availableWidth * 0.42, 360))
+
+                List {
+                    transactionSections
+                }
+            }
+        } else {
+            List {
+                overviewSections
+                transactionSections
+            }
+        }
+    }
+
+    // Eigene Eigenschaft, damit der Body des Bildschirms nicht weiter waechst -- mit der neuen
+    // Leiste darin stieg der Typechecker sonst aus.
+    @ViewBuilder
+    private var exportToolbarItem: some View {
+        if let preparingExport {
+            ProgressView()
+                .accessibilityLabel("\(preparingExport.rawValue)-Export wird vorbereitet")
+        } else {
+            Menu {
+                Section("\(displayedCount) gefilterte Buchungen") {
+                    ForEach(FinanceExportFormat.allCases) { format in
+                        Button {
+                            startExport(format)
+                        } label: {
+                            Label(format.menuTitle, systemImage: format.systemImageName)
+                        }
+                    }
+                }
+            } label: {
+                Image(systemName: "square.and.arrow.up")
+            }
+            .disabled(displayedCount == 0)
+        }
+    }
+
+    private var filterSymbolName: String {
+        filterState.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"
+    }
+
+    // Eigene Eigenschaft, nicht inline: mit dem ternaeren Ausdruck darin stieg der Typechecker aus.
+    private var filterLabel: some View {
+        HStack(spacing: InputBarStyle.fieldContentSpacing) {
+            Image(systemName: filterSymbolName)
+                .font(.body.weight(.medium))
+            Text("Filtern")
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(filterState.isActive ? theme.primaryAccent : Color.secondary)
+        .frame(height: InputBarStyle.fieldHeight)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    // Derselbe Aufbau wie die Leisten im Kalorienteil und im Einkauf: links eine Flaeche, rechts
+    // die runden Knoepfe. Statt eines Eingabefeldes traegt die Flaeche hier den Filter -- die
+    // zurueckhaltende Nebenaktion, waehrend Bon und Buchung die Akzentfarbe bekommen.
+    private var financeActionBar: some View {
+        HStack(spacing: InputBarStyle.barSpacing) {
+            Button {
+                showingAdvancedFilters = true
+            } label: {
+                filterLabel
+            }
+            .buttonStyle(.plain)
+            .inputFieldSurface()
+
+            if ReceiptSourceOption.scanner.isAvailable {
+                AccentCircleButton(systemImage: "doc.viewfinder", accent: theme.primaryAccent) {
+                    requestedReceiptSource = .scanner
+                }
+                .accessibilityLabel("Bon scannen")
+            }
+
+            AccentCircleButton(systemImage: "plus", accent: theme.primaryAccent) {
+                showingAddSheet = true
+            }
+            .accessibilityLabel("Buchung hinzufügen")
+        }
+        .inputBarContainer()
+    }
 
     @ViewBuilder
     private var overviewSections: some View {

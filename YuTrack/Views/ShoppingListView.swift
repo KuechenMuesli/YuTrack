@@ -1499,8 +1499,7 @@ private struct ShoppingInputBar: View {
             }
             .animation(.easeInOut(duration: 0.2), value: isExpanded)
             .padding(.horizontal)
-            .padding(.top, 12)
-            .padding(.bottom, 6)
+            .padding(.vertical, InputBarStyle.barVerticalPadding)
             .onChange(of: inputFocusToken, initial: true) { _, token in
                 guard token != nil else { return }
                 focusedField = .name

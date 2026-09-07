@@ -1374,6 +1374,115 @@ private struct ShoppingInputBar: View {
     // Solange niemand im Feld steht und nichts drinsteht, ist die Leiste eine Zeile mit zwei
     // Wegen hinein: tippen, sprechen oder fotografieren. Menge und Einheit gehoeren erst dazu,
     // wenn es einen Artikel gibt, auf den sie sich beziehen koennen.
+    private var inputRow: some View {
+        HStack(spacing: InputBarStyle.barSpacing) {
+            HStack(spacing: InputBarStyle.fieldContentSpacing) {
+                Image(systemName: "cart")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.secondary)
+
+                SelectAllShoppingTextField(
+                    placeholder: "Artikel hinzufügen",
+                    text: $itemName,
+                    focusedField: $focusedField,
+                    field: .name,
+                    returnKeyType: .done,
+                    borderStyle: .none,
+                    selectsAllOnFocus: false,
+                    font: InputBarStyle.textFieldFont,
+                    suppressesSystemSuggestions: true,
+                    onSubmit: {
+                        if canAdd {
+                            onAdd()
+                        } else if trimmedName.isEmpty {
+                            focusedField = nil
+                        }
+                    }
+                )
+                .frame(height: InputBarStyle.fieldHeight)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .inputFieldSurface()
+
+            // Zwei gleich grosse Knoepfe dicht nebeneinander: sie sind zwei Wege in dieselbe
+            // Eingabe und sollen als Paar lesbar sein, nicht als Haupt- und Nebenknopf.
+            if !shouldExpand, CameraPhotoPicker.isAvailable {
+                AccentCircleButton(systemImage: "camera.fill", accent: accent) {
+                    focusedField = nil
+                    onPhotoInput()
+                }
+                .accessibilityLabel("Artikel fotografieren")
+                .transition(.scale.combined(with: .opacity))
+            }
+
+            AccentCircleButton(
+                systemImage: primaryAction.systemImageName,
+                accent: accent,
+                isEnabled: primaryAction != .disabled
+            ) {
+                switch primaryAction {
+                case .add:
+                    onAdd()
+                    focusedField = .name
+                case .voiceInput:
+                    focusedField = nil
+                    onVoiceInput()
+                case .disabled:
+                    break
+                }
+            }
+            .accessibilityLabel(primaryAction.accessibilityLabel)
+            .animation(.easeInOut(duration: 0.18), value: primaryAction)
+        }
+    }
+
+    // Menge und Einheit stehen frei unter der Zeile, nicht in der Kapsel: sie gehoeren zur
+    // Eingabe, sind aber kein Text -- und die Kapsel bleibt so immer einzeilig.
+    private var quantityRow: some View {
+        HStack(spacing: 8) {
+            SelectAllShoppingDecimalField(
+                placeholder: "Menge",
+                value: $quantity,
+                focusedField: $focusedField,
+                field: .quantity,
+                onSubmit: {
+                    if canAdd {
+                        onAdd()
+                        focusedField = .name
+                    }
+                }
+            )
+            .frame(width: 44, height: 28)
+            .padding(.horizontal, 8)
+            .background(.secondary.opacity(0.12), in: Capsule())
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(ShoppingUnit.quickUnits(for: measurementSystem), id: \.self) { unit in
+                        Button(ShoppingUnit.displayName(unit)) {
+                            withAnimation(nil) {
+                                selectedUnit = unit
+                            }
+                        }
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(
+                            selectedUnit == unit ? accent : Color.secondary.opacity(0.12),
+                            in: Capsule()
+                        )
+                        .foregroundStyle(selectedUnit == unit ? .white : .primary)
+                        .transaction { transaction in
+                            transaction.animation = nil
+                            transaction.disablesAnimations = true
+                        }
+                    }
+                }
+            }
+            .frame(height: 30)
+        }
+    }
+
     private var shouldExpand: Bool {
         focusedField != nil || !trimmedName.isEmpty
     }
@@ -1384,139 +1493,39 @@ private struct ShoppingInputBar: View {
     }
 
 
-    // No leading Divider / background of its own any more: the enclosing
-    // ShoppingBottomBar owns the bar chrome so the mode row and this input row
-    // read as one surface instead of two stacked, unrelated elements.
+    // Kein eigener Rahmen: den bringt die umschliessende ShoppingBottomBar mit, damit Modus-Zeile
+    // und Eingabe als eine Flaeche gelesen werden.
+    //
+    // Drei Ebenen statt eines Blocks: Vorschlaege darueber, die Eingabezeile mit ihren Knoepfen,
+    // Menge und Einheit darunter. Vorher steckte alles in derselben Kapsel -- die war fuer eine
+    // Zeile gedacht, wuchs zum Kasten und liess den Knopf daneben schweben.
     var body: some View {
-            HStack(spacing: InputBarStyle.barSpacing) {
-                VStack(alignment: .leading, spacing: 8) {
-                    // Die Vorschlaege stehen hier und nicht mehr als `inputAccessoryView` an der
-                    // Tastatur: dort zaehlte ihre Hoehe fuer SwiftUI nicht mit, und die Leiste
-                    // rutschte genau um diese Hoehe hinter sie.
-                    if shouldExpand, !matchedSuggestions.isEmpty {
-                        SuggestionChipsRow(
-                            suggestions: matchedSuggestions,
-                            accent: accent,
-                            onSelect: applySuggestion
-                        )
-                        .frame(height: 34)
-                    }
-
-                    HStack(spacing: InputBarStyle.fieldContentSpacing) {
-                        Image(systemName: "cart")
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(.secondary)
-
-                        SelectAllShoppingTextField(
-                            placeholder: "Artikel hinzufügen",
-                            text: $itemName,
-                            focusedField: $focusedField,
-                            field: .name,
-                            returnKeyType: .done,
-                            borderStyle: .none,
-                            selectsAllOnFocus: false,
-                            font: InputBarStyle.textFieldFont,
-                            suppressesSystemSuggestions: true,
-                            onSubmit: {
-                                if canAdd {
-                                    onAdd()
-                                } else if trimmedName.isEmpty {
-                                    focusedField = nil
-                                }
-                            }
-                        )
-                        .frame(height: InputBarStyle.fieldHeight)
-                    }
-
-                    if shouldExpand {
-                        HStack(spacing: 8) {
-                            SelectAllShoppingDecimalField(
-                                placeholder: "Menge",
-                                value: $quantity,
-                            focusedField: $focusedField,
-                                field: .quantity,
-                            onSubmit: {
-                                    if canAdd {
-                                        onAdd()
-                                        focusedField = .name
-                                    }
-                                }
-                            )
-                            .frame(width: 44, height: 28)
-                            .padding(.horizontal, 8)
-                            .background(.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
-                        
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 6) {
-                                    ForEach(ShoppingUnit.quickUnits(for: measurementSystem), id: \.self) { unit in
-                                        Button(ShoppingUnit.displayName(unit)) {
-                                            withAnimation(nil) {
-                                                selectedUnit = unit
-                                            }
-                                        }
-                                        .font(.caption2.weight(.semibold))
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 4)
-                                        .background(
-                                            selectedUnit == unit ? (settings.first?.theme.primaryAccent ?? Color.blue) : Color.secondary.opacity(0.1),
-                                            in: Capsule()
-                                        )
-                                        .foregroundStyle(selectedUnit == unit ? .white : .primary)
-                                        .transaction { transaction in
-                                            transaction.animation = nil
-                                            transaction.disablesAnimations = true
-                                        }
-                                    }
-                                }
-                            }
-                            .frame(height: 28)
-                        }
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .inputFieldSurface()
-                
-                // Zwei gleich grosse Knoepfe dicht nebeneinander: sie sind zwei Wege in dieselbe
-                // Eingabe und sollen als Paar lesbar sein, nicht als Haupt- und Nebenknopf.
-                if !shouldExpand, CameraPhotoPicker.isAvailable {
-                    AccentCircleButton(systemImage: "camera.fill", accent: accent) {
-                        focusedField = nil
-                        onPhotoInput()
-                    }
-                    .accessibilityLabel("Artikel fotografieren")
-                    .transition(.scale.combined(with: .opacity))
-                }
-
-                AccentCircleButton(
-                    systemImage: primaryAction.systemImageName,
+        VStack(alignment: .leading, spacing: 10) {
+            if shouldExpand, !matchedSuggestions.isEmpty {
+                SuggestionChipsRow(
+                    suggestions: matchedSuggestions,
                     accent: accent,
-                    isEnabled: primaryAction != .disabled
-                ) {
-                    switch primaryAction {
-                    case .add:
-                        onAdd()
-                        focusedField = .name
-                    case .voiceInput:
-                        focusedField = nil
-                        onVoiceInput()
-                    case .disabled:
-                        break
-                    }
-                }
-                .accessibilityLabel(primaryAction.accessibilityLabel)
-                .animation(.easeInOut(duration: 0.18), value: primaryAction)
+                    onSelect: applySuggestion
+                )
+                .frame(height: 32)
             }
-            .onChange(of: shouldExpand, initial: true) { _, newValue in
-                isExpanded = newValue
+
+            inputRow
+
+            if shouldExpand {
+                quantityRow
             }
-            .padding(.horizontal)
-            .padding(.vertical, InputBarStyle.barVerticalPadding)
-            .onChange(of: inputFocusToken, initial: true) { _, token in
-                guard token != nil else { return }
-                focusedField = .name
-                inputFocusToken = nil
-            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, InputBarStyle.barVerticalPadding)
+        .onChange(of: shouldExpand, initial: true) { _, newValue in
+            isExpanded = newValue
+        }
+        .onChange(of: inputFocusToken, initial: true) { _, token in
+            guard token != nil else { return }
+            focusedField = .name
+            inputFocusToken = nil
+        }
     }
 }
 

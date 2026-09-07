@@ -7012,6 +7012,50 @@
           }
         }
       }
+    },
+    "Artikel fotografieren" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photograph item"
+          }
+        }
+      }
+    },
+    "Artikel aus Foto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Item from photo"
+          }
+        }
+      }
+    },
+    "Etikett wird gelesen …" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading label …"
+          }
+        }
+      }
+    },
+    "Auf dem Foto erkannt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found on the photo"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

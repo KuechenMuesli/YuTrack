@@ -97,6 +97,8 @@ struct ShoppingListView: View {
     @State private var showingCategoryEditor = false
     @State private var showingImportSheet = false
     @State private var showingVoiceInput = false
+    @State private var showingPhotoCapture = false
+    @State private var photoForNewItem: ShoppingPhotoDraft?
     @State private var sharedImportText: String = ""
     @State private var editingItem: ShoppingListItem?
     @State private var previewedImageItem: ShoppingListItem?
@@ -236,6 +238,8 @@ struct ShoppingListView: View {
                     importParsedItems(parsedItems)
                 }
             }
+            .fullScreenCover(isPresented: $showingPhotoCapture) { photoCaptureSheet }
+            .sheet(item: $photoForNewItem) { draft in photoItemSheet(for: draft) }
             .sheet(item: $editingItem) { item in
                 ShoppingItemEditor(item: item)
             }
@@ -426,6 +430,7 @@ struct ShoppingListView: View {
                 canAdd: !trimmedItemName.isEmpty && !isResolvingCategory,
                 onAdd: addItem,
                 onVoiceInput: { showingVoiceInput = true },
+                onPhotoInput: { showingPhotoCapture = true },
                 showsBookingPrompt: showingBookingPrompt,
                 onPickReceiptSource: { option in
                     dismissBookingPrompt()
@@ -588,7 +593,8 @@ struct ShoppingListView: View {
     }
 
     @MainActor
-    private func addSingleItem(name: String, quantity: Double, unit: String) async {
+    @discardableResult
+    private func addSingleItem(name: String, quantity: Double, unit: String) async -> ShoppingListItem {
         seedDefaultCategoriesIfNeeded()
         seedFallbackCategoryIfNeeded()
         let resolution = await categoryResolution(for: name)
@@ -609,6 +615,46 @@ struct ShoppingListView: View {
         rememberUsage(quantity: quantity, for: name)
         ShoppingPurchaseHistory.record(name: name, listID: list.id, in: modelContext)
         notifyShareOfLocalChange("Artikel hinzugefuegt")
+        return newItem
+    }
+
+    // Eigene Eigenschaften statt inline im Body: die Kette der Sheets bringt den Typechecker
+    // sonst zum Aufgeben (siehe die Notiz zu verschachtelten Bodies in CLAUDE.md).
+    private var photoCaptureSheet: some View {
+        CameraPhotoPicker(
+            onCapture: { data in
+                showingPhotoCapture = false
+                // Verkleinert wird sofort: das Rohbild der Kamera ist mehrere Megabyte gross,
+                // und es geht sowohl in die Erkennung als auch in den Datensatz.
+                guard let prepared = ShoppingItemImage.prepare(data) else { return }
+                photoForNewItem = ShoppingPhotoDraft(imageData: prepared.full)
+            },
+            onCancel: { showingPhotoCapture = false }
+        )
+        .ignoresSafeArea()
+    }
+
+    private func photoItemSheet(for draft: ShoppingPhotoDraft) -> some View {
+        ShoppingPhotoItemSheet(
+            imageData: draft.imageData,
+            accent: settings.first?.theme.primaryAccent ?? .blue
+        ) { name, quantity, unit, imageData in
+            addItemFromPhoto(name: name, quantity: quantity, unit: unit, imageData: imageData)
+        }
+    }
+
+    // Derselbe Weg wie beim Tippen (`addSingleItem`), nur mit Bild: Kategorie lernen, Einheit
+    // merken, Kaufhistorie schreiben und die Freigabe anstossen gehoeren auch hier dazu.
+    private func addItemFromPhoto(name: String, quantity: Double, unit: String, imageData: Data) {
+        guard !list.isReadOnlyShare else { return }
+        let canonicalUnit = ShoppingUnit.canonical(unit)
+
+        Task { @MainActor in
+            let created = await addSingleItem(name: name, quantity: quantity, unit: canonicalUnit)
+            created.imageData = imageData
+            try? modelContext.save()
+            notifyShareOfLocalChange("Artikel aus Foto")
+        }
     }
 
     @MainActor
@@ -1264,6 +1310,7 @@ private struct ShoppingInputBar: View {
     let canAdd: Bool
     let onAdd: () -> Void
     let onVoiceInput: () -> Void
+    let onPhotoInput: () -> Void
 
     @State private var focusedField: ShoppingInputField?
 
@@ -1399,6 +1446,21 @@ private struct ShoppingInputBar: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 
+                // Steht schon etwas im Feld, ist "Hinzufuegen" gemeint -- dann waere ein Foto
+                // ein Umweg. Deshalb erscheint die Kamera nur neben dem Mikrofon.
+                if primaryAction == .voiceInput, CameraPhotoPicker.isAvailable {
+                    Button {
+                        focusedField = nil
+                        onPhotoInput()
+                    } label: {
+                        Image(systemName: "camera.circle.fill")
+                            .font(.system(size: 26))
+                            .foregroundStyle(accent)
+                    }
+                    .accessibilityLabel("Artikel fotografieren")
+                    .transition(.scale.combined(with: .opacity))
+                }
+
                 Button {
                     switch primaryAction {
                     case .add:
@@ -1453,6 +1515,7 @@ private struct ShoppingBottomBar: View {
     let canAdd: Bool
     let onAdd: () -> Void
     let onVoiceInput: () -> Void
+    let onPhotoInput: () -> Void
 
     var showsBookingPrompt: Bool = false
     var onPickReceiptSource: (ReceiptSourceOption) -> Void = { _ in }
@@ -1493,7 +1556,8 @@ private struct ShoppingBottomBar: View {
                 dueSuggestions: dueSuggestions,
                 canAdd: canAdd,
                 onAdd: onAdd,
-                onVoiceInput: onVoiceInput
+                onVoiceInput: onVoiceInput,
+                onPhotoInput: onPhotoInput
             )
         }
         .background(Color(uiColor: .systemGroupedBackground))

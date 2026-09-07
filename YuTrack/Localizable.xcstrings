@@ -6770,6 +6770,17 @@
           }
         }
       }
+    },
+    "Weitere anzeigen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show more"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

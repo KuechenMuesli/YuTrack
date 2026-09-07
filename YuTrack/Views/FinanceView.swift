@@ -322,6 +322,9 @@ struct FinanceView: View {
                 }
             }
             .navigationTitle("Finanzen")
+            .navigationDestination(for: FinanceBudgetDestination.self) { _ in
+                FinanceBudgetOverviewView()
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     if let preparingExport {

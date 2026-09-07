@@ -17,17 +17,36 @@ struct FinanceBudgetDetailView: View {
 
     @State private var selectedPeriod: FinanceBudgetPeriod?
     @State private var selectedSectionStart: Date?
+    @State private var sections: [BudgetHistorySection] = []
+    @State private var visibleTransactionLimit = FinanceBudgetDetailView.transactionPageSize
     @State private var showingEditor = false
     @State private var editingTransaction: Transaction?
     @State private var shownReceipts: BudgetReceiptRequest?
 
+    // Nur so weit zurueck, wie der laengste Zeitraum dieses Budgets es braucht. Vorher holte die
+    // Seite pauschal drei Jahre -- bei einem gewachsenen Bestand sind das zehntausende Buchungen,
+    // die SwiftData beim Oeffnen alle erzeugt, obwohl ein Tagesbudget vierzehn Tage braucht.
     init(budget: FinanceBudget) {
         self.budget = budget
-        let calendar = Calendar.current
-        let start = calendar.date(byAdding: .year, value: -3, to: calendar.startOfDay(for: Date()))
-            ?? Date.distantPast
+        let start = FinanceBudgetDetailView.historyStart(for: budget)
         _expenses = Query(filter: #Predicate<Transaction> { $0.date >= start && $0.amount < 0 })
     }
+
+    private static func historyStart(for budget: FinanceBudget) -> Date {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let longest = budget.limits
+            .map(\.period)
+            .max { $0.sortOrder < $1.sortOrder } ?? .monthly
+
+        return calendar.date(
+            byAdding: longest.calendarComponent,
+            value: -longest.historySectionCount,
+            to: today
+        ) ?? Date.distantPast
+    }
+
+    private static let transactionPageSize = 50
 
     private var theme: AppTheme { settings.first?.theme ?? .standard }
 
@@ -40,7 +59,9 @@ struct FinanceBudgetDetailView: View {
         return availablePeriods.first ?? .monthly
     }
 
-    private var sections: [BudgetHistorySection] {
+    // Einmal je Aenderung statt bei jeder Body-Auswertung: der Verlauf laeuft ueber den ganzen
+    // geladenen Bestand, und `body` wird bei jeder Auswahl im Diagramm neu ausgewertet.
+    private func makeSections() -> [BudgetHistorySection] {
         FinanceBudgetCalculator.history(
             budget: FinanceBudgetCalculator.Budget(
                 id: budget.id,
@@ -57,8 +78,11 @@ struct FinanceBudgetDetailView: View {
         )
     }
 
+    private var recomputeKey: String {
+        "\(activePeriod.rawValue)|\(expenses.count)|\(budget.limitsRaw)|\(budget.categoryNamesRaw)"
+    }
+
     var body: some View {
-        let sections = sections
         let active = activeSection(in: sections)
 
         List {
@@ -94,10 +118,12 @@ struct FinanceBudgetDetailView: View {
             // Bewusst kein Leerzustand: ein Zeitraum ohne Ausgaben ist ein guter Zeitraum, keine
             // Fehlermeldung. Dann steht dort einfach nichts.
             if let active {
-                let visible = transactions(in: active)
-                if !visible.isEmpty {
+                let matching = transactions(in: active)
+                if !matching.isEmpty {
                     Section {
-                        ForEach(visible) { transaction in
+                        // Seitenweise wie die Buchungsliste der Uebersicht: jede Zeile bringt
+                        // eigene Abfragen mit, und ein voller Monat auf einmal legt die Seite lahm.
+                        ForEach(matching.prefix(visibleTransactionLimit)) { transaction in
                             Button {
                                 editingTransaction = transaction
                             } label: {
@@ -108,6 +134,12 @@ struct FinanceBudgetDetailView: View {
                                 )
                             }
                             .buttonStyle(.plain)
+                        }
+
+                        if matching.count > visibleTransactionLimit {
+                            Button("Weitere anzeigen") {
+                                visibleTransactionLimit += Self.transactionPageSize
+                            }
                         }
                     } header: {
                         Text(sectionTitle(for: active))
@@ -143,8 +175,15 @@ struct FinanceBudgetDetailView: View {
         .sheet(item: $shownReceipts) { request in
             ReceiptViewer(documents: request.documents)
         }
+        .task(id: recomputeKey) {
+            sections = makeSections()
+        }
         .onChange(of: activePeriod) { _, _ in
             selectedSectionStart = nil
+            visibleTransactionLimit = Self.transactionPageSize
+        }
+        .onChange(of: selectedSectionStart) { _, _ in
+            visibleTransactionLimit = Self.transactionPageSize
         }
     }
 
@@ -321,7 +360,9 @@ private struct FinanceBudgetHistoryChart: View {
             get: { selectedStart },
             set: { newValue in
                 guard let newValue else { return }
-                selectedStart = section(containing: newValue)?.start
+                let start = section(containing: newValue)?.start
+                guard start != selectedStart else { return }
+                selectedStart = start
             }
         )
     }

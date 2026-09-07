@@ -543,7 +543,8 @@ struct FinanceView: View {
                 },
                 aggregates: aggregates,
                 expenseSlices: expenseSlices,
-                isCollapsed: $isChartCollapsed
+                isCollapsed: $isChartCollapsed,
+                canCollapse: !isWideLayout
             )
         }
         .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
@@ -676,6 +677,13 @@ private struct FinanceOverviewHeader: View {
     let aggregates: FinanceAggregates
     let expenseSlices: [CategoryExpenseSlice]
     @Binding var isCollapsed: Bool
+    // Im breiten Layout steht die Uebersicht in einer eigenen Spalte neben den Buchungen --
+    // dort verdeckt das Diagramm nichts, und Zuklappen liesse die Spalte bloss leer stehen.
+    let canCollapse: Bool
+
+    private var showsChart: Bool {
+        !(canCollapse && isCollapsed)
+    }
 
 
     private var cumulativePoints: [FinanceCumulativePoint] {
@@ -733,8 +741,12 @@ private struct FinanceOverviewHeader: View {
                 FinanceMetric(title: "Ausgaben", amount: displayedExpenses, color: theme.expenseColor)
                 FinanceMetric(title: "Saldo", amount: displayedBalance, color: displayedBalance >= 0 ? theme.incomeColor : theme.expenseColor)
             }
-            
-            if !isCollapsed {
+
+            if canCollapse {
+                collapseToggle
+            }
+
+            if showsChart {
                 Picker("Diagramm", selection: $selectedChart) {
                     ForEach(FinanceChartKind.allCases) { chart in
                         Text(chart.shortTitle).tag(chart)
@@ -745,8 +757,6 @@ private struct FinanceOverviewHeader: View {
                 chart
                     .frame(height: selectedChart.hasFixedHeight ? 340 : nil)
             }
-
-            collapseToggle
         }
     }
 
@@ -789,31 +799,35 @@ private struct FinanceOverviewHeader: View {
         }
     }
 
-    // Die Zeile, die ohnehin schon Diagrammnamen und Anzahl trug, ist jetzt zugleich der Schalter.
-    // Wer die Buchungen sucht, klappt einmal zu und hat sie oben, statt an Diagramm und
-    // Kategorienliste vorbeizuscrollen -- Zeitraum und die drei Kennzahlen bleiben stehen.
+    // Der Schalter sagt jetzt selbst, was er tut. Vorher stand hier die Anzahl der Buchungen und
+    // war zugleich der Schalter fuers Diagramm: die Zahl steht ohnehin ueber der Buchungsliste,
+    // und dass ein Tipp darauf das Diagramm zuklappt, war aus nichts abzulesen. Welches Diagramm
+    // wieder erscheint, steht nur im zugeklappten Zustand daneben -- offen sagt das der Picker.
     private var collapseToggle: some View {
         Button {
             withAnimation(.snappy(duration: 0.25)) {
                 isCollapsed.toggle()
             }
         } label: {
-            HStack {
-                Image(systemName: selectedChart.systemImage)
-                Text(selectedChart.title)
-                    .font(.caption.weight(.medium))
-                Spacer()
-                Text("\(totals.count) Buchungen")
-                    .font(.caption)
+            HStack(spacing: 6) {
                 Image(systemName: "chevron.down")
                     .font(.caption2.weight(.semibold))
                     .rotationEffect(.degrees(isCollapsed ? -90 : 0))
+
+                Text(isCollapsed ? "Diagramm einblenden" : "Diagramm ausblenden")
+                    .font(.caption.weight(.medium))
+
+                Spacer(minLength: 8)
+
+                if isCollapsed {
+                    Label(selectedChart.title, systemImage: selectedChart.systemImage)
+                        .font(.caption)
+                }
             }
             .foregroundStyle(.secondary)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isCollapsed ? "Diagramm einblenden" : "Diagramm ausblenden")
     }
 }
 

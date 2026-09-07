@@ -18,13 +18,37 @@ nonisolated enum ReceiptParser {
             .filter { !$0.isEmpty }
 
         return ReceiptScan(
-            merchant: merchant(in: lines),
+            merchant: knownFormatMerchant(in: text) ?? merchant(in: lines),
             amount: totalAmount(in: lines)
         )
     }
 
+    // Eine Amazon-Bestelluebersicht nennt die Marke nirgends: oben steht "Bestelluebersicht",
+    // darunter gleich die Anschrift. Eindeutig ist allein die Bestellnummer im Format 3-7-7 --
+    // in dieser Form vergibt sie sonst niemand.
+    static func knownFormatMerchant(in text: String) -> String? {
+        hasAmazonOrderNumber(in: text) ? "Amazon" : nil
+    }
+
+    private static func hasAmazonOrderNumber(in text: String) -> Bool {
+        for token in text.components(separatedBy: .whitespacesAndNewlines) {
+            let parts = token.split(separator: "-", omittingEmptySubsequences: false)
+            guard parts.count == 3,
+                  parts[0].count == 3, parts[1].count == 7, parts[2].count == 7,
+                  parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) })
+            else { continue }
+            return true
+        }
+        return false
+    }
+
+    // "Gesamtsumme" muss "Summe" schlagen, und zwar unabhaengig davon, welche Zeile weiter unten
+    // steht: eine Amazon-Bestelluebersicht fuehrt beide, und dazwischen einen Gutschein. Vorher
+    // lagen beide im selben Rang, es gewann der letzte Treffer -- und "gesamtsumme" traf ohnehin
+    // kein Schluesselwort, weil `containsWord` ganze Woerter vergleicht.
     private static let totalKeywordTiers: [[String]] = [
-        ["zu zahlen", "zahlbetrag", "gesamtbetrag", "endbetrag", "summe", "gesamt", "total"],
+        ["gesamtsumme", "gesamtbetrag", "endbetrag", "endsumme", "zu zahlen", "zahlbetrag", "gesamtpreis", "rechnungssumme"],
+        ["summe", "gesamt", "total"],
         ["betrag", "brutto", "rechnungsbetrag"],
         ["ec", "girocard", "kartenzahlung", "zahlung", "visa", "mastercard", "kreditkarte", "bar"]
     ]
@@ -74,8 +98,13 @@ nonisolated enum ReceiptParser {
         return largestAmount(in: lines)
     }
 
+    // Eine Ueberschrift wie "Versandadresse" beendet die Suche, statt nur uebersprungen zu werden:
+    // was darunter steht, ist eine Anschrift. Auf einem Kassenbon steht der Haendler ueber seiner
+    // Adresse, hier geht also nichts verloren -- ohne den Abbruch wurde aus einer
+    // Amazon-Bestelluebersicht erst "Versandadresse" und danach der Name des Empfaengers.
     static func merchant(in lines: [String]) -> String? {
         for line in lines.prefix(8) {
+            guard !isNonMerchantHeading(line) else { return nil }
             guard line.count >= 3 else { continue }
             guard line.filter(\.isLetter).count >= 3 else { continue }
             guard !isAddressLike(line) else { continue }
@@ -86,6 +115,20 @@ nonisolated enum ReceiptParser {
         }
         return nil
     }
+
+    // Bewusst exakter Vergleich der ganzen Zeile: als Teilzeichenkette wuerde "Rechnung" jeden
+    // Haendler treffen, der das Wort im Namen fuehrt.
+    private static func isNonMerchantHeading(_ line: String) -> Bool {
+        nonMerchantHeadings.contains(merchantKey(line))
+    }
+
+    private static let nonMerchantHeadings: Set<String> = [
+        "versandadresse", "lieferadresse", "lieferanschrift", "rechnungsadresse",
+        "rechnungsanschrift", "zahlungsart", "zahlungsweise", "bestelluebersicht",
+        "bestellnummer", "bestelldatum", "rechnungsnummer", "rechnungsdatum",
+        "kundennummer", "bestellbestaetigung", "lieferschein", "quittung",
+        "kassenbon", "empfaenger", "deutschland", "oesterreich", "schweiz"
+    ]
 
     // Die Summe steht auf einem Bon meist mehrfach: als Summe, als gezahlter Betrag und als
     // Bruttowert in der Steuertabelle. Die groesste Zahl ist dagegen oft ein Nebenwert.

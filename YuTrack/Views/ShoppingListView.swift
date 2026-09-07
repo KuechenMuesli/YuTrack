@@ -1460,24 +1460,35 @@ private struct ShoppingInputBar: View {
                         .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    Color(uiColor: .secondarySystemGroupedBackground),
+                    in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+                )
+                .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
                 
                 // Zwei gleich grosse Knoepfe dicht nebeneinander: sie sind zwei Wege in dieselbe
                 // Eingabe und sollen als Paar lesbar sein, nicht als Haupt- und Nebenknopf.
                 if !isExpanded, CameraPhotoPicker.isAvailable {
-                    Button {
+                    ShoppingRoundActionButton(
+                        systemImage: "camera.fill",
+                        accent: accent,
+                        isEnabled: true
+                    ) {
                         focusedField = nil
                         onPhotoInput()
-                    } label: {
-                        Image(systemName: "camera.circle.fill")
-                            .font(.system(size: 32))
-                            .foregroundStyle(accent)
                     }
                     .accessibilityLabel("Artikel fotografieren")
                     .transition(.scale.combined(with: .opacity))
                 }
 
-                Button {
+                ShoppingRoundActionButton(
+                    systemImage: primaryAction.systemImageName,
+                    accent: accent,
+                    isEnabled: primaryAction != .disabled
+                ) {
                     switch primaryAction {
                     case .add:
                         onAdd()
@@ -1488,20 +1499,11 @@ private struct ShoppingInputBar: View {
                     case .disabled:
                         break
                     }
-                } label: {
-                    Image(systemName: primaryAction.systemImageName)
-                        .font(.system(size: 32))
-                        .foregroundStyle(primaryAction.tint(accent: settings.first?.theme.primaryAccent ?? .blue))
-                        .contentTransition(.symbolEffect(.replace))
-                        .symbolEffect(.bounce, value: itemName)
                 }
-                .disabled(primaryAction == .disabled)
                 .accessibilityLabel(primaryAction.accessibilityLabel)
                 .animation(.easeInOut(duration: 0.18), value: primaryAction)
             }
             .animation(.easeInOut(duration: 0.2), value: isExpanded)
-            .padding(12)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .padding(.horizontal)
             .padding(.top, 12)
             .padding(.bottom, 6)
@@ -1755,8 +1757,8 @@ private enum ShoppingInputBarAction: Equatable {
 
     var systemImageName: String {
         switch self {
-        case .add, .disabled: "plus.circle.fill"
-        case .voiceInput: "mic.circle.fill"
+        case .add, .disabled: "plus"
+        case .voiceInput: "mic.fill"
         }
     }
 
@@ -1766,12 +1768,40 @@ private enum ShoppingInputBarAction: Equatable {
         case .voiceInput: String(localized: "Artikel diktieren")
         }
     }
+}
 
-    func tint(accent: Color) -> Color {
-        switch self {
-        case .add, .voiceInput: accent
-        case .disabled: .secondary.opacity(0.3)
+// Gleiche Gestalt wie der Scan-Knopf im Kalorienteil: 44 Punkte, Farbverlauf und ein farbiger
+// Schatten, der ihn von der Flaeche abhebt. Beide Bereiche sollen sich gleich anfuehlen.
+private struct ShoppingRoundActionButton: View {
+    let systemImage: String
+    let accent: Color
+    let isEnabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(background, in: Circle())
+                .shadow(color: shadowColor, radius: 8, y: 4)
+                .contentTransition(.symbolEffect(.replace))
         }
+        .disabled(!isEnabled)
+    }
+
+    private var background: LinearGradient {
+        let base = isEnabled ? accent : Color.secondary.opacity(0.35)
+        return LinearGradient(
+            colors: [base, base.opacity(0.8)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    private var shadowColor: Color {
+        isEnabled ? accent.opacity(0.3) : .clear
     }
 }
 

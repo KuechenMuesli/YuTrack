@@ -530,10 +530,10 @@ nonisolated struct FinanceTransactionFilter: Hashable, Sendable {
     }
 
     @MainActor
-    func descriptor(limit: Int? = nil) -> FetchDescriptor<Transaction> {
+    func descriptor(limit: Int? = nil, sort: FinanceTransactionSort = .default) -> FetchDescriptor<Transaction> {
         var descriptor = FetchDescriptor<Transaction>(
             predicate: predicate,
-            sortBy: [SortDescriptor(\Transaction.date, order: .reverse)]
+            sortBy: sort.sortDescriptors
         )
         descriptor.fetchLimit = limit
         return descriptor

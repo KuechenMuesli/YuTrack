@@ -753,8 +753,9 @@ struct AddTransactionCategoryView: View {
             category.emoji = emoji
         } else {
             let nextSortOrder = (categories.map(\.sortOrder).max() ?? -1) + 1
-            let newCat = TransactionCategory(name: trimmedName, emoji: emoji, sortOrder: nextSortOrder)
-            modelContext.insert(newCat)
+            modelContext.insert(
+                TransactionCategory(name: trimmedName, emoji: emoji, sortOrder: nextSortOrder)
+            )
         }
         
         dismiss()

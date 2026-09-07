@@ -41,8 +41,28 @@ struct FinanceView: View {
     @State private var preparingExport: FinanceExportFormat?
     @State private var preparedExport: FinancePreparedExport?
     @State private var exportErrorMessage: String?
+    // Ueber `@AppStorage`, damit der Zustand einen Neustart und den Wechsel zwischen den Tabs
+    // ueberlebt: wer die Finanzen als Buchungsliste benutzt, will nicht jedes Mal neu zuklappen.
+    @AppStorage("financeChartCollapsed") private var isChartCollapsed = false
+    @AppStorage(FinanceTransactionSortStorage.key) private var transactionSortRaw = FinanceTransactionSort.default.rawValue
 
     private static let pageSize = 60
+
+    private var transactionSort: FinanceTransactionSort {
+        FinanceTransactionSort(rawValue: transactionSortRaw) ?? .default
+    }
+
+    private var sortBinding: Binding<FinanceTransactionSort> {
+        Binding(
+            get: { transactionSort },
+            set: { newSort in
+                transactionSortRaw = newSort.rawValue
+                // Beim Wechsel der Sortierung wieder oben anfangen: die nachgeladenen Seiten
+                // gehoerten zur alten Reihenfolge.
+                visibleLimit = Self.pageSize
+            }
+        )
+    }
 
     private var selectedPeriodInterval: DateInterval {
         guard selectedPeriod == .max,
@@ -243,6 +263,10 @@ struct FinanceView: View {
         NavigationStack {
             List {
                 Section {
+                    FinanceBudgetLink()
+                }
+
+                Section {
                     FinanceOverviewHeader(
                         selectedPeriod: $selectedPeriod,
                         selectedChart: $selectedChart,
@@ -255,12 +279,13 @@ struct FinanceView: View {
                             aggregates.bucketSelection(at: $0)
                         },
                         aggregates: aggregates,
-                        expenseSlices: expenseSlices
+                        expenseSlices: expenseSlices,
+                        isCollapsed: $isChartCollapsed
                     )
                 }
                 .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                 .listRowBackground(Color(uiColor: .systemGroupedBackground))
-                
+
                 if aggregateStore.hasLoaded && displayedCount == 0 {
                     Section {
                         ContentUnavailableView(
@@ -275,13 +300,15 @@ struct FinanceView: View {
                             selectedCategory: selectedCategory,
                             selectedDateLabel: chartDateSelection?.label,
                             clearCategory: clearCategoryFilter,
-                            clearDate: clearChartDateSelection
+                            clearDate: clearChartDateSelection,
+                            sort: sortBinding
                         )
                     }
                 } else if selectedChart == .fixedVsVariable {
                     FinanceFixedVariableSections(
                         filter: transactionFilter,
                         limit: visibleLimit,
+                        sort: sortBinding,
                         categories: categories,
                         grouping: expenseGrouping,
                         selectedDateLabel: chartDateSelection?.label,
@@ -296,6 +323,7 @@ struct FinanceView: View {
                         FinanceTransactionRows(
                             filter: transactionFilter,
                             limit: visibleLimit,
+                            sort: transactionSort,
                             categories: categories,
                             onSelect: { editingTransaction = $0 },
                             onOpenReceipts: showReceipts(for:),
@@ -308,12 +336,16 @@ struct FinanceView: View {
                             selectedCategory: selectedCategory,
                             selectedDateLabel: chartDateSelection?.label,
                             clearCategory: clearCategoryFilter,
-                            clearDate: clearChartDateSelection
+                            clearDate: clearChartDateSelection,
+                            sort: sortBinding
                         )
                     }
                 }
             }
             .navigationTitle("Finanzen")
+            .navigationDestination(for: FinanceBudgetDestination.self) { _ in
+                FinanceBudgetOverviewView()
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     if let preparingExport {
@@ -564,6 +596,7 @@ private struct FinanceOverviewHeader: View {
     
     let aggregates: FinanceAggregates
     let expenseSlices: [CategoryExpenseSlice]
+    @Binding var isCollapsed: Bool
 
 
     private var cumulativePoints: [FinanceCumulativePoint] {
@@ -622,15 +655,28 @@ private struct FinanceOverviewHeader: View {
                 FinanceMetric(title: "Saldo", amount: displayedBalance, color: displayedBalance >= 0 ? theme.incomeColor : theme.expenseColor)
             }
             
-            Picker("Diagramm", selection: $selectedChart) {
-                ForEach(FinanceChartKind.allCases) { chart in
-                    Text(chart.shortTitle).tag(chart)
+            if !isCollapsed {
+                Picker("Diagramm", selection: $selectedChart) {
+                    ForEach(FinanceChartKind.allCases) { chart in
+                        Text(chart.shortTitle).tag(chart)
+                    }
                 }
+                .pickerStyle(.segmented)
+
+                chart
+                    .frame(height: selectedChart.hasFixedHeight ? 340 : nil)
             }
-            .pickerStyle(.segmented)
-            
-            Group {
-                switch selectedChart {
+
+            collapseToggle
+        }
+    }
+
+    // Zugeklappt wird das Diagramm gar nicht erst gebaut -- Swift Charts rechnet sonst im
+    // Verborgenen weiter, und genau davon wollte man ja weg.
+    @ViewBuilder
+    private var chart: some View {
+        Group {
+            switch selectedChart {
                 case .categories:
                     FinanceCategoryPieChart(
                         slices: expenseSlices,
@@ -660,22 +706,35 @@ private struct FinanceOverviewHeader: View {
                         buckets: aggregates.balanceBuckets,
                         granularity: aggregates.balanceGranularity
                     )
-                }
             }
-            .frame(height: selectedChart == .categories ? nil : 340)
-            
+        }
+    }
+
+    // Die Zeile, die ohnehin schon Diagrammnamen und Anzahl trug, ist jetzt zugleich der Schalter.
+    // Wer die Buchungen sucht, klappt einmal zu und hat sie oben, statt an Diagramm und
+    // Kategorienliste vorbeizuscrollen -- Zeitraum und die drei Kennzahlen bleiben stehen.
+    private var collapseToggle: some View {
+        Button {
+            withAnimation(.snappy(duration: 0.25)) {
+                isCollapsed.toggle()
+            }
+        } label: {
             HStack {
                 Image(systemName: selectedChart.systemImage)
-                    .foregroundStyle(.secondary)
                 Text(selectedChart.title)
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
                 Spacer()
                 Text("\(totals.count) Buchungen")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .rotationEffect(.degrees(isCollapsed ? -90 : 0))
             }
+            .foregroundStyle(.secondary)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isCollapsed ? "Diagramm einblenden" : "Diagramm ausblenden")
     }
 }
 
@@ -1645,13 +1704,14 @@ private struct FinanceTransactionRows: View {
     init(
         filter: FinanceTransactionFilter,
         limit: Int,
+        sort: FinanceTransactionSort,
         categories: [TransactionCategory],
         onSelect: @escaping (Transaction) -> Void,
         onOpenReceipts: @escaping (Transaction) -> Void,
         onDelete: @escaping ([Transaction]) -> Void,
         onReachEnd: @escaping () -> Void
     ) {
-        _transactions = Query(filter.descriptor(limit: limit))
+        _transactions = Query(filter.descriptor(limit: limit, sort: sort))
         self.categories = categories
         self.onSelect = onSelect
         self.onOpenReceipts = onOpenReceipts
@@ -1698,6 +1758,7 @@ private struct FinanceFixedVariableSections: View {
 
     let categories: [TransactionCategory]
     let grouping: FinanceExpenseGrouping
+    let sort: Binding<FinanceTransactionSort>
     let selectedDateLabel: String?
     let clearDate: () -> Void
     let onSelect: (Transaction) -> Void
@@ -1708,6 +1769,7 @@ private struct FinanceFixedVariableSections: View {
     init(
         filter: FinanceTransactionFilter,
         limit: Int,
+        sort: Binding<FinanceTransactionSort>,
         categories: [TransactionCategory],
         grouping: FinanceExpenseGrouping,
         selectedDateLabel: String?,
@@ -1717,7 +1779,8 @@ private struct FinanceFixedVariableSections: View {
         onDelete: @escaping ([Transaction]) -> Void,
         onReachEnd: @escaping () -> Void
     ) {
-        _transactions = Query(filter.descriptor(limit: limit))
+        _transactions = Query(filter.descriptor(limit: limit, sort: sort.wrappedValue))
+        self.sort = sort
         self.categories = categories
         self.grouping = grouping
         self.selectedDateLabel = selectedDateLabel
@@ -1770,7 +1833,8 @@ private struct FinanceFixedVariableSections: View {
                 title: "Fixkosten",
                 amount: grouping.fixed,
                 selectedDateLabel: selectedDateLabel,
-                clearDate: clearDate
+                clearDate: clearDate,
+                sort: sort
             )
         }
 
@@ -1835,6 +1899,9 @@ private struct FinanceFixedVariableHeader: View {
     let amount: Double
     let selectedDateLabel: String?
     let clearDate: () -> Void
+    // Nur die erste Gruppe traegt das Menue: die Sortierung gilt fuer alle drei, und dreimal
+    // dasselbe Menue waere dreimal dieselbe Frage.
+    var sort: Binding<FinanceTransactionSort>?
 
     var body: some View {
         HStack {
@@ -1844,6 +1911,10 @@ private struct FinanceFixedVariableHeader: View {
                 .foregroundStyle(.secondary)
 
             Spacer()
+
+            if let sort {
+                FinanceTransactionSortMenu(sort: sort)
+            }
 
             if let selectedDateLabel {
                 Button(action: clearDate) {
@@ -1857,12 +1928,37 @@ private struct FinanceFixedVariableHeader: View {
     }
 }
 
+// Ein Menue statt Auf/Ab-Pfeilen: bei vorzeichenbehafteten Betraegen sagen Richtungsnamen das
+// Gegenteil dessen, was man erwartet -- die Faelle heissen deshalb nach ihrer Wirkung.
+struct FinanceTransactionSortMenu: View {
+    @Binding var sort: FinanceTransactionSort
+
+    var body: some View {
+        Menu {
+            Picker("Sortierung", selection: $sort) {
+                ForEach(FinanceTransactionSort.allCases) { option in
+                    Label(option.title, systemImage: option.systemImage).tag(option)
+                }
+            }
+        } label: {
+            HStack(spacing: 3) {
+                Image(systemName: "arrow.up.arrow.down")
+                Text(sort.title)
+            }
+            .font(.caption)
+            .textCase(nil)
+        }
+        .accessibilityLabel("Sortierung")
+    }
+}
+
 private struct FinanceTransactionsHeader: View {
     let count: Int
     let selectedCategory: String?
     let selectedDateLabel: String?
     let clearCategory: () -> Void
     let clearDate: () -> Void
+    @Binding var sort: FinanceTransactionSort
 
     var body: some View {
         HStack {
@@ -1870,6 +1966,7 @@ private struct FinanceTransactionsHeader: View {
             Text("\(count)")
                 .foregroundStyle(.secondary)
             Spacer()
+            FinanceTransactionSortMenu(sort: $sort)
             if let selectedDateLabel {
                 Button(action: clearDate) {
                     Label(selectedDateLabel, systemImage: "xmark.circle.fill")
@@ -1889,7 +1986,9 @@ private struct FinanceTransactionsHeader: View {
     }
 }
 
-private struct FinanceTransactionRow: View {
+// Nicht `private`: die Budget-Detailseite zeigt dieselbe Zeile, damit eine Buchung ueberall
+// gleich aussieht.
+struct FinanceTransactionRow: View {
     @Environment(\.dateDisplayFormat) private var dateDisplayFormat
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     let transaction: Transaction
@@ -2095,6 +2194,12 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
         case .fixedVsVariable: String(localized: "Fix")
         case .monthly: String(localized: "Zeiträume")
         }
+    }
+
+    // Das Kreisdiagramm bringt mit seiner Kategorienliste eine eigene Hoehe mit und wuerde in
+    // 340 Punkten gestaucht.
+    var hasFixedHeight: Bool {
+        self != .categories
     }
 
     var systemImage: String {

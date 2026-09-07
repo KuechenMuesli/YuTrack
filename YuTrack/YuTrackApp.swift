@@ -51,7 +51,8 @@ enum YuTrackModelContainer {
             UserSettings.self,
             TransactionCategory.self,
             ReceiptMerchantRule.self,
-            FoodServingRule.self
+            FoodServingRule.self,
+            FinanceBudget.self
         ])
         do {
             return try ModelContainer(for: schema, configurations: [configuration(for: schema, syncsWithCloud: true)])

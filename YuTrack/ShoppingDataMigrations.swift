@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 enum ShoppingDataMigrations {
-    private static let currentVersion = 4
+    private static let currentVersion = 5
     private static let versionKey = "shoppingDataMigrationVersion"
 
     @MainActor
@@ -30,6 +30,10 @@ enum ShoppingDataMigrations {
 
         if installedVersion < 4 {
             migrateSingleReminderToList(in: context)
+        }
+
+        if installedVersion < 5 {
+            migrateCategoryBudgetsToBudgetObjects(in: context)
         }
 
         UserDefaults.standard.set(currentVersion, forKey: versionKey)
@@ -126,6 +130,44 @@ enum ShoppingDataMigrations {
             removal.append(index)
         }
         return removal
+    }
+
+    // Ein Budget hing zuerst als Monatsbetrag direkt an der Kategorie. Es gehoert jetzt zu einem
+    // eigenen Objekt mit 1..n Kategorien und beliebig vielen Zeitraeumen -- der alte Betrag wird
+    // deshalb zu einem Budget, das genau seine Kategorie fuehrt und monatlich rechnet. Das Feld
+    // bleibt danach stehen, aber auf 0: sonst legte ein zweites Geraet dasselbe Budget noch einmal an.
+    @MainActor
+    private static func migrateCategoryBudgetsToBudgetObjects(in context: ModelContext) {
+        guard let categories = try? context.fetch(FetchDescriptor<TransactionCategory>()) else { return }
+
+        let existing = (try? context.fetch(FetchDescriptor<FinanceBudget>())) ?? []
+        var takenNames = Set(existing.map(\.name))
+        var nextSortOrder = (existing.map(\.sortOrder).max() ?? -1) + 1
+        var didChange = false
+
+        for category in categories.sorted(by: { $0.sortOrder < $1.sortOrder }) {
+            guard category.monthlyBudget > 0 else { continue }
+
+            if !takenNames.contains(category.name) {
+                context.insert(
+                    FinanceBudget(
+                        name: category.name,
+                        categoryNames: [category.name],
+                        limits: [FinanceBudgetLimit(period: .monthly, amount: category.monthlyBudget)],
+                        sortOrder: nextSortOrder
+                    )
+                )
+                takenNames.insert(category.name)
+                nextSortOrder += 1
+            }
+
+            category.monthlyBudget = 0
+            didChange = true
+        }
+
+        if didChange {
+            try? context.save()
+        }
     }
 
     @MainActor

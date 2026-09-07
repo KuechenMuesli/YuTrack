@@ -306,6 +306,12 @@ struct SettingsView: View {
                                         }
 
                                         NavigationLink {
+                                            FinanceBudgetOverviewView()
+                                        } label: {
+                                            Label("Budgets", systemImage: "gauge.with.dots.needle.bottom.50percent")
+                                        }
+
+                                        NavigationLink {
                                             FinanceDuplicateCleanupView()
                                         } label: {
                                             Label("Doppelte Buchungen", systemImage: "doc.on.doc")

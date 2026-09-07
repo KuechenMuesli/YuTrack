@@ -135,7 +135,10 @@ struct AddTransactionView: View {
                     CentAmountInput(
                         cents: $cents,
                         autoFocus: initialCents == 0,
-                        onNext: { isTitleFocused = true }
+                        onNext: { isTitleFocused = true },
+                        keyboardLeading: {
+                            ReceiptKeyboardButton(accent: accent, onSelect: handleSourceSelection)
+                        }
                     )
                     .foregroundStyle(transactionType == .income ? .green : .primary)
                 }
@@ -836,6 +839,54 @@ private extension UIKeyboardType {
     static let emoji = UIKeyboardType(rawValue: 124) ?? .default
 }
 
+
+// Der Bon gehoert dorthin, wo die Buchung entsteht: ueber die Zahlentastatur, die beim Oeffnen
+// ohnehin schon steht. Ein Tap scannt, der lange Druck bietet Foto und Datei an -- der haeufige
+// Fall kostet damit keinen Auswahlschritt und keinen Weg durch das Formular.
+private struct ReceiptKeyboardButton: View {
+    let accent: Color
+    let onSelect: (ReceiptSourceOption) -> Void
+
+    private var alternativeSources: [ReceiptSourceOption] {
+        ReceiptSourceOption.allCases.filter { $0 != .scanner && $0.isAvailable }
+    }
+
+    var body: some View {
+        if ReceiptSourceOption.scanner.isAvailable {
+            Menu {
+                sourceButtons
+            } label: {
+                label
+            } primaryAction: {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
+                onSelect(.scanner)
+            }
+        } else {
+            Menu {
+                sourceButtons
+            } label: {
+                label
+            }
+        }
+    }
+
+    private var label: some View {
+        Label("Bon scannen", systemImage: "doc.viewfinder")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(accent)
+    }
+
+    @ViewBuilder
+    private var sourceButtons: some View {
+        ForEach(alternativeSources) { source in
+            Button {
+                onSelect(source)
+            } label: {
+                Label(source.displayName, systemImage: source.systemImageName)
+            }
+        }
+    }
+}
 
 private struct ReceiptAttachmentsSection: View {
     let existing: [TransactionAttachment]

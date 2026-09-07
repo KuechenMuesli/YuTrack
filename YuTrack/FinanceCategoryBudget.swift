@@ -33,6 +33,27 @@ nonisolated struct BudgetProgress: Identifiable, Equatable, Sendable {
     var isExceeded: Bool { periods.contains { $0.isExceeded } }
 }
 
+nonisolated struct BudgetHistorySection: Identifiable, Equatable, Sendable {
+    let start: Date
+    let period: FinanceBudgetPeriod
+    let limit: Double
+    let spent: Double
+    let isCurrent: Bool
+
+    var id: Date { start }
+
+    var isExceeded: Bool { spent > limit }
+
+    var fraction: Double {
+        guard limit > 0 else { return 0 }
+        return min(spent / limit, 1)
+    }
+
+    // Ueber dem Limit gekappt bei 1, damit ein einzelner Ausreisser die anderen Balken nicht
+    // unlesbar klein macht; dass es darueber ging, sagt die Farbe.
+    var overspend: Double { max(spent - limit, 0) }
+}
+
 nonisolated enum FinanceBudgetCalculator {
     struct Budget: Equatable, Sendable {
         let id: UUID
@@ -104,6 +125,50 @@ nonisolated enum FinanceBudgetCalculator {
                     ? lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
                     : lhs.highestShare > rhs.highestShare
             }
+    }
+
+    // Wie es in den vergangenen Abschnitten lief -- bei einem Tagesbudget die letzten Tage, bei
+    // einem Monatsbudget die letzten Monate. Ohne das sagt ein Budget nur, wie es *gerade* steht,
+    // und man sieht nicht, ob man es sonst haelt.
+    //
+    // Der laufende Abschnitt ist immer dabei, aber als `isCurrent` gekennzeichnet: er ist noch
+    // nicht vorbei, und ein halb verbrauchter Tag ist kein eingehaltenes Budget.
+    static func history(
+        budget: Budget,
+        period: FinanceBudgetPeriod,
+        expenses: [Expense],
+        sectionCount: Int,
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> [BudgetHistorySection] {
+        guard sectionCount > 0,
+              let limit = budget.limits.first(where: { $0.period == period })
+        else { return [] }
+
+        let wanted = Set(budget.categoryNames.map(normalized))
+        let relevant = expenses.filter { $0.amount < 0 && wanted.contains(normalized($0.categoryName)) }
+
+        return (0..<sectionCount).reversed().compactMap { offset in
+            guard let anchorDate = calendar.date(
+                byAdding: period.calendarComponent,
+                value: -offset,
+                to: now
+            ), let interval = calendar.dateInterval(of: period.calendarComponent, for: anchorDate) else {
+                return nil
+            }
+
+            let spent = relevant
+                .filter { interval.contains($0.date) }
+                .reduce(0) { $0 - $1.amount }
+
+            return BudgetHistorySection(
+                start: interval.start,
+                period: period,
+                limit: limit.amount,
+                spent: spent,
+                isCurrent: offset == 0
+            )
+        }
     }
 
     private static func spent(

@@ -12,152 +12,6 @@ enum FinanceQuickAction: String {
     }
 }
 
-// Ein Budget bringt seinen Bezugsrahmen selbst mit: der Tagesbetrag gilt fuer heute, der
-// Monatsbetrag fuer den laufenden Monat. Deshalb haengt dieser Teil bewusst **nicht** am
-// Zeitraumfilter des Diagramms und holt sich seine Buchungen selbst.
-//
-// Er steht als eigener Diagrammtyp in derselben Auswahl wie Kreis und Verlauf, nicht als
-// zusaetzlicher Abschnitt darunter: ein Dauerabschnitt haette den Weg zu den Buchungen bei jedem
-// Blick in die Finanzen verlaengert, auch wenn man gar kein Budget ansehen wollte.
-private struct FinanceBudgetChart: View {
-    let theme: AppTheme
-
-    @Query(sort: \FinanceBudget.sortOrder) private var budgets: [FinanceBudget]
-    @Query private var recentExpenses: [Transaction]
-
-    init(theme: AppTheme) {
-        self.theme = theme
-
-        // Ein Jahr zurueck, weil ein Budget auch jaehrlich sein kann; die genauen Grenzen je
-        // Zeitraum zieht der Rechner. Bewusst grosszuegig statt exakt: der Zeitraum wird einmal
-        // beim Erstellen der View bestimmt, und ein Tages- oder Monatswechsel bei geoeffneter App
-        // liesse eine knapp gesetzte Grenze sonst auf leere Zahlen laufen.
-        let calendar = Calendar.current
-        let start = calendar.date(byAdding: .year, value: -1, to: calendar.startOfDay(for: Date()))
-            ?? Date.distantPast
-        _recentExpenses = Query(
-            filter: #Predicate<Transaction> { $0.date >= start && $0.amount < 0 }
-        )
-    }
-
-    private var progress: [BudgetProgress] {
-        FinanceBudgetCalculator.progress(
-            budgets: budgets.map {
-                FinanceBudgetCalculator.Budget(
-                    id: $0.id,
-                    name: $0.name,
-                    categoryNames: $0.categoryNames,
-                    limits: $0.limits,
-                    sortOrder: $0.sortOrder
-                )
-            },
-            expenses: recentExpenses.map {
-                FinanceBudgetCalculator.Expense(
-                    categoryName: $0.category,
-                    amount: $0.amount,
-                    date: $0.date
-                )
-            }
-        )
-    }
-
-    var body: some View {
-        let items = progress
-
-        if items.isEmpty {
-            ContentUnavailableView(
-                "Keine Budgets festgelegt",
-                systemImage: "gauge.with.dots.needle.bottom.50percent",
-                description: Text("Unter Einstellungen → Finanzen → Budgets lässt sich eines anlegen.")
-            )
-            .frame(minHeight: 220)
-        } else {
-            VStack(alignment: .leading, spacing: 18) {
-                ForEach(items) { item in
-                    FinanceBudgetProgressCard(progress: item, theme: theme)
-                }
-            }
-        }
-    }
-}
-
-private struct FinanceBudgetProgressCard: View {
-    let progress: BudgetProgress
-    let theme: AppTheme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(progress.name)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-
-                Text(progress.categoryNames.joined(separator: ", "))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-
-            ForEach(progress.periods) { period in
-                FinanceBudgetPeriodRow(progress: period, theme: theme)
-            }
-        }
-    }
-}
-
-private struct FinanceBudgetPeriodRow: View {
-    let progress: BudgetPeriodProgress
-    let theme: AppTheme
-
-    private var barColor: Color {
-        progress.isExceeded ? theme.expenseColor : theme.primaryAccent
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(progress.period.title)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
-
-                Spacer(minLength: 4)
-
-                Text(progress.spent, format: .currency(code: "EUR"))
-                    .font(.subheadline.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(progress.isExceeded ? theme.expenseColor : .primary)
-
-                Text(verbatim: "/")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                Text(progress.limit, format: .currency(code: "EUR"))
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-
-            ProgressView(value: progress.fraction)
-                .tint(barColor)
-
-            Text(remainderText)
-                .font(.caption2)
-                .foregroundStyle(progress.isExceeded ? theme.expenseColor : .secondary)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    // Ueber `String(format:)` statt per Text-Interpolation: so stehen die Schluessel eindeutig im
-    // Katalog, statt vom Interpolationsverhalten abzuhaengen.
-    private var remainderText: String {
-        let amount = (progress.isExceeded ? progress.overspend : progress.remaining)
-            .formatted(.currency(code: "EUR"))
-        return progress.isExceeded
-            ? String(format: String(localized: "%1$@ über dem Budget %2$@"), amount, progress.period.currentPeriodTitle)
-            : String(format: String(localized: "%1$@ übrig %2$@"), amount, progress.period.currentPeriodTitle)
-    }
-}
-
 struct FinanceView: View {
     @Binding var requestsAddTransaction: Bool
 
@@ -297,7 +151,7 @@ struct FinanceView: View {
 
     private var chartDateSelection: FinanceChartDateSelection? {
         switch selectedChart {
-        case .categories, .budgets:
+        case .categories:
             return nil
         case .trend:
             return trendDateSelection
@@ -465,6 +319,15 @@ struct FinanceView: View {
             }
             .navigationTitle("Finanzen")
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        FinanceBudgetOverviewView()
+                    } label: {
+                        Image(systemName: "gauge.with.dots.needle.bottom.50percent")
+                    }
+                    .accessibilityLabel("Budgets")
+                }
+
                 ToolbarItem(placement: .topBarTrailing) {
                     if let preparingExport {
                         ProgressView()
@@ -824,8 +687,6 @@ private struct FinanceOverviewHeader: View {
                         buckets: aggregates.balanceBuckets,
                         granularity: aggregates.balanceGranularity
                     )
-            case .budgets:
-                FinanceBudgetChart(theme: theme)
             }
         }
     }
@@ -2255,7 +2116,6 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
     case trend
     case fixedVsVariable
     case monthly
-    case budgets
 
     var id: Self { self }
 
@@ -2265,7 +2125,6 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
         case .trend: String(localized: "Verlauf")
         case .fixedVsVariable: String(localized: "Fixkosten & variable Ausgaben")
         case .monthly: String(localized: "Einnahmen & Ausgaben je Zeitraum")
-        case .budgets: String(localized: "Budgets im laufenden Monat")
         }
     }
 
@@ -2275,14 +2134,13 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
         case .trend: String(localized: "Verlauf")
         case .fixedVsVariable: String(localized: "Fix")
         case .monthly: String(localized: "Zeiträume")
-        case .budgets: String(localized: "Budget")
         }
     }
 
-    // Diagramme mit Achsen brauchen eine feste Hoehe; Kreis und Budgets bringen ihre eigene mit
-    // und wuerden in 340 Punkten entweder gestaucht oder mit Leerraum stehen.
+    // Das Kreisdiagramm bringt mit seiner Kategorienliste eine eigene Hoehe mit und wuerde in
+    // 340 Punkten gestaucht.
     var hasFixedHeight: Bool {
-        self != .categories && self != .budgets
+        self != .categories
     }
 
     var systemImage: String {
@@ -2291,7 +2149,6 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
         case .trend: "chart.xyaxis.line"
         case .fixedVsVariable: "lock.rectangle.stack"
         case .monthly: "chart.bar.xaxis"
-        case .budgets: "gauge.with.dots.needle.bottom.50percent"
         }
     }
 }

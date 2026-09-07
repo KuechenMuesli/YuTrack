@@ -306,7 +306,7 @@ struct SettingsView: View {
                                         }
 
                                         NavigationLink {
-                                            FinanceBudgetSettingsView()
+                                            FinanceBudgetOverviewView()
                                         } label: {
                                             Label("Budgets", systemImage: "gauge.with.dots.needle.bottom.50percent")
                                         }

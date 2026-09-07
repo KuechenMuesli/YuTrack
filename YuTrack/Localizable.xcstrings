@@ -6495,28 +6495,6 @@
         }
       }
     },
-    "Budgets im laufenden Monat" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Budgets this month"
-          }
-        }
-      }
-    },
-    "Budget" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Budget"
-          }
-        }
-      }
-    },
     "Keine Budgets festgelegt" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6715,35 +6693,35 @@
         }
       }
     },
-    "Unter Einstellungen → Finanzen → Budgets lässt sich eines anlegen." : {
+    "%@ über dem Budget" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can create one under Settings → Finances → Budgets."
+            "value" : "%@ over budget"
           }
         }
       }
     },
-    "%1$@ über dem Budget %2$@" : {
+    "%@ übrig" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ over budget %2$@"
+            "value" : "%@ left"
           }
         }
       }
     },
-    "%1$@ übrig %2$@" : {
+    "%1$lld von %2$lld abgeschlossenen Zeiträumen eingehalten" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ left %2$@"
+            "value" : "%1$lld of %2$lld completed periods kept"
           }
         }
       }

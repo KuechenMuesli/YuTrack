@@ -81,10 +81,23 @@ gegen echte Eingaben laufen – das ist der bevorzugte Weg für Parser, Formatie
   **`cloudKitDatabase: .none` muss im Rückfall ausdrücklich stehen**: ohne Angabe nimmt SwiftData
   `.automatic` und schaltet CloudKit ein, sobald die iCloud-Berechtigung vorhanden ist – der
   Rückfall wäre dann keiner.
-  **Eindeutigkeit erzwingt der Code**, weil `.unique` fehlen muss: `UserSettings` (Singleton) und
-  `TransactionCategory` räumt `ShoppingDataMigrations.removeDuplicateSingletons` auf, nach dem
-  Muster von `DailyCalorieTargetLog.upsert`. Sync kann Duplikate erzeugen, sobald ein zweites Gerät
-  dazukommt – der Schritt ist deshalb idempotent und darf nicht in einen einmaligen Zweig wandern.
+  **Eindeutigkeit erzwingt der Code**, weil `.unique` fehlen muss, nach dem Muster von
+  `DailyCalorieTargetLog.upsert`. Sync kann Duplikate erzeugen, sobald ein zweites Gerät
+  dazukommt – die Aufräumschritte sind deshalb idempotent und dürfen nicht in einen einmaligen
+  Zweig wandern. `ShoppingDataMigrations.removeDuplicateSingletons` deckt `UserSettings` ab;
+  `deduplicateShoppingListsAndItems` und `deduplicateCategories` laufen bei jedem Start **und**
+  bei jedem Wechsel in den Vordergrund (`ContentView`), weil der Abgleich auch bei laufender App
+  Doppel nachliefert.
+  **Das Kriterium hängt am Typ**: Listen und Artikel werden nach `id` verglichen – zwei Artikel
+  gleichen Namens sind ein normaler Einkaufszettel („2x Brot"). Kategorien dagegen nach dem
+  **Namen** (`TransactionCategory` global, `ShoppingCategory` je Layout): ein neues Gerät findet
+  beim ersten Blick in die Finanzen noch keine Kategorien, seedet die Standardliste und bekommt
+  kurz darauf dieselben Namen aus iCloud – mit anderen UUIDs. Nach `id` verglichen ist keines
+  dieser Paare ein Duplikat, und genau deshalb blieben sie stehen.
+  **Welche Kopie überlebt, muss auf jedem Gerät dieselbe sein.** `indicesToRemove` sortiert
+  deshalb nach Rang *und* danach nach `id` – ohne diesen zweiten Schlüssel behält Gerät A die eine
+  und Gerät B die andere Kopie, und nach dem nächsten Abgleich sind beide weg. Die Funktion ist
+  bewusst rein und ohne SwiftData, damit sich genau das isoliert prüfen lässt.
   **Scheitert CloudKit, startet die App lokal weiter** (Rückfall in `YuTrackModelContainer.shared`):
   ohne iCloud-Account oder bei einem unpassenden Schema wäre der Start sonst tot. Der Rückfall
   darf nicht verschwinden – ein `fatalError` beim Start ist bei einer App ohne Sicherung fatal.

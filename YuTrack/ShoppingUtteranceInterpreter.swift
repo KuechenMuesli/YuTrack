@@ -18,7 +18,7 @@ nonisolated enum ShoppingUtteranceInterpreter {
                 .filter { !$0.name.isEmpty }
 
             if !items.isEmpty {
-                return applyKnownItems(to: items, knownItems: knownItems)
+                return applyKnownItems(to: items, knownItems: knownItems, language: language)
             }
         }
 
@@ -27,7 +27,8 @@ nonisolated enum ShoppingUtteranceInterpreter {
                 ShoppingItemParser.parseList(trimmed, language: language),
                 knownItems: knownItems
             ),
-            knownItems: knownItems
+            knownItems: knownItems,
+            language: language
         )
     }
 
@@ -121,12 +122,13 @@ nonisolated enum ShoppingUtteranceInterpreter {
 
     private static func applyKnownItems(
         to items: [ShoppingItemParser.Result],
-        knownItems: [ShoppingKnownItem]
+        knownItems: [ShoppingKnownItem],
+        language: ShoppingVoiceLanguage
     ) -> [ShoppingItemParser.Result] {
         guard !knownItems.isEmpty else { return items }
 
         return items.map { item in
-            guard let match = ShoppingNameCorrector.match(for: item.name, in: knownItems) else {
+            guard let match = ShoppingNameCorrector.match(for: item.name, in: knownItems, language: language) else {
                 return item
             }
 

@@ -18,6 +18,10 @@ nonisolated struct ShoppingVoiceLanguage: Sendable {
     let numberWords: [String: Double]
     let fractionWords: Set<String>
     let noiseWords: Set<String>
+    // Womit ein gesprochener Auftrag anfaengt, bevor der Artikel kommt: "Setz Brot auf die
+    // Liste". Anders als Fuellwoerter zaehlen sie nur ganz am Anfang eines Abschnitts -- in der
+    // Mitte kann dasselbe Wort ein Artikel sein.
+    let leadingCommandWords: Set<String>
     let conjunctions: Set<String>
     let multiplierWords: Set<String>
     let articleWords: Set<String>
@@ -58,6 +62,14 @@ nonisolated extension ShoppingVoiceLanguage {
         ],
         fractionWords: ["halbes", "halbe", "halber"],
         noiseWords: ["und", "sowie", "dann", "noch", "auch", "bitte", "mal"],
+        leadingCommandWords: [
+            "setz", "setze", "setzt",
+            "fueg", "fuege", "fuegt", "fug", "fuge", "fugt",
+            "schreib", "schreibe", "schreibt",
+            "notier", "notiere", "notiert",
+            "kauf", "kaufe", "kauft",
+            "nimm"
+        ],
         conjunctions: ["und"],
         multiplierWords: ["mal"],
         articleWords: [],
@@ -134,6 +146,7 @@ nonisolated extension ShoppingVoiceLanguage {
         ],
         fractionWords: ["half"],
         noiseWords: ["and", "then", "also", "please", "plus"],
+        leadingCommandWords: ["add", "put", "buy", "get", "write", "note"],
         conjunctions: ["and"],
         multiplierWords: ["times"],
         articleWords: ["a", "an"],

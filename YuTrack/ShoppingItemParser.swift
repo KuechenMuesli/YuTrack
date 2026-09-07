@@ -65,7 +65,9 @@ nonisolated struct ShoppingItemParser {
             language: language
         )
 
-        while let first = tokens.first, language.noiseWords.contains(normalized(first)) {
+        while let first = tokens.first,
+              language.noiseWords.contains(normalized(first))
+                  || language.leadingCommandWords.contains(normalized(first)) {
             tokens.removeFirst()
         }
 

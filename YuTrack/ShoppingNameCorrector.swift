@@ -11,7 +11,43 @@ nonisolated struct ShoppingKnownItem {
 }
 
 nonisolated enum ShoppingNameCorrector {
-    static func match(for name: String, in knownItems: [ShoppingKnownItem]) -> ShoppingKnownItem? {
+    private static let minimumRemainderLength = 3
+
+    static func match(
+        for name: String,
+        in knownItems: [ShoppingKnownItem],
+        language: ShoppingVoiceLanguage = .current
+    ) -> ShoppingKnownItem? {
+        if let direct = directMatch(for: name, in: knownItems) { return direct }
+
+        // Siri verklebt ein vorangestelltes Kommando mit dem Artikel: aus "setz Brot" wird ein
+        // einziges Wort "Setzbrot". Getrennt raeumt der Parser das Kommando weg, verklebt bleibt
+        // es stehen. Abgeschnitten wird nur, wenn der Rest wirklich ein bekannter Artikel ist --
+        // sonst verloere "Packung" ihren Anfang.
+        for remainder in remaindersWithoutLeadingCommand(of: name, language: language) {
+            if let match = directMatch(for: remainder, in: knownItems) { return match }
+        }
+        return nil
+    }
+
+    // Laengstes Kommando zuerst, damit "setze" nicht schon an "setz" haengen bleibt und mit dem
+    // Rest "e..." danebengreift.
+    private static func remaindersWithoutLeadingCommand(
+        of name: String,
+        language: ShoppingVoiceLanguage
+    ) -> [String] {
+        let normalizedName = ShoppingCategoryDefaults.normalized(name)
+        guard !normalizedName.isEmpty, !normalizedName.contains(" ") else { return [] }
+
+        return language.leadingCommandWords
+            .map(ShoppingCategoryDefaults.normalized)
+            .filter { !$0.isEmpty && normalizedName.hasPrefix($0) }
+            .sorted { $0.count > $1.count }
+            .map { String(normalizedName.dropFirst($0.count)) }
+            .filter { $0.count >= minimumRemainderLength }
+    }
+
+    private static func directMatch(for name: String, in knownItems: [ShoppingKnownItem]) -> ShoppingKnownItem? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !knownItems.isEmpty else { return nil }
 

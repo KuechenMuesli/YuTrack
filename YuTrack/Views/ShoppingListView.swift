@@ -3348,13 +3348,47 @@ func refreshSiriListVocabulary() {
 
     // Damit Siri "auf die Wocheneinkauf-Liste" der richtigen Liste zuordnet, muessen die Namen als
     // Vokabular hinterlegt sein -- Phrasen allein reichen dafuer nicht.
-    let names = ((try? YuTrackModelContainer.shared.mainContext.fetch(
+    let context = YuTrackModelContainer.shared.mainContext
+    let names = ((try? context.fetch(
         FetchDescriptor<ShoppingList>(sortBy: [SortDescriptor(\.createdAt)])
     )) ?? []).map(\.name).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-    guard !names.isEmpty, SiriEntitlement.isActive else { return }
-    INVocabulary.shared().setVocabularyStrings(NSOrderedSet(array: names), of: .notebookItemGroupName)
+    guard SiriEntitlement.isActive else { return }
+    let itemNames = siriItemVocabulary(in: context)
+
+    // `setVocabularyStrings` ist laut Apple langsam und gehoert nicht auf den Main-Thread. Die
+    // Namen werden deshalb vorher gelesen -- der ModelContext gehoert dorthin -- und nur das
+    // Eintragen laeuft daneben.
+    Task.detached(priority: .utility) {
+        if !names.isEmpty {
+            INVocabulary.shared().setVocabularyStrings(NSOrderedSet(array: names), of: .notebookItemGroupName)
+        }
+        if !itemNames.isEmpty {
+            INVocabulary.shared().setVocabularyStrings(NSOrderedSet(array: itemNames), of: .notebookItemTitle)
+        }
+    }
 }
+
+// Ohne diesen Wortschatz raet Siri bei allem, was nicht im Alltagswortschatz steht: "Setz Burrata
+// auf die Liste" kam als ein einziges verklebtes Wort an ("Setzbora"), weil die Erkennung weder
+// "Burrata" kannte noch eine Wortgrenze vermutete. Die Namen stehen deshalb als
+// `notebookItemTitle` bereit -- dieselbe Rolle, die `contextualStrings` fuer das Diktat in der App
+// spielt. Mehrwortige Artikel zuerst: die sind es, die die Erkennung von sich aus nicht trifft.
+private func siriItemVocabulary(in context: ModelContext) -> [String] {
+    let items = (try? context.fetch(
+        FetchDescriptor<ShoppingListItem>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+    )) ?? []
+    let rules = (try? context.fetch(
+        FetchDescriptor<ShoppingCategoryRule>(sortBy: [SortDescriptor(\.updatedAt, order: .reverse)])
+    )) ?? []
+
+    let known = ShoppingKnownItemBuilder.prioritized(
+        ShoppingKnownItemBuilder.build(items: items, categoryRules: rules)
+    )
+    return Array(known.map(\.name).prefix(siriItemVocabularyLimit))
+}
+
+private let siriItemVocabularyLimit = 300
 
 func requestSiriAccessIfNeeded() {
     guard SiriEntitlement.isActive else { return }

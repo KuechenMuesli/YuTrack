@@ -7056,6 +7056,17 @@
           }
         }
       }
+    },
+    "Tippe die Wörter an, die zum Artikelnamen gehören." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the words that belong to the item name."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

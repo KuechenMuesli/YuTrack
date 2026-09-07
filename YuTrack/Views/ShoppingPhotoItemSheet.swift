@@ -4,6 +4,9 @@ import UIKit
 // Der Pruef-Dialog ist Teil des Features, keine Bequemlichkeit: aus dem Text auf einer Verpackung
 // den Artikelnamen zu erraten geht oft daneben, und ein still angelegter falscher Artikel ist
 // schlimmer als ein Tap mehr. Dieselbe Ueberlegung wie beim Diktat.
+//
+// Gewaehlt wird deshalb **wortweise**: der Name steht auf einer Packung ueber mehrere Zeilen
+// verteilt und zwischen Werbung, und welche Teile dazugehoeren, weiss nur der Nutzer sicher.
 struct ShoppingPhotoItemSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.measurementSystem) private var measurementSystem
@@ -12,7 +15,8 @@ struct ShoppingPhotoItemSheet: View {
     let accent: Color
     let onAdd: (String, Double, String, Data) -> Void
 
-    @State private var candidates: [String] = []
+    @State private var words: [ShoppingPhotoWord] = []
+    @State private var selected: Set<Int> = []
     @State private var name = ""
     @State private var quantity: Double = 1
     @State private var unit = ShoppingUnit.defaultUnit
@@ -26,71 +30,9 @@ struct ShoppingPhotoItemSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    if let image = UIImage(data: imageData) {
-                        Image(uiImage: image)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(maxHeight: 180)
-                            .frame(maxWidth: .infinity)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
-                    }
-                }
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-
-                Section {
-                    TextField("Artikel", text: $name)
-                        .focused($isNameFocused)
-                        .textInputAutocapitalization(.words)
-
-                    HStack(spacing: 8) {
-                        TextField("Menge", value: $quantity, format: .number)
-                            .keyboardType(.decimalPad)
-                            .frame(width: 60)
-
-                        Picker("Einheit", selection: $unit) {
-                            ForEach(ShoppingUnit.quickUnits(for: measurementSystem), id: \.self) { option in
-                                Text(ShoppingUnit.displayName(option)).tag(option)
-                            }
-                        }
-                        .labelsHidden()
-                    }
-                } header: {
-                    Text("Artikel")
-                }
-
-                // Vorschlaege statt Automatik: der erste ist meist richtig, aber eben nur meist.
-                if isReading {
-                    Section {
-                        HStack(spacing: 10) {
-                            ProgressView()
-                            Text("Etikett wird gelesen …")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                } else if !candidates.isEmpty {
-                    Section("Auf dem Foto erkannt") {
-                        ForEach(candidates, id: \.self) { candidate in
-                            Button {
-                                name = candidate
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
-                            } label: {
-                                HStack {
-                                    Text(candidate)
-                                        .foregroundStyle(.primary)
-                                    Spacer()
-                                    if candidate == trimmedName {
-                                        Image(systemName: "checkmark")
-                                            .foregroundStyle(accent)
-                                    }
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
+                photoSection
+                nameSection
+                wordSection
             }
             .navigationTitle("Artikel aus Foto")
             .navigationBarTitleDisplayMode(.inline)
@@ -106,17 +48,150 @@ struct ShoppingPhotoItemSheet: View {
                     .disabled(trimmedName.isEmpty)
                 }
             }
-            .task {
-                candidates = await ShoppingPhotoRecognizer.candidates(in: imageData)
-                isReading = false
-                // Den besten Treffer vorbelegen, aber nur solange nichts eingetippt wurde --
-                // wer waehrend des Lesens schon zu tippen begonnen hat, wird nicht ueberschrieben.
-                if trimmedName.isEmpty, let best = candidates.first {
-                    name = best
-                } else if candidates.isEmpty {
-                    isNameFocused = true
+            .task(id: imageData) { await readLabel() }
+        }
+    }
+
+    @ViewBuilder
+    private var photoSection: some View {
+        Section {
+            if let image = UIImage(data: imageData) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxHeight: 170)
+                    .frame(maxWidth: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+            }
+        }
+        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+    }
+
+    private var nameSection: some View {
+        Section("Artikel") {
+            TextField("Artikel", text: $name)
+                .focused($isNameFocused)
+                .textInputAutocapitalization(.words)
+
+            HStack(spacing: 8) {
+                TextField("Menge", value: $quantity, format: .number)
+                    .keyboardType(.decimalPad)
+                    .frame(width: 60)
+
+                Picker("Einheit", selection: $unit) {
+                    ForEach(ShoppingUnit.quickUnits(for: measurementSystem), id: \.self) { option in
+                        Text(ShoppingUnit.displayName(option)).tag(option)
+                    }
+                }
+                .labelsHidden()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var wordSection: some View {
+        if isReading {
+            Section {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text("Etikett wird gelesen …")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
             }
+        } else if !words.isEmpty {
+            Section {
+                ShoppingPhotoWordFlow(spacing: 8) {
+                    ForEach(words) { word in
+                        Button {
+                            toggle(word)
+                        } label: {
+                            Text(word.text)
+                                .font(.subheadline)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(
+                                    selected.contains(word.id) ? accent : Color.secondary.opacity(0.15),
+                                    in: Capsule()
+                                )
+                                .foregroundStyle(selected.contains(word.id) ? .white : .primary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.vertical, 2)
+            } header: {
+                Text("Auf dem Foto erkannt")
+            } footer: {
+                Text("Tippe die Wörter an, die zum Artikelnamen gehören.")
+            }
+        }
+    }
+
+    private func toggle(_ word: ShoppingPhotoWord) {
+        if selected.contains(word.id) {
+            selected.remove(word.id)
+        } else {
+            selected.insert(word.id)
+        }
+        name = ShoppingPhotoLabelReader.joined(words, selected: selected)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
+    }
+
+    private func readLabel() async {
+        let found = await ShoppingPhotoRecognizer.words(in: imageData)
+        words = found
+        isReading = false
+
+        // Wer waehrend des Lesens schon getippt hat, wird nicht ueberschrieben.
+        guard trimmedName.isEmpty else { return }
+        selected = ShoppingPhotoLabelReader.defaultSelection(found)
+        name = ShoppingPhotoLabelReader.joined(found, selected: selected)
+        if name.isEmpty { isNameFocused = true }
+    }
+}
+
+// Die Woerter brauchen einen Umbruch nach Breite -- ein HStack schiebt sie sonst aus dem Bild und
+// ein Grid gibt allen dieselbe Spaltenbreite, obwohl "ja" und "HÄHNCHENBRUST" nebeneinanderstehen.
+struct ShoppingPhotoWordFlow: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        var rowWidth: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var totalHeight: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if rowWidth > 0, rowWidth + spacing + size.width > maxWidth {
+                totalHeight += rowHeight + spacing
+                rowWidth = size.width
+                rowHeight = size.height
+            } else {
+                rowWidth += rowWidth > 0 ? spacing + size.width : size.width
+                rowHeight = max(rowHeight, size.height)
+            }
+        }
+
+        return CGSize(width: maxWidth == .infinity ? rowWidth : maxWidth, height: totalHeight + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var rowHeight: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX {
+                x = bounds.minX
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
         }
     }
 }

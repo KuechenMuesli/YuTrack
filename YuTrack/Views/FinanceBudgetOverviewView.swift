@@ -1,10 +1,12 @@
 import SwiftData
 import SwiftUI
+import UIKit
 
 // Die Uebersicht zeigt je Budget nur den Stand -- Verlauf und Buchungen liegen eine Ebene tiefer.
 // Mit mehreren Budgets zu je mehreren Zeitraeumen war alles auf einer Seite genau das, was zuvor
 // als Diagramm unuebersichtlich wurde.
 struct FinanceBudgetOverviewView: View {
+    @Environment(\.modelContext) private var modelContext
     @Query(sort: \FinanceBudget.sortOrder) private var budgets: [FinanceBudget]
     @Query private var expenses: [Transaction]
 
@@ -68,17 +70,20 @@ struct FinanceBudgetOverviewView: View {
                     )
                 }
             } else {
-                ForEach(budgets) { budget in
-                    Section {
+                // Alle Karten in **einem** ForEach: ueber Abschnittsgrenzen hinweg kann SwiftUI
+                // nicht verschieben, und `onMove` braucht genau diese eine Liste. Den Abstand
+                // zwischen den Karten macht deshalb der Zeilen-Einzug, nicht der Abschnitt.
+                Section {
+                    ForEach(budgets) { budget in
                         FinanceBudgetOverviewCard(
                             budget: budget,
                             current: currentSections[budget.id],
                             selectedPeriod: periodBinding(for: budget)
                         )
+                        .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
                     }
-                    // Der uebliche Abschnittsabstand trennt hier zwei gleichartige Karten und
-                    // laesst die Liste weiter wirken, als sie ist.
-                    .listSectionSpacing(12)
+                    .onMove(perform: moveBudgets)
+                    .onDelete(perform: deleteBudgets)
                 }
             }
 
@@ -101,6 +106,25 @@ struct FinanceBudgetOverviewView: View {
         .task(id: recomputeKey) {
             currentSections = recomputeSections()
         }
+    }
+
+    // Ohne Bearbeitungsmodus: in einer `List` mit `onMove` haelt ein langer Druck die Karte auf
+    // und zieht sie mit -- ein Tippen navigiert weiterhin in die Detailseite.
+    private func moveBudgets(from source: IndexSet, to destination: Int) {
+        var ordered = budgets
+        ordered.move(fromOffsets: source, toOffset: destination)
+        for (index, budget) in ordered.enumerated() where budget.sortOrder != index {
+            budget.sortOrder = index
+        }
+        try? modelContext.save()
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 0.8)
+    }
+
+    private func deleteBudgets(at offsets: IndexSet) {
+        for index in offsets where budgets.indices.contains(index) {
+            modelContext.delete(budgets[index])
+        }
+        try? modelContext.save()
     }
 
     private func storedPeriodBinding(for budget: FinanceBudget) -> Binding<FinanceBudgetPeriod?> {

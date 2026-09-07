@@ -263,6 +263,10 @@ struct FinanceView: View {
         NavigationStack {
             List {
                 Section {
+                    FinanceBudgetLink()
+                }
+
+                Section {
                     FinanceOverviewHeader(
                         selectedPeriod: $selectedPeriod,
                         selectedChart: $selectedChart,
@@ -281,10 +285,6 @@ struct FinanceView: View {
                 }
                 .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                 .listRowBackground(Color(uiColor: .systemGroupedBackground))
-
-                Section {
-                    FinanceBudgetLink()
-                }
 
                 if aggregateStore.hasLoaded && displayedCount == 0 {
                     Section {

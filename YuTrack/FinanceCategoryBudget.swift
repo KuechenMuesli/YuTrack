@@ -240,6 +240,15 @@ nonisolated enum FinanceBudgetCalculator {
             .reduce(0) { $0 - $1.amount }
     }
 
+    // Der Schnitt der **abgeschlossenen** Abschnitte. Der laufende bleibt draussen: ein halb
+    // verbrauchter Tag zoege ihn nach unten und liesse den Verlauf besser aussehen, als er ist --
+    // dieselbe Regel wie bei der Zaehlung der eingehaltenen Zeitraeume.
+    static func averageSpent(in sections: [BudgetHistorySection]) -> Double? {
+        let completed = sections.filter { !$0.isCurrent }
+        guard !completed.isEmpty else { return nil }
+        return completed.reduce(0) { $0 + $1.spent } / Double(completed.count)
+    }
+
     // Wie weit der laufende Abschnitt fortgeschritten ist -- damit sich sagen laesst, ob man fuer
     // den Zeitpunkt im Monat zu schnell unterwegs ist. 0 am ersten Moment, 1 am letzten.
     static func elapsedShare(

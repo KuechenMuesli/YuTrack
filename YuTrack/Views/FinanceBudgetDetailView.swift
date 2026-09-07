@@ -117,6 +117,7 @@ struct FinanceBudgetDetailView: View {
                         selectedStart: $selectedSectionStart,
                         theme: theme
                     )
+                    FinanceBudgetChartLegend(sections: sections, theme: theme)
                 }
             } header: {
                 Text(scopeDescription)
@@ -334,7 +335,13 @@ private struct FinanceBudgetHistoryChart: View {
 
             if let limit = sections.first?.limit {
                 RuleMark(y: .value("Budget", limit))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
+                    .foregroundStyle(theme.expenseColor.opacity(0.9))
+            }
+
+            if let average = FinanceBudgetCalculator.averageSpent(in: sections) {
+                RuleMark(y: .value("Durchschnitt", average))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
                     .foregroundStyle(.secondary)
             }
         }
@@ -393,5 +400,65 @@ private struct FinanceBudgetHistoryChart: View {
             return section.start == selectedStart ? 1 : 0.35
         }
         return section.isCurrent ? 0.55 : 1
+    }
+}
+
+// Zwei gestrichelte Linien ohne Beschriftung sind zwei Raetsel. Die Legende steht bewusst unter
+// dem Diagramm statt als `chartForegroundStyleScale`: die Linien sind RuleMarks, und ihre Werte
+// gehoeren gleich mit dazu -- die Zahl daneben ist die halbe Auskunft.
+private struct FinanceBudgetChartLegend: View {
+    let sections: [BudgetHistorySection]
+    let theme: AppTheme
+
+    var body: some View {
+        HStack(spacing: 16) {
+            if let limit = sections.first?.limit {
+                entry(
+                    dash: [5, 3],
+                    width: 1.5,
+                    color: theme.expenseColor.opacity(0.9),
+                    label: String(
+                        format: String(localized: "Budget %@"),
+                        limit.formatted(.currency(code: "EUR"))
+                    )
+                )
+            }
+
+            if let average = FinanceBudgetCalculator.averageSpent(in: sections) {
+                entry(
+                    dash: [2, 3],
+                    width: 1,
+                    color: .secondary,
+                    label: String(
+                        format: String(localized: "Durchschnitt %@"),
+                        average.formatted(.currency(code: "EUR"))
+                    )
+                )
+            }
+
+            Spacer(minLength: 0)
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+    }
+
+    private func entry(dash: [CGFloat], width: CGFloat, color: Color, label: String) -> some View {
+        HStack(spacing: 5) {
+            Line()
+                .stroke(color, style: StrokeStyle(lineWidth: width, dash: dash))
+                .frame(width: 18, height: 1)
+            Text(label)
+                .monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct Line: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
     }
 }

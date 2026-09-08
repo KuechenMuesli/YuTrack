@@ -98,6 +98,10 @@ nonisolated struct SupabaseTransport: Sendable {
             return data
         case 401, 403:
             throw BackendError.unauthorized
+        // Vor allem der Mailversand: der eingebaute Absender laesst nur ein paar Nachrichten je
+        // Stunde durch. Roh durchgereicht steht beim Nutzer "email rate limit exceeded".
+        case 429:
+            throw BackendError.rateLimited
         default:
             throw BackendError.server(status: http.statusCode, message: Self.message(from: data))
         }

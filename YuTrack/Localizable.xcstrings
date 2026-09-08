@@ -347,6 +347,16 @@
         }
       }
     },
+    "Zu viele Versuche in kurzer Zeit. Warte ein paar Minuten und versuch es dann noch einmal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many attempts in a short time. Wait a few minutes and try again."
+          }
+        }
+      }
+    },
     "\"%@\" wird noch von folgenden Listen verwendet: %@. Weise diesen Listen zuerst ein anderes Layout zu (unter \"Listen verwalten\")." : {
       "localizations" : {
         "de" : {

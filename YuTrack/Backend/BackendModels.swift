@@ -102,6 +102,7 @@ nonisolated enum BackendError: LocalizedError, Equatable {
     case notConfigured
     case notSignedIn
     case unauthorized
+    case forbidden(String?)
     case rateLimited
     case server(status: Int, message: String?)
     case transport(String)
@@ -115,6 +116,8 @@ nonisolated enum BackendError: LocalizedError, Equatable {
             String(localized: "Dafür musst du angemeldet sein.")
         case .unauthorized:
             String(localized: "Die Anmeldung ist abgelaufen. Melde dich erneut an.")
+        case let .forbidden(message):
+            message ?? String(localized: "Dafür fehlt dir die Berechtigung.")
         case .rateLimited:
             String(localized: "Zu viele Versuche in kurzer Zeit. Warte ein paar Minuten und versuch es dann noch einmal.")
         case let .server(status, message):

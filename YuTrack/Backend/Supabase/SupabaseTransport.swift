@@ -96,8 +96,12 @@ nonisolated struct SupabaseTransport: Sendable {
         switch http.statusCode {
         case 200..<300:
             return data
-        case 401, 403:
+        // 401 heisst "nicht angemeldet", 403 heisst "angemeldet, aber nicht erlaubt". Beides auf
+        // "Anmeldung abgelaufen" abzubilden schickt den Nutzer auf einen Weg, der nichts aendert.
+        case 401:
             throw BackendError.unauthorized
+        case 403:
+            throw BackendError.forbidden(Self.message(from: data))
         // Vor allem der Mailversand: der eingebaute Absender laesst nur ein paar Nachrichten je
         // Stunde durch. Roh durchgereicht steht beim Nutzer "email rate limit exceeded".
         case 429:

@@ -221,7 +221,7 @@ nonisolated struct SupabaseInviteService: ShoppingInviteService {
             arguments: [
                 "target_list": listID.uuidString,
                 "invite_role": role.rawValue,
-                "code": code
+                "invite_code": code
             ]
         )
         _ = try await transport.send(request)

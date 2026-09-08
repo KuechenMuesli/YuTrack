@@ -107,6 +107,16 @@
         }
       }
     },
+    "Dafür fehlt dir die Berechtigung." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You do not have permission for that."
+          }
+        }
+      }
+    },
     "Dafür musst du angemeldet sein." : {
       "localizations" : {
         "en" : {

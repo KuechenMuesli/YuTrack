@@ -98,6 +98,7 @@ private struct AppleSignInScreen: View {
                             .focused($isEmailFocused)
                             .submitLabel(.next)
                             .onSubmit { continueWithEmail() }
+                            .frame(height: SignInMetrics.fieldContentHeight)
                             .inputFieldSurface()
 
                         Button(action: continueWithEmail) {
@@ -114,6 +115,7 @@ private struct AppleSignInScreen: View {
                         .buttonStyle(.borderedProminent)
                         .buttonBorderShape(.capsule)
                         .controlSize(.large)
+                        .tint(accent)
                         .disabled(!EmailAddress.isValid(trimmedEmail) || isChecking)
                     }
                     .frame(maxWidth: 320)
@@ -142,7 +144,7 @@ private struct AppleSignInScreen: View {
             .scrollDismissesKeyboard(.interactively)
             .background(SignInBackground(accent: accent))
             .navigationDestination(item: $pendingStep) { step in
-                EmailPasswordView(controller: controller, step: step)
+                EmailPasswordView(controller: controller, step: step, accent: accent)
             }
         }
     }
@@ -210,15 +212,17 @@ private struct SignInBackground: View {
 private struct EmailPasswordView: View {
     let controller: AccountController
     let step: EmailStep
+    let accent: Color
 
     @State private var isRegistering: Bool
     @State private var password = ""
     @State private var name = ""
     @FocusState private var focus: Field?
 
-    init(controller: AccountController, step: EmailStep) {
+    init(controller: AccountController, step: EmailStep, accent: Color) {
         self.controller = controller
         self.step = step
+        self.accent = accent
         _isRegistering = State(initialValue: step.knownAccount == false)
     }
 
@@ -248,6 +252,7 @@ private struct EmailPasswordView: View {
                         .focused($focus, equals: .name)
                         .submitLabel(.next)
                         .onSubmit { focus = .password }
+                        .frame(height: SignInMetrics.fieldContentHeight)
                         .inputFieldSurface()
                 }
 
@@ -259,6 +264,7 @@ private struct EmailPasswordView: View {
                         guard canSubmit else { return }
                         Task { await submit() }
                     }
+                    .frame(height: SignInMetrics.fieldContentHeight)
                     .inputFieldSurface()
 
                 if isRegistering {
@@ -285,6 +291,7 @@ private struct EmailPasswordView: View {
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
+                .tint(accent)
                 .disabled(!canSubmit)
 
                 if !isRegistering {
@@ -368,6 +375,11 @@ nonisolated struct EmailStep: Identifiable, Hashable {
 }
 
 nonisolated enum SignInMetrics {
+    // Die Felder hier stehen einzeln und tragen den Bildschirm, nicht wie in der Eingabeleiste
+    // gedraengt neben Knoepfen. Mit dieser Zeilenhoehe kommen sie samt Polsterung auf dieselben
+    // 50 Punkte wie die Knoepfe darunter.
+    static let fieldContentHeight: CGFloat = 30
+
     // Die Hoehe des Apple-Knopfes. Die eigenen Knoepfe bekommen sie nicht als Rahmen, sondern
     // ueber `controlSize(.large)`: `borderedProminent` legt seine Polsterung **um** den Rahmen,
     // eine gesetzte Hoehe von 50 ergibt also einen Knopf von ueber 70 Punkten.

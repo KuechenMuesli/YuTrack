@@ -4,6 +4,16 @@
     "" : {
       "shouldTranslate" : false
     },
+    "%lld neue Artikel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld new items"
+          }
+        }
+      }
+    },
     "-" : {
       "shouldTranslate" : false
     },

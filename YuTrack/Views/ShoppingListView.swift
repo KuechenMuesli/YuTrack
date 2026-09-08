@@ -256,7 +256,14 @@ struct ShoppingListView: View {
                 if isShoppingMode {
                     updateShoppingLiveActivity()
                 }
+                ShoppingUnreadStore.markSeen(listID: list.id)
                 await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
+                // Ein zweites Mal nach dem Abgleich: was er gerade hereingeholt hat, hat man
+                // beim Hinschauen ebenfalls gesehen.
+                ShoppingUnreadStore.markSeen(listID: list.id)
+            }
+            .onDisappear {
+                ShoppingUnreadStore.markSeen(listID: list.id)
             }
             .onChange(of: liveActivitySnapshot) { _, _ in
                 guard isShoppingMode else { return }
@@ -3192,6 +3199,7 @@ struct ShoppingListEditorView: View {
         guard case .edit(let list) = mode, !isLastRemainingList else { return }
         let remainingList = allLists.first { $0.id != list.id }
         ShoppingPurchaseHistory.deleteEvents(forListID: list.id, in: modelContext)
+        ShoppingUnreadStore.forget(listID: list.id)
         modelContext.delete(list)
         try? modelContext.save()
         refreshSiriListVocabulary()
@@ -3233,6 +3241,36 @@ struct ShoppingListsHomeView: View {
     // list 1, as if you'd navigated 2 -> 1.
     @State private var didAutoNavigate = false
     @State private var dropTargetListID: UUID?
+    @State private var unreadCounts: [UUID: Int] = [:]
+    @Query private var allItemsForBadges: [ShoppingListItem]
+
+    // Die Zahl haengt an drei Dingen, die sich unabhaengig voneinander aendern: den Artikeln, dem
+    // zuletzt gesehenen Stand und dem eigenen Konto. Deshalb einmal berechnet und gehalten, statt
+    // in jeder Zeile bei jeder Body-Auswertung neu.
+    private func refreshUnreadCounts() {
+        let currentUserID = ShoppingMemberDirectory.shared.currentUserID?.uuidString
+        var counts: [UUID: Int] = [:]
+
+        for list in lists {
+            ShoppingUnreadStore.seedIfNeeded(listID: list.id)
+            let entries = allItemsForBadges
+                .filter { $0.list?.id == list.id }
+                .map {
+                    ShoppingUnread.Entry(
+                        createdAt: $0.createdAt,
+                        createdBy: $0.addedByUserRecordName,
+                        isCompleted: $0.isCompleted
+                    )
+                }
+            counts[list.id] = ShoppingUnread.count(
+                entries,
+                since: ShoppingUnreadStore.lastSeen(listID: list.id),
+                currentUserID: currentUserID
+            )
+        }
+
+        unreadCounts = counts
+    }
 
     // Ohne Bearbeitungsmodus: ein langer Druck hebt die Zeile auf. Sie traegt zwar auch ein
     // Ablageziel fuer Artikel, aber das greift nur, wenn tatsaechlich ein Artikel gezogen wird.
@@ -3353,6 +3391,15 @@ struct ShoppingListsHomeView: View {
             navigateToInitialListIfNeeded()
             requestSiriAccessIfNeeded()
             refreshSiriListVocabulary()
+            refreshUnreadCounts()
+        }
+        .onChange(of: allItemsForBadges.count) { _, _ in
+            refreshUnreadCounts()
+        }
+        .onChange(of: selectedList) { _, current in
+            // Zurueck aus einer Liste: dort gilt jetzt alles als gesehen.
+            guard current == nil else { return }
+            refreshUnreadCounts()
         }
         .onChange(of: selectedList) { _, current in
             guard let current else { return }
@@ -3380,7 +3427,7 @@ struct ShoppingListsHomeView: View {
         List(selection: $selectedList) {
             ForEach(lists) { list in
                 NavigationLink(value: list) {
-                    ShoppingListRow(list: list)
+                    ShoppingListRow(list: list, unreadCount: unreadCounts[list.id] ?? 0)
                 }
                 // Ein Artikel laesst sich aus einer Liste heraus aufnehmen, hierher
                 // zurueckwandern und auf einer anderen Liste ablegen. Eine nur lesbare
@@ -3531,6 +3578,7 @@ struct ShoppingListsHomeView: View {
             shoppingSession.endIfRunning(for: list.id)
             endSharingBeforeDeleting(list)
             ShoppingPurchaseHistory.deleteEvents(forListID: list.id, in: modelContext)
+        ShoppingUnreadStore.forget(listID: list.id)
             modelContext.delete(list)
             if selectedList?.id == list.id { selectedList = nil }
             if lastUsedListIDString == list.id.uuidString {
@@ -3546,7 +3594,10 @@ struct ShoppingListsHomeView: View {
 }
 
 private struct ShoppingListRow: View {
+    @Environment(\.appTheme) private var theme: AppTheme
+
     let list: ShoppingList
+    let unreadCount: Int
 
     var body: some View {
         HStack(spacing: 12) {
@@ -3567,6 +3618,19 @@ private struct ShoppingListRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+
+            if unreadCount > 0 {
+                Spacer(minLength: 8)
+
+                Text(verbatim: unreadCount > 99 ? "99+" : "\(unreadCount)")
+                    .font(.caption.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(theme.primaryAccent, in: Capsule())
+                    .accessibilityLabel(Text("\(unreadCount) neue Artikel"))
+            }
         }
     }
 
@@ -3578,13 +3642,13 @@ private struct ShoppingListRow: View {
 
     private var shareDescription: String {
         if list.isSharedByMe {
-            let count = list.shareParticipantCount
+            let count = list.shareMemberCount
             if count == 0 { return String(localized: "Freigegeben") }
             return count == 1
                 ? String(localized: "Freigegeben für 1 Person")
                 : String(localized: "Freigegeben für \(count) Personen")
         }
-        guard let owner = list.shareOwnerDisplayName, !owner.isEmpty else {
+        guard let owner = list.shareOwnerName, !owner.isEmpty else {
             return String(localized: "Für dich freigegeben")
         }
         return String(localized: "Von \(owner) freigegeben")

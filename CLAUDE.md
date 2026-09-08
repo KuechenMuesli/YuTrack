@@ -195,6 +195,23 @@ Datenmodell-Besonderheiten Einkauf: `ShoppingLayout` (Ladenlayout) → `Shopping
 `ShoppingList` referenziert ein Layout. Ein `ShoppingListItem` speichert `categoryName` als **String**, der
 nur innerhalb seines Layouts gültig ist – beim Layout-Wechsel muss `ShoppingLayoutRefiler` laufen.
 
+### Ungelesene Artikel (Einkauf)
+
+In der Listenuebersicht traegt eine Liste eine Zahl, wenn seit dem letzten Hinschauen jemand
+**anderes** offene Artikel hinzugefuegt hat (`ShoppingUnread`, rein und per `swift` pruefbar).
+
+- **Der Stand gehoert zum Geraet, nicht zu den Daten** (`ShoppingUnreadStore` in den
+  `UserDefaults`). Gelesen hat man auf diesem Bildschirm, nicht das Konto -- ueber den Server
+  gespiegelt haette ein zweites Geraet als gelesen gegolten, wo niemand hingeschaut hat.
+- **Eigene Artikel zaehlen nie**, abgehakte auch nicht: man weiss, was man selbst aufgeschrieben
+  hat, und wer etwas abhakt, hat es gesehen. Ohne bekannte eigene Kennung wird gar nicht gezaehlt,
+  sonst gaelten die eigenen Artikel als fremd, solange der erste Abgleich laeuft.
+- **Eine nie geoeffnete Liste ist nicht voller Ungelesenem, sondern neu**: `seedIfNeeded` setzt
+  beim ersten Kontakt den Stand auf jetzt. Ohne das truege nach dem ersten Start jede Liste eine
+  Zahl.
+- Gesehen wird beim Oeffnen **und** nach dem Abgleich in der offenen Liste -- was er gerade
+  hereingeholt hat, hat man beim Hinschauen ebenfalls gesehen.
+
 ### Vorgeschlagene Artikel (Einkauf)
 
 Bei **leerem** Eingabefeld stehen in der Vorschlagsleiste über der Tastatur die Artikel vorn, die

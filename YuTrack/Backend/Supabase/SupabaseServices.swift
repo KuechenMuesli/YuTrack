@@ -359,4 +359,14 @@ nonisolated struct SupabaseImageService: ShoppingImageService {
         )
         return try await transport.send(request)
     }
+
+    func deleteProfilePhoto(path: String) async throws {
+        let request = try transport.storageRequest(
+            bucket: Self.profileBucket,
+            objectPath: path,
+            method: "DELETE",
+            accessToken: try await sessions.accessToken()
+        )
+        _ = try await transport.send(request)
+    }
 }

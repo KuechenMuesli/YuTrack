@@ -28,6 +28,7 @@ struct SettingsView: View {
     @State private var selectedNutritionImportSource: NutritionImportSource = .macroFactor
     @State private var selectedFinanceImportSource: FinanceImportSource = .yuTrack
     @State private var financeDeletionCount = 0
+    @State private var pendingProfileCrop: ProfilePhotoCropRequest?
 
     // Nur das Fenster, das die Zielwerte ueberhaupt auswerten -- der Einstellungen-Tab holte
     // vorher jeden Eintrag, den es je gab, und das beim blossen Hinschauen.
@@ -135,7 +136,11 @@ struct SettingsView: View {
             if let userSettings {
                 @Bindable var bindableSettings = userSettings
                 Form {
-                    ProfileHeaderSection(controller: appleSignIn, settings: userSettings)
+                    ProfileHeaderSection(
+                        controller: appleSignIn,
+                        settings: userSettings,
+                        pendingCrop: $pendingProfileCrop
+                    )
 
                     Section {
                         NavigationLink {
@@ -438,6 +443,29 @@ struct SettingsView: View {
                     }
             }
         }
+        // Kein Blatt, sondern eine Schicht darueber. Als `fullScreenCover` verschwand das
+        // Zuschneiden gelegentlich sofort wieder: der Bildwaehler schloss sich noch, und UIKit
+        // laesst waehrenddessen keine zweite Praesentation zu -- ob es klappte, hing daran, wie
+        // schnell das Foto geladen war. Eine Ueberlagerung ist keine Praesentation und kann
+        // deshalb nicht verworfen werden.
+        .overlay {
+            if let request = pendingProfileCrop, let userSettings {
+                ShoppingParticipantPhotoCropView(
+                    image: request.image,
+                    onDone: { data in
+                        userSettings.shareAvatarPhotoData = data
+                        pendingProfileCrop = nil
+                    },
+                    onCancel: { pendingProfileCrop = nil }
+                )
+                .ignoresSafeArea()
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: pendingProfileCrop?.id)
+        // Die Tab-Leiste gehoert nicht zur Ueberlagerung und stuende sonst darunter -- man koennte
+        // mitten im Zuschneiden den Bereich wechseln.
+        .toolbar(pendingProfileCrop == nil ? .visible : .hidden, for: .tabBar)
     }
 
     private var alertBinding: Binding<Bool> {
@@ -872,7 +900,7 @@ private struct ProfileHeaderSection: View {
     @State private var isPreparingPhoto = false
     // Das Blatt haengt an einem gehaltenen Wert und nicht an einem, der bei jeder Auswertung neu
     // entsteht: eine frische `id` liest SwiftUI als anderes Blatt und schliesst das offene sofort.
-    @State private var pendingCrop: ProfilePhotoCropRequest?
+    @Binding var pendingCrop: ProfilePhotoCropRequest?
     @State private var pendingSignOutFailure: String?
 
     private var effectiveSlot: Int {
@@ -988,29 +1016,10 @@ private struct ProfileHeaderSection: View {
                 guard let data = try? await photo.loadTransferable(type: Data.self),
                       let image = UIImage(data: data) else { return }
 
-                // Zwei Praesentationen duerfen sich nicht ueberschneiden: schliesst sich der
-                // Bildwaehler noch, waehrend das Zuschneiden aufgeht, verwirft SwiftUI das zweite
-                // Blatt -- es blitzt auf und ist wieder weg. Ob das passiert, haengt daran, wie
-                // schnell das Bild geladen war; deshalb traf es mal das eine, mal das andere Foto.
-                try? await Task.sleep(for: .milliseconds(400))
-
                 // Verkleinert: ein Foto aus der Kamera hat zwoelf Megapixel, im Zuschneiden
                 // braucht es davon keines. Der Avatar ist am Ende 240 Punkte gross.
                 pendingCrop = ProfilePhotoCropRequest(image: ProfilePhoto.downscaled(image))
             }
-        }
-        // Ein eigener Vollbild-Schritt zum Zuschneiden statt den automatischen Mittenzuschnitt
-        // sofort zu uebernehmen -- bei einem nicht mittig stehenden Gesicht traf der sonst
-        // daneben, und ohne die Wahl wirkte das Ergebnis zufaellig zugeschnitten.
-        .fullScreenCover(item: $pendingCrop) { request in
-            ShoppingParticipantPhotoCropView(
-                image: request.image,
-                onDone: { data in
-                    settings.shareAvatarPhotoData = data
-                    pendingCrop = nil
-                },
-                onCancel: { pendingCrop = nil }
-            )
         }
     }
 }

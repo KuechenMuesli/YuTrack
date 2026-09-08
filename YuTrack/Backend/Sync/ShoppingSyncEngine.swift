@@ -317,12 +317,18 @@ final class ShoppingSyncEngine {
         descriptor.fetchLimit = 1
         let settings = (try? modelContext.fetch(descriptor))?.first
 
+        // Dieselben drei Staende wie bei den Artikelbildern -- hier, dort, und der zuletzt
+        // geeinigte (`shareAvatarPhotoFingerprint`). Ohne den mittleren ist "hier kein Bild" nicht
+        // von "hier geloescht" zu unterscheiden: das eine soll das Bild vom Server holen, das
+        // andere es dort entfernen.
+        let ownProfile = profiles.first { $0.userID == userID }
+
         if let own = settings?.shareAvatarPhotoData {
             let digest = ShoppingSyncFingerprint.image(own)
             if settings?.shareAvatarPhotoFingerprint != digest {
                 do {
                     let path = try await backend.images.uploadProfilePhoto(own, userID: userID)
-                    var profile = profiles.first { $0.userID == userID }
+                    var profile = ownProfile
                         ?? RemoteProfile(userID: userID, displayName: nil, avatarColorSlot: nil, avatarPath: nil)
                     profile.avatarPath = path
                     profile.avatarColorSlot = settings?.shareAvatarColorSlot
@@ -332,6 +338,30 @@ final class ShoppingSyncEngine {
                 } catch {
                     ShoppingSyncLog.failure(error)
                 }
+            }
+        } else if settings?.shareAvatarPhotoFingerprint != nil {
+            // Hier entfernt: der Server muss es erfahren. Sonst sieht man selbst kein Bild mehr,
+            // die anderen aber weiterhin das alte.
+            do {
+                if let path = ownProfile?.avatarPath {
+                    try await backend.images.deleteProfilePhoto(path: path)
+                }
+                var profile = ownProfile
+                    ?? RemoteProfile(userID: userID, displayName: nil, avatarColorSlot: nil, avatarPath: nil)
+                profile.avatarPath = nil
+                try await backend.shopping.upsertOwnProfile(profile)
+                settings?.shareAvatarPhotoFingerprint = nil
+                try? modelContext.save()
+            } catch {
+                ShoppingSyncLog.failure(error)
+            }
+        } else if let path = ownProfile?.avatarPath {
+            // Von dort geholt: das Bild gehoert zur Person und steht laengst im Profil -- ohne
+            // diesen Weg sieht man es auf einem neuen Geraet ueberall, nur bei sich selbst nicht.
+            if let data = try? await backend.images.downloadProfilePhoto(path: path) {
+                settings?.shareAvatarPhotoData = data
+                settings?.shareAvatarPhotoFingerprint = ShoppingSyncFingerprint.image(data)
+                try? modelContext.save()
             }
         }
 

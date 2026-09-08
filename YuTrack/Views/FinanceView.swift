@@ -291,11 +291,11 @@ struct FinanceView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    exportToolbarItem
+                    filterToolbarItem
                 }
 
                 ToolbarItem(placement: .topBarTrailing) {
-                    filterToolbarItem
+                    exportToolbarItem
                 }
             }
             .safeAreaInset(edge: .bottom) { financeActionBar }
@@ -457,11 +457,13 @@ struct FinanceView: View {
                     overviewSections
                 }
                 .frame(width: max(availableWidth * 0.42, 360))
+                .scrollDismissesKeyboard(.interactively)
 
                 List {
                     activeFilterSection
                     transactionSections
                 }
+                .scrollDismissesKeyboard(.interactively)
             }
         } else {
             List {
@@ -469,6 +471,7 @@ struct FinanceView: View {
                 activeFilterSection
                 transactionSections
             }
+            .scrollDismissesKeyboard(.interactively)
         }
     }
 
@@ -497,15 +500,23 @@ struct FinanceView: View {
         }
     }
 
-    private var filterSymbolName: String {
-        filterState.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"
-    }
 
+    // Der Trichter ohne Kreis; einen gefuellten gibt es dazu nicht. Dass ein Filter aktiv ist,
+    // sagt deshalb ein Punkt daneben -- ueber Farbe ginge es nicht, die Leiste traegt ohnehin
+    // schon den Akzent der App.
     private var filterToolbarItem: some View {
         Button {
             showingAdvancedFilters = true
         } label: {
-            Image(systemName: filterSymbolName)
+            Image(systemName: "line.3.horizontal.decrease")
+                .overlay(alignment: .topTrailing) {
+                    if filterState.isActive {
+                        Circle()
+                            .fill(theme.primaryAccent)
+                            .frame(width: 6, height: 6)
+                            .offset(x: 5, y: -4)
+                    }
+                }
         }
         .accessibilityLabel("Filter")
     }

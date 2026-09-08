@@ -466,6 +466,21 @@ bietet in der Widget-Konfiguration *keine* Leerzeile an – iOS hakt einfach den
 Deshalb steht `ShoppingWidgetListOption.lastUsed` mit fester Null-UUID als erster Eintrag in
 `suggestedEntities()` und wird in `listID` wieder zu `nil` uebersetzt.
 
+**Das Finanz-Widget zeigt nichts, wenn die Finanzen gesperrt sind.** Steht
+`UserSettings.financeRequiresBiometrics` auf an, traegt der Schnappschuss `finance.isLocked` und
+**keine Zahl** -- weder Saldo noch Budgets. Der Schnappschuss liegt im geteilten Container, den die
+Extension jederzeit lesen kann; ein Saldo darin haette die Face-ID-Sperre ausgehebelt, bevor
+ueberhaupt ein Widget ihn zeichnet. Das Widget sagt dann "Finanzen gesperrt" und fuehrt in die App.
+Ist die Sperre aus, sind die Betraege trotzdem `privacySensitive()`, damit der Sperrbildschirm sie
+verdeckt.
+
+Konfigurierbar ist, **was** es zeigt (`FinanceWidgetConfigurationIntent`): der Saldo des laufenden
+Monats oder eines der Budgets -- der Saldo als erste Zeile mit fester Null-UUID, aus demselben
+Grund wie `ShoppingWidgetListOption.lastUsed`. Die Budgets rechnen mit **ihrem** eingestellten
+Zeitraum (`FinanceBudget.activePeriod`), damit das Widget dieselbe Zahl nennt wie der Bildschirm,
+auf den es fuehrt. Die Zeitachse endet am Monatswechsel, sonst stuende dort der Saldo des
+vergangenen Monats.
+
 Die Quick Actions im Widget sind **Deep Links, keine Intents**: `yutrack://shopping/add` und
 `yutrack://shopping/start`, jeweils optional mit `?list=<uuid>`. Geparst wird das in
 `ShoppingQuickAction(url:)`; `ContentView` reicht die Aktion an `ShoppingListsHomeView` (navigiert zur

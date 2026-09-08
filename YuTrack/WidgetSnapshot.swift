@@ -31,17 +31,39 @@ struct YuTrackWidgetSnapshot: Codable {
         var listID: UUID?
     }
 
+    // Neu und deshalb optional: ein Widget kann aelter sein als die App, die den Schnappschuss
+    // schreibt -- ein Pflichtfeld liesse das Decodieren dort scheitern.
+    struct FinanceBudgetState: Codable {
+        var id: UUID
+        var name: String
+        var spent: Double
+        var limit: Double
+        var periodTitle: String
+    }
+
+    struct FinanceState: Codable {
+        // Stehen die Finanzen hinter Face ID, traegt der Schnappschuss **keine** Zahlen. Er liegt
+        // im geteilten Container, den die Extension jederzeit lesen kann; ein Saldo darin haette
+        // die Sperre ausgehebelt, bevor ueberhaupt ein Widget ihn zeichnet.
+        var isLocked: Bool
+        var income: Double
+        var expenses: Double
+        var budgets: [FinanceBudgetState]
+    }
+
     var updatedAt: Date
     var themeID: String
     var calories: CalorieState
     var shopping: ShoppingState
     var shoppingLists: [ShoppingState]?
+    var finance: FinanceState?
 }
 
 enum YuTrackWidgetSnapshotStore {
     static let snapshotKey = "widgetSnapshot"
     static let maximumShoppingEntries = 12
     static let maximumShoppingLists = 12
+    static let maximumFinanceBudgets = 8
 
     static var sharedDefaults: UserDefaults? {
         UserDefaults(suiteName: YuTrackModelContainer.appGroupIdentifier)
@@ -165,8 +187,96 @@ enum YuTrackWidgetSnapshotWriter {
             themeID: (settings?.theme ?? .standard).rawValue,
             calories: calories,
             shopping: shoppingState(of: defaultList),
-            shoppingLists: allLists.map(shoppingState(of:))
+            shoppingLists: allLists.map(shoppingState(of:)),
+            finance: financeState(in: context, settings: settings)
         )
+    }
+
+    // Sind die Finanzen hinter Face ID, wird hier **nichts** geschrieben. Der Schnappschuss liegt
+    // im geteilten Container und ist fuer die Extension jederzeit lesbar; ein Saldo darin haette
+    // die Sperre schon vor dem ersten gezeichneten Widget ausgehebelt.
+    @MainActor
+    private static func financeState(
+        in context: ModelContext,
+        settings: UserSettings?
+    ) -> YuTrackWidgetSnapshot.FinanceState {
+        guard settings?.financeRequiresBiometrics != true else {
+            return YuTrackWidgetSnapshot.FinanceState(isLocked: true, income: 0, expenses: 0, budgets: [])
+        }
+
+        let calendar = Calendar.current
+        let month = calendar.dateInterval(of: .month, for: Date())
+        let monthStart = month?.start ?? Date.distantPast
+        let monthEnd = month?.end ?? Date.distantFuture
+        let monthTransactions = (try? context.fetch(
+            FetchDescriptor<Transaction>(predicate: #Predicate { $0.date >= monthStart && $0.date < monthEnd })
+        )) ?? []
+
+        return YuTrackWidgetSnapshot.FinanceState(
+            isLocked: false,
+            income: monthTransactions.filter { $0.amount > 0 }.reduce(0) { $0 + $1.amount },
+            expenses: -monthTransactions.filter { $0.amount < 0 }.reduce(0) { $0 + $1.amount },
+            budgets: budgetStates(in: context, calendar: calendar)
+        )
+    }
+
+    @MainActor
+    private static func budgetStates(
+        in context: ModelContext,
+        calendar: Calendar
+    ) -> [YuTrackWidgetSnapshot.FinanceBudgetState] {
+        let budgets = (try? context.fetch(
+            FetchDescriptor<FinanceBudget>(sortBy: [SortDescriptor(\.sortOrder)])
+        )) ?? []
+        guard !budgets.isEmpty else { return [] }
+
+        // Nur so weit zurueck, wie der laengste laufende Abschnitt es braucht: bei lauter
+        // Monatsbudgets ist das der Monatsanfang, nicht der Jahresanfang. Der Schnappschuss wird
+        // bei jedem Wechsel in den Hintergrund geschrieben, das soll kein Jahr Buchungen laden.
+        let periodStarts = budgets
+            .compactMap(\.activePeriod)
+            .compactMap { calendar.dateInterval(of: $0.calendarComponent, for: Date())?.start }
+        let start = periodStarts.min() ?? calendar.dateInterval(of: .month, for: Date())?.start ?? Date.distantPast
+        let expenses = ((try? context.fetch(
+            FetchDescriptor<Transaction>(predicate: #Predicate { $0.date >= start && $0.amount < 0 })
+        )) ?? []).map {
+            FinanceBudgetCalculator.Expense(
+                categoryName: $0.category,
+                title: $0.title,
+                amount: $0.amount,
+                date: $0.date
+            )
+        }
+
+        return budgets
+            .prefix(YuTrackWidgetSnapshotStore.maximumFinanceBudgets)
+            .compactMap { budget in
+                // Derselbe Zeitraum, den die Uebersicht in der App zeigt -- sonst nennt das Widget
+                // eine andere Zahl als der Bildschirm, auf den es fuehrt.
+                guard let period = budget.activePeriod,
+                      let section = FinanceBudgetCalculator.history(
+                          budget: FinanceBudgetCalculator.Budget(
+                              id: budget.id,
+                              name: budget.name,
+                              categoryNames: budget.categoryNames,
+                              titleFilters: budget.titleFilters,
+                              limits: budget.limits,
+                              sortOrder: budget.sortOrder
+                          ),
+                          period: period,
+                          expenses: expenses,
+                          sectionCount: 1
+                      ).last
+                else { return nil }
+
+                return YuTrackWidgetSnapshot.FinanceBudgetState(
+                    id: budget.id,
+                    name: budget.name,
+                    spent: section.spent,
+                    limit: section.limit,
+                    periodTitle: period.currentPeriodTitle
+                )
+            }
     }
 
     @MainActor

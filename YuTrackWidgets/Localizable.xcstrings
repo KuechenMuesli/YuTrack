@@ -133,6 +133,16 @@
         }
       }
     },
+    "Anzeige" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Display"
+          }
+        }
+      }
+    },
     "Artikel" : {
       "localizations" : {
         "en" : {
@@ -169,6 +179,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Item IDs"
+          }
+        }
+      }
+    },
+    "Ausgaben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expenses"
           }
         }
       }
@@ -224,6 +244,16 @@
         }
       }
     },
+    "Einnahmen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Income"
+          }
+        }
+      }
+    },
     "Favorite Emoji" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -256,6 +286,26 @@
         }
       }
     },
+    "Finanzen gesperrt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finances locked"
+          }
+        }
+      }
+    },
+    "Finanzen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finances"
+          }
+        }
+      }
+    },
     "Hakt einen Artikel auf der Einkaufsliste ab." : {
       "localizations" : {
         "en" : {
@@ -272,6 +322,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Calories"
+          }
+        }
+      }
+    },
+    "Saldo des Monats" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balance for the month"
+          }
+        }
+      }
+    },
+    "Saldo diesen Monat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balance this month"
+          }
+        }
+      }
+    },
+    "Wähle, ob das Widget den Saldo des Monats oder ein Budget zeigt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose whether the widget shows the month's balance or a budget."
+          }
+        }
+      }
+    },
+    "Zeigt den Saldo des Monats oder ein Budget." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the month's balance or a budget."
+          }
+        }
+      }
+    },
+    "Zum Öffnen tippen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to open."
           }
         }
       }
@@ -323,6 +423,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Off"
+          }
+        }
+      }
+    },
+    "von %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "of %@"
+          }
+        }
+      }
+    },
+    "Öffne YuTrack einmal, dann stehen hier deine Finanzen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open YuTrack once and your finances will show up here."
           }
         }
       }

@@ -2326,7 +2326,7 @@ private struct ShoppingItemEditor: View {
                 guard let photo else { return }
                 selectedPhoto = nil
                 Task {
-                    guard let data = try? await photo.loadTransferable(type: Data.self) else { return }
+                    guard let data = await photo.loadPhotoData() else { return }
                     attachImage(data)
                 }
             }

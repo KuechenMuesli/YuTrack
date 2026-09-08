@@ -201,46 +201,6 @@ final class AccountController {
         return deleted
     }
 
-    // Geprueft wird das alte Passwort, indem die App sich damit noch einmal anmeldet -- einen
-    // eigenen Weg dafuer gibt es bei GoTrue nicht. Gelingt das, ist die Sitzung obendrein frisch,
-    // und der Server laesst die Aenderung auch dann zu, wenn er eine kuerzliche Anmeldung
-    // verlangt.
-    @discardableResult
-    func changePassword(current: String, new newPassword: String) async -> Bool {
-        guard newPassword.count >= 6 else {
-            errorMessage = String(localized: "Das Passwort braucht mindestens 6 Zeichen.")
-            return false
-        }
-
-        var changed = false
-        await run { [self] in
-            guard let email = accountEmail ?? account?.email else {
-                throw BackendError.notSignedIn
-            }
-
-            do {
-                let session = try await backend.account.signIn(email: email, password: current)
-                await backend.sessions?.adopt(session)
-            } catch let error as BackendError {
-                // Nur die Abweisung heisst "falsches Passwort". Ein Netzfehler als solcher
-                // gemeldet schickt den Nutzer auf die Suche nach einem Tippfehler, den es nicht
-                // gibt.
-                switch error {
-                case .unauthorized, .forbidden:
-                    throw PasswordChangeError.wrongCurrentPassword
-                default:
-                    throw error
-                }
-            }
-
-            try await backend.account.updatePassword(newPassword)
-            hasPasswordIdentity = true
-            changed = true
-            infoMessage = String(localized: "Passwort geändert.")
-        }
-        return changed
-    }
-
     @discardableResult
     func updatePassword(_ newPassword: String) async -> Bool {
         guard newPassword.count >= 6 else {
@@ -398,13 +358,5 @@ final class AccountController {
                 }
             }
         }
-    }
-}
-
-nonisolated enum PasswordChangeError: LocalizedError {
-    case wrongCurrentPassword
-
-    var errorDescription: String? {
-        String(localized: "Das aktuelle Passwort stimmt nicht.")
     }
 }

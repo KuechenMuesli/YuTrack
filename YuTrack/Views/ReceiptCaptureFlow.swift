@@ -105,7 +105,7 @@ struct ReceiptCaptureModifier: ViewModifier {
     }
 
     private func readPickedPhoto(_ item: PhotosPickerItem) async {
-        guard let data = try? await item.loadTransferable(type: Data.self) else { return }
+        guard let data = await item.loadPhotoData() else { return }
         read(data: data, typeIdentifier: UTType.jpeg.identifier, fileName: "Bon.jpg")
     }
 

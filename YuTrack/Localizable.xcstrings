@@ -1024,6 +1024,16 @@
         }
       }
     },
+    "Aktuelles Passwort" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current password"
+          }
+        }
+      }
+    },
     "Alle" : {
       "localizations" : {
         "en" : {
@@ -1753,6 +1763,7 @@
       }
     },
     "Bestätigungsmail senden" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2181,6 +2192,16 @@
         }
       }
     },
+    "Das aktuelle Passwort stimmt nicht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That current password is not correct."
+          }
+        }
+      }
+    },
     "Das lässt sich nicht rückgängig machen." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2294,6 +2315,7 @@
       }
     },
     "deine Adresse" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5547,6 +5569,7 @@
       }
     },
     "Mail erneut senden" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5557,6 +5580,7 @@
       }
     },
     "Mail verschickt" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7744,6 +7768,7 @@
       }
     },
     "Wir schicken dir eine Mail an %@. Sobald du den Link darin öffnest, fragt dich die App nach einem neuen Passwort." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8111,22 +8136,22 @@
         }
       }
     },
-    "Aktuelles Passwort" : {
+    "Foto nicht geladen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Current password"
+            "value" : "Photo could not be loaded"
           }
         }
       }
     },
-    "Das aktuelle Passwort stimmt nicht." : {
+    "Dieses Foto ließ sich nicht laden. Wähle ein anderes oder nimm eines auf." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "That current password is not correct."
+            "value" : "This photo could not be loaded. Pick a different one or take a new one."
           }
         }
       }

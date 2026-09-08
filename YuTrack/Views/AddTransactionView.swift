@@ -298,7 +298,7 @@ struct AddTransactionView: View {
     }
 
     private func appendPickedPhoto(_ item: PhotosPickerItem) async {
-        guard let data = try? await item.loadTransferable(type: Data.self) else { return }
+        guard let data = await item.loadPhotoData() else { return }
         appendAttachment(data: data, typeIdentifier: UTType.jpeg.identifier, fileName: "Bon.jpg")
     }
 

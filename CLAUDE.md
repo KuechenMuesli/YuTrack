@@ -757,8 +757,13 @@ sie ab sofort geraetegebunden.
 - **Fuenf Arten von Datensaetzen** (Kategorien, Buchungen, wiederkehrende Buchungen, Budgets,
   Belege) laufen durch denselben Planer wie der Einkauf -- er kennt nur `[UUID: String]` und ist
   deshalb wiederverwendbar.
-- **Belege liegen in Storage** (`finance-attachments`, Pfad `<owner_id>/<attachment_id>`), die
-  Zeile in der Tabelle sagt nur, dass es sie gibt. Der Abgleich der Dateien selbst steht noch aus.
+- **Belege laufen in zwei Schritten**: erst die Zeilen -- wer hat welchen Beleg an welcher
+  Buchung --, dann die Dateien in Storage (`finance-attachments`, Pfad
+  `<owner_id>/<attachment_id>`). Getrennt, weil eine Datei mehrere Megabyte hat und der Abgleich
+  alle acht Sekunden laeuft. Fuer die Dateien gilt derselbe Dreiervergleich wie bei den
+  Artikelbildern, mit dem Inhaltsabdruck als geeinigtem Stand -- ohne ihn ist "hier keine Datei"
+  nicht von "hier geloescht" zu trennen. Ein Beleg ohne seine Buchung wird uebersprungen, nicht
+  angelegt: er haette nirgends hin, und beim naechsten Durchgang ist sie da.
 - Zeichenketten-Felder wie `reminderLeadTimesRaw` oder `limitsRaw` reisen **so, wie sie lokal
   liegen**. Sie hier zu zerlegen hiesse, dieselbe Kodierung an zwei Stellen zu pflegen.
 

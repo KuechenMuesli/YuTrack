@@ -43,6 +43,7 @@ final class FinanceSyncEngine {
         await syncTransactions(userID: userID, state: &state, in: modelContext)
         await syncRecurring(userID: userID, state: &state, in: modelContext)
         await syncBudgets(userID: userID, state: &state, in: modelContext)
+        await syncAttachments(userID: userID, state: &state, in: modelContext)
 
         state.save(for: userID)
         try? modelContext.save()
@@ -366,6 +367,167 @@ final class FinanceSyncEngine {
             categoryNames: budget.categoryNamesRaw, titleFilters: budget.titleFiltersRaw,
             limits: budget.limitsRaw, selectedPeriod: budget.selectedPeriodRaw,
             createdAt: budget.createdAt, updatedAt: Date(), deletedAt: nil
+        )
+    }
+
+    // Belege in zwei Schritten: erst die Zeilen -- wer hat welchen Beleg an welcher Buchung --,
+    // dann die Dateien selbst. Getrennt, weil eine Datei mehrere Megabyte hat und der Abgleich
+    // alle acht Sekunden laeuft.
+    private func syncAttachments(userID: UUID, state: inout FinanceSyncState, in modelContext: ModelContext) async {
+        let local = (try? modelContext.fetch(FetchDescriptor<TransactionAttachment>())) ?? []
+        let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+        guard let remote = await fetched({ try await self.backend.finance.attachments(changedSince: nil) }, "Belege") else { return }
+        let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+        let transactions = (try? modelContext.fetch(FetchDescriptor<Transaction>())) ?? []
+        let transactionsByID = Dictionary(transactions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+        let plan = ShoppingSyncPlanner.plan(
+            local: byID.mapValues(Self.fingerprint(of:)),
+            known: state.attachments,
+            remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
+            remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id))
+        )
+
+        for id in plan.apply {
+            guard let payload = remoteByID[id] else { continue }
+            // Ohne seine Buchung hat ein Beleg nirgends hin -- beim naechsten Durchgang ist sie da.
+            guard let transaction = transactionsByID[payload.transactionID] else { continue }
+
+            let attachment = byID[id] ?? {
+                let created = TransactionAttachment(
+                    fileName: payload.fileName,
+                    typeIdentifier: payload.typeIdentifier,
+                    transaction: transaction,
+                    createdAt: payload.createdAt
+                )
+                created.id = payload.id
+                modelContext.insert(created)
+                return created
+            }()
+            attachment.fileName = payload.fileName
+            attachment.typeIdentifier = payload.typeIdentifier
+            state.attachments[id] = Self.fingerprint(of: payload)
+        }
+
+        for id in plan.deleteLocally {
+            guard let attachment = byID[id] else { continue }
+            modelContext.delete(attachment)
+            state.attachments[id] = nil
+            state.attachmentFiles[id] = nil
+        }
+
+        for id in plan.push {
+            guard let attachment = byID[id], let transactionID = attachment.transaction?.id else { continue }
+            let payload = Self.payload(of: attachment, transactionID: transactionID, ownerID: userID)
+            await push(state: &state.attachments, id: id, fingerprint: Self.fingerprint(of: payload)) {
+                try await self.backend.finance.upsert(attachments: [payload])
+            }
+        }
+
+        for id in plan.deleteOnServer {
+            guard var payload = remoteByID[id] else { continue }
+            payload.deletedAt = Date()
+            let path = payload.storagePath
+            await push(state: &state.attachments, id: id, fingerprint: nil) {
+                if let path { try? await self.backend.finance.deleteAttachment(path: path) }
+                try await self.backend.finance.upsert(attachments: [payload])
+            }
+            state.attachmentFiles[id] = nil
+        }
+
+        // Der Pfad steht bewusst nicht im Fingerabdruck -- er aendert sich, ohne dass der Beleg
+        // ein anderer wird. Also unabhaengig vom Plan nachziehen, wie bei den Artikelbildern.
+        for (id, payload) in remoteByID where !payload.isDeleted {
+            guard let attachment = byID[id] else { continue }
+            if attachment.remoteStoragePath != payload.storagePath {
+                attachment.remoteStoragePath = payload.storagePath
+            }
+        }
+
+        await syncAttachmentFiles(userID: userID, state: &state, in: modelContext)
+    }
+
+    private func syncAttachmentFiles(userID: UUID, state: inout FinanceSyncState, in modelContext: ModelContext) async {
+        let attachments = (try? modelContext.fetch(FetchDescriptor<TransactionAttachment>())) ?? []
+
+        for attachment in attachments {
+            guard let transactionID = attachment.transaction?.id else { continue }
+            let known = state.attachmentFiles[attachment.id]
+
+            if let data = attachment.data {
+                let digest = ShoppingSyncFingerprint.image(data)
+
+                if digest == known, attachment.remoteStoragePath == nil {
+                    // Dort geloescht: wir waren uns einig, und der Server kennt die Datei nicht mehr.
+                    attachment.data = nil
+                    state.attachmentFiles[attachment.id] = nil
+                    continue
+                }
+                guard digest != known else { continue }
+
+                do {
+                    let path = try await backend.finance.uploadAttachment(data, ownerID: userID, attachmentID: attachment.id)
+                    attachment.remoteStoragePath = path
+                    let payload = Self.payload(of: attachment, transactionID: transactionID, ownerID: userID)
+                    try await backend.finance.upsert(attachments: [payload])
+                    state.attachmentFiles[attachment.id] = digest
+                    state.attachments[attachment.id] = Self.fingerprint(of: payload)
+                } catch {
+                    lastFailure = (error as? BackendError)?.errorDescription ?? error.localizedDescription
+                    print("[YuTrack] Abgleich Finanzen (Belegdatei): \(error.localizedDescription)")
+                }
+                continue
+            }
+
+            if known != nil {
+                do {
+                    if let path = attachment.remoteStoragePath {
+                        try await backend.finance.deleteAttachment(path: path)
+                    }
+                    attachment.remoteStoragePath = nil
+                    let payload = Self.payload(of: attachment, transactionID: transactionID, ownerID: userID)
+                    try await backend.finance.upsert(attachments: [payload])
+                    state.attachmentFiles[attachment.id] = nil
+                } catch {
+                    print("[YuTrack] Abgleich Finanzen (Belegdatei): \(error.localizedDescription)")
+                }
+                continue
+            }
+
+            if let path = attachment.remoteStoragePath {
+                do {
+                    let data = try await backend.finance.downloadAttachment(path: path)
+                    attachment.data = data
+                    state.attachmentFiles[attachment.id] = ShoppingSyncFingerprint.image(data)
+                } catch {
+                    print("[YuTrack] Abgleich Finanzen (Belegdatei): \(error.localizedDescription)")
+                }
+            }
+        }
+    }
+
+    private static func fingerprint(of attachment: TransactionAttachment) -> String {
+        digest([
+            attachment.fileName, attachment.typeIdentifier,
+            attachment.transaction?.id.uuidString ?? "", moment(attachment.createdAt)
+        ])
+    }
+
+    private static func fingerprint(of payload: RemoteTransactionAttachment) -> String {
+        digest([
+            payload.fileName, payload.typeIdentifier,
+            payload.transactionID.uuidString, moment(payload.createdAt)
+        ])
+    }
+
+    private static func payload(of attachment: TransactionAttachment, transactionID: UUID, ownerID: UUID) -> RemoteTransactionAttachment {
+        RemoteTransactionAttachment(
+            id: attachment.id, ownerID: ownerID, transactionID: transactionID,
+            fileName: attachment.fileName, typeIdentifier: attachment.typeIdentifier,
+            storagePath: attachment.remoteStoragePath, createdAt: attachment.createdAt,
+            updatedAt: Date(), deletedAt: nil
         )
     }
 

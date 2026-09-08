@@ -141,6 +141,9 @@ nonisolated struct FinanceSyncState: Codable, Equatable, Sendable {
     var recurring: [UUID: String] = [:]
     var budgets: [UUID: String] = [:]
     var attachments: [UUID: String] = [:]
+    // Der Inhaltsabdruck der Belegdateien -- getrennt von den Zeilen, aus demselben Grund wie bei
+    // den Artikelbildern: ohne ihn ist "hier keine Datei" nicht von "hier geloescht" zu trennen.
+    var attachmentFiles: [UUID: String] = [:]
 
     static func key(for userID: UUID) -> String {
         "financeSyncState-\(userID.uuidString)"

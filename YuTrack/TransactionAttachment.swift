@@ -12,6 +12,9 @@ class TransactionAttachment {
     @Attribute(.externalStorage) var data: Data?
 
     var transaction: Transaction?
+    // Wo die Datei auf dem Server liegt. Gesetzt nach dem Hochladen und beim Empfangen -- ist er
+    // gesetzt und `data` leer, steht der Download aus.
+    var remoteStoragePath: String?
 
     init(
         fileName: String = "",

@@ -386,6 +386,9 @@ class ShoppingListItem {
     var createdAt: Date = Date()
     @Attribute(.externalStorage) var imageData: Data?
     var imageThumbnailData: Data?
+    // Wo das Bild auf dem Server liegt. Gesetzt nach dem Hochladen und beim Empfangen -- ist es
+    // gesetzt und `imageData` leer, steht der Download aus.
+    var remoteImagePath: String?
     
     var list: ShoppingList?
 

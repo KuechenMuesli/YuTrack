@@ -672,6 +672,16 @@ Anmeldung tut er nichts.
   nicht. Der eigene Anstoss reicht dafuer nicht -- er feuert nur, wenn man selbst etwas tut.
   Supabase Realtime waere die naechste Stufe; es lohnt sich, sobald mehr als der Einkauf daran
   haengt.
+- **Artikelbilder liegen in Storage, nicht in der Tabelle** (Bucket `shopping-item-images`,
+  Pfad `<list_id>/<item_id>.jpg`). Ein Bild in einer Spalte laedt bei jeder Abfrage mit, und die
+  Liste wird alle acht Sekunden abgefragt. Der Pfad traegt die Liste voran, damit die Berechtigung
+  im Namen steht: die Richtlinien in Storage lesen den ersten Abschnitt und fragen dieselbe
+  Funktion wie ueberall sonst (`is_list_member`).
+  **Bilder laufen neben dem Fingerabdruck-Vergleich, nicht darin**: ein neu aufgenommenes Foto
+  aendert weder Name noch Menge, der Eintrag gilt also als unveraendert und wuerde nie
+  hochgeladen. Deshalb ein eigener Durchgang mit einer einfachen Frage je Artikel -- liegt das
+  Bild hier und noch nicht dort, oder dort und noch nicht hier? Die Vorschau wird beim Empfangen
+  neu gerechnet, statt sie ein zweites Mal zu uebertragen.
 - **Wer einen Artikel angelegt hat, steht in `created_by`** und landet beim Anwenden in
   `ShoppingListItem.addedByUserRecordName` -- demselben Feld, das der CloudKit-Weg benutzt, nur
   mit der Supabase-Kennung. Angezeigt wird es ueber `ShoppingMemberDirectory`, das der Abgleich

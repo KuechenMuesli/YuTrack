@@ -120,6 +120,7 @@ final class BackendEnvironment {
     let shopping: ShoppingSyncService
     let profiles: ProfileService
     let invites: ShoppingInviteService
+    let images: ShoppingImageService
     let sessions: BackendSessionProvider?
 
     init(configuration: SupabaseConfiguration? = SupabaseConfiguration.fromBundle()) {
@@ -129,6 +130,7 @@ final class BackendEnvironment {
             shopping = UnconfiguredShoppingSyncService()
             profiles = UnconfiguredProfileService()
             invites = UnconfiguredShoppingInviteService()
+            images = UnconfiguredShoppingImageService()
             sessions = nil
             return
         }
@@ -145,6 +147,7 @@ final class BackendEnvironment {
         shopping = SupabaseShoppingService(transport: transport, sessions: sessionProvider)
         profiles = SupabaseProfileService(transport: transport, sessions: sessionProvider)
         invites = SupabaseInviteService(transport: transport, sessions: sessionProvider)
+        images = SupabaseImageService(transport: transport, sessions: sessionProvider)
         sessions = sessionProvider
     }
 }

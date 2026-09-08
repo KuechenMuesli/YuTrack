@@ -63,6 +63,29 @@ nonisolated struct SupabaseTransport: Sendable {
         return request
     }
 
+    func storageRequest(
+        bucket: String,
+        objectPath: String,
+        method: String,
+        accessToken: String,
+        contentType: String? = nil,
+        body: Data? = nil
+    ) throws -> URLRequest {
+        var request = try baseRequest(path: "/storage/v1/object/\(bucket)/\(objectPath)", query: [])
+        request.httpMethod = method
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        if let contentType {
+            request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        }
+        // Ein zweites Hochladen desselben Pfades ersetzt das Bild, statt abgewiesen zu werden --
+        // sonst bliebe nach einem neu aufgenommenen Foto das alte stehen.
+        if method == "POST" {
+            request.setValue("true", forHTTPHeaderField: "x-upsert")
+        }
+        request.httpBody = body
+        return request
+    }
+
     private func baseRequest(path: String, query: [URLQueryItem]) throws -> URLRequest {
         guard var components = URLComponents(url: configuration.url, resolvingAgainstBaseURL: false) else {
             throw BackendError.notConfigured

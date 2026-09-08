@@ -49,6 +49,7 @@ nonisolated struct SupabaseShoppingItemRow: Codable, Equatable, Sendable {
     var is_completed: Bool
     var sort_order: Int
     var created_by: UUID?
+    var image_path: String?
     var created_at: Date?
     var updated_at: Date?
     var deleted_at: Date?
@@ -63,6 +64,7 @@ nonisolated struct SupabaseShoppingItemRow: Codable, Equatable, Sendable {
         is_completed = item.isCompleted
         sort_order = item.sortOrder
         created_by = item.createdByUserID
+        image_path = item.imagePath
         created_at = item.createdAt
         updated_at = nil
         deleted_at = item.deletedAt
@@ -79,6 +81,7 @@ nonisolated struct SupabaseShoppingItemRow: Codable, Equatable, Sendable {
             isCompleted: is_completed,
             sortOrder: sort_order,
             createdByUserID: created_by,
+            imagePath: image_path,
             createdAt: created_at ?? Date.distantPast,
             updatedAt: updated_at ?? Date.distantPast,
             deletedAt: deleted_at

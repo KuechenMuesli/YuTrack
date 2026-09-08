@@ -21,6 +21,14 @@ nonisolated protocol ProfileService: Sendable {
     func save(_ profile: RemoteProfile) async throws
 }
 
+// Bilder liegen nicht in der Tabelle: ein Bild in einer Spalte laedt bei jeder Abfrage mit, und
+// die Liste wird alle acht Sekunden abgefragt.
+nonisolated protocol ShoppingImageService: Sendable {
+    func upload(_ data: Data, listID: UUID, itemID: UUID) async throws -> String
+    func download(path: String) async throws -> Data
+    func delete(path: String) async throws
+}
+
 nonisolated protocol ShoppingInviteService: Sendable {
     func createInvite(listID: UUID, role: RemoteShoppingRole) async throws -> ShoppingInvite
     func acceptInvite(code: String) async throws -> UUID
@@ -75,6 +83,12 @@ nonisolated struct UnconfiguredAccountService: AccountService {
 nonisolated struct UnconfiguredProfileService: ProfileService {
     func ownProfile() async throws -> RemoteProfile? { throw BackendError.notConfigured }
     func save(_ profile: RemoteProfile) async throws { throw BackendError.notConfigured }
+}
+
+nonisolated struct UnconfiguredShoppingImageService: ShoppingImageService {
+    func upload(_ data: Data, listID: UUID, itemID: UUID) async throws -> String { throw BackendError.notConfigured }
+    func download(path: String) async throws -> Data { throw BackendError.notConfigured }
+    func delete(path: String) async throws { throw BackendError.notConfigured }
 }
 
 nonisolated struct UnconfiguredShoppingInviteService: ShoppingInviteService {

@@ -100,9 +100,56 @@ final class ShoppingSyncEngine {
         let survivingByID = Dictionary(survivingLists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         try await syncItems(lists: survivingByID, userID: userID, state: &state, in: modelContext)
 
+        await syncImages(lists: survivingByID, in: modelContext)
         await refreshDirectory(userID: userID, listIDs: Array(survivingByID.keys))
 
         state.save(for: userID)
+        try? modelContext.save()
+    }
+
+    // Bilder laufen neben dem Fingerabdruck-Vergleich, nicht darin: ein neu aufgenommenes Foto
+    // aendert weder Name noch Menge, der Eintrag gilt also als unveraendert und wuerde nie
+    // hochgeladen. Deshalb ein eigener Durchgang mit einer einfachen Frage je Artikel: liegt das
+    // Bild hier und noch nicht dort -- oder dort und noch nicht hier?
+    private func syncImages(lists: [UUID: ShoppingList], in modelContext: ModelContext) async {
+        guard !lists.isEmpty else { return }
+
+        let items = ((try? modelContext.fetch(FetchDescriptor<ShoppingListItem>())) ?? [])
+            .filter { $0.list.map { lists[$0.id] != nil } ?? false }
+
+        for item in items {
+            guard let listID = item.list?.id else { continue }
+
+            if let data = item.imageData, item.remoteImagePath == nil {
+                do {
+                    item.remoteImagePath = try await backend.images.upload(data, listID: listID, itemID: item.id)
+                    // Der Pfad gehoert in die Zeile, sonst findet ihn niemand sonst.
+                    let creator = item.addedByUserRecordName.flatMap(UUID.init(uuidString:))
+                    try await backend.shopping.upsert(items: [Self.payload(of: item, listID: listID, userID: creator)])
+                } catch {
+                    item.remoteImagePath = nil
+                    ShoppingSyncLog.failure(error)
+                }
+                continue
+            }
+
+            if let path = item.remoteImagePath, item.imageData == nil {
+                do {
+                    let data = try await backend.images.download(path: path)
+                    // Das Bild kommt so herunter, wie es hochgeladen wurde -- die Vorschau wird
+                    // daraus neu gerechnet, statt sie ein zweites Mal zu uebertragen.
+                    if let prepared = ShoppingItemImage.prepare(data) {
+                        item.imageData = prepared.full
+                        item.imageThumbnailData = prepared.thumbnail
+                    } else {
+                        item.imageData = data
+                    }
+                } catch {
+                    ShoppingSyncLog.failure(error)
+                }
+            }
+        }
+
         try? modelContext.save()
     }
 
@@ -228,6 +275,9 @@ final class ShoppingSyncEngine {
             // Spalte aendert sich beim Bearbeiten ohnehin nicht.
             if item.addedByUserRecordName == nil {
                 item.addedByUserRecordName = payload.createdByUserID?.uuidString
+            }
+            if let path = payload.imagePath, item.remoteImagePath != path {
+                item.remoteImagePath = path
             }
             state.items[id] = Self.fingerprint(of: payload)
         }
@@ -357,7 +407,7 @@ final class ShoppingSyncEngine {
         )
     }
 
-    private static func payload(of item: ShoppingListItem, listID: UUID, userID: UUID) -> RemoteShoppingItem {
+    private static func payload(of item: ShoppingListItem, listID: UUID, userID: UUID?) -> RemoteShoppingItem {
         RemoteShoppingItem(
             id: item.id,
             listID: listID,
@@ -368,6 +418,7 @@ final class ShoppingSyncEngine {
             isCompleted: item.isCompleted,
             sortOrder: 0,
             createdByUserID: userID,
+            imagePath: item.remoteImagePath,
             createdAt: item.createdAt,
             updatedAt: Date(),
             deletedAt: nil

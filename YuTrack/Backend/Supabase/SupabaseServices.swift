@@ -279,3 +279,51 @@ nonisolated struct SupabaseInviteService: ShoppingInviteService {
     }
 
 }
+
+
+nonisolated struct SupabaseImageService: ShoppingImageService {
+    static let bucket = "shopping-item-images"
+
+    let transport: SupabaseTransport
+    let sessions: SupabaseSessionProviding
+
+    // Der Pfad traegt die Liste voran, damit die Berechtigung im Namen steht: die Richtlinien in
+    // Storage lesen den ersten Abschnitt und fragen dieselbe Funktion wie ueberall sonst.
+    static func path(listID: UUID, itemID: UUID) -> String {
+        "\(listID.uuidString)/\(itemID.uuidString).jpg"
+    }
+
+    func upload(_ data: Data, listID: UUID, itemID: UUID) async throws -> String {
+        let path = Self.path(listID: listID, itemID: itemID)
+        let request = try transport.storageRequest(
+            bucket: Self.bucket,
+            objectPath: path,
+            method: "POST",
+            accessToken: try await sessions.accessToken(),
+            contentType: "image/jpeg",
+            body: data
+        )
+        _ = try await transport.send(request)
+        return path
+    }
+
+    func download(path: String) async throws -> Data {
+        let request = try transport.storageRequest(
+            bucket: Self.bucket,
+            objectPath: path,
+            method: "GET",
+            accessToken: try await sessions.accessToken()
+        )
+        return try await transport.send(request)
+    }
+
+    func delete(path: String) async throws {
+        let request = try transport.storageRequest(
+            bucket: Self.bucket,
+            objectPath: path,
+            method: "DELETE",
+            accessToken: try await sessions.accessToken()
+        )
+        _ = try await transport.send(request)
+    }
+}

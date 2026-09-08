@@ -28,6 +28,7 @@ nonisolated struct RemoteShoppingItem: Codable, Equatable, Sendable, Identifiabl
     var isCompleted: Bool
     var sortOrder: Int
     var createdByUserID: UUID?
+    var imagePath: String?
     var createdAt: Date
     var updatedAt: Date
     var deletedAt: Date?

@@ -602,6 +602,10 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   **Beim allerersten Mal wird nichts geleert** -- da gibt es keinen Vorgaenger, und die
   vorhandenen Daten sind die eigenen, gerade erst umgezogen. Einstellungen wie Theme, Einheiten
   und Datumsformat bleiben ebenfalls stehen: sie gehoeren zum Geraet.
+  **Fuer den Fall, dass die App den Wechsel verpasst hat**, gibt es im Profil "Lokale Daten neu
+  laden". Fremde Zeilen lassen sich weder hochladen -- der Server erlaubt kein Aendern fremder
+  Zeilen und meldet `new row violates row-level security policy` -- noch raeumen sie sich von
+  selbst weg.
 - **Es gibt genau einen Namen**, und er steht in `UserSettings.shareDisplayName`. Der Profil-Tab
   ist die einzige Stelle, an der er gepflegt wird; was Apple bei der Anmeldung liefert und was im
   Server-Profil steht, sind nur seine ersten Werte. Geaendert laeuft er von dort in das Profil auf

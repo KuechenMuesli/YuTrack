@@ -873,6 +873,8 @@ private struct ProfileHeaderSection: View {
     // Das Blatt haengt an einem gehaltenen Wert und nicht an einem, der bei jeder Auswertung neu
     // entsteht: eine frische `id` liest SwiftUI als anderes Blatt und schliesst das offene sofort.
     @State private var pendingCrop: ProfilePhotoCropRequest?
+    @State private var showingReloadConfirmation = false
+    @State private var isReloading = false
 
     private var effectiveSlot: Int {
         settings.shareAvatarColorSlot ?? ShoppingParticipantColorSlot.pickableSlots[0]
@@ -942,6 +944,10 @@ private struct ProfileHeaderSection: View {
         Section {
             AccountPasswordRow(controller: controller)
 
+            Button("Lokale Daten neu laden") {
+                showingReloadConfirmation = true
+            }
+
             Button("Abmelden", role: .destructive) {
                 // Erst hochladen, was noch aussteht, dann abmelden: danach fehlt die Sitzung, und
                 // beim naechsten Anmelden mit einem anderen Konto wird lokal geleert.
@@ -966,6 +972,27 @@ private struct ProfileHeaderSection: View {
         // Ein eigener Vollbild-Schritt zum Zuschneiden statt den automatischen Mittenzuschnitt
         // sofort zu uebernehmen -- bei einem nicht mittig stehenden Gesicht traf der sonst
         // daneben, und ohne die Wahl wirkte das Ergebnis zufaellig zugeschnitten.
+        // Fuer den Fall, dass lokal Daten eines anderen Kontos liegen -- etwa nach einem Wechsel,
+        // den die App noch nicht mitbekommen hat. Sie lassen sich weder hochladen (der Server
+        // laesst fremde Zeilen nicht aendern) noch von selbst wegraeumen.
+        .confirmationDialog(
+            "Lokale Daten neu laden?",
+            isPresented: $showingReloadConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Neu laden", role: .destructive) {
+                Task {
+                    isReloading = true
+                    defer { isReloading = false }
+                    AccountScope.clearSyncedData(in: modelContext)
+                    await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
+                    await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
+                }
+            }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Einkaufslisten, Buchungen und Belege auf diesem Gerät werden gelöscht und vom Server neu geholt. Was noch nicht hochgeladen wurde, geht dabei verloren.")
+        }
         .fullScreenCover(item: $pendingCrop) { request in
             ShoppingParticipantPhotoCropView(
                 image: request.image,

@@ -779,9 +779,9 @@ heraus**: sie liegen in `finance.store` mit `cloudKitDatabase: .none`, der Umzug
 beim Start (`FinanceStoreMigration`, dieselbe Machart wie beim Einkauf -- aus einer Kopie gelesen,
 der alte Speicher bleibt unangetastet liegen).
 
-An iCloud haengen jetzt nur noch **Kalorien und Einstellungen**. `ReceiptMerchantRule` ist bewusst
-dort geblieben: die gelernten Bon-Zuordnungen traegt der Server noch nicht, und ohne iCloud waeren
-sie ab sofort geraetegebunden.
+An iCloud haengen jetzt nur noch die **Einstellungen** und `ReceiptMerchantRule`: die gelernten
+Bon-Zuordnungen traegt der Server noch nicht, und ohne iCloud waeren sie ab sofort
+geraetegebunden.
 
 - **Finanzen gehoeren einer Person.** Es gibt keine Mitglieder und keine Freigabe; die Richtlinien
   fragen ausschliesslich `owner_id = auth.uid()`. Ein Berechtigungsmodell fuer geteilte Konten
@@ -803,6 +803,29 @@ sie ab sofort geraetegebunden.
   angelegt: er haette nirgends hin, und beim naechsten Durchgang ist sie da.
 - Zeichenketten-Felder wie `reminderLeadTimesRaw` oder `limitsRaw` reisen **so, wie sie lokal
   liegen**. Sie hier zu zerlegen hiesse, dieselbe Kodierung an zwei Stellen zu pflegen.
+
+### Abgleich der Kalorien mit dem Server
+
+Wieder dasselbe Muster: Fingerabdruecke dreier Staende, Grabsteine statt Loeschungen, `updated_at`
+vom Server, einzeln hochgeladen. Die Kalorien liegen in `nutrition.store` mit
+`cloudKitDatabase: .none`; der Umzug lief einmalig beim Start (`NutritionStoreMigration`).
+
+Sieben Arten von Datensaetzen laufen durch denselben Planer: Mahlzeiten, Gewicht, Tagesstatus,
+Kalorienziele, Rezepte und die beiden gelernten Regeln (Symbol, Portion). Die Regeln fahren
+bewusst mit -- ohne sie faengt ein zweites Geraet beim Einordnen und beim Vorschlagen von
+Portionen wieder bei null an.
+
+- **`healthSyncFingerprint` bleibt lokal** und steht in keiner Tabelle. Er sagt, was *dieses
+  Geraet* zuletzt nach Apple Health geschrieben hat -- verteilt hielte ein zweites Geraet fremde
+  Health-Eintraege fuer die eigenen und schriebe nie wieder etwas. Aus demselben Grund kommt er
+  beim Umzug mit, aber nie ueber den Server.
+- **`learned_at` statt `updated_at`** bei den Regeln: wann eine Regel gelernt wurde, ist eine
+  Angabe der App. `updated_at` gehoert dem Server und wird bei jedem Schreiben ueberschrieben --
+  beides in eine Spalte zu legen hiesse, den einen Wert mit dem anderen zu verlieren.
+- **Kein `requestSync` an den Schreibpfaden.** Der Einkauf braucht ihn, weil zwei Leute derselben
+  Liste zusehen; Kalorien gehoeren einer Person, und der Takt alle acht Sekunden plus der Abgleich
+  beim Wechsel in den Hintergrund reichen. Fuenfzehn Aufrufstellen zu pflegen waere teurer als der
+  Gewinn.
 
 ### Externe Dienste
 

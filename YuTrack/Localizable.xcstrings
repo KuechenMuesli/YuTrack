@@ -8243,6 +8243,16 @@
           }
         }
       }
+    },
+    "Wähle links einen Bereich." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a section on the left."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

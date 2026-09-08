@@ -288,6 +288,20 @@ final class ShoppingSyncEngine {
             state.items[id] = nil
         }
 
+        // Bildpfad und Ersteller stehen bewusst nicht im Fingerabdruck -- ein nachtraeglich
+        // hinzugefuegtes Foto aendert weder Name noch Menge. Damit gilt der Artikel als
+        // unveraendert, es gaebe kein Anwenden, und das andere Geraet erfuehre den Pfad nie.
+        // Deshalb werden diese beiden Felder unabhaengig vom Plan nachgezogen.
+        for (id, payload) in remoteByID where !payload.isDeleted {
+            guard let item = itemsByID[id] else { continue }
+            if let path = payload.imagePath, item.remoteImagePath != path {
+                item.remoteImagePath = path
+            }
+            if item.addedByUserRecordName == nil, let creator = payload.createdByUserID {
+                item.addedByUserRecordName = creator.uuidString
+            }
+        }
+
         let pushed = plan.push.compactMap { id -> RemoteShoppingItem? in
             guard let item = itemsByID[id], let listID = item.list?.id else { return nil }
             return Self.payload(of: item, listID: listID, userID: userID)

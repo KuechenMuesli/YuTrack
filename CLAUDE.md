@@ -682,6 +682,9 @@ Anmeldung tut er nichts.
   hochgeladen. Deshalb ein eigener Durchgang mit einer einfachen Frage je Artikel -- liegt das
   Bild hier und noch nicht dort, oder dort und noch nicht hier? Die Vorschau wird beim Empfangen
   neu gerechnet, statt sie ein zweites Mal zu uebertragen.
+  **Der Pfad wird unabhaengig vom Plan uebernommen**, aus demselben Grund: der Artikel gilt als
+  unveraendert, es gaebe also kein Anwenden -- und das andere Geraet erfuehre den Pfad nie.
+  Dasselbe gilt fuer `created_by`.
 - **Wer einen Artikel angelegt hat, steht in `created_by`** und landet beim Anwenden in
   `ShoppingListItem.addedByUserRecordName` -- demselben Feld, das der CloudKit-Weg benutzt, nur
   mit der Supabase-Kennung. Angezeigt wird es ueber `ShoppingMemberDirectory`, das der Abgleich

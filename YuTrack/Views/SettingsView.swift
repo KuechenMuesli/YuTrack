@@ -135,7 +135,7 @@ struct SettingsView: View {
             if let userSettings {
                 @Bindable var bindableSettings = userSettings
                 Form {
-                    AppleAccountSettingsSection(controller: appleSignIn, settings: userSettings)
+                    ProfileHeaderSection(controller: appleSignIn, settings: userSettings)
 
                     Section {
                         NavigationLink {
@@ -157,8 +157,6 @@ struct SettingsView: View {
                                         }
                                     }
                                 }
-
-                                ShoppingShareProfileSettingsSection(settings: userSettings)
 
                                 Section("Über YuTrack") {
                                     LabeledContent("Version", value: "0.1.0 (MVP)")
@@ -404,7 +402,7 @@ struct SettingsView: View {
                     }
                 }
                 .scrollDismissesKeyboard(.interactively)
-                .navigationTitle("Einstellungen")
+                .navigationTitle("Profil")
                 .fileImporter(
                     isPresented: $showingNutritionFileImporter,
                     allowedContentTypes: [.macroFactorWorkbook],
@@ -861,11 +859,18 @@ private struct HeightInputRow: View {
     }
 }
 
-private struct ShoppingShareProfileSettingsSection: View {
+// Ein Ort fuer den Namen, nicht drei. Er steht hier, wird hier geaendert und gilt ueberall --
+// in geteilten Listen wie auf dem Server. Was Apple bei der Anmeldung geliefert hat, ist nur der
+// erste Wert dieses Feldes, kein zweiter Name daneben.
+private struct ProfileHeaderSection: View {
+    let controller: AccountController
     @Bindable var settings: UserSettings
+
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var isPreparingPhoto = false
-    @State private var pendingCropImage: UIImage?
+    // Das Blatt haengt an einem gehaltenen Wert und nicht an einem, der bei jeder Auswertung neu
+    // entsteht: eine frische `id` liest SwiftUI als anderes Blatt und schliesst das offene sofort.
+    @State private var pendingCrop: ProfilePhotoCropRequest?
 
     private var effectiveSlot: Int {
         settings.shareAvatarColorSlot ?? ShoppingParticipantColorSlot.pickableSlots[0]
@@ -879,7 +884,7 @@ private struct ShoppingShareProfileSettingsSection: View {
                     identityKey: "me",
                     colorSlot: effectiveSlot,
                     photoData: settings.shareAvatarPhotoData,
-                    diameter: 56
+                    diameter: 64
                 )
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -899,7 +904,7 @@ private struct ShoppingShareProfileSettingsSection: View {
             }
             .padding(.vertical, 4)
 
-            TextField("Dein Name", text: Binding(
+            TextField("Name", text: Binding(
                 get: { settings.shareDisplayName ?? "" },
                 set: { settings.shareDisplayName = $0.nilIfEmpty }
             ))
@@ -925,10 +930,19 @@ private struct ShoppingShareProfileSettingsSection: View {
                 }
             }
             .padding(.vertical, 4)
-        } header: {
-            Text("Profil in geteilten Listen")
+            if let email = controller.account?.email {
+                LabeledContent("E-Mail", value: email)
+            }
         } footer: {
-            Text("So erscheinst du an Artikeln in geteilten Listen. Deinen Namen kennt iCloud nur für die anderen, nicht für dich selbst – ohne Eintrag stehen deine eigenen Artikel bei dir als „Du“. Ohne Farbauswahl bekommst du beim ersten Teilen eine zufällige.")
+            Text("Unter diesem Namen und mit diesem Bild sehen dich andere in geteilten Listen. Ohne Farbauswahl bekommst du beim ersten Teilen eine zufällige.")
+        }
+
+        Section {
+            AccountPasswordRow(controller: controller)
+
+            Button("Abmelden", role: .destructive) {
+                controller.signOut()
+            }
         }
         .onChange(of: selectedPhoto) { _, photo in
             guard let photo else { return }
@@ -938,29 +952,26 @@ private struct ShoppingShareProfileSettingsSection: View {
                 defer { isPreparingPhoto = false }
                 guard let data = try? await photo.loadTransferable(type: Data.self),
                       let image = UIImage(data: data) else { return }
-                pendingCropImage = image
+                pendingCrop = ProfilePhotoCropRequest(image: image)
             }
         }
         // Ein eigener Vollbild-Schritt zum Zuschneiden statt den automatischen Mittenzuschnitt
         // sofort zu uebernehmen -- bei einem nicht mittig stehenden Gesicht traf der sonst
         // daneben, und ohne die Wahl wirkte das Ergebnis zufaellig zugeschnitten.
-        .fullScreenCover(item: Binding(
-            get: { pendingCropImage.map(ShoppingParticipantPhotoCropRequest.init) },
-            set: { pendingCropImage = $0?.image }
-        )) { request in
+        .fullScreenCover(item: $pendingCrop) { request in
             ShoppingParticipantPhotoCropView(
                 image: request.image,
                 onDone: { data in
                     settings.shareAvatarPhotoData = data
-                    pendingCropImage = nil
+                    pendingCrop = nil
                 },
-                onCancel: { pendingCropImage = nil }
+                onCancel: { pendingCrop = nil }
             )
         }
     }
 }
 
-private struct ShoppingParticipantPhotoCropRequest: Identifiable {
+private struct ProfilePhotoCropRequest: Identifiable {
     let id = UUID()
     let image: UIImage
 }

@@ -58,6 +58,7 @@ nonisolated struct RemoteProfile: Codable, Equatable, Sendable {
     // keine Verfuegbarkeitspruefung.
     var displayName: String?
     var avatarColorSlot: Int?
+    var avatarPath: String?
 }
 
 nonisolated struct ShoppingInvite: Codable, Equatable, Sendable {

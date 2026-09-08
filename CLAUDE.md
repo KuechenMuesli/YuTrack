@@ -594,6 +594,15 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   wird vorgelesen und abgetippt, und genau die verwechselt man dabei.
 - **Kein Leserecht auf fremde Profile**: sichtbar sind das eigene und die Profile von Leuten, mit
   denen man eine Liste teilt.
+- **Es gibt genau einen Namen**, und er steht in `UserSettings.shareDisplayName`. Der Profil-Tab
+  ist die einzige Stelle, an der er gepflegt wird; was Apple bei der Anmeldung liefert und was im
+  Server-Profil steht, sind nur seine ersten Werte. Geaendert laeuft er von dort in das Profil auf
+  dem Server, und auf einem neuen Geraet von dort zurueck.
+- **Das Profilbild liegt in einem eigenen Eimer** (`profile-photos`, Pfad `<user_id>/avatar.jpg`):
+  es gehoert zur Person, nicht zu einer Liste -- wer eine Liste verlaesst, soll sein Gesicht nicht
+  dort zuruecklassen. Sichtbar ist es fuer Leute, mit denen man eine Liste teilt
+  (`shares_list_with`). Die Bilder der anderen liegen nur im Verzeichnis, nicht im eigenen
+  Speicher: sie sind Anzeige, kein Bestand.
 - Der Name fuellt `UserSettings.shareDisplayName`, **wenn dort noch nichts steht** -- das ist die
   einzige Quelle, aus der die App den eigenen Apple-ID-Namen ueberhaupt erfaehrt (CloudKit gibt
   ihn nie heraus). Ein selbst eingetragener Name bleibt unangetastet.

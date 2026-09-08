@@ -326,4 +326,32 @@ nonisolated struct SupabaseImageService: ShoppingImageService {
         )
         _ = try await transport.send(request)
     }
+
+    static let profileBucket = "profile-photos"
+
+    func uploadProfilePhoto(_ data: Data, userID: UUID) async throws -> String {
+        // Klein geschrieben: die Richtlinie vergleicht als `uuid`, aber der Pfad soll auch beim
+        // Nachsehen im Dashboard zur Nutzerkennung passen.
+        let path = "\(userID.uuidString.lowercased())/avatar.jpg"
+        let request = try transport.storageRequest(
+            bucket: Self.profileBucket,
+            objectPath: path,
+            method: "POST",
+            accessToken: try await sessions.accessToken(),
+            contentType: "image/jpeg",
+            body: data
+        )
+        _ = try await transport.send(request)
+        return path
+    }
+
+    func downloadProfilePhoto(path: String) async throws -> Data {
+        let request = try transport.storageRequest(
+            bucket: Self.profileBucket,
+            objectPath: path,
+            method: "GET",
+            accessToken: try await sessions.accessToken()
+        )
+        return try await transport.send(request)
+    }
 }

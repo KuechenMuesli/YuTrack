@@ -17,6 +17,16 @@
     "-" : {
       "shouldTranslate" : false
     },
+    "Unter diesem Namen und mit diesem Bild sehen dich andere in geteilten Listen. Ohne Farbauswahl bekommst du beim ersten Teilen eine zufällige." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is the name and picture others see in shared lists. Without a colour choice you get a random one the first time you share."
+          }
+        }
+      }
+    },
     "„%@“ gehört auf dem Server einem anderen Konto und wird nicht abgeglichen." : {
       "localizations" : {
         "en" : {

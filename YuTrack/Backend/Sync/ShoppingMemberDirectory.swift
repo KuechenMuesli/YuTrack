@@ -12,8 +12,15 @@ final class ShoppingMemberDirectory {
     private(set) var currentUserID: UUID?
     private var membersByList: [UUID: [UUID: RemoteShoppingRole]] = [:]
     private var namesByUser: [UUID: String] = [:]
+    private var photosByUser: [UUID: Data] = [:]
+    private var colorSlotsByUser: [UUID: Int] = [:]
 
-    func update(currentUserID: UUID, members: [RemoteShoppingMember], profiles: [RemoteProfile]) {
+    func update(
+        currentUserID: UUID,
+        members: [RemoteShoppingMember],
+        profiles: [RemoteProfile],
+        photos: [UUID: Data] = [:]
+    ) {
         self.currentUserID = currentUserID
 
         var grouped: [UUID: [UUID: RemoteShoppingRole]] = [:]
@@ -23,9 +30,25 @@ final class ShoppingMemberDirectory {
         membersByList = grouped
 
         for profile in profiles {
-            guard let name = profile.displayName, !name.isEmpty else { continue }
-            namesByUser[profile.userID] = name
+            if let name = profile.displayName, !name.isEmpty {
+                namesByUser[profile.userID] = name
+            }
+            if let slot = profile.avatarColorSlot {
+                colorSlotsByUser[profile.userID] = slot
+            }
         }
+
+        for (userID, data) in photos {
+            photosByUser[userID] = data
+        }
+    }
+
+    func photo(for userID: UUID) -> Data? {
+        photosByUser[userID]
+    }
+
+    func colorSlot(for userID: UUID) -> Int? {
+        colorSlotsByUser[userID]
     }
 
     // Geteilt ist eine Liste, sobald jemand ausser einem selbst dazugehoert. Ohne diese Grenze

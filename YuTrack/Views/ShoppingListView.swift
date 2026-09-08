@@ -500,8 +500,8 @@ struct ShoppingListView: View {
         return ShoppingItemParticipantInfo(
             displayName: directory.displayName(for: creator) ?? String(localized: "Unbekannt"),
             identityKey: creator.uuidString,
-            colorSlot: nil,
-            photoData: nil
+            colorSlot: directory.colorSlot(for: creator),
+            photoData: directory.photo(for: creator)
         )
     }
 

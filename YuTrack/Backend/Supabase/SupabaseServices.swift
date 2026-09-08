@@ -140,6 +140,40 @@ nonisolated struct SupabaseShoppingService: ShoppingSyncService {
         return try transport.decode([SupabaseMemberRow].self, from: data).map(\.remote)
     }
 
+    func members(ofLists listIDs: [UUID]) async throws -> [RemoteShoppingMember] {
+        guard !listIDs.isEmpty else { return [] }
+
+        let request = try transport.restRequest(
+            table: "shopping_list_members",
+            method: "GET",
+            query: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "list_id", value: "in.(\(listIDs.map(\.uuidString).joined(separator: ",")))")
+            ],
+            accessToken: try await sessions.accessToken()
+        )
+        let data = try await transport.send(request)
+        return try transport.decode([SupabaseMemberRow].self, from: data).map(\.remote)
+    }
+
+    // Sichtbar sind nur Profile von Leuten, mit denen man eine Liste teilt -- das entscheidet die
+    // Richtlinie, nicht diese Abfrage. Wer nicht dazugehoert, faellt hier einfach heraus.
+    func profiles(ids: [UUID]) async throws -> [RemoteProfile] {
+        guard !ids.isEmpty else { return [] }
+
+        let request = try transport.restRequest(
+            table: "profiles",
+            method: "GET",
+            query: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "id", value: "in.(\(ids.map(\.uuidString).joined(separator: ",")))")
+            ],
+            accessToken: try await sessions.accessToken()
+        )
+        let data = try await transport.send(request)
+        return try transport.decode([SupabaseProfileRow].self, from: data).map(\.remote)
+    }
+
     func setMember(_ member: RemoteShoppingMember) async throws {
         try await upsert(rows: [SupabaseMemberRow(member)], into: "shopping_list_members")
     }

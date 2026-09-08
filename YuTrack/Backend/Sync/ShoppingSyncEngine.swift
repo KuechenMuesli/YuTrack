@@ -11,6 +11,11 @@ final class ShoppingSyncEngine {
     private let backend: BackendEnvironment
     private var isRunning = false
     private var scheduledSync: Task<Void, Never>?
+    private var liveUpdates: Task<Void, Never>?
+
+    // Wie oft nachgesehen wird, solange die App vorn ist. Fremde Aenderungen kommen sonst gar
+    // nicht an: der eigene Abgleich laeuft nur, wenn man selbst etwas tut.
+    static let liveInterval: Duration = .seconds(8)
 
     init(backend: BackendEnvironment = .shared) {
         self.backend = backend
@@ -27,6 +32,27 @@ final class ShoppingSyncEngine {
             guard !Task.isCancelled else { return }
             await self?.syncIfPossible(in: modelContext)
         }
+    }
+
+    // Solange die App vorn ist, wird regelmaessig nachgefragt. Das ist kein Push, sondern ein
+    // kurzes Intervall -- fuer eine Einkaufsliste zu zweit reicht das, und es haelt die
+    // Abhaengigkeiten klein. Ein echter Draht (Supabase Realtime, WebSocket) waere die naechste
+    // Stufe; er lohnt sich, sobald mehr Bereiche als der Einkauf daran haengen.
+    func startLiveUpdates(in modelContext: ModelContext) {
+        guard liveUpdates == nil else { return }
+
+        liveUpdates = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.liveInterval)
+                guard !Task.isCancelled else { return }
+                await self?.syncIfPossible(in: modelContext)
+            }
+        }
+    }
+
+    func stopLiveUpdates() {
+        liveUpdates?.cancel()
+        liveUpdates = nil
     }
 
     func syncIfPossible(in modelContext: ModelContext) async {
@@ -69,8 +95,26 @@ final class ShoppingSyncEngine {
         let survivingByID = Dictionary(survivingLists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         try await syncItems(lists: survivingByID, userID: userID, state: &state, in: modelContext)
 
+        await refreshDirectory(userID: userID, listIDs: Array(survivingByID.keys))
+
         state.save(for: userID)
         try? modelContext.save()
+    }
+
+    // Zwei zusaetzliche Abfragen je Abgleich, dafuer traegt jede Zeile den Namen dessen, der sie
+    // angelegt hat. Faellt eine davon aus, bleibt das Verzeichnis wie es war -- ein fehlender
+    // Avatar ist besser als eine Liste, die deshalb nicht abgleicht.
+    private func refreshDirectory(userID: UUID, listIDs: [UUID]) async {
+        guard !listIDs.isEmpty else { return }
+
+        do {
+            let members = try await backend.shopping.members(ofLists: listIDs)
+            let otherIDs = Set(members.map(\.userID)).subtracting([userID])
+            let profiles = try await backend.shopping.profiles(ids: Array(otherIDs))
+            ShoppingMemberDirectory.shared.update(currentUserID: userID, members: members, profiles: profiles)
+        } catch {
+            ShoppingSyncLog.failure(error)
+        }
     }
 
     private func applyListPlan(
@@ -159,6 +203,11 @@ final class ShoppingSyncEngine {
             item.unit = ShoppingUnit.canonical(payload.unit ?? ShoppingUnit.defaultUnit)
             item.categoryName = payload.categoryName
             item.isCompleted = payload.isCompleted
+            // Wer den Artikel angelegt hat, kommt vom Server und wird nie ueberschrieben -- die
+            // Spalte aendert sich beim Bearbeiten ohnehin nicht.
+            if item.addedByUserRecordName == nil {
+                item.addedByUserRecordName = payload.createdByUserID?.uuidString
+            }
             state.items[id] = Self.fingerprint(of: payload)
         }
 

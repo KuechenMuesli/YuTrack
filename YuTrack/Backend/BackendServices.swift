@@ -32,6 +32,8 @@ nonisolated protocol ShoppingSyncService: Sendable {
     func upsert(lists: [RemoteShoppingList]) async throws
     func upsert(items: [RemoteShoppingItem]) async throws
     func members(ofList listID: UUID) async throws -> [RemoteShoppingMember]
+    func members(ofLists listIDs: [UUID]) async throws -> [RemoteShoppingMember]
+    func profiles(ids: [UUID]) async throws -> [RemoteProfile]
     func setMember(_ member: RemoteShoppingMember) async throws
     func removeMember(userID: UUID, fromList listID: UUID) async throws
     func upsertOwnProfile(_ profile: RemoteProfile) async throws
@@ -86,6 +88,8 @@ nonisolated struct UnconfiguredShoppingSyncService: ShoppingSyncService {
     func upsert(lists: [RemoteShoppingList]) async throws { throw BackendError.notConfigured }
     func upsert(items: [RemoteShoppingItem]) async throws { throw BackendError.notConfigured }
     func members(ofList listID: UUID) async throws -> [RemoteShoppingMember] { throw BackendError.notConfigured }
+    func members(ofLists listIDs: [UUID]) async throws -> [RemoteShoppingMember] { throw BackendError.notConfigured }
+    func profiles(ids: [UUID]) async throws -> [RemoteProfile] { throw BackendError.notConfigured }
     func setMember(_ member: RemoteShoppingMember) async throws { throw BackendError.notConfigured }
     func removeMember(userID: UUID, fromList listID: UUID) async throws { throw BackendError.notConfigured }
     func upsertOwnProfile(_ profile: RemoteProfile) async throws { throw BackendError.notConfigured }

@@ -844,6 +844,17 @@ Anmeldung tut er nichts.
 - **Der geeinigte Stand liegt je Konto getrennt** (`ShoppingSyncState`, Schluessel mit der
   Nutzerkennung). Ohne diese Trennung hielte die App nach einem Kontowechsel die Listen des einen
   Kontos fuer den bekannten Stand des anderen und loeschte sie serverseitig weg.
+- **Fremde Aenderungen kommen ueber ein kurzes Intervall**, nicht ueber einen Draht: solange die
+  App vorn ist, laeuft der Abgleich alle acht Sekunden (`startLiveUpdates`), im Hintergrund gar
+  nicht. Der eigene Anstoss reicht dafuer nicht -- er feuert nur, wenn man selbst etwas tut.
+  Supabase Realtime waere die naechste Stufe; es lohnt sich, sobald mehr als der Einkauf daran
+  haengt.
+- **Wer einen Artikel angelegt hat, steht in `created_by`** und landet beim Anwenden in
+  `ShoppingListItem.addedByUserRecordName` -- demselben Feld, das der CloudKit-Weg benutzt, nur
+  mit der Supabase-Kennung. Angezeigt wird es ueber `ShoppingMemberDirectory`, das der Abgleich
+  mit Mitgliedern und Profilen fuellt; ohne Namen daraus stuende dort nur eine Kennung. Als
+  geteilt gilt eine Liste, sobald jemand ausser einem selbst dazugehoert -- sonst traegt jede
+  Zeile einer Einzelliste einen Avatar, der immer dieselbe Person zeigt.
 - **Jede lokale Aenderung stoesst den Abgleich an**, entprellt um 800 ms
   (`ShoppingSyncEngine.requestSync`, aufgerufen aus `notifyShareOfLocalChange`). Ohne diesen Weg
   liefe er nur beim Start und beim Wechsel in den Vordergrund -- zwei Geraete nebeneinander saehen

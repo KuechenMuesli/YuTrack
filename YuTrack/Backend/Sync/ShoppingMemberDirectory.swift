@@ -1,0 +1,45 @@
+import Foundation
+import Observation
+
+// Wer gehoert zu welcher Liste, und wie heisst er? Fuer die Zuordnung eines Artikels reicht die
+// Kennung des Erstellers nicht -- angezeigt werden soll ein Name. Der steht im Profil, und
+// sichtbar sind Profile nur von Leuten, mit denen man eine Liste teilt.
+@MainActor
+@Observable
+final class ShoppingMemberDirectory {
+    static let shared = ShoppingMemberDirectory()
+
+    private(set) var currentUserID: UUID?
+    private var membersByList: [UUID: [UUID: RemoteShoppingRole]] = [:]
+    private var namesByUser: [UUID: String] = [:]
+
+    func update(currentUserID: UUID, members: [RemoteShoppingMember], profiles: [RemoteProfile]) {
+        self.currentUserID = currentUserID
+
+        var grouped: [UUID: [UUID: RemoteShoppingRole]] = [:]
+        for member in members {
+            grouped[member.listID, default: [:]][member.userID] = member.role
+        }
+        membersByList = grouped
+
+        for profile in profiles {
+            guard let name = profile.displayName, !name.isEmpty else { continue }
+            namesByUser[profile.userID] = name
+        }
+    }
+
+    // Geteilt ist eine Liste, sobald jemand ausser einem selbst dazugehoert. Ohne diese Grenze
+    // traegt jede Zeile einer Einzelliste einen Avatar, der immer dieselbe Person zeigt.
+    func isShared(listID: UUID) -> Bool {
+        (membersByList[listID]?.count ?? 0) > 1
+    }
+
+    func isCurrentUser(_ userID: UUID?) -> Bool {
+        guard let userID, let currentUserID else { return userID == nil }
+        return userID == currentUserID
+    }
+
+    func displayName(for userID: UUID) -> String? {
+        namesByUser[userID]
+    }
+}

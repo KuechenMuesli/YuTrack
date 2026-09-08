@@ -94,9 +94,13 @@ struct ContentView: View {
                 await syncHealthDataIfPossible(settings: settings)
                 await HealthExportService.shared.exportIfEnabled(in: modelContext, verifyingHealthContents: true)
                 await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
+                ShoppingSyncEngine.shared.startLiveUpdates(in: modelContext)
             }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .background {
+                    // Im Hintergrund laeuft nichts weiter: ein Timer, der dort weiterliefe, wuerde
+                    // vom System ohnehin angehalten und weckte beim Zurueckkommen nur Verwirrung.
+                    ShoppingSyncEngine.shared.stopLiveUpdates()
                     financeLock.lock()
                     YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
                     ShoppingShareSyncService.shared.flushPersistedState()
@@ -115,6 +119,7 @@ struct ContentView: View {
                     // der Weg nach vorn ist der verlaessliche.
                     await HealthExportService.shared.exportIfEnabled(in: modelContext)
                     await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
+                    ShoppingSyncEngine.shared.startLiveUpdates(in: modelContext)
                 }
             }
             .onAppear {

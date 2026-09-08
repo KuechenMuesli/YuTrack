@@ -487,6 +487,30 @@ struct ShoppingListView: View {
         ShoppingShareSyncService.shared.requestPush(reason)
     }
 
+    // Der Weg ueber das Konto statt ueber iCloud. Dieselbe Darstellung, andere Quelle: die
+    // Mitglieder und ihre Namen kommen aus dem Abgleich, nicht aus dem CKShare.
+    private func serverParticipantInfo(for item: ShoppingListItem) -> ShoppingItemParticipantInfo? {
+        let directory = ShoppingMemberDirectory.shared
+        guard directory.isShared(listID: list.id) else { return nil }
+
+        let creator = item.addedByUserRecordName.flatMap(UUID.init(uuidString:))
+        guard let creator, !directory.isCurrentUser(creator) else {
+            return ShoppingItemParticipantInfo(
+                displayName: settings.first?.shareDisplayNameForAvatar ?? String(localized: "Du"),
+                identityKey: directory.currentUserID?.uuidString ?? "me",
+                colorSlot: settings.first?.shareAvatarColorSlot,
+                photoData: settings.first?.shareAvatarPhotoData
+            )
+        }
+
+        return ShoppingItemParticipantInfo(
+            displayName: directory.displayName(for: creator) ?? String(localized: "Unbekannt"),
+            identityKey: creator.uuidString,
+            colorSlot: nil,
+            photoData: nil
+        )
+    }
+
     // Nicht in einer `@State`-Kopie festhalten: die wurde nur einmal beim Erscheinen der View
     // gesetzt und blieb `nil` stehen, wenn genau dieser eine Aufloesungsversuch scheiterte
     // (z. B. CloudKit-Konto noch nicht bereit) -- ein eigener Artikel galt dann dauerhaft als
@@ -512,7 +536,9 @@ struct ShoppingListView: View {
     // "Du" faellt auch dann, wenn `addedByUserRecordName` noch fehlt -- lokal frisch angelegte
     // Artikel tragen die eigene Nutzer-Kennung erst nach dem ersten erfolgreichen Senden.
     private func participantInfo(for item: ShoppingListItem) -> ShoppingItemParticipantInfo? {
-        guard list.isShared else { return nil }
+        if !list.isShared {
+            return serverParticipantInfo(for: item)
+        }
         let creator = item.addedByUserRecordName
         guard let creatorKey = creator,
               !ShoppingShareSyncService.shared.isCurrentUser(recordName: creator, in: list) else {

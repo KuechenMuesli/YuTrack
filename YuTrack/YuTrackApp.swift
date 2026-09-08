@@ -23,6 +23,7 @@ struct YuTrackApp: App {
         // Ansicht ihn liest -- sonst sieht der Nutzer einmal eine leere App.
         ShoppingStoreMigration.runIfNeeded(into: YuTrackModelContainer.shared)
         FinanceStoreMigration.runIfNeeded(into: YuTrackModelContainer.shared)
+        NutritionStoreMigration.runIfNeeded(into: YuTrackModelContainer.shared)
         ShoppingDataMigrations.runIfNeeded(in: YuTrackModelContainer.shared.mainContext)
     }
 
@@ -63,7 +64,9 @@ enum YuTrackModelContainer {
     // steht ein Modell in keiner der beiden, weiss SwiftData beim Einfuegen nicht, in welche Datei
     // es gehoert, und wirft "Can't assign an object to a store that does not contain the object's
     // entity" -- erst beim Anlegen, nicht beim Start.
-    static var allModels: [any PersistentModel.Type] { cloudModels + financeModels + shoppingModels }
+    static var allModels: [any PersistentModel.Type] {
+        cloudModels + financeModels + shoppingModels + nutritionModels
+    }
 
     static let shared: ModelContainer = {
         let schema = Schema(allModels)
@@ -129,21 +132,31 @@ enum YuTrackModelContainer {
             cloudKitDatabase: .none
         )
 
-        return [cloudConfiguration, financeConfiguration, shoppingConfiguration]
+        let nutritionConfiguration = ModelConfiguration(
+            "nutrition",
+            schema: Schema(nutritionModels),
+            url: nutritionStoreURL,
+            cloudKitDatabase: .none
+        )
+
+        return [cloudConfiguration, financeConfiguration, shoppingConfiguration, nutritionConfiguration]
     }
 
-    // Was noch an iCloud haengt: die Kalorien und die Einstellungen. Sie folgen, sobald sie einen
-    // eigenen Abgleich haben -- dann verschwindet diese Konfiguration ganz.
-    static let cloudModels: [any PersistentModel.Type] = [
+    static let nutritionModels: [any PersistentModel.Type] = [
         FoodLog.self,
         FoodIconRule.self,
         FoodLogDayStatus.self,
         DailyCalorieTargetLog.self,
         CustomFoodRecipe.self,
         WeightLog.self,
-        UserSettings.self,
-        ReceiptMerchantRule.self,
         FoodServingRule.self
+    ]
+
+    // Was noch an iCloud haengt: die Einstellungen und die gelernten Bon-Zuordnungen. Der Server
+    // traegt beide noch nicht -- ohne iCloud waeren sie ab sofort geraetegebunden.
+    static let cloudModels: [any PersistentModel.Type] = [
+        UserSettings.self,
+        ReceiptMerchantRule.self
     ]
 
     // Der alte, gemeinsame Speicher. Er bleibt liegen: die Finanz- und Kalorienmodelle wohnen
@@ -157,6 +170,10 @@ enum YuTrackModelContainer {
 
     static var financeStoreURL: URL {
         URL.applicationSupportDirectory.appending(path: "finance.store")
+    }
+
+    static var nutritionStoreURL: URL {
+        URL.applicationSupportDirectory.appending(path: "nutrition.store")
     }
 
     static var localStoreURL: URL {

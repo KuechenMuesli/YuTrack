@@ -180,3 +180,30 @@ nonisolated struct FinanceSyncState: Codable, Equatable, Sendable {
         defaults.set(data, forKey: Self.key(for: userID))
     }
 }
+
+// Kalorien, Gewicht und die gelernten Regeln dazu -- dasselbe Muster, eigener Schluessel.
+nonisolated struct NutritionSyncState: Codable, Equatable, Sendable {
+    var foodLogs: [UUID: String] = [:]
+    var weightLogs: [UUID: String] = [:]
+    var dayStatuses: [UUID: String] = [:]
+    var calorieTargets: [UUID: String] = [:]
+    var recipes: [UUID: String] = [:]
+    var iconRules: [UUID: String] = [:]
+    var servingRules: [UUID: String] = [:]
+
+    static func key(for userID: UUID) -> String {
+        "nutritionSyncState-\(userID.uuidString)"
+    }
+
+    static func load(for userID: UUID, defaults: UserDefaults = .standard) -> NutritionSyncState {
+        guard let data = defaults.data(forKey: key(for: userID)),
+              let state = try? JSONDecoder().decode(NutritionSyncState.self, from: data)
+        else { return NutritionSyncState() }
+        return state
+    }
+
+    func save(for userID: UUID, defaults: UserDefaults = .standard) {
+        guard let data = try? JSONEncoder().encode(self) else { return }
+        defaults.set(data, forKey: Self.key(for: userID))
+    }
+}

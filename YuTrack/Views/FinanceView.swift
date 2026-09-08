@@ -613,7 +613,7 @@ struct FinanceView: View {
         try? modelContext.save()
         dataRevision += 1
         // Wieder da: der Absturz kam aus der Speicherzuordnung, nicht von hier.
-        FinanceSyncEngine.shared.requestSync(in: modelContext)
+        Task { await FinanceSyncEngine.shared.pushLocalChanges(in: modelContext) }
     }
     
     private func clearCategoryFilter() {

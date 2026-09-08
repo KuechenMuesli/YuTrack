@@ -84,6 +84,7 @@ struct ContentView: View {
                 Task {
                     await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                     await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
+                    await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
                 }
             }
             // Vom Server herein: auf einem neuen Geraet steht lokal noch nichts, das Profil aber
@@ -117,7 +118,18 @@ struct ContentView: View {
                 await HealthExportService.shared.exportIfEnabled(in: modelContext, verifyingHealthContents: true)
                 await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                 await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
+                await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
                 ShoppingSyncEngine.shared.startLiveUpdates(in: modelContext)
+            }
+            // Jede Speicherung geht sofort hinaus. Der Takt weiter unten holt nur noch, was von
+            // anderswo kam -- Hochladen an ihn zu haengen hiess, dass ein Essen, eine Buchung oder
+            // ein Artikel bis zu acht Sekunden lang nur hier stand.
+            .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+                Task {
+                    await ShoppingSyncEngine.shared.pushLocalChanges(in: modelContext)
+                    await FinanceSyncEngine.shared.pushLocalChanges(in: modelContext)
+                    await NutritionSyncEngine.shared.pushLocalChanges(in: modelContext)
+                }
             }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .background {
@@ -129,6 +141,7 @@ struct ContentView: View {
                     Task {
                         await HealthExportService.shared.exportIfEnabled(in: modelContext)
                         await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
+                        await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
                     }
                 }
                 guard newPhase == .active else { return }
@@ -142,6 +155,7 @@ struct ContentView: View {
                     await HealthExportService.shared.exportIfEnabled(in: modelContext)
                     await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                     await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
+                    await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
                     ShoppingSyncEngine.shared.startLiveUpdates(in: modelContext)
                 }
             }

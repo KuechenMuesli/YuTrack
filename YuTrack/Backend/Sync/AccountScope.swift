@@ -54,6 +54,14 @@ enum AccountScope {
         delete(RecurringTransaction.self, in: modelContext)
         delete(FinanceBudget.self, in: modelContext)
 
+        delete(FoodLog.self, in: modelContext)
+        delete(FoodLogDayStatus.self, in: modelContext)
+        delete(DailyCalorieTargetLog.self, in: modelContext)
+        delete(WeightLog.self, in: modelContext)
+        delete(CustomFoodRecipe.self, in: modelContext)
+        delete(FoodIconRule.self, in: modelContext)
+        delete(FoodServingRule.self, in: modelContext)
+
         try? modelContext.save()
     }
 
@@ -74,7 +82,9 @@ enum AccountScope {
     static func forgetAgreedState() {
         let defaults = UserDefaults.standard
         for key in defaults.dictionaryRepresentation().keys
-        where key.hasPrefix("shoppingSyncState-") || key.hasPrefix("financeSyncState-") {
+        where key.hasPrefix("shoppingSyncState-")
+            || key.hasPrefix("financeSyncState-")
+            || key.hasPrefix("nutritionSyncState-") {
             defaults.removeObject(forKey: key)
         }
     }

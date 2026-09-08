@@ -472,7 +472,7 @@ struct ShoppingListView: View {
     private func notifyShareOfLocalChange(_ reason: String) {
         // Zwei Wege nebeneinander, solange die alte Freigabe noch existiert: iCloud nur fuer
         // geteilte Listen, der Server fuer alle.
-        ShoppingSyncEngine.shared.requestSync(in: modelContext)
+        Task { await ShoppingSyncEngine.shared.pushLocalChanges(in: modelContext) }
 
         guard list.isShared else { return }
     }

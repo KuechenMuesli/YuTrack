@@ -699,11 +699,11 @@ Anmeldung tut er nichts.
 - **Der geeinigte Stand liegt je Konto getrennt** (`ShoppingSyncState`, Schluessel mit der
   Nutzerkennung). Ohne diese Trennung hielte die App nach einem Kontowechsel die Listen des einen
   Kontos fuer den bekannten Stand des anderen und loeschte sie serverseitig weg.
-- **Fremde Aenderungen kommen ueber ein kurzes Intervall**, nicht ueber einen Draht: solange die
-  App vorn ist, laeuft der Abgleich alle acht Sekunden (`startLiveUpdates`), im Hintergrund gar
-  nicht. Der eigene Anstoss reicht dafuer nicht -- er feuert nur, wenn man selbst etwas tut.
-  Supabase Realtime waere die naechste Stufe; es lohnt sich, sobald mehr als der Einkauf daran
-  haengt.
+- **Der Takt holt nur, er schickt nichts.** Solange die App vorn ist, laeuft der volle Abgleich
+  alle acht Sekunden (`startLiveUpdates`), im Hintergrund gar nicht -- fremde Aenderungen kommen
+  ueber dieses Intervall, nicht ueber einen Draht. Supabase Realtime waere die naechste Stufe.
+  **Hinaus geht es dagegen sofort**, siehe unten: haenge das Hochladen am Takt, stuende ein
+  gerade erfasster Artikel bis zu acht Sekunden lang nur hier.
 - **Artikelbilder liegen in Storage, nicht in der Tabelle** (Bucket `shopping-item-images`,
   Pfad `<list_id>/<item_id>.jpg`). Ein Bild in einer Spalte laedt bei jeder Abfrage mit, und die
   Liste wird alle acht Sekunden abgefragt. Der Pfad traegt die Liste voran, damit die Berechtigung
@@ -730,10 +730,17 @@ Anmeldung tut er nichts.
   mit Mitgliedern und Profilen fuellt; ohne Namen daraus stuende dort nur eine Kennung. Als
   geteilt gilt eine Liste, sobald jemand ausser einem selbst dazugehoert -- sonst traegt jede
   Zeile einer Einzelliste einen Avatar, der immer dieselbe Person zeigt.
-- **Jede lokale Aenderung stoesst den Abgleich an**, entprellt um 800 ms
-  (`ShoppingSyncEngine.requestSync`, aufgerufen aus `notifyShareOfLocalChange`). Ohne diesen Weg
-  liefe er nur beim Start und beim Wechsel in den Vordergrund -- zwei Geraete nebeneinander saehen
-  einander dann nie.
+- **Jede lokale Aenderung geht sofort hinaus** (`pushLocalChanges`, angestossen aus
+  `ModelContext.didSave` in `ContentView` und zusaetzlich aus `notifyShareOfLocalChange`, weil die
+  Autosave nach dem Tippen nicht verlaesslich gleich laeuft). Der Weg **fragt den Server nicht**:
+  verglichen wird allein hier gegen den zuletzt geeinigten Stand, sonst haenge das Speichern
+  wieder an einer Antwort aus dem Netz. Was dabei hier fehlt, aber im geeinigten Stand steht,
+  wird als Grabstein gemeldet -- per `PATCH` auf `deleted_at`, nicht als Upsert der ganzen Zeile:
+  die alte Zeile liegt hier ja nicht mehr, ein Upsert wuerde die uebrigen Felder mit dem
+  ueberschreiben, was das Geraet noch zu wissen glaubt. Dieselbe Bremse wie im vollen Abgleich
+  gilt auch hier: sind hier alle weg, wird nichts gemeldet.
+  **Dateien bleiben beim Takt** (Artikelbilder, Belege): ob sie hochzuladen sind, entscheidet ein
+  Inhaltsabdruck, und ein paar Megabyte gehoeren nicht an jede Speicherung.
 - **Vor dem Einladen wird abgeglichen.** Eine gerade angelegte Liste steht noch nicht auf dem
   Server, und dort gilt als Eigentuemer nur, wer in einer Zeile steht. Ohne diesen Schritt
   scheitert das Einladen zu genau der Liste, die man eben erstellt hat -- der haeufigste Fall.
@@ -779,9 +786,9 @@ heraus**: sie liegen in `finance.store` mit `cloudKitDatabase: .none`, der Umzug
 beim Start (`FinanceStoreMigration`, dieselbe Machart wie beim Einkauf -- aus einer Kopie gelesen,
 der alte Speicher bleibt unangetastet liegen).
 
-An iCloud haengen jetzt nur noch **Kalorien und Einstellungen**. `ReceiptMerchantRule` ist bewusst
-dort geblieben: die gelernten Bon-Zuordnungen traegt der Server noch nicht, und ohne iCloud waeren
-sie ab sofort geraetegebunden.
+An iCloud haengen jetzt nur noch die **Einstellungen** und `ReceiptMerchantRule`: die gelernten
+Bon-Zuordnungen traegt der Server noch nicht, und ohne iCloud waeren sie ab sofort
+geraetegebunden.
 
 - **Finanzen gehoeren einer Person.** Es gibt keine Mitglieder und keine Freigabe; die Richtlinien
   fragen ausschliesslich `owner_id = auth.uid()`. Ein Berechtigungsmodell fuer geteilte Konten
@@ -803,6 +810,28 @@ sie ab sofort geraetegebunden.
   angelegt: er haette nirgends hin, und beim naechsten Durchgang ist sie da.
 - Zeichenketten-Felder wie `reminderLeadTimesRaw` oder `limitsRaw` reisen **so, wie sie lokal
   liegen**. Sie hier zu zerlegen hiesse, dieselbe Kodierung an zwei Stellen zu pflegen.
+
+### Abgleich der Kalorien mit dem Server
+
+Wieder dasselbe Muster: Fingerabdruecke dreier Staende, Grabsteine statt Loeschungen, `updated_at`
+vom Server, einzeln hochgeladen. Die Kalorien liegen in `nutrition.store` mit
+`cloudKitDatabase: .none`; der Umzug lief einmalig beim Start (`NutritionStoreMigration`).
+
+Sieben Arten von Datensaetzen laufen durch denselben Planer: Mahlzeiten, Gewicht, Tagesstatus,
+Kalorienziele, Rezepte und die beiden gelernten Regeln (Symbol, Portion). Die Regeln fahren
+bewusst mit -- ohne sie faengt ein zweites Geraet beim Einordnen und beim Vorschlagen von
+Portionen wieder bei null an.
+
+- **`healthSyncFingerprint` bleibt lokal** und steht in keiner Tabelle. Er sagt, was *dieses
+  Geraet* zuletzt nach Apple Health geschrieben hat -- verteilt hielte ein zweites Geraet fremde
+  Health-Eintraege fuer die eigenen und schriebe nie wieder etwas. Aus demselben Grund kommt er
+  beim Umzug mit, aber nie ueber den Server.
+- **`learned_at` statt `updated_at`** bei den Regeln: wann eine Regel gelernt wurde, ist eine
+  Angabe der App. `updated_at` gehoert dem Server und wird bei jedem Schreiben ueberschrieben --
+  beides in eine Spalte zu legen hiesse, den einen Wert mit dem anderen zu verlieren.
+- **Hochgeladen wird auch hier sofort** (`pushLocalChanges`), ueber denselben Anstoss aus
+  `ModelContext.didSave`. Einzelne Haken in den Schreibpfaden braucht es dafuer nicht: die
+  Kalorienansichten sichern ueber die Autosave, und die meldet sich dort verlaesslich.
 
 ### Externe Dienste
 

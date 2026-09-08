@@ -619,6 +619,12 @@ ueber SwiftData und CloudKit.
   [supabase/migrations](supabase/migrations)). `is_list_member` ist `security definer`, weil eine
   Richtlinie, die selbst wieder eine Tabelle mit Richtlinie abfragt, sonst in eine Rekursion
   laeuft. Eine unbekannte Rolle faellt beim Lesen auf `viewer` zurueck, nie auf Schreibrecht.
+- **Der Eigentuemer zaehlt ueberall als Mitglied**, und zwar in `is_list_member` selbst. Die
+  Listen-Richtlinien fragten "owner_id oder Mitglied", die Artikel-Richtlinien nur die
+  Mitgliedschaft -- fehlte dem Eigentuemer die Mitgliedszeile, durfte er seine Liste anlegen,
+  ihre Artikel aber weder lesen noch schreiben. Von aussen sah das aus, als kaeme ausgerechnet
+  beim Eigentuemer nichts an. Die Mitgliedszeile bleibt trotzdem noetig: aus ihr liest die App,
+  wer zu einer Liste gehoert.
 
 Lokal: `supabase start` im Repo-Wurzelverzeichnis (braucht Docker), dann Adresse und `anon key`
 aus der Ausgabe in `YuTrack/Backend/Supabase/SupabaseConfiguration.plist` eintragen.

@@ -49,6 +49,24 @@ nonisolated struct SupabaseTransport: Sendable {
         return request
     }
 
+    // Ein Grabstein setzt eine Spalte, nicht eine Zeile: `PATCH` statt `POST`. Damit laesst sich
+    // eine Loeschung sofort melden, ohne die alte Zeile vorher zu holen -- und ohne dass ein
+    // Upsert die uebrigen Felder mit dem ueberschreibt, was das Geraet noch zu wissen glaubt.
+    func markDeleted(_ ids: [UUID], in table: String, accessToken: String?) async throws {
+        guard !ids.isEmpty else { return }
+
+        let list = ids.map { $0.uuidString.lowercased() }.joined(separator: ",")
+        let body = try SupabaseDate.encoder().encode(["deleted_at": Date()])
+        let request = try restRequest(
+            table: table,
+            method: "PATCH",
+            query: [URLQueryItem(name: "id", value: "in.(\(list))")],
+            accessToken: accessToken,
+            body: body
+        )
+        _ = try await send(request)
+    }
+
     // Gespeicherte Funktionen laufen ueber denselben Weg wie Tabellen, nur unter `/rpc/`. Sie
     // sind der einzige Weg fuer alles, was der Aufrufer selbst noch nicht darf -- eine Einladung
     // annehmen etwa, wo er auf die Liste bis zu diesem Moment kein Recht hat.

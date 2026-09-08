@@ -10,7 +10,6 @@ final class NutritionSyncEngine {
 
     private let backend: BackendEnvironment
     private var isRunning = false
-    private var scheduledSync: Task<Void, Never>?
 
     private(set) var lastFailure: String?
 
@@ -18,15 +17,6 @@ final class NutritionSyncEngine {
 
     init(backend: BackendEnvironment = .shared) {
         self.backend = backend
-    }
-
-    func requestSync(in modelContext: ModelContext) {
-        scheduledSync?.cancel()
-        scheduledSync = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(800))
-            guard !Task.isCancelled else { return }
-            await self?.syncIfPossible(in: modelContext)
-        }
     }
 
     func syncIfPossible(in modelContext: ModelContext) async {
@@ -58,6 +48,105 @@ final class NutritionSyncEngine {
         if tally != (0, 0, 0) {
             print("[YuTrack] Abgleich Kalorien: \(tally.pushed) hoch, \(tally.applied) herunter, \(tally.removed) entfernt")
         }
+    }
+
+    // Hochgeladen wird sofort, wenn sich hier etwas aendert -- der Takt fragt nur nach, was von
+    // anderswo kam. Verglichen wird dafuer allein hier gegen zuletzt geeinigt: haette das
+    // Hochladen erst eine Antwort des Servers abzuwarten, haenge das Speichern wieder am Netz.
+    func pushLocalChanges(in modelContext: ModelContext) async {
+        guard backend.isConfigured, !isRunning else { return }
+        guard let sessions = backend.sessions,
+              let userID = try? await sessions.currentUserID()
+        else { return }
+
+        isRunning = true
+        defer { isRunning = false }
+
+        var state = NutritionSyncState.load(for: userID)
+        tally = (0, 0, 0)
+
+        let logs = fetched(FoodLog.self, \.id, in: modelContext)
+        await pushPending(local: logs.mapValues(Self.fingerprint(of:)), state: &state.foodLogs, kind: .foodLogs) { ids in
+            try await self.backend.nutrition.upsert(foodLogs: ids.compactMap { logs[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        }
+
+        let weights = fetched(WeightLog.self, \.id, in: modelContext)
+        await pushPending(local: weights.mapValues(Self.fingerprint(of:)), state: &state.weightLogs, kind: .weightLogs) { ids in
+            try await self.backend.nutrition.upsert(weightLogs: ids.compactMap { weights[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        }
+
+        let statuses = fetched(FoodLogDayStatus.self, \.id, in: modelContext)
+        await pushPending(local: statuses.mapValues(Self.fingerprint(of:)), state: &state.dayStatuses, kind: .dayStatuses) { ids in
+            try await self.backend.nutrition.upsert(dayStatuses: ids.compactMap { statuses[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        }
+
+        let targets = fetched(DailyCalorieTargetLog.self, \.id, in: modelContext)
+        await pushPending(local: targets.mapValues(Self.fingerprint(of:)), state: &state.calorieTargets, kind: .calorieTargets) { ids in
+            try await self.backend.nutrition.upsert(calorieTargets: ids.compactMap { targets[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        }
+
+        let recipes = fetched(CustomFoodRecipe.self, \.id, in: modelContext)
+        await pushPending(local: recipes.mapValues(Self.fingerprint(of:)), state: &state.recipes, kind: .recipes) { ids in
+            try await self.backend.nutrition.upsert(recipes: ids.compactMap { recipes[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        }
+
+        let iconRules = fetched(FoodIconRule.self, \.id, in: modelContext)
+        await pushPending(local: iconRules.mapValues(Self.fingerprint(of:)), state: &state.iconRules, kind: .iconRules) { ids in
+            try await self.backend.nutrition.upsert(iconRules: ids.compactMap { iconRules[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        }
+
+        let servingRules = fetched(FoodServingRule.self, \.id, in: modelContext)
+        await pushPending(local: servingRules.mapValues(Self.fingerprint(of:)), state: &state.servingRules, kind: .servingRules) { ids in
+            try await self.backend.nutrition.upsert(servingRules: ids.compactMap { servingRules[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        }
+
+        state.save(for: userID)
+
+        if tally.pushed + tally.removed > 0 {
+            print("[YuTrack] Kalorien hochgeladen: \(tally.pushed) geaendert, \(tally.removed) geloescht")
+        }
+    }
+
+    private func pushPending(
+        local: [UUID: String],
+        state: inout [UUID: String],
+        kind: NutritionRecordKind,
+        upload: ([UUID]) async throws -> Void
+    ) async {
+        let pending = local.filter { state[$0.key] != $0.value }
+        let vanished = state.keys.filter { local[$0] == nil }
+
+        // Dieselbe Bremse wie im vollen Abgleich: ist hier alles weg und war es eben noch viel,
+        // ist eher der lokale Bestand abhandengekommen, als dass jemand alles geloescht haette.
+        guard !(local.isEmpty && vanished.count > 2) else {
+            print("[YuTrack] Kalorien hochladen angehalten: haette alles geloescht")
+            return
+        }
+
+        if !pending.isEmpty {
+            do {
+                try await upload(Array(pending.keys))
+                for (id, fingerprint) in pending { state[id] = fingerprint }
+                tally.pushed += pending.count
+            } catch {
+                report(error)
+            }
+        }
+
+        guard !vanished.isEmpty else { return }
+        do {
+            try await backend.nutrition.markDeleted(vanished, of: kind)
+            for id in vanished { state[id] = nil }
+            tally.removed += vanished.count
+        } catch {
+            report(error)
+        }
+    }
+
+    private func report(_ error: Error) {
+        let reason = (error as? BackendError)?.errorDescription ?? error.localizedDescription
+        lastFailure = reason
+        print("[YuTrack] Kalorien hochladen: \(reason)")
     }
 
     private func syncFoodLogs(userID: UUID, state: inout NutritionSyncState, in modelContext: ModelContext) async {

@@ -121,6 +121,16 @@ struct ContentView: View {
                 await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
                 ShoppingSyncEngine.shared.startLiveUpdates(in: modelContext)
             }
+            // Jede Speicherung geht sofort hinaus. Der Takt weiter unten holt nur noch, was von
+            // anderswo kam -- Hochladen an ihn zu haengen hiess, dass ein Essen, eine Buchung oder
+            // ein Artikel bis zu acht Sekunden lang nur hier stand.
+            .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+                Task {
+                    await ShoppingSyncEngine.shared.pushLocalChanges(in: modelContext)
+                    await FinanceSyncEngine.shared.pushLocalChanges(in: modelContext)
+                    await NutritionSyncEngine.shared.pushLocalChanges(in: modelContext)
+                }
+            }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .background {
                     // Im Hintergrund laeuft nichts weiter: ein Timer, der dort weiterliefe, wuerde

@@ -378,6 +378,22 @@ nonisolated struct SupabaseNutritionService: NutritionSyncService {
         try await upsert(servingRules.map(SupabaseServingRuleRow.init), into: "food_serving_rules")
     }
 
+    func markDeleted(_ ids: [UUID], of kind: NutritionRecordKind) async throws {
+        try await transport.markDeleted(ids, in: Self.table(for: kind), accessToken: try await sessions.accessToken())
+    }
+
+    private static func table(for kind: NutritionRecordKind) -> String {
+        switch kind {
+        case .foodLogs: "food_logs"
+        case .weightLogs: "weight_logs"
+        case .dayStatuses: "food_log_day_statuses"
+        case .calorieTargets: "daily_calorie_targets"
+        case .recipes: "custom_food_recipes"
+        case .iconRules: "food_icon_rules"
+        case .servingRules: "food_serving_rules"
+        }
+    }
+
     private func fetch<Row: Decodable>(_ type: Row.Type, from table: String, changedSince: Date?) async throws -> [Row] {
         var query = [URLQueryItem(name: "select", value: "*")]
         if let changedSince {

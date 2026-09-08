@@ -39,6 +39,13 @@ nonisolated protocol ShoppingInviteService: Sendable {
     func acceptInvite(code: String) async throws -> UUID
 }
 
+// Welche Art von Datensatz gemeint ist, wenn nur die Kennung reist. Die App nennt die Sache,
+// nicht die Tabelle -- die Zuordnung steht in der Umsetzung.
+nonisolated enum ShoppingRecordKind: Sendable {
+    case lists
+    case items
+}
+
 nonisolated protocol ShoppingSyncService: Sendable {
     func lists(changedSince: Date?) async throws -> [RemoteShoppingList]
     func items(inLists listIDs: [UUID], changedSince: Date?) async throws -> [RemoteShoppingItem]
@@ -50,6 +57,9 @@ nonisolated protocol ShoppingSyncService: Sendable {
     func setMember(_ member: RemoteShoppingMember) async throws
     func removeMember(userID: UUID, fromList listID: UUID) async throws
     func upsertOwnProfile(_ profile: RemoteProfile) async throws
+    // Ein Grabstein braucht die alte Zeile nicht: gesetzt wird eine einzige Spalte. Das ist der
+    // Unterschied, der das sofortige Hochladen ohne vorheriges Holen ueberhaupt erlaubt.
+    func markDeleted(_ ids: [UUID], of kind: ShoppingRecordKind) async throws
 }
 
 // Solange kein Server hinterlegt ist, laeuft die App wie bisher weiter: jeder Aufruf sagt
@@ -114,4 +124,5 @@ nonisolated struct UnconfiguredShoppingSyncService: ShoppingSyncService {
     func setMember(_ member: RemoteShoppingMember) async throws { throw BackendError.notConfigured }
     func removeMember(userID: UUID, fromList listID: UUID) async throws { throw BackendError.notConfigured }
     func upsertOwnProfile(_ profile: RemoteProfile) async throws { throw BackendError.notConfigured }
+    func markDeleted(_ ids: [UUID], of kind: ShoppingRecordKind) async throws { throw BackendError.notConfigured }
 }

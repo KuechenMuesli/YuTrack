@@ -10,11 +10,11 @@ final class ShoppingSyncEngine {
 
     private let backend: BackendEnvironment
     private var isRunning = false
-    private var scheduledSync: Task<Void, Never>?
     // Damit ein fehlgeschlagener Abgleich nicht nur im Log steht: die Freigabe zeigt ihn an,
     // wenn das Einladen daran scheitert.
     private(set) var lastFailure: String?
     private var liveUpdates: Task<Void, Never>?
+    private var tally = (pushed: 0, removed: 0)
 
     // Wie oft nachgesehen wird, solange die App vorn ist. Fremde Aenderungen kommen sonst gar
     // nicht an: der eigene Abgleich laeuft nur, wenn man selbst etwas tut.
@@ -24,18 +24,6 @@ final class ShoppingSyncEngine {
         self.backend = backend
     }
 
-    // Jede lokale Aenderung stoesst den Abgleich an, entprellt: wer einen Artikel tippt, loest
-    // sonst je Tastendruck einen Lauf aus. Ohne diesen Weg wuerde eine Aenderung erst beim
-    // naechsten Wechsel in den Vordergrund sichtbar -- auf dem zweiten Geraet also gar nicht,
-    // solange man beide nebeneinander benutzt.
-    func requestSync(in modelContext: ModelContext) {
-        scheduledSync?.cancel()
-        scheduledSync = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(800))
-            guard !Task.isCancelled else { return }
-            await self?.syncIfPossible(in: modelContext)
-        }
-    }
 
     // Solange die App vorn ist, wird regelmaessig nachgefragt. Das ist kein Push, sondern ein
     // kurzes Intervall -- fuer eine Einkaufsliste zu zweit reicht das, und es haelt die
@@ -78,6 +66,90 @@ final class ShoppingSyncEngine {
         do {
             lastFailure = nil
             try await sync(userID: userID, in: modelContext)
+        } catch {
+            lastFailure = (error as? BackendError)?.errorDescription ?? error.localizedDescription
+            ShoppingSyncLog.failure(error)
+        }
+    }
+
+    // Hochgeladen wird sofort, wenn sich hier etwas aendert -- der Takt fragt nur noch nach, was
+    // von anderswo kam. Verglichen wird dafuer allein hier gegen zuletzt geeinigt, ohne den
+    // Server zu fragen: sonst haenge der Artikel auf der Liste wieder an einer Antwort aus dem
+    // Netz, und genau das soll er nie.
+    func pushLocalChanges(in modelContext: ModelContext) async {
+        guard backend.isConfigured, !isRunning else { return }
+        guard let sessions = backend.sessions,
+              let userID = try? await sessions.currentUserID()
+        else { return }
+
+        isRunning = true
+        defer { isRunning = false }
+
+        var state = ShoppingSyncState.load(for: userID)
+        tally = (0, 0)
+
+        let lists = keyed(ShoppingList.self, \.id, in: modelContext)
+        await pushPending(local: lists.mapValues(Self.fingerprint(of:)), state: &state.lists, kind: .lists) { ids in
+            try await self.backend.shopping.upsert(lists: ids.compactMap { lists[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        }
+
+        // Ein Artikel ohne seine Liste hat auf dem Server nirgends hin.
+        let items = keyed(ShoppingListItem.self, \.id, in: modelContext).filter { $0.value.list != nil }
+        await pushPending(local: items.mapValues(Self.fingerprint(of:)), state: &state.items, kind: .items) { ids in
+            let payloads = ids.compactMap { items[$0] }.compactMap { item in
+                (item.list?.id).map { Self.payload(of: item, listID: $0, userID: userID) }
+            }
+            try await self.backend.shopping.upsert(items: payloads)
+        }
+
+        state.save(for: userID)
+
+        if tally.pushed + tally.removed > 0 {
+            print("[YuTrack] Einkauf hochgeladen: \(tally.pushed) geaendert, \(tally.removed) geloescht")
+        }
+    }
+
+    private func keyed<Model: PersistentModel>(
+        _ type: Model.Type,
+        _ id: KeyPath<Model, UUID>,
+        in modelContext: ModelContext
+    ) -> [UUID: Model] {
+        let all = (try? modelContext.fetch(FetchDescriptor<Model>())) ?? []
+        return Dictionary(all.map { ($0[keyPath: id], $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private func pushPending(
+        local: [UUID: String],
+        state: inout [UUID: String],
+        kind: ShoppingRecordKind,
+        upload: ([UUID]) async throws -> Void
+    ) async {
+        let pending = local.filter { state[$0.key] != $0.value }
+        let vanished = state.keys.filter { local[$0] == nil }
+
+        // Dieselbe Bremse wie im vollen Abgleich: ist hier alles weg und war es eben noch viel,
+        // ist eher der lokale Bestand abhandengekommen, als dass jemand alles geloescht haette.
+        guard !(local.isEmpty && vanished.count > 2) else {
+            print("[YuTrack] Einkauf hochladen angehalten: haette alles geloescht")
+            return
+        }
+
+        if !pending.isEmpty {
+            do {
+                try await upload(Array(pending.keys))
+                for (id, fingerprint) in pending { state[id] = fingerprint }
+                tally.pushed += pending.count
+            } catch {
+                lastFailure = (error as? BackendError)?.errorDescription ?? error.localizedDescription
+                ShoppingSyncLog.failure(error)
+            }
+        }
+
+        guard !vanished.isEmpty else { return }
+        do {
+            try await backend.shopping.markDeleted(vanished, of: kind)
+            for id in vanished { state[id] = nil }
+            tally.removed += vanished.count
         } catch {
             lastFailure = (error as? BackendError)?.errorDescription ?? error.localizedDescription
             ShoppingSyncLog.failure(error)

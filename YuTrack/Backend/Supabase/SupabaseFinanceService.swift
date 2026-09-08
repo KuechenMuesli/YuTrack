@@ -337,6 +337,20 @@ nonisolated struct SupabaseFinanceService: FinanceSyncService {
         _ = try await transport.send(request)
     }
 
+    func markDeleted(_ ids: [UUID], of kind: FinanceRecordKind) async throws {
+        try await transport.markDeleted(ids, in: Self.table(for: kind), accessToken: try await sessions.accessToken())
+    }
+
+    private static func table(for kind: FinanceRecordKind) -> String {
+        switch kind {
+        case .categories: "transaction_categories"
+        case .transactions: "transactions"
+        case .recurring: "recurring_transactions"
+        case .budgets: "finance_budgets"
+        case .attachments: "transaction_attachments"
+        }
+    }
+
     private func fetch<Row: Decodable>(_ type: Row.Type, from table: String, changedSince: Date?) async throws -> [Row] {
         var query = [URLQueryItem(name: "select", value: "*")]
         if let changedSince {

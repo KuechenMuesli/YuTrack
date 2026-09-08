@@ -2,6 +2,16 @@ import Foundation
 
 // Auch die Kalorien sprechen nur mit einem Protokoll. Sie gehoeren einer Person: keine
 // Mitglieder, keine Freigabe -- die Richtlinien in der Datenbank fragen genau das ab.
+nonisolated enum NutritionRecordKind: Sendable {
+    case foodLogs
+    case weightLogs
+    case dayStatuses
+    case calorieTargets
+    case recipes
+    case iconRules
+    case servingRules
+}
+
 nonisolated protocol NutritionSyncService: Sendable {
     func foodLogs(changedSince: Date?) async throws -> [RemoteFoodLog]
     func weightLogs(changedSince: Date?) async throws -> [RemoteWeightLog]
@@ -18,6 +28,8 @@ nonisolated protocol NutritionSyncService: Sendable {
     func upsert(recipes: [RemoteCustomFoodRecipe]) async throws
     func upsert(iconRules: [RemoteFoodIconRule]) async throws
     func upsert(servingRules: [RemoteFoodServingRule]) async throws
+
+    func markDeleted(_ ids: [UUID], of kind: NutritionRecordKind) async throws
 }
 
 nonisolated struct UnconfiguredNutritionSyncService: NutritionSyncService {
@@ -36,4 +48,6 @@ nonisolated struct UnconfiguredNutritionSyncService: NutritionSyncService {
     func upsert(recipes: [RemoteCustomFoodRecipe]) async throws { throw BackendError.notConfigured }
     func upsert(iconRules: [RemoteFoodIconRule]) async throws { throw BackendError.notConfigured }
     func upsert(servingRules: [RemoteFoodServingRule]) async throws { throw BackendError.notConfigured }
+
+    func markDeleted(_ ids: [UUID], of kind: NutritionRecordKind) async throws { throw BackendError.notConfigured }
 }

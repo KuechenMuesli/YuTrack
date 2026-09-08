@@ -196,6 +196,11 @@ nonisolated struct SupabaseShoppingService: ShoppingSyncService {
         try await upsert(rows: [SupabaseProfileRow(profile)], into: "profiles")
     }
 
+    func markDeleted(_ ids: [UUID], of kind: ShoppingRecordKind) async throws {
+        let table = kind == .lists ? "shopping_lists" : "shopping_items"
+        try await transport.markDeleted(ids, in: table, accessToken: try await sessions.accessToken())
+    }
+
     private func upsert<Row: Encodable>(rows: [Row], into table: String) async throws {
         let body = try SupabaseDate.encoder().encode(rows)
         let request = try transport.restRequest(

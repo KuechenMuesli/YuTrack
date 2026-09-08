@@ -10,21 +10,13 @@ final class FinanceSyncEngine {
 
     private let backend: BackendEnvironment
     private var isRunning = false
-    private var scheduledSync: Task<Void, Never>?
 
     private(set) var lastFailure: String?
 
+    private var tally = (pushed: 0, removed: 0)
+
     init(backend: BackendEnvironment = .shared) {
         self.backend = backend
-    }
-
-    func requestSync(in modelContext: ModelContext) {
-        scheduledSync?.cancel()
-        scheduledSync = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(800))
-            guard !Task.isCancelled else { return }
-            await self?.syncIfPossible(in: modelContext)
-        }
     }
 
     func syncIfPossible(in modelContext: ModelContext) async {
@@ -47,6 +39,110 @@ final class FinanceSyncEngine {
 
         state.save(for: userID)
         try? modelContext.save()
+    }
+
+    // Hochgeladen wird sofort, wenn sich hier etwas aendert -- der Takt fragt nur nach, was von
+    // anderswo kam. Verglichen wird dafuer allein hier gegen zuletzt geeinigt, ohne den Server zu
+    // fragen: sonst haenge das Speichern einer Buchung wieder an einer Antwort aus dem Netz.
+    func pushLocalChanges(in modelContext: ModelContext) async {
+        guard backend.isConfigured, !isRunning else { return }
+        guard let sessions = backend.sessions,
+              let userID = try? await sessions.currentUserID()
+        else { return }
+
+        isRunning = true
+        defer { isRunning = false }
+
+        var state = FinanceSyncState.load(for: userID)
+        tally = (0, 0)
+
+        let categories = keyed(TransactionCategory.self, \.id, in: modelContext)
+        await pushPending(local: categories.mapValues(Self.fingerprint(of:)), state: &state.categories, kind: .categories) { ids in
+            try await self.backend.finance.upsert(categories: ids.compactMap { categories[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        }
+
+        let transactions = keyed(Transaction.self, \.id, in: modelContext)
+        await pushPending(local: transactions.mapValues(Self.fingerprint(of:)), state: &state.transactions, kind: .transactions) { ids in
+            try await self.backend.finance.upsert(transactions: ids.compactMap { transactions[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        }
+
+        let recurring = keyed(RecurringTransaction.self, \.id, in: modelContext)
+        await pushPending(local: recurring.mapValues(Self.fingerprint(of:)), state: &state.recurring, kind: .recurring) { ids in
+            try await self.backend.finance.upsert(recurring: ids.compactMap { recurring[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        }
+
+        let budgets = keyed(FinanceBudget.self, \.id, in: modelContext)
+        await pushPending(local: budgets.mapValues(Self.fingerprint(of:)), state: &state.budgets, kind: .budgets) { ids in
+            try await self.backend.finance.upsert(budgets: ids.compactMap { budgets[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        }
+
+        // Nur die Zeile, nicht die Datei: ein Beleg hat mehrere Megabyte, und ob er hochgeladen
+        // ist, entscheidet der volle Abgleich anhand des Inhaltsabdrucks.
+        let attachments = keyed(TransactionAttachment.self, \.id, in: modelContext)
+        await pushPending(local: attachments.mapValues(Self.fingerprint(of:)), state: &state.attachments, kind: .attachments) { ids in
+            let payloads = ids.compactMap { attachments[$0] }.compactMap { attachment -> RemoteTransactionAttachment? in
+                guard let transactionID = attachment.transaction?.id else { return nil }
+                return Self.payload(of: attachment, transactionID: transactionID, ownerID: userID)
+            }
+            try await self.backend.finance.upsert(attachments: payloads)
+        }
+
+        state.save(for: userID)
+
+        if tally.pushed + tally.removed > 0 {
+            print("[YuTrack] Finanzen hochgeladen: \(tally.pushed) geaendert, \(tally.removed) geloescht")
+        }
+    }
+
+    private func keyed<Model: PersistentModel>(
+        _ type: Model.Type,
+        _ id: KeyPath<Model, UUID>,
+        in modelContext: ModelContext
+    ) -> [UUID: Model] {
+        let all = (try? modelContext.fetch(FetchDescriptor<Model>())) ?? []
+        return Dictionary(all.map { ($0[keyPath: id], $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private func pushPending(
+        local: [UUID: String],
+        state: inout [UUID: String],
+        kind: FinanceRecordKind,
+        upload: ([UUID]) async throws -> Void
+    ) async {
+        let pending = local.filter { state[$0.key] != $0.value }
+        let vanished = state.keys.filter { local[$0] == nil }
+
+        // Dieselbe Bremse wie im vollen Abgleich: ist hier alles weg und war es eben noch viel,
+        // ist eher der lokale Bestand abhandengekommen, als dass jemand alles geloescht haette.
+        guard !(local.isEmpty && vanished.count > 2) else {
+            print("[YuTrack] Finanzen hochladen angehalten: haette alles geloescht")
+            return
+        }
+
+        if !pending.isEmpty {
+            do {
+                try await upload(Array(pending.keys))
+                for (id, fingerprint) in pending { state[id] = fingerprint }
+                tally.pushed += pending.count
+            } catch {
+                report(error)
+            }
+        }
+
+        guard !vanished.isEmpty else { return }
+        do {
+            try await backend.finance.markDeleted(vanished, of: kind)
+            for id in vanished { state[id] = nil }
+            tally.removed += vanished.count
+        } catch {
+            report(error)
+        }
+    }
+
+    private func report(_ error: Error) {
+        let reason = (error as? BackendError)?.errorDescription ?? error.localizedDescription
+        lastFailure = reason
+        print("[YuTrack] Finanzen hochladen: \(reason)")
     }
 
     private func syncCategories(userID: UUID, state: inout FinanceSyncState, in modelContext: ModelContext) async {

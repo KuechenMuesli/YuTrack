@@ -2,6 +2,14 @@ import Foundation
 
 // Auch hier spricht die App nur mit dem Protokoll. Die Finanzen haben keine Mitglieder: sie
 // gehoeren einer Person, und die Richtlinien in der Datenbank fragen genau das ab.
+nonisolated enum FinanceRecordKind: Sendable {
+    case categories
+    case transactions
+    case recurring
+    case budgets
+    case attachments
+}
+
 nonisolated protocol FinanceSyncService: Sendable {
     func categories(changedSince: Date?) async throws -> [RemoteTransactionCategory]
     func transactions(changedSince: Date?) async throws -> [RemoteTransaction]
@@ -18,6 +26,8 @@ nonisolated protocol FinanceSyncService: Sendable {
     func uploadAttachment(_ data: Data, ownerID: UUID, attachmentID: UUID) async throws -> String
     func downloadAttachment(path: String) async throws -> Data
     func deleteAttachment(path: String) async throws
+
+    func markDeleted(_ ids: [UUID], of kind: FinanceRecordKind) async throws
 }
 
 nonisolated struct UnconfiguredFinanceSyncService: FinanceSyncService {
@@ -36,4 +46,6 @@ nonisolated struct UnconfiguredFinanceSyncService: FinanceSyncService {
     func uploadAttachment(_ data: Data, ownerID: UUID, attachmentID: UUID) async throws -> String { throw BackendError.notConfigured }
     func downloadAttachment(path: String) async throws -> Data { throw BackendError.notConfigured }
     func deleteAttachment(path: String) async throws { throw BackendError.notConfigured }
+
+    func markDeleted(_ ids: [UUID], of kind: FinanceRecordKind) async throws { throw BackendError.notConfigured }
 }

@@ -15,6 +15,8 @@ struct ShoppingInviteView: View {
     @State private var invite: ShoppingInvite?
     @State private var errorMessage: String?
     @State private var isWorking = false
+    @State private var members: [RemoteShoppingMember] = []
+    @State private var names: [UUID: String] = [:]
 
     private var backend: BackendEnvironment { .shared }
 
@@ -71,6 +73,31 @@ struct ShoppingInviteView: View {
                     }
                 }
 
+                if !members.isEmpty {
+                    Section {
+                        ForEach(members, id: \.userID) { member in
+                            ShoppingMemberRow(
+                                member: member,
+                                name: names[member.userID],
+                                isMe: member.userID == ShoppingMemberDirectory.shared.currentUserID,
+                                canManage: isOwner && member.role != .owner,
+                                onChangeRole: { newRole in
+                                    Task { await change(member, to: newRole) }
+                                },
+                                onRemove: {
+                                    Task { await remove(member) }
+                                }
+                            )
+                        }
+                    } header: {
+                        Text("Wer Zugriff hat")
+                    } footer: {
+                        if isOwner {
+                            Text("Nach links wischen entfernt jemanden von der Liste. Seine Kopie bleibt bei ihm stehen, sie wird nur nicht mehr abgeglichen.")
+                        }
+                    }
+                }
+
                 if let errorMessage {
                     Section {
                         Text(errorMessage)
@@ -79,6 +106,7 @@ struct ShoppingInviteView: View {
                     }
                 }
             }
+            .task { await loadMembers() }
             .navigationTitle("Einladen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -92,6 +120,46 @@ struct ShoppingInviteView: View {
     // Zuerst der Abgleich: eine gerade angelegte Liste steht noch gar nicht auf dem Server, und
     // dort gilt als Eigentuemer nur, wer in einer Zeile steht. Ohne diesen Schritt scheitert das
     // Einladen zu genau der Liste, die man eben erstellt hat -- der haeufigste Fall ueberhaupt.
+    private var isOwner: Bool {
+        ShoppingMemberDirectory.shared.isOwner(of: list.id)
+    }
+
+    private func loadMembers() async {
+        do {
+            let loaded = try await backend.shopping.members(ofList: list.id)
+            let profiles = try await backend.shopping.profiles(ids: loaded.map(\.userID))
+            members = loaded.sorted { lhs, rhs in
+                lhs.role == .owner && rhs.role != .owner
+            }
+            names = Dictionary(
+                profiles.compactMap { profile in profile.displayName.map { (profile.userID, $0) } },
+                uniquingKeysWith: { first, _ in first }
+            )
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func change(_ member: RemoteShoppingMember, to newRole: RemoteShoppingRole) async {
+        var updated = member
+        updated.role = newRole
+        do {
+            try await backend.shopping.setMember(updated)
+            await loadMembers()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func remove(_ member: RemoteShoppingMember) async {
+        do {
+            try await backend.shopping.removeMember(userID: member.userID, fromList: list.id)
+            await loadMembers()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     private func createInvite() async {
         isWorking = true
         errorMessage = nil
@@ -142,6 +210,70 @@ final class ShoppingInviteAcceptor {
             return nil
         } catch {
             return error.localizedDescription
+        }
+    }
+}
+
+
+// Der Eigentuemer steht oben und laesst sich nicht aendern -- ihm die Rechte zu nehmen hiesse,
+// eine Liste ohne Eigentuemer zu hinterlassen.
+private struct ShoppingMemberRow: View {
+    let member: RemoteShoppingMember
+    let name: String?
+    let isMe: Bool
+    let canManage: Bool
+    let onChangeRole: (RemoteShoppingRole) -> Void
+    let onRemove: () -> Void
+
+    private var displayName: String {
+        if let name, !name.isEmpty { return name }
+        return isMe ? String(localized: "Du") : String(localized: "Unbekannt")
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ShoppingParticipantAvatar(
+                displayName: displayName,
+                identityKey: member.userID.uuidString,
+                diameter: 32
+            )
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: displayName)
+                Text(roleTitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            if canManage {
+                Menu {
+                    Button("Darf ändern") { onChangeRole(.editor) }
+                    Button("Darf nur lesen") { onChangeRole(.viewer) }
+                    Divider()
+                    Button("Entfernen", role: .destructive, action: onRemove)
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .swipeActions(edge: .trailing) {
+            if canManage {
+                Button(role: .destructive, action: onRemove) {
+                    Label("Entfernen", systemImage: "trash")
+                }
+                .tint(AppTheme.standard.destructiveColor)
+            }
+        }
+    }
+
+    private var roleTitle: LocalizedStringKey {
+        switch member.role {
+        case .owner: "Eigentümer"
+        case .editor: "Darf ändern"
+        case .viewer: "Darf nur lesen"
         }
     }
 }

@@ -407,6 +407,16 @@
         }
       }
     },
+    "Nach links wischen entfernt jemanden von der Liste. Seine Kopie bleibt bei ihm stehen, sie wird nur nicht mehr abgeglichen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swiping left removes someone from the list. Their copy stays with them, it just stops syncing."
+          }
+        }
+      }
+    },
     "Neues Passwort" : {
       "localizations" : {
         "en" : {
@@ -513,6 +523,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This is the name others see in shared shopping lists. Your real name or a made-up one — either works."
+          }
+        }
+      }
+    },
+    "Wer Zugriff hat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who has access"
           }
         }
       }

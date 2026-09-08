@@ -495,8 +495,12 @@ struct ShoppingListView: View {
 
         let creator = item.addedByUserRecordName.flatMap(UUID.init(uuidString:))
         guard let creator, !directory.isCurrentUser(creator) else {
+            // Auch die eigenen Zeilen tragen Initialen oder das eigene Bild -- "Du" waere ein
+            // Avatar, der anders aussieht als der, den die anderen von einem sehen.
             return ShoppingItemParticipantInfo(
-                displayName: settings.first?.shareDisplayNameForAvatar ?? String(localized: "Du"),
+                displayName: directory.currentUserDisplayName
+                    ?? settings.first?.shareDisplayNameForAvatar
+                    ?? String(localized: "Du"),
                 identityKey: directory.currentUserID?.uuidString ?? "me",
                 colorSlot: settings.first?.shareAvatarColorSlot,
                 photoData: settings.first?.shareAvatarPhotoData

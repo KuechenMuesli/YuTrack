@@ -109,8 +109,9 @@ final class ShoppingSyncEngine {
 
         do {
             let members = try await backend.shopping.members(ofLists: listIDs)
-            let otherIDs = Set(members.map(\.userID)).subtracting([userID])
-            let profiles = try await backend.shopping.profiles(ids: Array(otherIDs))
+            // Das eigene Profil gehoert dazu: sonst steht an den eigenen Zeilen "Du" statt der
+            // Initialen, und der Avatar sieht anders aus als der, den die anderen sehen.
+            let profiles = try await backend.shopping.profiles(ids: Array(Set(members.map(\.userID))))
             ShoppingMemberDirectory.shared.update(currentUserID: userID, members: members, profiles: profiles)
         } catch {
             ShoppingSyncLog.failure(error)

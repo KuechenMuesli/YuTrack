@@ -42,4 +42,19 @@ final class ShoppingMemberDirectory {
     func displayName(for userID: UUID) -> String? {
         namesByUser[userID]
     }
+
+    var currentUserDisplayName: String? {
+        currentUserID.flatMap { namesByUser[$0] }
+    }
+
+    func role(of userID: UUID, inList listID: UUID) -> RemoteShoppingRole? {
+        membersByList[listID]?[userID]
+    }
+
+    var isOwnerOfCurrentSelection: Bool { false }
+
+    func isOwner(of listID: UUID) -> Bool {
+        guard let currentUserID else { return false }
+        return membersByList[listID]?[currentUserID] == .owner
+    }
 }

@@ -437,29 +437,48 @@ final class FinanceSyncEngine {
             state.attachmentFiles[id] = nil
         }
 
+        // Frisch geholt statt aus `byID`: die Zuordnung von oben kennt nur, was zu Beginn des
+        // Durchgangs schon lokal lag. Ein gerade erst angelegter Beleg fehlte darin -- und ohne
+        // Pfad laedt nichts, der Beleg blieb eine leere Huelle mit Symbol und Dateityp.
+        let current = (try? modelContext.fetch(FetchDescriptor<TransactionAttachment>())) ?? []
+        let currentByID = Dictionary(current.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
         // Der Pfad steht bewusst nicht im Fingerabdruck -- er aendert sich, ohne dass der Beleg
         // ein anderer wird. Also unabhaengig vom Plan nachziehen, wie bei den Artikelbildern.
         for (id, payload) in remoteByID where !payload.isDeleted {
-            guard let attachment = byID[id] else { continue }
+            guard let attachment = currentByID[id] else { continue }
             if attachment.remoteStoragePath != payload.storagePath {
                 attachment.remoteStoragePath = payload.storagePath
             }
         }
 
-        await syncAttachmentFiles(userID: userID, state: &state, in: modelContext)
+        await syncAttachmentFiles(
+            userID: userID,
+            remotePaths: remoteByID.compactMapValues(\.storagePath),
+            state: &state,
+            in: modelContext
+        )
     }
 
-    private func syncAttachmentFiles(userID: UUID, state: inout FinanceSyncState, in modelContext: ModelContext) async {
+    // Der Pfad kommt aus der Serverantwort und nicht nur aus dem Modell: so haengt der Download
+    // nicht daran, ob ein Zwischenschritt ihn vorher ins Modell geschrieben hat.
+    private func syncAttachmentFiles(
+        userID: UUID,
+        remotePaths: [UUID: String],
+        state: inout FinanceSyncState,
+        in modelContext: ModelContext
+    ) async {
         let attachments = (try? modelContext.fetch(FetchDescriptor<TransactionAttachment>())) ?? []
 
         for attachment in attachments {
             guard let transactionID = attachment.transaction?.id else { continue }
             let known = state.attachmentFiles[attachment.id]
+            let remotePath = remotePaths[attachment.id] ?? attachment.remoteStoragePath
 
             if let data = attachment.data {
                 let digest = ShoppingSyncFingerprint.image(data)
 
-                if digest == known, attachment.remoteStoragePath == nil {
+                if digest == known, remotePath == nil {
                     // Dort geloescht: wir waren uns einig, und der Server kennt die Datei nicht mehr.
                     attachment.data = nil
                     state.attachmentFiles[attachment.id] = nil
@@ -496,16 +515,20 @@ final class FinanceSyncEngine {
                 continue
             }
 
-            if let path = attachment.remoteStoragePath {
+            if let path = remotePath {
                 do {
                     let data = try await backend.finance.downloadAttachment(path: path)
                     attachment.data = data
+                    attachment.remoteStoragePath = path
                     state.attachmentFiles[attachment.id] = ShoppingSyncFingerprint.image(data)
                 } catch {
-                    print("[YuTrack] Abgleich Finanzen (Belegdatei): \(error.localizedDescription)")
+                    lastFailure = (error as? BackendError)?.errorDescription ?? error.localizedDescription
+                    print("[YuTrack] Abgleich Finanzen (Belegdatei laden): \(error.localizedDescription)")
                 }
             }
         }
+
+        try? modelContext.save()
     }
 
     private static func fingerprint(of attachment: TransactionAttachment) -> String {

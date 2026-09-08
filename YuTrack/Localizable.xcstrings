@@ -7,162 +7,12 @@
     "-" : {
       "shouldTranslate" : false
     },
-    "Code" : {
+    "„%@“ gehört auf dem Server einem anderen Konto und wird nicht abgeglichen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Code"
-          }
-        }
-      }
-    },
-    "Dafür fehlt dir die Berechtigung." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You do not have permission for that."
-          }
-        }
-      }
-    },
-    "Darf nur lesen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Read only"
-          }
-        }
-      }
-    },
-    "Darf ändern" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Can edit"
-          }
-        }
-      }
-    },
-    "Der Link gilt sieben Tage und kann von mehreren Personen benutzt werden." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The link is valid for seven days and can be used by several people."
-          }
-        }
-      }
-    },
-    "Diese Liste ist noch nicht beim Server angekommen. Versuch es gleich noch einmal." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This list has not reached the server yet. Try again in a moment."
-          }
-        }
-      }
-    },
-    "Dieser Einladungslink ist unvollständig." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This invitation link is incomplete."
-          }
-        }
-      }
-    },
-    "Einladung angenommen. Die Liste erscheint gleich." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Invitation accepted. The list will appear shortly."
-          }
-        }
-      }
-    },
-    "Einladung" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Invitation"
-          }
-        }
-      }
-    },
-    "Einladungslink erstellen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create invitation link"
-          }
-        }
-      }
-    },
-    "Link teilen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Share link"
-          }
-        }
-      }
-    },
-    "Nach links wischen entfernt jemanden von der Liste. Seine Kopie bleibt bei ihm stehen, sie wird nur nicht mehr abgeglichen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Swiping left removes someone from the list. Their copy stays with them, it just stops syncing."
-          }
-        }
-      }
-    },
-    "Per Link einladen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Invite by link"
-          }
-        }
-      }
-    },
-    "Wer Zugriff hat" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Who has access"
-          }
-        }
-      }
-    },
-    "Wer den Code abtippt statt den Link zu öffnen, kommt genauso hinein." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Typing the code instead of opening the link works just as well."
-          }
-        }
-      }
-    },
-    "Wer den Link öffnet" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Whoever opens the link"
+            "value" : "“%@” belongs to a different account on the server and is not being synced."
           }
         }
       }
@@ -2167,6 +2017,16 @@
     "cm" : {
       "shouldTranslate" : false
     },
+    "Code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code"
+          }
+        }
+      }
+    },
     "Code erforderlich" : {
       "localizations" : {
         "en" : {
@@ -2197,12 +2057,42 @@
         }
       }
     },
+    "Dafür fehlt dir die Berechtigung." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You do not have permission for that."
+          }
+        }
+      }
+    },
     "Dafür musst du angemeldet sein." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "You need to be signed in for that."
+          }
+        }
+      }
+    },
+    "Darf ändern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can edit"
+          }
+        }
+      }
+    },
+    "Darf nur lesen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read only"
           }
         }
       }
@@ -2348,6 +2238,16 @@
         }
       }
     },
+    "Der Link gilt sieben Tage und kann von mehreren Personen benutzt werden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The link is valid for seven days and can be used by several people."
+          }
+        }
+      }
+    },
     "Der Name des Artikels darf nicht leer sein." : {
       "localizations" : {
         "en" : {
@@ -2462,6 +2362,7 @@
       }
     },
     "Die Adresse muss die einer Apple-ID sein. Die Person wird eingetragen, aber nicht benachrichtigt – schick ihr danach den Einladungslink." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2603,6 +2504,7 @@
       }
     },
     "Die Freigabe dieser Liste ist gerade nicht erreichbar." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2613,6 +2515,7 @@
       }
     },
     "Die Freigabe konnte nicht geladen werden." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2694,6 +2597,7 @@
       }
     },
     "Die Liste bleibt auf diesem Gerät erhalten und ist danach wieder privat." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2704,6 +2608,7 @@
       }
     },
     "Die Liste steht für jeden mit dem Link offen. Einzelne Berechtigungen und das Entfernen von Personen gibt es erst wieder, wenn die Freigabe auf \"Nur eingeladene Personen\" steht." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2765,6 +2670,16 @@
         }
       }
     },
+    "Diese Liste ist noch nicht beim Server angekommen. Versuch es gleich noch einmal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This list has not reached the server yet. Try again in a moment."
+          }
+        }
+      }
+    },
     "Diese Liste wurde dir nur zum Lesen freigegeben." : {
       "localizations" : {
         "en" : {
@@ -2814,6 +2729,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This file type is not supported for the selected provider."
+          }
+        }
+      }
+    },
+    "Dieser Einladungslink ist unvollständig." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This invitation link is incomplete."
           }
         }
       }
@@ -2963,6 +2888,7 @@
       }
     },
     "E-Mail oder Telefonnummer" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3065,6 +2991,7 @@
       }
     },
     "Eine eingeladene Person bekommt von iCloud keine Nachricht. Schick ihr diesen Link, damit sie beitreten kann. Wer nicht eingeladen ist, kann ihn nicht öffnen." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3075,6 +3002,7 @@
       }
     },
     "Eingeladen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3085,6 +3013,7 @@
       }
     },
     "Eingeladene Person" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3095,6 +3024,7 @@
       }
     },
     "Eingeladene Personen sehen dieselbe Liste. Wer abhakt oder etwas hinzufügt, sieht das beim anderen ebenfalls." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3235,7 +3165,28 @@
         }
       }
     },
+    "Einladung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitation"
+          }
+        }
+      }
+    },
+    "Einladung angenommen. Die Liste erscheint gleich." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitation accepted. The list will appear shortly."
+          }
+        }
+      }
+    },
     "Einladungslink" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3245,7 +3196,18 @@
         }
       }
     },
+    "Einladungslink erstellen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create invitation link"
+          }
+        }
+      }
+    },
     "Einladungslink senden" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3356,6 +3318,7 @@
       }
     },
     "Entfernt" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3466,6 +3429,7 @@
       }
     },
     "Erneut versuchen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3839,6 +3803,7 @@
       }
     },
     "Freigabe beenden" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3859,6 +3824,7 @@
       }
     },
     "Freigabe wird geladen …" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4033,6 +3999,7 @@
       }
     },
     "Gemeinsam einkaufen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4109,6 +4076,7 @@
       }
     },
     "Geteilte Liste" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5121,6 +5089,7 @@
       }
     },
     "Lesen und schreiben" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5207,11 +5176,22 @@
       }
     },
     "Link kopiert" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Link copied"
+          }
+        }
+      }
+    },
+    "Link teilen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share link"
           }
         }
       }
@@ -5247,6 +5227,7 @@
       }
     },
     "Liste freigeben" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5308,6 +5289,7 @@
       }
     },
     "Liste verlassen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5568,6 +5550,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Write to Health"
+          }
+        }
+      }
+    },
+    "Nach links wischen entfernt jemanden von der Liste. Seine Kopie bleibt bei ihm stehen, sie wird nur nicht mehr abgeglichen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swiping left removes someone from the list. Their copy stays with them, it just stops syncing."
           }
         }
       }
@@ -5952,6 +5944,7 @@
       }
     },
     "Ohne angemeldeten iCloud-Account lässt sich keine Liste freigeben." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6062,7 +6055,19 @@
         }
       }
     },
+    "Per Link einladen" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite by link"
+          }
+        }
+      }
+    },
     "Person einladen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6073,6 +6078,7 @@
       }
     },
     "Personen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6083,6 +6089,7 @@
       }
     },
     "Personen einladen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6424,6 +6431,7 @@
       }
     },
     "Solange die Liste für jeden mit dem Link offen steht, lassen sich keine einzelnen Personen einladen." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6710,6 +6718,7 @@
       }
     },
     "Teilnimmt" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6872,6 +6881,7 @@
       }
     },
     "Über Nachrichten oder Mail teilen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6922,6 +6932,7 @@
       }
     },
     "Unbekannte Person" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7277,6 +7288,36 @@
         }
       }
     },
+    "Wer den Code abtippt statt den Link zu öffnen, kommt genauso hinein." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typing the code instead of opening the link works just as well."
+          }
+        }
+      }
+    },
+    "Wer den Link öffnet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whoever opens the link"
+          }
+        }
+      }
+    },
+    "Wer Zugriff hat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who has access"
+          }
+        }
+      }
+    },
     "Wert" : {
       "localizations" : {
         "en" : {
@@ -7593,6 +7634,7 @@
       }
     },
     "Zu dieser Adresse gibt es keinen iCloud-Account." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {

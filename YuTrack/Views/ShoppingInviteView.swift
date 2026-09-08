@@ -171,7 +171,9 @@ struct ShoppingInviteView: View {
             invite = try await backend.invites.createInvite(listID: list.id, role: role)
         } catch let error as BackendError {
             if case .forbidden = error {
-                errorMessage = String(localized: "Diese Liste ist noch nicht beim Server angekommen. Versuch es gleich noch einmal.")
+                // Der Abgleich weiss meist genauer, warum die Liste nicht dort ist.
+                errorMessage = ShoppingSyncEngine.shared.lastFailure
+                    ?? String(localized: "Diese Liste ist noch nicht beim Server angekommen. Versuch es gleich noch einmal.")
             } else {
                 errorMessage = error.localizedDescription
             }

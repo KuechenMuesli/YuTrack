@@ -11,6 +11,9 @@ final class ShoppingSyncEngine {
     private let backend: BackendEnvironment
     private var isRunning = false
     private var scheduledSync: Task<Void, Never>?
+    // Damit ein fehlgeschlagener Abgleich nicht nur im Log steht: die Freigabe zeigt ihn an,
+    // wenn das Einladen daran scheitert.
+    private(set) var lastFailure: String?
     private var liveUpdates: Task<Void, Never>?
 
     // Wie oft nachgesehen wird, solange die App vorn ist. Fremde Aenderungen kommen sonst gar
@@ -65,8 +68,10 @@ final class ShoppingSyncEngine {
         defer { isRunning = false }
 
         do {
+            lastFailure = nil
             try await sync(userID: userID, in: modelContext)
         } catch {
+            lastFailure = (error as? BackendError)?.errorDescription ?? error.localizedDescription
             ShoppingSyncLog.failure(error)
         }
     }
@@ -150,9 +155,24 @@ final class ShoppingSyncEngine {
             guard let list = lists[id] else { return nil }
             return Self.payload(of: list, ownerID: userID)
         }
-        if !pushed.isEmpty {
-            try await backend.shopping.upsert(lists: pushed)
-            for payload in pushed { state.lists[payload.id] = Self.fingerprint(of: payload) }
+        // Einzeln statt in einem Rutsch: gehoert **eine** Liste einem anderen Konto, weist der
+        // Server sie ab -- und mit ihr den ganzen Stapel, also auch die gerade erst angelegte.
+        // Genau daran scheiterte das Einladen zu einer frischen Liste.
+        for payload in pushed {
+            do {
+                try await backend.shopping.upsert(lists: [payload])
+                state.lists[payload.id] = Self.fingerprint(of: payload)
+            } catch let error as BackendError {
+                if case .forbidden = error {
+                    lastFailure = String(
+                        format: String(localized: "„%@“ gehört auf dem Server einem anderen Konto und wird nicht abgeglichen."),
+                        payload.name
+                    )
+                } else {
+                    lastFailure = error.errorDescription
+                }
+                ShoppingSyncLog.failure(error)
+            }
         }
 
         // Geloescht wird auf dem Server als Grabstein, nicht als entfernte Zeile: ein anderes
@@ -222,9 +242,16 @@ final class ShoppingSyncEngine {
             guard let item = itemsByID[id], let listID = item.list?.id else { return nil }
             return Self.payload(of: item, listID: listID, userID: userID)
         }
-        if !pushed.isEmpty {
-            try await backend.shopping.upsert(items: pushed)
-            for payload in pushed { state.items[payload.id] = Self.fingerprint(of: payload) }
+        // Artikel gehen in Haeppchen hoch: ein abgewiesener Artikel -- etwa in einer Liste, die
+        // inzwischen jemand anderem gehoert -- darf die uebrigen nicht mitreissen.
+        for chunk in stride(from: 0, to: pushed.count, by: 50).map({ Array(pushed[$0..<min($0 + 50, pushed.count)]) }) {
+            do {
+                try await backend.shopping.upsert(items: chunk)
+                for payload in chunk { state.items[payload.id] = Self.fingerprint(of: payload) }
+            } catch {
+                lastFailure = (error as? BackendError)?.errorDescription ?? error.localizedDescription
+                ShoppingSyncLog.failure(error)
+            }
         }
 
         let tombstones = plan.deleteOnServer.compactMap { id -> RemoteShoppingItem? in

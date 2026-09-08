@@ -12,7 +12,7 @@ enum AttachedDataRepair {
     // Die Nummer im Schluessel laesst den Nachtrag erneut laufen. Noetig geworden, weil beim
     // Wiederherstellen der Zeilen die Dateien in Storage schon geloescht waren -- der alte
     // Speicher haelt sie weiterhin.
-    private static let completedKey = "attachedDataRepairCompleted2"
+    private static let completedKey = "attachedDataRepairCompleted3"
 
     static func runIfNeeded(into container: ModelContainer) {
         guard !UserDefaults.standard.bool(forKey: completedKey) else { return }
@@ -27,6 +27,8 @@ enum AttachedDataRepair {
         let missingItems = ((try? target.fetch(FetchDescriptor<ShoppingListItem>())) ?? [])
             .filter { $0.imageData == nil }
 
+        print("[YuTrack] Nachtrag: \(missingAttachments.count) Belege und \(missingItems.count) Artikelbilder ohne Datei")
+
         guard !missingAttachments.isEmpty || !missingItems.isEmpty else {
             UserDefaults.standard.set(true, forKey: completedKey)
             return
@@ -36,6 +38,9 @@ enum AttachedDataRepair {
             let legacy = try legacyContainer()
             let source = ModelContext(legacy)
             var recovered = (attachments: 0, items: 0)
+
+            let legacyAll = (try? source.fetch(FetchDescriptor<TransactionAttachment>())) ?? []
+            print("[YuTrack] Nachtrag: im alten Speicher liegen \(legacyAll.count) Belege, davon \(legacyAll.count { $0.data != nil }) mit Datei")
 
             let legacyAttachments = Dictionary(
                 ((try? source.fetch(FetchDescriptor<TransactionAttachment>())) ?? []).map { ($0.id, $0) },
@@ -71,9 +76,12 @@ enum AttachedDataRepair {
         }
     }
 
+    // Das **ganze** Schema, nicht nur die vier Typen, um die es geht: `ShoppingList` zeigt auf
+    // `ShoppingLayout`, `Transaction` auf seine Belege. Fehlt ein Ziel, lehnt SwiftData den
+    // Container ab -- und der Nachtrag scheitert, bevor er eine Zeile gelesen hat.
     private static func legacyContainer() throws -> ModelContainer {
         let copyURL = try copyOfLegacyStore()
-        let schema = Schema([TransactionAttachment.self, Transaction.self, ShoppingListItem.self, ShoppingList.self])
+        let schema = Schema(YuTrackModelContainer.allModels)
         let configuration = ModelConfiguration("legacyBlobs", schema: schema, url: copyURL, cloudKitDatabase: .none)
         return try ModelContainer(for: schema, configurations: [configuration])
     }

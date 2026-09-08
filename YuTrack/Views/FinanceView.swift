@@ -612,8 +612,6 @@ struct FinanceView: View {
     private func persistChanges() {
         try? modelContext.save()
         dataRevision += 1
-        // Wie im Einkauf: geschrieben wird sofort lokal, der Abgleich laeuft danach.
-        FinanceSyncEngine.shared.requestSync(in: modelContext)
     }
     
     private func clearCategoryFilter() {

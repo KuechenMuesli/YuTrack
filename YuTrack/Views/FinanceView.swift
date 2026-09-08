@@ -27,6 +27,9 @@ struct FinanceView: View {
     @State private var selectedPeriod: FinancePeriod = .last30Days
     @State private var selectedChart: FinanceChartKind = .categories
     @State private var selectedCategory: String?
+    // Das Feld haelt seinen eigenen Text: die Buchungsliste haengt an einer Abfrage, und die
+    // wuerde sonst bei jedem Tastendruck neu aufgebaut.
+    @State private var searchInput = ""
     @State private var selectedPieValue: Double?
     @State private var selectedTrendDate: Date?
     @State private var selectedBucketDate: Date?
@@ -288,6 +291,10 @@ struct FinanceView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
+                    filterToolbarItem
+                }
+
+                ToolbarItem(placement: .topBarTrailing) {
                     exportToolbarItem
                 }
             }
@@ -360,6 +367,20 @@ struct FinanceView: View {
             }
             .onChange(of: filterState) { _, _ in
                 clearChartDateSelection()
+            }
+            // Getippt wird sofort, gefiltert kurz danach: die Liste soll der Eingabe folgen, nicht
+            // sie ausbremsen.
+            .task(id: searchInput) {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled else { return }
+                let trimmed = searchInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard trimmed != filterState.searchText else { return }
+                filterState.searchText = trimmed
+            }
+            // Und zurueck: der Filterdialog traegt dasselbe Feld, beide zeigen denselben Text.
+            .onChange(of: filterState.searchText, initial: true) { _, newValue in
+                guard newValue != searchInput.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+                searchInput = newValue
             }
         }
     }
@@ -436,16 +457,21 @@ struct FinanceView: View {
                     overviewSections
                 }
                 .frame(width: max(availableWidth * 0.42, 360))
+                .scrollDismissesKeyboard(.interactively)
 
                 List {
+                    activeFilterSection
                     transactionSections
                 }
+                .scrollDismissesKeyboard(.interactively)
             }
         } else {
             List {
                 overviewSections
+                activeFilterSection
                 transactionSections
             }
+            .scrollDismissesKeyboard(.interactively)
         }
     }
 
@@ -474,22 +500,82 @@ struct FinanceView: View {
         }
     }
 
-    private var filterSymbolName: String {
-        filterState.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"
+
+    // Der Trichter ohne Kreis; einen gefuellten gibt es dazu nicht. Dass ein Filter aktiv ist,
+    // sagt deshalb ein Punkt daneben -- ueber Farbe ginge es nicht, die Leiste traegt ohnehin
+    // schon den Akzent der App.
+    private var filterToolbarItem: some View {
+        Button {
+            showingAdvancedFilters = true
+        } label: {
+            Image(systemName: "line.3.horizontal.decrease")
+                .overlay(alignment: .topTrailing) {
+                    if filterState.isActive {
+                        Circle()
+                            .fill(theme.primaryAccent)
+                            .frame(width: 6, height: 6)
+                            .offset(x: 5, y: -4)
+                    }
+                }
+        }
+        .accessibilityLabel("Filter")
     }
 
-    // Eigene Eigenschaft, nicht inline: mit dem ternaeren Ausdruck darin stieg der Typechecker aus.
-    private var filterLabel: some View {
-        HStack(spacing: InputBarStyle.fieldContentSpacing) {
-            Image(systemName: filterSymbolName)
-                .font(.body.weight(.medium))
-            Text("Filtern")
-            Spacer(minLength: 0)
+    // Was gerade eingegrenzt ist, steht ueber der Liste und laesst sich dort einzeln wieder
+    // aufheben. Vorher fuehrte der einzige Weg zurueck durch den Filterdialog: oeffnen,
+    // zuruecksetzen, anwenden -- drei Schritte, von denen der mittlere nichts sichtbar tat.
+    private var activeFilterChips: [FinanceFilterChip] {
+        var chips: [FinanceFilterChip] = []
+
+        if filterState.usesCustomDateRange {
+            chips.append(FinanceFilterChip(id: "range", label: String(localized: "Eigener Zeitraum")) {
+                filterState.customStartDate = nil
+                filterState.customEndDate = nil
+            })
         }
-        .foregroundStyle(filterState.isActive ? theme.primaryAccent : Color.secondary)
-        .frame(height: InputBarStyle.fieldHeight)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
+
+        if filterState.transactionType != .all {
+            chips.append(FinanceFilterChip(id: "type", label: filterState.transactionType.title) {
+                filterState.transactionType = .all
+            })
+        }
+
+        let searchText = filterState.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !searchText.isEmpty {
+            chips.append(FinanceFilterChip(id: "search", label: String(format: String(localized: "Suche: %@"), searchText)) {
+                searchInput = ""
+                filterState.searchText = ""
+            })
+        }
+
+        for name in filterState.includedCategories.sorted() {
+            chips.append(FinanceFilterChip(id: "in-\(name)", label: String(format: String(localized: "Nur %@"), name)) {
+                filterState.categoryStates[name] = nil
+            })
+        }
+
+        for name in filterState.excludedCategories.sorted() {
+            chips.append(FinanceFilterChip(id: "out-\(name)", label: String(format: String(localized: "Ohne %@"), name)) {
+                filterState.categoryStates[name] = nil
+            })
+        }
+
+        return chips
+    }
+
+    @ViewBuilder
+    private var activeFilterSection: some View {
+        if !activeFilterChips.isEmpty {
+            Section {
+                FinanceActiveFilters(chips: activeFilterChips, accent: theme.primaryAccent) {
+                    searchInput = ""
+                    filterState = FinanceFilterState()
+                }
+            }
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
+            .listRowBackground(Color.clear)
+            .listSectionSpacing(8)
+        }
     }
 
     // Derselbe Aufbau wie die Leisten im Kalorienteil und im Einkauf: links eine Flaeche, rechts
@@ -497,13 +583,8 @@ struct FinanceView: View {
     // zurueckhaltende Nebenaktion, waehrend Bon und Buchung die Akzentfarbe bekommen.
     private var financeActionBar: some View {
         HStack(spacing: InputBarStyle.barSpacing) {
-            Button {
-                showingAdvancedFilters = true
-            } label: {
-                filterLabel
-            }
-            .buttonStyle(.plain)
-            .inputFieldSurface()
+            FinanceSearchField(text: $searchInput)
+                .inputFieldSurface()
 
             if ReceiptSourceOption.scanner.isAvailable {
                 AccentCircleButton(systemImage: "doc.viewfinder", accent: theme.primaryAccent) {
@@ -2230,6 +2311,81 @@ private struct FinanceCumulativePoint: Identifiable {
     let expenses: Double
     
     var id: Date { date }
+}
+
+nonisolated struct FinanceFilterChip: Identifiable {
+    let id: String
+    let label: String
+    let clear: () -> Void
+}
+
+// Das Feld in der unteren Leiste. Es traegt denselben Text wie das Suchfeld im Filterdialog --
+// beide schreiben in denselben Filter, damit nicht zwei Sucheingaben nebeneinander leben.
+private struct FinanceSearchField: View {
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: InputBarStyle.fieldContentSpacing) {
+            Image(systemName: "magnifyingglass")
+                .font(.body.weight(.medium))
+                .foregroundStyle(.secondary)
+
+            TextField("Suchen", text: $text)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Suche löschen")
+            }
+        }
+        .frame(height: InputBarStyle.fieldHeight)
+    }
+}
+
+private struct FinanceActiveFilters: View {
+    let chips: [FinanceFilterChip]
+    let accent: Color
+    let reset: () -> Void
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(chips) { chip in
+                    Button(action: chip.clear) {
+                        HStack(spacing: 4) {
+                            Text(chip.label)
+                            Image(systemName: "xmark")
+                                .font(.caption2.weight(.semibold))
+                        }
+                        .font(.footnote)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .foregroundStyle(accent)
+                        .background(accent.opacity(0.14), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if chips.count > 1 {
+                    Button("Alle zurücksetzen", action: reset)
+                        .font(.footnote)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        .scrollIndicators(.hidden)
+    }
 }
 
 private struct FinanceFilterState: Equatable {

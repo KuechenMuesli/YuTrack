@@ -90,6 +90,9 @@
     "%@" : {
       "shouldTranslate" : false
     },
+    "%@\n\nÄnderungen, die noch nicht auf dem Server stehen, gehen verloren, sobald sich jemand anderes anmeldet." : {
+
+    },
     "%@ · %lld von %lld erledigt" : {
       "localizations" : {
         "en" : {
@@ -1065,6 +1068,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Back up all data"
+          }
+        }
+      }
+    },
+    "Alle zurücksetzen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset all"
           }
         }
       }
@@ -3678,6 +3691,7 @@
       }
     },
     "Filtern" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5785,6 +5799,9 @@
         }
       }
     },
+    "Nicht alles konnte hochgeladen werden" : {
+
+    },
     "Nicht buchen" : {
       "localizations" : {
         "en" : {
@@ -5882,6 +5899,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notes"
+          }
+        }
+      }
+    },
+    "Nur %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only %@"
           }
         }
       }
@@ -6019,6 +6046,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "or"
+          }
+        }
+      }
+    },
+    "Ohne %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluding %@"
           }
         }
       }
@@ -6705,6 +6742,16 @@
         }
       }
     },
+    "Suche löschen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear search"
+          }
+        }
+      }
+    },
     "Suche Produkte..." : {
       "localizations" : {
         "en" : {
@@ -6731,6 +6778,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search: %@"
+          }
+        }
+      }
+    },
+    "Suchen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search"
           }
         }
       }
@@ -6941,6 +6998,9 @@
           }
         }
       }
+    },
+    "Trotzdem abmelden" : {
+
     },
     "Typ" : {
       "localizations" : {

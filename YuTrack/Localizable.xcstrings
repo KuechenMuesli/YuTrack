@@ -1025,6 +1025,7 @@
       }
     },
     "Aktuelles Passwort" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1763,7 +1764,6 @@
       }
     },
     "Bestätigungsmail senden" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2193,6 +2193,7 @@
       }
     },
     "Das aktuelle Passwort stimmt nicht." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2315,7 +2316,6 @@
       }
     },
     "deine Adresse" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2908,6 +2908,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This day is not used for dynamic targets."
+          }
+        }
+      }
+    },
+    "Dieses Foto ließ sich nicht laden. Wähle ein anderes oder nimm eines auf." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This photo could not be loaded. Pick a different one or take a new one."
           }
         }
       }
@@ -3982,6 +3992,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add photo"
+          }
+        }
+      }
+    },
+    "Foto nicht geladen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo could not be loaded"
           }
         }
       }
@@ -5569,7 +5589,6 @@
       }
     },
     "Mail erneut senden" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5580,7 +5599,6 @@
       }
     },
     "Mail verschickt" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7768,7 +7786,6 @@
       }
     },
     "Wir schicken dir eine Mail an %@. Sobald du den Link darin öffnest, fragt dich die App nach einem neuen Passwort." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8136,22 +8153,22 @@
         }
       }
     },
-    "Foto nicht geladen" : {
+    "Dieses Foto ließ sich nicht laden." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Photo could not be loaded"
+            "value" : "This photo could not be loaded."
           }
         }
       }
     },
-    "Dieses Foto ließ sich nicht laden. Wähle ein anderes oder nimm eines auf." : {
+    "Ein Foto, das nur in iCloud liegt, braucht Zugriff auf deine Fotos. Erlaube ihn in den Einstellungen oder wähle ein anderes Bild." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This photo could not be loaded. Pick a different one or take a new one."
+            "value" : "A photo that lives only in iCloud needs access to your photos. Allow it in Settings or pick a different image."
           }
         }
       }

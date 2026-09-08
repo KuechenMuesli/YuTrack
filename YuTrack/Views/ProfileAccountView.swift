@@ -120,7 +120,12 @@ struct ProfileAccountView: View {
             }
             Button("Abbrechen", role: .cancel) { }
         }
-        .photosPicker(isPresented: $isChoosingFromLibrary, selection: $selectedPhoto, matching: .images)
+        .photosPicker(
+            isPresented: $isChoosingFromLibrary,
+            selection: $selectedPhoto,
+            matching: .images,
+            photoLibrary: .shared()
+        )
         .fullScreenCover(isPresented: $isTakingPhoto) {
             // Vorn, weil man sich selbst fotografiert. Ist keine vordere Kamera da, nimmt der
             // Picker die vorhandene.
@@ -134,15 +139,20 @@ struct ProfileAccountView: View {
         }
         .onChange(of: selectedPhoto) { _, photo in
             guard let photo else { return }
-            selectedPhoto = nil
             isPreparingPhoto = true
             Task {
-                defer { isPreparingPhoto = false }
-                guard let data = await photo.loadPhotoData() else {
-                    photoError = String(localized: "Dieses Foto ließ sich nicht laden. Wähle ein anderes oder nimm eines auf.")
-                    return
+                // Die Auswahl bleibt stehen, bis das Bild da ist: ein Foto aus iCloud wird
+                // waehrenddessen erst geladen, und der Bildwaehler darf dabei nicht schon
+                // aufgeraeumt haben.
+                defer {
+                    isPreparingPhoto = false
+                    selectedPhoto = nil
                 }
-                prepareCrop(from: data)
+                do {
+                    prepareCrop(from: try await PhotoImport.data(from: photo))
+                } catch {
+                    photoError = error.localizedDescription
+                }
             }
         }
         .alert(

@@ -873,6 +873,7 @@ private struct ProfileHeaderSection: View {
     // Das Blatt haengt an einem gehaltenen Wert und nicht an einem, der bei jeder Auswertung neu
     // entsteht: eine frische `id` liest SwiftUI als anderes Blatt und schliesst das offene sofort.
     @State private var pendingCrop: ProfilePhotoCropRequest?
+    @State private var pendingSignOutFailure: String?
 
     private var effectiveSlot: Int {
         settings.shareAvatarColorSlot ?? ShoppingParticipantColorSlot.pickableSlots[0]
@@ -944,14 +945,39 @@ private struct ProfileHeaderSection: View {
 
             Button("Abmelden", role: .destructive) {
                 // Erst hochladen, was noch aussteht, dann abmelden: danach fehlt die Sitzung, und
-                // beim naechsten Anmelden mit einem anderen Konto wird lokal geleert.
+                // beim naechsten Anmelden mit einem anderen Konto wird lokal geleert. Scheitert
+                // das Hochladen, ist genau das der Moment, in dem es jemand erfahren muss -- was
+                // hier bleibt, ist nach dem Kontowechsel weg.
                 Task {
                     await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                     await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
                     await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
-                    controller.signOut()
+
+                    let failures = [
+                        ShoppingSyncEngine.shared.lastFailure,
+                        FinanceSyncEngine.shared.lastFailure,
+                        NutritionSyncEngine.shared.lastFailure
+                    ].compactMap { $0 }
+
+                    guard let failure = failures.first else {
+                        controller.signOut()
+                        return
+                    }
+                    pendingSignOutFailure = failure
                 }
             }
+        }
+        .alert(
+            "Nicht alles konnte hochgeladen werden",
+            isPresented: Binding(get: { pendingSignOutFailure != nil }, set: { if !$0 { pendingSignOutFailure = nil } })
+        ) {
+            Button("Abbrechen", role: .cancel) { pendingSignOutFailure = nil }
+            Button("Trotzdem abmelden", role: .destructive) {
+                pendingSignOutFailure = nil
+                controller.signOut()
+            }
+        } message: {
+            Text("\(pendingSignOutFailure ?? "")\n\nÄnderungen, die noch nicht auf dem Server stehen, gehen verloren, sobald sich jemand anderes anmeldet.")
         }
         .onChange(of: selectedPhoto) { _, photo in
             guard let photo else { return }

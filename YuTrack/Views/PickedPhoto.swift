@@ -38,61 +38,86 @@ nonisolated struct PickedPhotoFile: Transferable {
 
 nonisolated enum PhotoImportError: LocalizedError {
     case libraryDenied
-    case failed([String])
+    case outOfSpace
+    case failed
 
     var errorDescription: String? {
         switch self {
         case .libraryDenied:
             String(localized: "Ein Foto, das nur in iCloud liegt, braucht Zugriff auf deine Fotos. Erlaube ihn in den Einstellungen oder wähle ein anderes Bild.")
-        case let .failed(steps):
-            String(format: String(localized: "Dieses Foto ließ sich nicht laden: %@"), steps.joined(separator: " · "))
+        case .outOfSpace:
+            String(localized: "Auf dem Gerät ist zu wenig Speicher frei, um dieses Foto aus iCloud zu laden. Gib etwas Speicher frei, oder öffne das Foto einmal in der Fotos-App.")
+        case .failed:
+            String(localized: "Dieses Foto ließ sich nicht laden. Wähle ein anderes oder nimm eines auf.")
         }
+    }
+}
+
+// Alle Wege enden bei demselben Grund, nur tief verpackt: das System kann das Bild nicht aus
+// iCloud holen, weil kein Platz dafuer da ist. Ohne diesen Blick in die Kette stuende dort eine
+// Fehlernummer, mit der niemand etwas anfangen kann.
+nonisolated enum PhotoImportDiagnosis {
+    static func isOutOfSpace(_ error: Error?) -> Bool {
+        var current = error as NSError?
+        while let error = current {
+            if error.domain == "CloudPhotoLibraryErrorDomain", error.code == 1005 { return true }
+            if error.domain == NSCocoaErrorDomain, error.code == NSFileWriteOutOfSpaceError { return true }
+            if error.domain == NSPOSIXErrorDomain, error.code == 28 { return true }
+            current = error.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return false
     }
 }
 
 nonisolated enum PhotoImport {
     static func data(from item: PhotosPickerItem) async throws -> Data {
-        var steps: [String] = []
+        var reasons: [String] = []
+        var ranOutOfSpace = false
 
-        let types = item.supportedContentTypes.map(\.identifier).joined(separator: ", ")
-        print("[YuTrack] Foto: angebotene Typen: \(types.isEmpty ? "keine" : types)")
+        func note(_ step: String, _ error: Error?) {
+            reasons.append("\(step): \(error?.localizedDescription ?? "leer")")
+            ranOutOfSpace = ranOutOfSpace || PhotoImportDiagnosis.isOutOfSpace(error)
+        }
 
         do {
-            if let photo = try await item.loadTransferable(type: PickedPhoto.self) {
-                return photo.data
-            }
-            steps.append(String(localized: "Bilddaten leer"))
+            if let photo = try await item.loadTransferable(type: PickedPhoto.self) { return photo.data }
+            note("Bilddaten", nil)
         } catch {
-            steps.append(String(localized: "Bilddaten: \(error.localizedDescription)"))
+            note("Bilddaten", error)
         }
-        print("[YuTrack] Foto: Bilddaten -> \(steps.last ?? "")")
 
         do {
-            if let file = try await item.loadTransferable(type: PickedPhotoFile.self) {
-                return file.data
-            }
-            steps.append(String(localized: "Datei leer"))
+            if let file = try await item.loadTransferable(type: PickedPhotoFile.self) { return file.data }
+            note("Datei", nil)
         } catch {
-            steps.append(String(localized: "Datei: \(error.localizedDescription)"))
+            note("Datei", error)
         }
-        print("[YuTrack] Foto: Datei -> \(steps.last ?? "")")
 
-        if let data = try? await item.loadTransferable(type: Data.self) {
-            return data
+        do {
+            if let data = try await item.loadTransferable(type: Data.self) { return data }
+            note("Rohdaten", nil)
+        } catch {
+            note("Rohdaten", error)
         }
-        steps.append(String(localized: "Rohdaten leer"))
-        print("[YuTrack] Foto: Rohdaten -> leer")
 
-        return try await fromPhotoLibrary(item, steps: &steps)
+        do {
+            return try await fromPhotoLibrary(item, note: note)
+        } catch let error as PhotoImportError {
+            print("[YuTrack] Foto nicht geladen -- \(reasons.joined(separator: " | "))")
+            if case .libraryDenied = error { throw error }
+            throw ranOutOfSpace ? PhotoImportError.outOfSpace : PhotoImportError.failed
+        }
     }
 
     // Der einzige Weg zu einem Bild, das nur in iCloud liegt: die Wege darueber laden nichts nach,
     // sie scheitern daran.
-    private static func fromPhotoLibrary(_ item: PhotosPickerItem, steps: inout [String]) async throws -> Data {
+    private static func fromPhotoLibrary(
+        _ item: PhotosPickerItem,
+        note: (String, Error?) -> Void
+    ) async throws -> Data {
         guard let identifier = item.itemIdentifier else {
-            steps.append(String(localized: "keine Fotokennung"))
-            print("[YuTrack] Foto: keine Kennung -- Waehler ohne photoLibrary?")
-            throw PhotoImportError.failed(steps)
+            note("Mediathek", nil)
+            throw PhotoImportError.failed
         }
 
         guard await isAuthorized() else {
@@ -100,9 +125,8 @@ nonisolated enum PhotoImport {
         }
 
         guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil).firstObject else {
-            steps.append(String(localized: "in der Mediathek nicht gefunden"))
-            print("[YuTrack] Foto: Asset \(identifier) nicht gefunden")
-            throw PhotoImportError.failed(steps)
+            note("Mediathek", nil)
+            throw PhotoImportError.failed
         }
 
         let options = PHImageRequestOptions()
@@ -112,20 +136,18 @@ nonisolated enum PhotoImport {
         options.version = .current
         options.resizeMode = .none
 
-        let result = await withCheckedContinuation { (continuation: CheckedContinuation<(Data?, String?), Never>) in
+        let result = await withCheckedContinuation { (continuation: CheckedContinuation<(Data?, Error?), Never>) in
             let resume = SingleResume(continuation)
             PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { data, _, _, info in
-                let error = info?[PHImageErrorKey] as? Error
-                resume((data, error?.localizedDescription))
+                resume((data, info?[PHImageErrorKey] as? Error))
             }
         }
 
         if let data = result.0 { return data }
-        steps.append(String(localized: "iCloud: \(result.1 ?? String(localized: "ohne Angabe"))"))
-        print("[YuTrack] Foto: PhotoKit-Daten -> \(result.1 ?? "leer")")
+        note("iCloud", result.1)
 
-        // Letzter Versuch: als fertiges Bild statt als Datei. Fuer manche Aufnahmen -- etwa aus
-        // geteilten Alben -- liefert PhotoKit ein Bild, aber keine Originaldatei.
+        // Letzter Versuch: als fertiges Bild statt als Originaldatei. Fuer manche Aufnahmen --
+        // etwa aus geteilten Alben -- liefert PhotoKit ein Bild, aber keine Datei.
         let fallback = await withCheckedContinuation { (continuation: CheckedContinuation<Data?, Never>) in
             let resume = SingleImageResume(continuation)
             let requestOptions = PHImageRequestOptions()
@@ -146,8 +168,8 @@ nonisolated enum PhotoImport {
         }
 
         guard let fallback else {
-            print("[YuTrack] Foto: PhotoKit-Bild -> leer")
-            throw PhotoImportError.failed(steps)
+            note("Bildanfrage", nil)
+            throw PhotoImportError.failed
         }
         return fallback
     }
@@ -169,13 +191,13 @@ nonisolated enum PhotoImport {
 // ein zweites Mal fortzusetzen beendet das Programm. Deshalb geht genau die erste Antwort durch.
 private nonisolated final class SingleResume: @unchecked Sendable {
     private let lock = NSLock()
-    private var continuation: CheckedContinuation<(Data?, String?), Never>?
+    private var continuation: CheckedContinuation<(Data?, Error?), Never>?
 
-    init(_ continuation: CheckedContinuation<(Data?, String?), Never>) {
+    init(_ continuation: CheckedContinuation<(Data?, Error?), Never>) {
         self.continuation = continuation
     }
 
-    func callAsFunction(_ result: (Data?, String?)) {
+    func callAsFunction(_ result: (Data?, Error?)) {
         lock.lock()
         let pending = continuation
         continuation = nil

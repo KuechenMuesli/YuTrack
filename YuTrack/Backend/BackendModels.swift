@@ -52,7 +52,9 @@ nonisolated struct RemoteShoppingMember: Codable, Equatable, Sendable {
 
 nonisolated struct RemoteProfile: Codable, Equatable, Sendable {
     var userID: UUID
-    var username: String?
+    // Echter Name oder ausgedachter -- er muss nicht eindeutig sein. Wer eingeladen wird, kommt
+    // ueber einen Link herein, nicht ueber einen Namen; damit braucht es keine Eindeutigkeit und
+    // keine Verfuegbarkeitspruefung.
     var displayName: String?
     var avatarColorSlot: Int?
 }
@@ -100,8 +102,6 @@ nonisolated enum BackendError: LocalizedError, Equatable {
     case notConfigured
     case notSignedIn
     case unauthorized
-    case usernameTaken
-    case usernameInvalid
     case server(status: Int, message: String?)
     case transport(String)
     case decoding(String)
@@ -114,10 +114,6 @@ nonisolated enum BackendError: LocalizedError, Equatable {
             String(localized: "Dafür musst du angemeldet sein.")
         case .unauthorized:
             String(localized: "Die Anmeldung ist abgelaufen. Melde dich erneut an.")
-        case .usernameTaken:
-            String(localized: "Dieser Benutzername ist schon vergeben.")
-        case .usernameInvalid:
-            String(localized: "Benutzernamen bestehen aus 3 bis 20 Kleinbuchstaben, Ziffern, Punkt oder Unterstrich.")
         case let .server(status, message):
             message ?? String(format: String(localized: "Der Server hat mit %lld geantwortet."), status)
         case let .transport(message):

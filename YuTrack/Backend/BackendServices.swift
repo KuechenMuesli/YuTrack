@@ -18,14 +18,11 @@ nonisolated protocol AccountService: Sendable {
 nonisolated protocol ProfileService: Sendable {
     func ownProfile() async throws -> RemoteProfile?
     func save(_ profile: RemoteProfile) async throws
-    func isUsernameAvailable(_ username: String) async throws -> Bool
-    func findProfile(username: String) async throws -> RemoteProfile?
 }
 
 nonisolated protocol ShoppingInviteService: Sendable {
     func createInvite(listID: UUID, role: RemoteShoppingRole) async throws -> ShoppingInvite
     func acceptInvite(code: String) async throws -> UUID
-    func invite(username: String, toList listID: UUID, role: RemoteShoppingRole) async throws -> UUID
 }
 
 nonisolated protocol ShoppingSyncService: Sendable {
@@ -71,14 +68,11 @@ nonisolated struct UnconfiguredAccountService: AccountService {
 nonisolated struct UnconfiguredProfileService: ProfileService {
     func ownProfile() async throws -> RemoteProfile? { throw BackendError.notConfigured }
     func save(_ profile: RemoteProfile) async throws { throw BackendError.notConfigured }
-    func isUsernameAvailable(_ username: String) async throws -> Bool { throw BackendError.notConfigured }
-    func findProfile(username: String) async throws -> RemoteProfile? { throw BackendError.notConfigured }
 }
 
 nonisolated struct UnconfiguredShoppingInviteService: ShoppingInviteService {
     func createInvite(listID: UUID, role: RemoteShoppingRole) async throws -> ShoppingInvite { throw BackendError.notConfigured }
     func acceptInvite(code: String) async throws -> UUID { throw BackendError.notConfigured }
-    func invite(username: String, toList listID: UUID, role: RemoteShoppingRole) async throws -> UUID { throw BackendError.notConfigured }
 }
 
 nonisolated struct UnconfiguredShoppingSyncService: ShoppingSyncService {

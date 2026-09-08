@@ -746,23 +746,22 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
 - **Eine zurueckgezogene Anmeldung meldet Apple nicht von sich aus**: `refreshCredentialState()`
   fragt beim Start und bei jeder Rueckkehr in den Vordergrund nach und meldet ab, wenn die
   Apple-ID die Freigabe entzogen hat.
-- **Nach der Anmeldung mit Apple wird nicht nach einem Benutzernamen gefragt.** Apple sieht einen
-  solchen Zwischenschritt als ueberfluessig an -- Apps sind daran schon gescheitert. Der Name wird
-  stattdessen aus dem oertlichen Teil der Mailadresse abgeleitet (`Username.suggestion`), bei einer
-  Weiterleitungsadresse (`privaterelay.appleid.com`) oder unbrauchbarem Rest zufaellig vergeben,
-  und ist danach in den Einstellungen aenderbar. Bei der Registrierung mit E-Mail waehlt ihn der
-  Nutzer dagegen selbst -- dort ist es kein Zwischenschritt, sondern Teil des Formulars.
-- **Die Regel fuer Benutzernamen steht zweimal** -- als Bedingung in der Datenbank und in
-  `Username.isValid`. Das ist Absicht: die eine prueft, die andere sagt es dem Nutzer, bevor er
-  sichert. Wer eine aendert, muss die andere mitziehen.
-- **Eingeladen wird ueber gespeicherte Funktionen**, nicht ueber Einfuegungen: wer eine Einladung
-  annimmt, hat auf die Liste in diesem Moment noch kein Recht, eine gewoehnliche Einfuegung
-  schluege an der Richtlinie fehl. `accept_shopping_invite` und `invite_user_by_username` laufen
-  deshalb als `security definer` und pruefen die Berechtigung selbst.
-- **Kein Leserecht auf fremde Profile.** Die Suche nach einem Benutzernamen laeuft ueber
-  `find_profile_by_username` und gibt drei Felder bei genau einem Treffer heraus; ein Leserecht
-  auf die Tabelle waere ein Verzeichnis aller Konten. Sichtbar sind nur das eigene Profil und die
-  Profile von Leuten, mit denen man eine Liste teilt.
+- **Es gibt keine Benutzernamen.** Ein eindeutiger Name zwingt zu Verfuegbarkeitspruefungen,
+  Namensvorschlaegen und einem Suchweg -- gebraucht wurde er nur zum Einladen, und das laeuft
+  ueber einen Link genauso. Was bleibt, ist der **Anzeigename**: er darf doppelt vorkommen, echt
+  oder ausgedacht sein.
+- **Gefragt wird nach dem Namen nur beim Registrieren mit E-Mail.** Nach einer Anmeldung mit Apple
+  ausdruecklich nicht -- Apple sieht einen solchen Zwischenschritt als ueberfluessig an, und Apps
+  sind daran schon gescheitert. Dort kommt der Name aus der Anmeldung selbst (`fullName`, nur beim
+  allerersten Mal, deshalb sofort in den Schluesselbund). Aendern laesst er sich danach in den
+  Einstellungen.
+- **Eingeladen wird ausschliesslich per Link** (`yutrack://invite?code=…`, sieben Tage gueltig,
+  mehrfach einloesbar). `accept_shopping_invite` laeuft als `security definer`, weil der
+  Eingeladene auf die Liste in diesem Moment noch kein Recht hat -- eine gewoehnliche Einfuegung
+  schluege an der Richtlinie fehl. Das Alphabet des Codes kennt kein `l`, `1`, `o` und `0`: er
+  wird vorgelesen und abgetippt, und genau die verwechselt man dabei.
+- **Kein Leserecht auf fremde Profile**: sichtbar sind das eigene und die Profile von Leuten, mit
+  denen man eine Liste teilt.
 - Der Name fuellt `UserSettings.shareDisplayName`, **wenn dort noch nichts steht** -- das ist die
   einzige Quelle, aus der die App den eigenen Apple-ID-Namen ueberhaupt erfaehrt (CloudKit gibt
   ihn nie heraus). Ein selbst eingetragener Name bleibt unangetastet.

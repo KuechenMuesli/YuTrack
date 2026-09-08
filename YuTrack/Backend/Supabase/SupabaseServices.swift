@@ -190,36 +190,7 @@ nonisolated struct SupabaseProfileService: ProfileService {
             prefer: .upsert,
             body: body
         )
-        do {
-            _ = try await transport.send(request)
-        } catch let error as BackendError {
-            // Die Eindeutigkeit steht als Bedingung in der Datenbank; hier kommt sie als 409
-            // zurueck. Ohne diese Uebersetzung stuende beim Nutzer eine Statusnummer.
-            if case let .server(status, _) = error, status == 409 {
-                throw BackendError.usernameTaken
-            }
-            throw error
-        }
-    }
-
-    func isUsernameAvailable(_ username: String) async throws -> Bool {
-        let request = try transport.rpcRequest(
-            function: "is_username_available",
-            accessToken: try await sessions.accessToken(),
-            arguments: ["candidate": username]
-        )
-        let data = try await transport.send(request)
-        return try transport.decode(Bool.self, from: data)
-    }
-
-    func findProfile(username: String) async throws -> RemoteProfile? {
-        let request = try transport.rpcRequest(
-            function: "find_profile_by_username",
-            accessToken: try await sessions.accessToken(),
-            arguments: ["candidate": username]
-        )
-        let data = try await transport.send(request)
-        return try transport.decode([SupabaseProfileLookupRow].self, from: data).first?.remote
+        _ = try await transport.send(request)
     }
 }
 
@@ -230,7 +201,7 @@ nonisolated struct SupabaseInviteService: ShoppingInviteService {
     // Der Code entsteht im Geraet und nicht im Server: so bestimmt die App das Alphabet -- ohne
     // Zeichen, die sich beim Vorlesen verwechseln lassen.
     func createInvite(listID: UUID, role: RemoteShoppingRole) async throws -> ShoppingInvite {
-        let code = Username.randomToken(length: 10)
+        let code = InviteCode.random()
         let request = try transport.rpcRequest(
             function: "create_shopping_invite",
             accessToken: try await sessions.accessToken(),
@@ -260,17 +231,4 @@ nonisolated struct SupabaseInviteService: ShoppingInviteService {
         return try transport.decode(UUID.self, from: data)
     }
 
-    func invite(username: String, toList listID: UUID, role: RemoteShoppingRole) async throws -> UUID {
-        let request = try transport.rpcRequest(
-            function: "invite_user_by_username",
-            accessToken: try await sessions.accessToken(),
-            arguments: [
-                "target_list": listID.uuidString,
-                "candidate": username,
-                "invite_role": role.rawValue
-            ]
-        )
-        let data = try await transport.send(request)
-        return try transport.decode(UUID.self, from: data)
-    }
 }

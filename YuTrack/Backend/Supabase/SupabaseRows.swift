@@ -109,35 +109,17 @@ nonisolated struct SupabaseMemberRow: Codable, Equatable, Sendable {
 
 nonisolated struct SupabaseProfileRow: Codable, Equatable, Sendable {
     var id: UUID
-    var username: String?
     var display_name: String?
     var avatar_color_slot: Int?
 
     init(_ profile: RemoteProfile) {
         id = profile.userID
-        username = profile.username
         display_name = profile.displayName
         avatar_color_slot = profile.avatarColorSlot
     }
 
     var remote: RemoteProfile {
-        RemoteProfile(
-            userID: id,
-            username: username,
-            displayName: display_name,
-            avatarColorSlot: avatar_color_slot
-        )
-    }
-}
-
-// Die Suchfunktion gibt drei Felder heraus, nicht die ganze Zeile -- deshalb ein eigener Typ.
-nonisolated struct SupabaseProfileLookupRow: Codable, Equatable, Sendable {
-    var id: UUID
-    var username: String?
-    var display_name: String?
-
-    var remote: RemoteProfile {
-        RemoteProfile(userID: id, username: username, displayName: display_name, avatarColorSlot: nil)
+        RemoteProfile(userID: id, displayName: display_name, avatarColorSlot: avatar_color_slot)
     }
 }
 

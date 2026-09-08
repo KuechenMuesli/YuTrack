@@ -27,6 +27,16 @@
         }
       }
     },
+    "Angezeigter Name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Display name"
+          }
+        }
+      }
+    },
     "Anmelden" : {
       "localizations" : {
         "en" : {
@@ -73,6 +83,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Confirm the email we sent you, then sign in."
+          }
+        }
+      }
+    },
+    "Bitte gib einen Namen an." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please enter a name."
           }
         }
       }
@@ -303,6 +323,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Others can invite you to shopping lists under this name. 3 to 20 characters, lowercase."
+          }
+        }
+      }
+    },
+    "Unter diesem Namen sehen dich andere in geteilten Einkaufslisten. Dein echter Name oder ein ausgedachter — beides geht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is the name others see in shared shopping lists. Your real name or a made-up one — either works."
           }
         }
       }

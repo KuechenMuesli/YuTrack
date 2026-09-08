@@ -32,7 +32,7 @@ final class AccountController {
     private(set) var state: State = .unknown
     private(set) var errorMessage: String?
     private(set) var isWorking = false
-    private(set) var username: String?
+    private(set) var displayName: String?
     private(set) var infoMessage: String?
 
     private let backend: BackendEnvironment
@@ -106,7 +106,7 @@ final class AccountController {
 
         AppleAccountStore.clear()
         state = .signedOut
-        username = nil
+        displayName = nil
         errorMessage = nil
     }
 
@@ -115,28 +115,25 @@ final class AccountController {
     func signIn(email: String, password: String) async {
         await run { [self] in
             let session = try await backend.account.signIn(email: email, password: password)
-            await adopt(session, email: email, preferredUsername: nil)
+            await adopt(session, email: email, preferredName: nil)
         }
     }
 
-    // Der gewuenschte Benutzername wird **vor** dem Anlegen geprueft: sonst steht das Konto
-    // bereits, und der Nutzer bekommt als erstes eine Fehlermeldung ueber etwas, das er beim
-    // Registrieren schon eingegeben hatte.
-    func signUp(email: String, password: String, username desiredUsername: String) async {
-        let normalized = Username.normalize(desiredUsername)
-        guard Username.isValid(normalized) else {
-            errorMessage = BackendError.usernameInvalid.errorDescription
+    func signUp(email: String, password: String, name: String) async {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            errorMessage = String(localized: "Bitte gib einen Namen an.")
             return
         }
 
         await run { [self] in
             switch try await backend.account.signUp(email: email, password: password) {
             case let .signedIn(session):
-                await adopt(session, email: email, preferredUsername: normalized)
+                await adopt(session, email: email, preferredName: trimmed)
             case .confirmationRequired:
-                // Der Wunschname muss die Wartezeit ueberstehen: gesetzt werden kann er erst mit
-                // einer Sitzung, und die gibt es erst nach der Bestaetigung.
-                Self.pendingUsername = normalized
+                // Der Name muss die Wartezeit ueberstehen: setzen laesst er sich erst mit einer
+                // Sitzung, und die gibt es erst nach der Bestaetigung.
+                Self.pendingName = trimmed
                 infoMessage = String(localized: "Bestätige die Mail, die wir dir geschickt haben, und melde dich dann an.")
             }
         }
@@ -144,9 +141,9 @@ final class AccountController {
 
     // Bewusst in den UserDefaults und nicht im Speicher: zwischen Registrierung und Bestaetigung
     // liegt ein Wechsel in die Mail-App, und die App kann in der Zeit beendet werden.
-    private static var pendingUsername: String? {
-        get { UserDefaults.standard.string(forKey: "pendingUsername") }
-        set { UserDefaults.standard.set(newValue, forKey: "pendingUsername") }
+    private static var pendingName: String? {
+        get { UserDefaults.standard.string(forKey: "pendingDisplayName") }
+        set { UserDefaults.standard.set(newValue, forKey: "pendingDisplayName") }
     }
 
     func sendPasswordReset(email: String) async {
@@ -156,70 +153,64 @@ final class AccountController {
         }
     }
 
-    func setUsername(_ candidate: String) async {
-        let normalized = Username.normalize(candidate)
-        guard Username.isValid(normalized) else {
-            errorMessage = BackendError.usernameInvalid.errorDescription
+    // Der Name muss nicht eindeutig sein, also gibt es hier nichts zu pruefen ausser: nicht leer.
+    func setDisplayName(_ name: String) async {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            errorMessage = String(localized: "Bitte gib einen Namen an.")
             return
         }
 
         await run { [self] in
-            guard try await backend.profiles.isUsernameAvailable(normalized) else {
-                throw BackendError.usernameTaken
-            }
-            guard let existing = try await backend.profiles.ownProfile() else { return }
-            var profile = existing
-            profile.username = normalized
+            guard let userID = try await backend.sessions?.currentUserID() else { return }
+            var profile = try await backend.profiles.ownProfile()
+                ?? RemoteProfile(userID: userID, displayName: nil, avatarColorSlot: nil)
+            profile.displayName = trimmed
             try await backend.profiles.save(profile)
-            username = normalized
+            displayName = trimmed
         }
     }
 
-    private func adopt(_ session: RemoteSession, email: String?, preferredUsername: String?) async {
+    private func adopt(_ session: RemoteSession, email: String?, preferredName: String?) async {
         await backend.sessions?.adopt(session)
 
         let account = AppleAccountName.merged(
             existing: AppleAccountStore.load(),
             userIdentifier: session.userID.uuidString,
-            fullName: nil,
+            fullName: preferredName,
             email: email
         )
         AppleAccountStore.save(account)
         state = .signedIn(account)
 
-        await ensureUsername(email: email, preferred: preferredUsername)
+        await publishProfile(preferredName: preferredName)
     }
 
-    // Nach der Anmeldung mit Apple wird bewusst **nicht** nach einem Namen gefragt -- Apple sieht
-    // einen solchen Zwischenschritt als ueberfluessig an. Also wird einer abgeleitet und, falls
-    // vergeben, so lange durchgezaehlt, bis einer frei ist. Aendern laesst er sich danach jederzeit.
-    func ensureUsername(email: String?, preferred: String? = nil) async {
+    // Der Name kommt bei Apple aus der Anmeldung selbst (`fullName`, nur beim allerersten Mal),
+    // bei der Registrierung aus dem Formular. Danach ist er in den Einstellungen aenderbar.
+    // Gefragt wird nach einer Apple-Anmeldung ausdruecklich **nicht** -- Apple sieht einen solchen
+    // Zwischenschritt als ueberfluessig an.
+    func publishProfile(preferredName: String? = nil) async {
         guard backend.isConfigured else { return }
 
         do {
-            let existingProfile = try await backend.profiles.ownProfile()
-            let userID = try await backend.sessions?.currentUserID()
-            guard let userID else { return }
-            var profile = existingProfile
-                ?? RemoteProfile(userID: userID, username: nil, displayName: nil, avatarColorSlot: nil)
+            guard let userID = try await backend.sessions?.currentUserID() else { return }
+            let existing = try await backend.profiles.ownProfile()
+            let name = preferredName
+                ?? Self.pendingName
+                ?? AppleAccountStore.load()?.fullName
+                ?? existing?.displayName
+            Self.pendingName = nil
 
-            if let existing = profile.username, Username.isValid(existing) {
-                username = existing
+            if let existing, existing.displayName == name || name == nil {
+                displayName = existing.displayName
                 return
             }
 
-            var candidate = preferred ?? Self.pendingUsername ?? Username.suggestion(fromEmail: email)
-            Self.pendingUsername = nil
-            for attempt in 0..<6 {
-                if try await backend.profiles.isUsernameAvailable(candidate) {
-                    profile.username = candidate
-                    try await backend.profiles.save(profile)
-                    username = candidate
-                    return
-                }
-                candidate = Username.nextCandidate(after: candidate, attempt: attempt)
-            }
-            errorMessage = BackendError.usernameTaken.errorDescription
+            var profile = existing ?? RemoteProfile(userID: userID, displayName: nil, avatarColorSlot: nil)
+            profile.displayName = name
+            try await backend.profiles.save(profile)
+            displayName = name
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -284,7 +275,7 @@ final class AccountController {
             do {
                 let session = try await service.signInWithApple(identityToken: identityToken, nonce: nonce)
                 await sessions.adopt(session)
-                await self?.ensureUsername(email: email)
+                await self?.publishProfile()
             } catch {
                 await MainActor.run {
                     self?.errorMessage = error.localizedDescription

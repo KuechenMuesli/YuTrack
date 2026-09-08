@@ -144,7 +144,7 @@ struct AccountCredentialsForm: View {
     @State private var mode: Mode = .signIn
     @State private var email = ""
     @State private var password = ""
-    @State private var username = ""
+    @State private var name = ""
 
     private var trimmedEmail: String {
         email.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -152,7 +152,7 @@ struct AccountCredentialsForm: View {
 
     private var canSubmit: Bool {
         guard !controller.isWorking, trimmedEmail.contains("@"), password.count >= 6 else { return false }
-        return mode == .signIn || Username.isValid(Username.normalize(username))
+        return mode == .signIn || !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
@@ -176,13 +176,11 @@ struct AccountCredentialsForm: View {
                 .inputFieldSurface()
 
             if mode == .signUp {
-                TextField("Benutzername", text: $username)
-                    .textContentType(.username)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                TextField("Name", text: $name)
+                    .textContentType(.name)
                     .inputFieldSurface()
 
-                Text("Unter diesem Namen können dich andere zu Einkaufslisten einladen. 3 bis 20 Zeichen, klein geschrieben.")
+                Text("Unter diesem Namen sehen dich andere in geteilten Einkaufslisten. Dein echter Name oder ein ausgedachter — beides geht.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -217,7 +215,7 @@ struct AccountCredentialsForm: View {
         case .signIn:
             await controller.signIn(email: trimmedEmail, password: password)
         case .signUp:
-            await controller.signUp(email: trimmedEmail, password: password, username: username)
+            await controller.signUp(email: trimmedEmail, password: password, name: name)
         }
         password = ""
     }
@@ -243,7 +241,7 @@ struct AppleAccountSettingsSection: View {
                     LabeledContent("E-Mail", value: email)
                 }
 
-                AccountUsernameRow(controller: controller)
+                AccountDisplayNameRow(controller: controller)
 
                 Button("Abmelden", role: .destructive) {
                     controller.signOut()
@@ -276,9 +274,9 @@ struct AppleAccountSettingsSection: View {
 }
 
 
-// Der Benutzername steht nach der Anmeldung schon da -- abgeleitet, nicht erfragt. Aendern laesst
-// er sich hier, und erst hier wird die Eindeutigkeit zur Ansage an den Nutzer.
-private struct AccountUsernameRow: View {
+// Der Name steht nach der Anmeldung schon da -- von Apple geliefert oder beim Registrieren
+// eingegeben. Er muss nicht eindeutig sein, also gibt es hier keine Pruefung ausser: nicht leer.
+private struct AccountDisplayNameRow: View {
     let controller: AccountController
 
     @State private var isEditing = false
@@ -287,26 +285,24 @@ private struct AccountUsernameRow: View {
     var body: some View {
         if isEditing {
             HStack {
-                TextField("Benutzername", text: $draft)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                TextField("Name", text: $draft)
+                    .textContentType(.name)
 
                 Button("Sichern") {
                     Task {
-                        await controller.setUsername(draft)
+                        await controller.setDisplayName(draft)
                         isEditing = false
                     }
                 }
-                .disabled(controller.isWorking || !Username.isValid(Username.normalize(draft)))
+                .disabled(controller.isWorking || draft.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         } else {
-            LabeledContent("Benutzername") {
+            LabeledContent("Angezeigter Name") {
                 Button {
-                    draft = controller.username ?? ""
+                    draft = controller.displayName ?? controller.account?.fullName ?? ""
                     isEditing = true
                 } label: {
-                    Text(verbatim: controller.username.map { "@\($0)" } ?? String(localized: "wird vergeben …"))
-                        .foregroundStyle(controller.username == nil ? .secondary : .primary)
+                    Text(verbatim: controller.displayName ?? controller.account?.fullName ?? String(localized: "Nicht gesetzt"))
                 }
                 .buttonStyle(.plain)
             }

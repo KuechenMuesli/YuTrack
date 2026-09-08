@@ -136,14 +136,21 @@ struct SettingsView: View {
     var body: some View {
         Group {
             if horizontalSizeClass == .regular {
-                NavigationSplitView {
+                // Dieselbe Machart wie im Einkauf: feste Zweispaltigkeit, kein Umschalter, und
+                // statt des mittig sitzenden Leistentitels eine eigene Ueberschrift links oben --
+                // sonst steht ueber der Leiste ein Streifen, den niemand gefuellt hat.
+                NavigationSplitView(columnVisibility: .constant(.doubleColumn)) {
                     sidebar
+                        .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 380)
+                        .toolbar(removing: .sidebarToggle)
+                        .toolbar(.hidden, for: .navigationBar)
+                        .safeAreaInset(edge: .top) { sidebarHeader }
+                        .ignoresSafeArea(.container, edges: .top)
                 } detail: {
                     NavigationStack {
                         detailPage
                     }
                 }
-                .navigationSplitViewStyle(.balanced)
             } else {
                 NavigationStack {
                     settingsList
@@ -257,10 +264,18 @@ struct SettingsView: View {
                     }
                 }
             }
-            .navigationTitle("Einstellungen")
         } else {
             ProgressView()
         }
+    }
+
+    private var sidebarHeader: some View {
+        Text("Einstellungen")
+            .font(.title2.weight(.bold))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
     }
 
     @ViewBuilder

@@ -1621,6 +1621,7 @@
       }
     },
     "Bei YuTrack anmelden" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2346,6 +2347,16 @@
         }
       }
     },
+    "Deine Listen, Buchungen und Mahlzeiten hängen an diesem Konto — auf jedem Gerät, auf dem du dich anmeldest." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your lists, transactions and meals live in this account — on every device you sign in on."
+          }
+        }
+      }
+    },
     "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten." : {
       "localizations" : {
         "en" : {
@@ -2551,6 +2562,7 @@
       }
     },
     "Die Anmeldung ist die Grundlage dafür, dass deine Daten an deinem Konto hängen und du Einkaufslisten teilen kannst." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3301,6 +3313,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shopping in progress"
+          }
+        }
+      }
+    },
+    "Einkauf, Finanzen und Kalorien an einem Ort." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shopping, finances and calories in one place."
           }
         }
       }
@@ -4525,6 +4547,16 @@
         }
       }
     },
+    "Ich habe schon ein Konto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I already have an account"
+          }
+        }
+      }
+    },
     "Icon-Regeln" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5091,6 +5123,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Account"
+          }
+        }
+      }
+    },
+    "Konto erstellen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create account"
           }
         }
       }
@@ -5779,10 +5821,21 @@
         }
       }
     },
+    "Mit E-Mail fortfahren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue with email"
+          }
+        }
+      }
+    },
     "ml" : {
       "shouldTranslate" : false
     },
     "Modus" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6048,6 +6101,16 @@
         }
       }
     },
+    "Noch kein Konto? Registrieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No account yet? Sign up"
+          }
+        }
+      }
+    },
     "Noch keine Gewichtsdaten" : {
       "localizations" : {
         "en" : {
@@ -6256,6 +6319,7 @@
       }
     },
     "oder" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6554,6 +6618,7 @@
       }
     },
     "Registrieren" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7593,6 +7658,16 @@
         }
       }
     },
+    "Wähle links einen Bereich." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a section on the left."
+          }
+        }
+      }
+    },
     "Was möchtest du auf die Einkaufsliste setzen?" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -8180,76 +8255,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingredients"
-          }
-        }
-      }
-    },
-    "Mit E-Mail fortfahren" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continue with email"
-          }
-        }
-      }
-    },
-    "Deine Listen, Buchungen und Mahlzeiten hängen an diesem Konto — auf jedem Gerät, auf dem du dich anmeldest." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your lists, transactions and meals live in this account — on every device you sign in on."
-          }
-        }
-      }
-    },
-    "Einkauf, Finanzen und Kalorien an einem Ort." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shopping, finances and calories in one place."
-          }
-        }
-      }
-    },
-    "Konto erstellen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create account"
-          }
-        }
-      }
-    },
-    "Ich habe schon ein Konto" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I already have an account"
-          }
-        }
-      }
-    },
-    "Noch kein Konto? Registrieren" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No account yet? Sign up"
-          }
-        }
-      }
-    },
-    "Wähle links einen Bereich." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick a section on the left."
           }
         }
       }

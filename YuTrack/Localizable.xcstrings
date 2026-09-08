@@ -1389,6 +1389,16 @@
         }
       }
     },
+    "Auf dem Gerät ist zu wenig Speicher frei, um dieses Foto aus iCloud zu laden. Gib etwas Speicher frei, oder öffne das Foto einmal in der Fotos-App." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is not enough free storage on this device to download that photo from iCloud. Free up some space, or open the photo once in the Photos app."
+          }
+        }
+      }
+    },
     "Auf Einkaufsliste" : {
       "localizations" : {
         "en" : {
@@ -1845,12 +1855,6 @@
         }
       }
     },
-    "Bilddaten leer" : {
-
-    },
-    "Bilddaten: %@" : {
-
-    },
     "Bis" : {
       "localizations" : {
         "en" : {
@@ -2240,9 +2244,6 @@
         }
       }
     },
-    "Datei leer" : {
-
-    },
     "Datei wählen" : {
       "localizations" : {
         "en" : {
@@ -2252,9 +2253,6 @@
           }
         }
       }
-    },
-    "Datei: %@" : {
-
     },
     "Daten aus Health importieren" : {
       "localizations" : {
@@ -2924,9 +2922,6 @@
         }
       }
     },
-    "Dieses Foto ließ sich nicht laden: %@" : {
-
-    },
     "Dieses Foto ließ sich nicht laden." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2939,7 +2934,6 @@
       }
     },
     "Dieses Foto ließ sich nicht laden. Wähle ein anderes oder nimm eines auf." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4531,9 +4525,6 @@
         }
       }
     },
-    "iCloud: %@" : {
-
-    },
     "Icon-Regeln" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4624,9 +4615,6 @@
           }
         }
       }
-    },
-    "in der Mediathek nicht gefunden" : {
-
     },
     "Ist Einnahme" : {
       "localizations" : {
@@ -4963,9 +4951,6 @@
           }
         }
       }
-    },
-    "keine Fotokennung" : {
-
     },
     "Keine Kamera verfügbar." : {
       "localizations" : {
@@ -6290,9 +6275,6 @@
         }
       }
     },
-    "ohne Angabe" : {
-
-    },
     "Ohne angemeldeten iCloud-Account lässt sich keine Liste freigeben." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6670,9 +6652,6 @@
           }
         }
       }
-    },
-    "Rohdaten leer" : {
-
     },
     "Saldo" : {
       "localizations" : {
@@ -8201,16 +8180,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingredients"
-          }
-        }
-      }
-    },
-    "Auf dem Gerät ist zu wenig Speicher frei, um dieses Foto aus iCloud zu laden. Gib etwas Speicher frei, oder öffne das Foto einmal in der Fotos-App." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There is not enough free storage on this device to download that photo from iCloud. Free up some space, or open the photo once in the Photos app."
           }
         }
       }

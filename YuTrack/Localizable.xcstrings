@@ -7897,6 +7897,216 @@
           }
         }
       }
+    },
+    "Profil & Account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile & Account"
+          }
+        }
+      }
+    },
+    "Farbe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color"
+          }
+        }
+      }
+    },
+    "Ohne Bild erscheinst du in geteilten Listen mit deinen Initialen in dieser Farbe." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without a photo you appear in shared lists as your initials in this color."
+          }
+        }
+      }
+    },
+    "Account löschen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete account"
+          }
+        }
+      }
+    },
+    "Dein Konto und alle Daten auf dem Server werden dauerhaft gelöscht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account and all data on the server will be permanently deleted."
+          }
+        }
+      }
+    },
+    "Account wirklich löschen?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Really delete this account?"
+          }
+        }
+      }
+    },
+    "Listen, Buchungen, Belege und Mahlzeiten werden endgültig gelöscht. Das lässt sich nicht rückgängig machen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lists, transactions, receipts and meals will be deleted for good. This cannot be undone."
+          }
+        }
+      }
+    },
+    "Profilbild" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile photo"
+          }
+        }
+      }
+    },
+    "Foto auswählen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose photo"
+          }
+        }
+      }
+    },
+    "Ausschnitt ändern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adjust framing"
+          }
+        }
+      }
+    },
+    "Bild bearbeiten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit photo"
+          }
+        }
+      }
+    },
+    "Bild hinzufügen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add photo"
+          }
+        }
+      }
+    },
+    "Unter diesem Namen sehen dich andere in geteilten Listen. Er muss nicht eindeutig sein." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is the name others see in shared lists. It does not have to be unique."
+          }
+        }
+      }
+    },
+    "Wir schicken dir eine Mail an %@. Sobald du den Link darin öffnest, fragt dich die App nach einem neuen Passwort." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We will send an email to %@. Once you open the link inside, the app asks you for a new password."
+          }
+        }
+      }
+    },
+    "deine Adresse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "your address"
+          }
+        }
+      }
+    },
+    "Bestätigungsmail senden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send confirmation email"
+          }
+        }
+      }
+    },
+    "Mail erneut senden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send email again"
+          }
+        }
+      }
+    },
+    "Mail verschickt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email sent"
+          }
+        }
+      }
+    },
+    "Wiederholen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repeat"
+          }
+        }
+      }
+    },
+    "Mindestens 6 Zeichen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At least 6 characters."
+          }
+        }
+      }
+    },
+    "Später" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

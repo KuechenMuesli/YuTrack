@@ -65,6 +65,16 @@ enum AccountScope {
         try? modelContext.save()
     }
 
+    // Nach dem Loeschen des Kontos bleibt nichts: der Server hat den Bestand nicht mehr, und was
+    // hier liegt, gehoert einem Konto, das es nicht mehr gibt.
+    static func clearAfterAccountDeletion(in modelContext: ModelContext) {
+        clearSyncedData(in: modelContext)
+        clearProfile(in: modelContext)
+        ShoppingMemberDirectory.shared.reset()
+        UserDefaults.standard.removeObject(forKey: lastUserKey)
+        try? modelContext.save()
+    }
+
     // Name, Bild und Farbe gehoeren zur Person. Der Rest der Einstellungen bleibt stehen.
     private static func clearProfile(in modelContext: ModelContext) {
         var descriptor = FetchDescriptor<UserSettings>(predicate: #Predicate { $0.id == "singleton" })
@@ -73,6 +83,7 @@ enum AccountScope {
 
         settings.shareDisplayName = nil
         settings.shareAvatarPhotoData = nil
+        settings.shareAvatarSourcePhotoData = nil
         settings.shareAvatarPhotoFingerprint = nil
         settings.shareAvatarColorSlot = nil
     }

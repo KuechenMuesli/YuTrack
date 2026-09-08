@@ -614,11 +614,13 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   **Beim allerersten Mal wird nichts geleert** -- da gibt es keinen Vorgaenger, und die
   vorhandenen Daten sind die eigenen, gerade erst umgezogen. Einstellungen wie Theme, Einheiten
   und Datumsformat bleiben ebenfalls stehen: sie gehoeren zum Geraet.
-  **Fuer den Fall, dass die App den Wechsel verpasst hat**, gibt es im Profil "Lokale Daten neu
-  laden". Fremde Zeilen lassen sich weder hochladen -- der Server erlaubt kein Aendern fremder
-  Zeilen und meldet `new row violates row-level security policy` -- noch raeumen sie sich von
-  selbst weg.
-- **Es gibt genau einen Namen**, und er steht in `UserSettings.shareDisplayName`. Der Profil-Tab
+  Fremde Zeilen lassen sich weder hochladen -- der Server erlaubt kein Aendern fremder Zeilen und
+  meldet `new row violates row-level security policy` -- noch raeumen sie sich von selbst weg.
+- **Der vierte Tab heisst "Einstellungen"**, und alles zur Person steht dahinter an genau einer
+  Stelle: `ProfileAccountView` ("Profil & Account", oberste Zeile, mit Bild, Name und Mail als
+  Vorschau). Aufgebaut wie ein Kontoblatt -- grosses Bild, darunter die Angaben, darunter die
+  Wege hinaus (Passwort, Abmelden, Loeschen).
+- **Es gibt genau einen Namen**, und er steht in `UserSettings.shareDisplayName`. Das Profilblatt
   ist die einzige Stelle, an der er gepflegt wird; was Apple bei der Anmeldung liefert und was im
   Server-Profil steht, sind nur seine ersten Werte. Geaendert laeuft er von dort in das Profil auf
   dem Server, und auf einem neuen Geraet von dort zurueck.
@@ -627,6 +629,24 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   dort zuruecklassen. Sichtbar ist es fuer Leute, mit denen man eine Liste teilt
   (`shares_list_with`). Die Bilder der anderen liegen nur im Verzeichnis, nicht im eigenen
   Speicher: sie sind Anzeige, kein Bestand.
+- **Das ungeschnittene Bild bleibt auf dem Geraet** (`shareAvatarSourcePhotoData`, nie auf dem
+  Server). Nur damit laesst sich der Ausschnitt spaeter noch einmal verschieben -- aus dem
+  fertigen Quadrat kaeme man nie wieder heraus, nur enger hinein. Getippt auf das Bild oeffnet
+  deshalb das Ausrichten, nicht der Bildwaehler.
+- **Die Mail kommt vom Server, nicht aus dem Schluesselbund** (`AccountService.currentUser`).
+  Bei einer Anmeldung mit Apple ist es die Weiterleitungsadresse, und welche das ist, weiss nur
+  er. Dieselbe Antwort sagt ueber `providers`, ob das Konto ueberhaupt ein Passwort hat -- ein
+  Apple-Konto bekommt den Weg dorthin gar nicht erst angeboten.
+- **Das Passwort aendert man nur nach einer Bestaetigung per Mail.** Der Weg ist bewusst der
+  lange: Mail anfordern -> Link oeffnen -> die App fragt nach dem neuen Passwort
+  (`requiresNewPassword`, das Blatt haengt an `ContentView`, weil der Link die App in jedem
+  Bereich oeffnen kann). Wer an einem offenen Geraet sitzt, soll das Passwort nicht im
+  Vorbeigehen austauschen koennen.
+- **Ein Konto laesst sich in der App loeschen** (`delete_own_account()`, `security definer`):
+  `auth.uid()` verschwindet aus `auth.users`, alles andere haengt per `on delete cascade` daran.
+  **Die Dateien in Storage nicht** -- sie haengen an keinem Fremdschluessel und werden in
+  derselben Funktion von Hand geloescht, sonst bliebe das Profilbild eines geloeschten Kontos
+  fuer immer liegen. Lokal raeumt `AccountScope.clearAfterAccountDeletion` hinterher.
 - Der Name fuellt `UserSettings.shareDisplayName`, **wenn dort noch nichts steht** -- das ist die
   einzige Quelle, aus der die App den eigenen Apple-ID-Namen ueberhaupt erfaehrt (CloudKit gibt
   ihn nie heraus). Ein selbst eingetragener Name bleibt unangetastet.

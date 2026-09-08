@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct CameraPhotoPicker: UIViewControllerRepresentable {
+    var cameraDevice: UIImagePickerController.CameraDevice = .rear
     let onCapture: (Data) -> Void
     let onCancel: () -> Void
 
@@ -13,6 +14,9 @@ struct CameraPhotoPicker: UIViewControllerRepresentable {
         let controller = UIImagePickerController()
         controller.sourceType = .camera
         controller.cameraCaptureMode = .photo
+        if UIImagePickerController.isCameraDeviceAvailable(cameraDevice) {
+            controller.cameraDevice = cameraDevice
+        }
         controller.delegate = context.coordinator
         return controller
     }

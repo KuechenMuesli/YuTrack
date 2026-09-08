@@ -48,7 +48,7 @@ struct ContentView: View {
                     }
                 }
 
-                Tab("Profil", systemImage: "person.crop.circle", value: AppTab.settings) {
+                Tab("Einstellungen", systemImage: "gearshape.fill", value: AppTab.settings) {
                     SettingsView()
                 }
             }
@@ -85,6 +85,7 @@ struct ContentView: View {
                     await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                     await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
                     await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
+                    await appleSignIn.refreshAccountDetails()
                 }
             }
             // Vom Server herein: auf einem neuen Geraet steht lokal noch nichts, das Profil aber
@@ -119,6 +120,7 @@ struct ContentView: View {
                 await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                 await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
                 await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
+                await appleSignIn.refreshAccountDetails()
                 ShoppingSyncEngine.shared.startLiveUpdates(in: modelContext)
             }
             // Jede Speicherung geht sofort hinaus. Der Takt weiter unten holt nur noch, was von
@@ -130,6 +132,15 @@ struct ContentView: View {
                     await FinanceSyncEngine.shared.pushLocalChanges(in: modelContext)
                     await NutritionSyncEngine.shared.pushLocalChanges(in: modelContext)
                 }
+            }
+            // Der Rueckweg aus der Zuruecksetzen-Mail endet hier und nicht in den Einstellungen:
+            // der Link kann die App in jedem Bereich oeffnen, und ohne diesen Schritt wuesste
+            // niemand, dass jetzt ein neues Passwort faellig ist.
+            .sheet(isPresented: Binding(
+                get: { appleSignIn.requiresNewPassword },
+                set: { if !$0 { appleSignIn.requiresNewPassword = false } }
+            )) {
+                NewPasswordSheet(controller: appleSignIn)
             }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .background {

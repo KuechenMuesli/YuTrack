@@ -34,6 +34,13 @@ final class AccountController {
     private(set) var isWorking = false
     private(set) var displayName: String?
     private(set) var infoMessage: String?
+    // Was der Server ueber das Konto sagt. Die Mail einer Apple-Anmeldung kennt nur er: der
+    // Schluesselbund haelt die Adresse des allerersten Males, geteilt oder weitergeleitet.
+    private(set) var accountEmail: String?
+    private(set) var canChangePassword = false
+    // Der Rueckweg aus der Zuruecksetzen-Mail. Gesetzt, sobald der Link die App geoeffnet hat --
+    // die Oberflaeche fragt daraufhin nach dem neuen Passwort, egal wo man gerade steht.
+    var requiresNewPassword = false
 
     private let backend: BackendEnvironment
     // Der Rohwert der Nonce bleibt hier, bis die Antwort da ist: im Token steht nur ihr Hash, und
@@ -108,6 +115,9 @@ final class AccountController {
         state = .signedOut
         displayName = nil
         errorMessage = nil
+        accountEmail = nil
+        canChangePassword = false
+        requiresNewPassword = false
     }
 
     // --- Anmeldung mit E-Mail und Passwort
@@ -164,20 +174,43 @@ final class AccountController {
         await adopt(session, email: AppleAccountStore.load()?.email, preferredName: nil)
 
         if result.kind == .recovery {
-            infoMessage = String(localized: "Du bist angemeldet. Vergib in den Einstellungen ein neues Passwort.")
+            requiresNewPassword = true
         }
     }
 
-    func updatePassword(_ newPassword: String) async {
+    // Wird beim Start und nach jeder Anmeldung erfragt: ohne diese Antwort wuesste die App
+    // weder die richtige Mailadresse noch, ob das Konto ueberhaupt ein Passwort hat.
+    func refreshAccountDetails() async {
+        guard backend.isConfigured, isSignedIn else { return }
+        guard let user = try? await backend.account.currentUser() else { return }
+        accountEmail = user.email
+        canChangePassword = user.hasPassword
+    }
+
+    func deleteAccount() async -> Bool {
+        var deleted = false
+        await run { [self] in
+            try await backend.account.deleteAccount()
+            deleted = true
+        }
+        return deleted
+    }
+
+    @discardableResult
+    func updatePassword(_ newPassword: String) async -> Bool {
         guard newPassword.count >= 6 else {
             errorMessage = String(localized: "Das Passwort braucht mindestens 6 Zeichen.")
-            return
+            return false
         }
 
+        var changed = false
         await run { [self] in
             try await backend.account.updatePassword(newPassword)
+            changed = true
+            requiresNewPassword = false
             infoMessage = String(localized: "Passwort geändert.")
         }
+        return changed
     }
 
     func sendPasswordReset(email: String) async {

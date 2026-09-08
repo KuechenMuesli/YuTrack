@@ -131,3 +131,15 @@ nonisolated enum BackendError: LocalizedError, Equatable {
         }
     }
 }
+
+// Was der Server ueber das angemeldete Konto weiss. Die Mail steht hier und nicht nur im
+// Schluesselbund: bei einer Anmeldung mit Apple ist es die Weiterleitungsadresse, und welche das
+// ist, weiss allein der Server. `providers` sagt, womit man sich anmeldet -- ein Konto ohne
+// Passwort bekommt gar nicht erst einen Weg angeboten, eines zu aendern.
+nonisolated struct RemoteAccountUser: Equatable, Sendable {
+    var id: UUID
+    var email: String?
+    var providers: Set<String>
+
+    var hasPassword: Bool { providers.contains("email") }
+}

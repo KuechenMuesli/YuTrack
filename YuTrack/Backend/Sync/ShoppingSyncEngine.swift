@@ -442,6 +442,10 @@ final class ShoppingSyncEngine {
                 let created = ShoppingListItem(name: payload.name, categoryName: payload.categoryName)
                 created.id = payload.id
                 created.list = list
+                // Wann der Artikel entstanden ist, sagt der Server -- nicht wann er hier ankam.
+                // Sonst gilt beim ersten Empfangen einer Liste jeder Artikel als eben erst
+                // hinzugefuegt.
+                created.createdAt = payload.createdAt
                 modelContext.insert(created)
                 return created
             }()

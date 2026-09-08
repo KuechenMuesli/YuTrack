@@ -212,6 +212,18 @@ In der Listenuebersicht traegt eine Liste eine Zahl, wenn seit dem letzten Hinsc
 - Gesehen wird beim Oeffnen **und** nach dem Abgleich in der offenen Liste -- was er gerade
   hereingeholt hat, hat man beim Hinschauen ebenfalls gesehen.
 
+### Neue Artikel im laufenden Einkauf
+
+Traegt jemand anderes waehrend eines laufenden Einkaufs etwas nach, steht die Zeile farbig
+hinterlegt und mit einem Balken am linken Rand.
+
+- **Der Einkauf merkt sich, wann er begonnen hat** (`ShoppingSessionStore.startedAt`). Ohne diesen
+  Zeitpunkt liesse sich ein Nachtrag nicht von den uebrigen Artikeln unterscheiden.
+- **`createdAt` kommt beim Empfangen vom Server**, nicht von der Ankunft hier -- sonst gaelte beim
+  ersten Empfangen einer Liste jeder Artikel als eben erst hinzugefuegt.
+- **Eigene Artikel bleiben ungefaerbt**, abgehakte auch: man weiss, was man selbst aufgeschrieben
+  hat, und wer abhakt, hat gesehen. Dieselbe Regel wie bei den ungelesenen Artikeln.
+
 ### Vorgeschlagene Artikel (Einkauf)
 
 Bei **leerem** Eingabefeld stehen in der Vorschlagsleiste über der Tastatur die Artikel vorn, die

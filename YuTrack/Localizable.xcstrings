@@ -8258,6 +8258,16 @@
           }
         }
       }
+    },
+    "Noch kein Konto? Mit dieser Adresse registrieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No account yet? Sign up with this address"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

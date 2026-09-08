@@ -157,6 +157,9 @@ struct SettingsView: View {
                 }
             }
         }
+        // Ohne eigene Flaeche schimmert das weisse Fenster oben durch, wo die Uhrzeit steht --
+        // dieselbe Stelle wie im Einkauf.
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
         // Die Blaetter haengen ueber beiden Aufteilungen: im Stapel steht das Ziel im selben
         // Bildschirm, in der Seitenleiste in der zweiten Spalte -- ein Dateiwaehler, der nur an
         // einer der beiden haengt, geht in der anderen nie auf.

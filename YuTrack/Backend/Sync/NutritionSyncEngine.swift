@@ -14,6 +14,8 @@ final class NutritionSyncEngine {
 
     private(set) var lastFailure: String?
 
+    private var tally = (pushed: 0, applied: 0, removed: 0)
+
     init(backend: BackendEnvironment = .shared) {
         self.backend = backend
     }
@@ -38,6 +40,7 @@ final class NutritionSyncEngine {
 
         var state = NutritionSyncState.load(for: userID)
         lastFailure = nil
+        tally = (0, 0, 0)
 
         await syncFoodLogs(userID: userID, state: &state, in: modelContext)
         await syncWeightLogs(userID: userID, state: &state, in: modelContext)
@@ -49,6 +52,12 @@ final class NutritionSyncEngine {
 
         state.save(for: userID)
         try? modelContext.save()
+
+        // Ein stummer Abgleich sieht aus wie ein gelungener. Nur melden, wenn sich etwas bewegt
+        // hat -- alle acht Sekunden eine Zeile "nichts zu tun" waere Rauschen.
+        if tally != (0, 0, 0) {
+            print("[YuTrack] Abgleich Kalorien: \(tally.pushed) hoch, \(tally.applied) herunter, \(tally.removed) entfernt")
+        }
     }
 
     private func syncFoodLogs(userID: UUID, state: inout NutritionSyncState, in modelContext: ModelContext) async {
@@ -457,6 +466,9 @@ final class NutritionSyncEngine {
             remotelyDeleted: remotelyDeleted
         )
 
+        tally.applied += plan.apply.count
+        tally.removed += plan.deleteLocally.count + plan.deleteOnServer.count
+
         guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: localCount, remoteCount: remoteCount) else {
             lastFailure = String(localized: "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten.")
             print("[YuTrack] Abgleich Kalorien angehalten: haette alles geloescht")
@@ -485,6 +497,7 @@ final class NutritionSyncEngine {
         do {
             try await work()
             state[id] = fingerprint
+            tally.pushed += 1
         } catch {
             lastFailure = (error as? BackendError)?.errorDescription ?? error.localizedDescription
             print("[YuTrack] Abgleich Kalorien: \(error.localizedDescription)")

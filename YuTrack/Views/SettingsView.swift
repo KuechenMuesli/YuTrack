@@ -948,6 +948,7 @@ private struct ProfileHeaderSection: View {
                 Task {
                     await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                     await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
+                    await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
                     controller.signOut()
                 }
             }

@@ -16,6 +16,9 @@ nonisolated protocol AccountService: Sendable {
     func signOut(_ session: RemoteSession) async throws
     func currentUser() async throws -> RemoteAccountUser
     func deleteAccount() async throws
+    // Ob es zu dieser Adresse schon ein Konto gibt: sonst muesste der Nutzer selbst sagen, was er
+    // ist, obwohl der Server es weiss.
+    func accountExists(email: String) async throws -> Bool
 }
 
 nonisolated protocol ProfileService: Sendable {
@@ -102,6 +105,10 @@ nonisolated struct UnconfiguredAccountService: AccountService {
     }
 
     func deleteAccount() async throws {
+        throw BackendError.notConfigured
+    }
+
+    func accountExists(email: String) async throws -> Bool {
         throw BackendError.notConfigured
     }
 }

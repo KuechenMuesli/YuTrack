@@ -69,6 +69,16 @@ nonisolated struct SupabaseAccountService: AccountService {
         _ = try await transport.send(request)
     }
 
+    func accountExists(email: String) async throws -> Bool {
+        let request = try transport.rpcRequest(
+            function: "account_exists",
+            accessToken: nil,
+            arguments: ["check_email": email]
+        )
+        let data = try await transport.send(request)
+        return try transport.decode(Bool.self, from: data)
+    }
+
     func refresh(_ session: RemoteSession) async throws -> RemoteSession {
         let request = try transport.authRequest(
             path: "/token",

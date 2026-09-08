@@ -44,175 +44,358 @@ struct AppleSignInGate: ViewModifier {
     }
 }
 
+// Zwei Schritte statt einem Formular: zuerst die Wahl des Weges, dann -- nur wenn es E-Mail sein
+// soll -- die Felder. Vorher standen Umschalter, drei Felder, zwei Knoepfe und der Apple-Knopf
+// gleichzeitig auf einem Bildschirm; der haeufigste Fall ist aber ein einziger Tipp.
+// Drei Schritte statt eines Formulars: Weg waehlen, Adresse nennen, Passwort. Vorher standen
+// Umschalter, drei Felder und zwei Knoepfe gleichzeitig da -- der haeufigste Fall ist aber ein
+// einziger Tipp auf den Apple-Knopf.
 private struct AppleSignInScreen: View {
     @Environment(\.colorScheme) private var colorScheme
 
     let controller: AccountController
     let accent: Color
 
-    var body: some View {
-        ScrollView {
-            content
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(uiColor: .systemGroupedBackground))
-        .ignoresSafeArea()
-    }
-
-    // Mit Tastatur und zwei Anmeldewegen passt der Inhalt nicht mehr sicher auf jeden Bildschirm
-    // -- deshalb scrollbar statt fest zentriert.
-    private var content: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "person.crop.circle.badge.checkmark")
-                .font(.system(size: 52))
-                .foregroundStyle(accent)
-
-            Text("Bei YuTrack anmelden")
-                .font(.title3.weight(.semibold))
-
-            Text("Die Anmeldung ist die Grundlage dafür, dass deine Daten an deinem Konto hängen und du Einkaufslisten teilen kannst.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 320)
-
-            AccountCredentialsForm(controller: controller)
-                .frame(maxWidth: 320)
-
-            if let errorMessage = controller.errorMessage {
-                Text(errorMessage)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 320)
-            }
-
-            if let infoMessage = controller.infoMessage {
-                Text(infoMessage)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 320)
-            }
-
-            Text("oder")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            SignInWithAppleButton(.signIn) { request in
-                controller.prepareRequest(request)
-            } onCompletion: { result in
-                controller.handle(result)
-            }
-            .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-            // Feste Hoehe, keine Untergrenze: der Knopf nimmt sich sonst den gesamten Platz, den
-            // die VStack uebrig hat, und steht als weisse Flaeche ueber den halben Bildschirm.
-            .frame(height: 50)
-            .frame(maxWidth: 280)
-        }
-        .padding(32)
-        .frame(maxWidth: .infinity)
-    }
-}
-
-// Anmelden und Registrieren teilen sich die Felder -- der Unterschied ist genau ein Feld und die
-// Beschriftung des Knopfes. Zwei getrennte Masken waeren zweimal dasselbe.
-struct AccountCredentialsForm: View {
-    enum Mode: String, CaseIterable, Identifiable {
-        case signIn
-        case signUp
-
-        var id: Self { self }
-
-        var title: LocalizedStringKey {
-            switch self {
-            case .signIn: "Anmelden"
-            case .signUp: "Registrieren"
-            }
-        }
-    }
-
-    let controller: AccountController
-
-    @State private var mode: Mode = .signIn
     @State private var email = ""
-    @State private var password = ""
-    @State private var name = ""
+    @State private var pendingStep: EmailStep?
+    @State private var isChecking = false
+    @FocusState private var isEmailFocused: Bool
 
     private var trimmedEmail: String {
         email.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var canSubmit: Bool {
-        guard !controller.isWorking, trimmedEmail.contains("@"), password.count >= 6 else { return false }
-        return mode == .signIn || !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
     var body: some View {
-        VStack(spacing: 12) {
-            Picker("Modus", selection: $mode) {
-                ForEach(Mode.allCases) { mode in
-                    Text(mode.title).tag(mode)
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 0) {
+                    AppleSignInHeader()
+                        .padding(.top, 40)
+                        .padding(.bottom, 36)
+
+                    VStack(spacing: 14) {
+                        SignInWithAppleButton(.signIn) { request in
+                            controller.prepareRequest(request)
+                        } onCompletion: { result in
+                            controller.handle(result)
+                        }
+                        .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                        // Feste Hoehe, keine Untergrenze: der Knopf nimmt sich sonst den ganzen
+                        // Platz, den die VStack uebrig hat. Die Kapselform ist dieselbe wie bei
+                        // den Feldern -- eckige Knoepfe neben runden Feldern sehen aus wie zwei
+                        // verschiedene Apps.
+                        .frame(height: SignInMetrics.controlHeight)
+                        .clipShape(Capsule())
+
+                        Divider()
+                            .padding(.vertical, 6)
+
+                        TextField("E-Mail", text: $email)
+                            .textContentType(.emailAddress)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .focused($isEmailFocused)
+                            .submitLabel(.next)
+                            .onSubmit { continueWithEmail() }
+                            .frame(height: SignInMetrics.fieldContentHeight)
+                            .inputFieldSurface()
+
+                        Button(action: continueWithEmail) {
+                            Group {
+                                if isChecking {
+                                    ProgressView()
+                                } else {
+                                    Text("Mit E-Mail fortfahren")
+                                        .font(.body.weight(.semibold))
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.large)
+                        .tint(accent)
+                        .disabled(!EmailAddress.isValid(trimmedEmail) || isChecking)
+                    }
+                    .frame(maxWidth: 320)
+
+                    if let errorMessage = controller.errorMessage {
+                        Text(errorMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: 320)
+                            .padding(.top, 16)
+                    }
+
+                    Text("Deine Listen, Buchungen und Mahlzeiten hängen an diesem Konto — auf jedem Gerät, auf dem du dich anmeldest.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 320)
+                        .padding(.top, 28)
+                        .padding(.bottom, 32)
                 }
+                .padding(.horizontal, 32)
+                .frame(maxWidth: .infinity)
             }
-            .pickerStyle(.segmented)
-
-            TextField("E-Mail", text: $email)
-                .textContentType(.emailAddress)
-                .keyboardType(.emailAddress)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .inputFieldSurface()
-
-            SecureField("Passwort", text: $password)
-                .textContentType(mode == .signIn ? .password : .newPassword)
-                .inputFieldSurface()
-
-            if mode == .signUp {
-                TextField("Name", text: $name)
-                    .textContentType(.name)
-                    .inputFieldSurface()
-
-                Text("Unter diesem Namen sehen dich andere in geteilten Einkaufslisten. Dein echter Name oder ein ausgedachter — beides geht.")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            Button {
-                Task { await submit() }
-            } label: {
-                if controller.isWorking {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                } else {
-                    Text(mode.title)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(!canSubmit)
-
-            if mode == .signIn {
-                Button("Passwort vergessen") {
-                    Task { await controller.sendPasswordReset(email: trimmedEmail) }
-                }
-                .font(.caption)
-                .disabled(trimmedEmail.isEmpty || controller.isWorking)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            .background(SignInBackground(accent: accent))
+            .navigationDestination(item: $pendingStep) { step in
+                EmailPasswordView(controller: controller, step: step, accent: accent)
             }
         }
     }
 
+    // Der Server weiss, ob es die Adresse gibt -- danach steht fest, ob als naechstes ein
+    // Passwort oder ein neues Konto gefragt ist. Antwortet er nicht, entscheidet der Nutzer.
+    private func continueWithEmail() {
+        guard EmailAddress.isValid(trimmedEmail), !isChecking else { return }
+        isEmailFocused = false
+        controller.clearError()
+
+        let address = trimmedEmail
+        Task {
+            isChecking = true
+            defer { isChecking = false }
+            let knownAccount = await controller.accountExists(email: address)
+            pendingStep = EmailStep(email: address, knownAccount: knownAccount)
+        }
+    }
+}
+
+private struct AppleSignInHeader: View {
+    var body: some View {
+        VStack(spacing: 16) {
+            Image("AppLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 96, height: 96)
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .shadow(color: .black.opacity(0.18), radius: 14, y: 8)
+
+            VStack(spacing: 6) {
+                Text(verbatim: "YuTrack")
+                    .font(.largeTitle.weight(.bold))
+
+                Text("Einkauf, Finanzen und Kalorien an einem Ort.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+        }
+    }
+}
+
+// Ein ruhiger Verlauf statt der grauen Flaeche: der Akzent der App taucht schon vor der Anmeldung
+// auf, bleibt aber weit genug im Hintergrund, dass die Knoepfe die Aufmerksamkeit behalten.
+private struct SignInBackground: View {
+    let accent: Color
+
+    var body: some View {
+        LinearGradient(
+            colors: [accent.opacity(0.16), Color(uiColor: .systemGroupedBackground)],
+            startPoint: .top,
+            endPoint: .center
+        )
+        .background(Color(uiColor: .systemGroupedBackground))
+        .ignoresSafeArea()
+    }
+}
+
+// Anmelden und Registrieren trennen sich hier, nicht schon auf dem ersten Bildschirm: bis zur
+// Adresse ist der Weg derselbe. Welcher von beiden gemeint ist, sagt der Nutzer -- der Server
+// verraet es nicht, und das ist Absicht: eine Auskunft "diese Adresse hat ein Konto" beantwortet
+// dieselbe Frage auch dem, der fremde Adressen durchprobiert.
+private struct EmailPasswordView: View {
+    let controller: AccountController
+    let step: EmailStep
+    let accent: Color
+
+    @State private var isRegistering: Bool
+    @State private var password = ""
+    @State private var name = ""
+    @FocusState private var focus: Field?
+
+    init(controller: AccountController, step: EmailStep, accent: Color) {
+        self.controller = controller
+        self.step = step
+        self.accent = accent
+        _isRegistering = State(initialValue: step.knownAccount == false)
+    }
+
+    private var email: String { step.email }
+
+    private enum Field {
+        case password
+        case name
+    }
+
+    private var canSubmit: Bool {
+        guard !controller.isWorking, password.count >= 6 else { return false }
+        return !isRegistering || !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                Text(email)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                if isRegistering {
+                    TextField("Name", text: $name)
+                        .textContentType(.name)
+                        .focused($focus, equals: .name)
+                        .submitLabel(.next)
+                        .onSubmit { focus = .password }
+                        .frame(height: SignInMetrics.fieldContentHeight)
+                        .inputFieldSurface()
+                }
+
+                SecureField("Passwort", text: $password)
+                    .textContentType(isRegistering ? .newPassword : .password)
+                    .focused($focus, equals: .password)
+                    .submitLabel(.go)
+                    .onSubmit {
+                        guard canSubmit else { return }
+                        Task { await submit() }
+                    }
+                    .frame(height: SignInMetrics.fieldContentHeight)
+                    .inputFieldSurface()
+
+                if isRegistering {
+                    Text("Unter diesem Namen sehen dich andere in geteilten Einkaufslisten. Dein echter Name oder ein ausgedachter — beides geht.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                Button {
+                    Task { await submit() }
+                } label: {
+                    Group {
+                        if controller.isWorking {
+                            ProgressView()
+                        } else {
+                            Label(isRegistering ? "Konto erstellen" : "Weiter", systemImage: "arrow.right")
+                                .labelStyle(.titleOnly)
+                                .font(.body.weight(.semibold))
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .tint(accent)
+                .disabled(!canSubmit)
+
+                if !isRegistering {
+                    Button("Passwort vergessen") {
+                        Task { await controller.sendPasswordReset(email: email) }
+                    }
+                    .font(.footnote)
+                    .disabled(controller.isWorking)
+                }
+
+                messages
+
+                // Nur wenn der Server nicht geantwortet hat: sonst steht der Modus fest, und ein
+                // Umschalter daneben stellt ihn wieder in Frage.
+                if step.knownAccount == nil {
+                    Divider()
+                        .padding(.vertical, 4)
+
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            controller.clearError()
+                            isRegistering.toggle()
+                            focus = isRegistering ? .name : .password
+                        }
+                    } label: {
+                        Text(isRegistering ? "Ich habe schon ein Konto" : "Noch kein Konto? Mit dieser Adresse registrieren")
+                            .font(.footnote)
+                            .multilineTextAlignment(.center)
+                    }
+                }
+            }
+            .frame(maxWidth: 320)
+            .frame(maxWidth: .infinity)
+            .padding(24)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle(isRegistering ? "Konto erstellen" : "Anmelden")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { focus = .password }
+    }
+
+    @ViewBuilder
+    private var messages: some View {
+        if let errorMessage = controller.errorMessage {
+            Text(errorMessage)
+                .font(.footnote)
+                .foregroundStyle(.red)
+                .multilineTextAlignment(.center)
+        }
+
+        if let infoMessage = controller.infoMessage {
+            Text(infoMessage)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+    }
+
     private func submit() async {
-        switch mode {
-        case .signIn:
-            await controller.signIn(email: trimmedEmail, password: password)
-        case .signUp:
-            await controller.signUp(email: trimmedEmail, password: password, name: name)
+        focus = nil
+        if isRegistering {
+            await controller.signUp(email: email, password: password, name: name)
+        } else {
+            await controller.signIn(email: email, password: password)
         }
         password = ""
     }
 }
 
-// Nur fuer Konten mit E-Mail: wer sich mit Apple anmeldet, hat bei uns gar kein Passwort.
+// Reine Logik, damit sie sich einzeln pruefen laesst: der Knopf bleibt aus, solange die Adresse
+// offensichtlich unvollstaendig ist -- ein Versuch mit "paul@" kostet sonst einen Serverlauf und
+// eine Fehlermeldung, die nichts erklaert.
+nonisolated struct EmailStep: Identifiable, Hashable {
+    let email: String
+    // `nil` heisst: der Server hat nicht geantwortet.
+    let knownAccount: Bool?
+
+    var id: String { email }
+}
+
+nonisolated enum SignInMetrics {
+    // Die Felder hier stehen einzeln und tragen den Bildschirm, nicht wie in der Eingabeleiste
+    // gedraengt neben Knoepfen. Mit dieser Zeilenhoehe kommen sie samt Polsterung auf dieselben
+    // 50 Punkte wie die Knoepfe darunter.
+    static let fieldContentHeight: CGFloat = 30
+
+    // Die Hoehe des Apple-Knopfes. Die eigenen Knoepfe bekommen sie nicht als Rahmen, sondern
+    // ueber `controlSize(.large)`: `borderedProminent` legt seine Polsterung **um** den Rahmen,
+    // eine gesetzte Hoehe von 50 ergibt also einen Knopf von ueber 70 Punkten.
+    static let controlHeight: CGFloat = 50
+}
+
+nonisolated enum EmailAddress {
+    static func isValid(_ raw: String) -> Bool {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.contains(" "), trimmed.count >= 6 else { return false }
+
+        let parts = trimmed.split(separator: "@", omittingEmptySubsequences: false)
+        guard parts.count == 2, !parts[0].isEmpty else { return false }
+
+        let host = parts[1]
+        guard let dot = host.lastIndex(of: "."), dot != host.startIndex else { return false }
+        return host[host.index(after: dot)...].count >= 2
+    }
+}

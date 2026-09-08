@@ -192,6 +192,13 @@ final class AccountController {
         hasPasswordIdentity = user.hasPassword
     }
 
+    // `nil`, wenn der Server nicht antwortet: dann fragt die Maske wieder selbst nach, statt zu
+    // raten und den Nutzer in den falschen Zweig zu schicken.
+    func accountExists(email: String) async -> Bool? {
+        guard backend.isConfigured else { return nil }
+        return try? await backend.account.accountExists(email: email)
+    }
+
     func deleteAccount() async -> Bool {
         var deleted = false
         await run { [self] in

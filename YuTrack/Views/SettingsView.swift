@@ -29,6 +29,8 @@ struct SettingsView: View {
     @State private var selectedFinanceImportSource: FinanceImportSource = .yuTrack
     @State private var financeDeletionCount = 0
     @State private var pendingProfileCrop: ProfilePhotoCropRequest?
+    @State private var selectedPage: SettingsPage? = .profile
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     // Nur das Fenster, das die Zielwerte ueberhaupt auswerten -- der Einstellungen-Tab holte
     // vorher jeden Eintrag, den es je gab, und das beim blossen Hinschauen.
@@ -132,321 +134,62 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            if let userSettings {
-                @Bindable var bindableSettings = userSettings
-                Form {
-                    Section {
-                        NavigationLink {
-                            ProfileAccountView(
-                                controller: appleSignIn,
-                                settings: userSettings,
-                                pendingCrop: $pendingProfileCrop
-                            )
-                        } label: {
-                            ProfileSummaryRow(controller: appleSignIn, settings: userSettings)
-                        }
+        Group {
+            if horizontalSizeClass == .regular {
+                // Dieselbe Machart wie im Einkauf: feste Zweispaltigkeit, kein Umschalter, und
+                // statt des mittig sitzenden Leistentitels eine eigene Ueberschrift links oben --
+                // sonst steht ueber der Leiste ein Streifen, den niemand gefuellt hat.
+                NavigationSplitView(columnVisibility: .constant(.doubleColumn)) {
+                    sidebar
+                        .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 380)
+                        .toolbar(removing: .sidebarToggle)
+                        .toolbar(.hidden, for: .navigationBar)
+                        .safeAreaInset(edge: .top) { sidebarHeader }
+                        .ignoresSafeArea(.container, edges: .top)
+                } detail: {
+                    NavigationStack {
+                        detailPage
                     }
-
-                    Section {
-                        NavigationLink {
-                            Form {
-                                AppStartSettingsSection(settings: userSettings)
-
-                                MeasurementSettingsSection(settings: userSettings)
-
-                                Section("Design") {
-                                    Picker("Erscheinungsbild", selection: $bindableSettings.appearance) {
-                                        ForEach(AppAppearance.allCases) { appearance in
-                                            Text(appearance.displayName).tag(appearance)
-                                        }
-                                    }
-
-                                    Picker("Farb-Schema", selection: $bindableSettings.theme) {
-                                        ForEach(AppTheme.allCases) { theme in
-                                            Text(theme.displayName).tag(theme)
-                                        }
-                                    }
-                                }
-
-                                Section("Über YuTrack") {
-                                    LabeledContent("Version", value: "0.1.0 (MVP)")
-                                    LabeledContent("Entwickler", value: "Paul Simon")
-                                }
-                            }
-                            .navigationTitle("App")
-                        } label: {
-                            Label("App", systemImage: "app")
-                        }
-
-                        NavigationLink {
-                            Form {
-                                WeightGoalSection(
-                                    settings: userSettings,
-                                    latestWeight: latestWeight,
-                                    currentWeightInput: $currentWeightInput,
-                                    onSave: saveCurrentWeight
-                                )
-
-                                Section("Profil") {
-                                    HeightInputRow(settings: userSettings)
-
-                                    Stepper(value: $bindableSettings.ageYears, in: 0...120) {
-                                        LabeledContent("Alter", value: bindableSettings.ageYears > 0 ? String(localized: "\(bindableSettings.ageYears) Jahre") : String(localized: "Nicht gesetzt"))
-                                    }
-
-                                    Picker("Geschlecht", selection: selectedSex) {
-                                        ForEach(ProfileSex.allCases) { sex in
-                                            Text(sex.displayName).tag(sex)
-                                        }
-                                    }
-                                }
-
-                                Section {
-                                    Picker("Aktivität", selection: selectedActivityLevel) {
-                                        ForEach(ActivityLevel.allCases) { level in
-                                            Text(level.title).tag(level)
-                                        }
-                                    }
-
-                                    Text(selectedActivityLevel.wrappedValue.subtitle)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                } header: {
-                                    Text("Aktivität")
-                                } footer: {
-                                    Text("Wird nur genutzt, solange noch keine vollständig geloggten Tage vorliegen. Danach wird dein Erhaltungsbedarf aus Gewichtsverlauf und Kalorienhistorie berechnet.")
-                                }
-
-                                Section {
-                                    NavigationLink {
-                                        Form {
-                                            Section("Health App") {
-                                                Button {
-                                                    importHealthProfile(userSettings: userSettings)
-                                                } label: {
-                                                    if isImportingHealth {
-                                                        ProgressView()
-                                                    } else {
-                                                        Label("Daten aus Health importieren", systemImage: "heart.text.square")
-                                                    }
-                                                }
-                                                .disabled(isImportingHealth)
-
-                                                Text("Liest Gewicht, Körpergröße, Alter und Geschlecht, wenn HealthKit im Target aktiviert ist und du den Zugriff erlaubst.")
-                                                    .font(.caption)
-                                                    .foregroundStyle(.secondary)
-
-                                                if HealthExportService.isSupported {
-                                                    Toggle("Nach Health schreiben", isOn: healthExportBinding(userSettings: userSettings))
-
-                                                    Text("Getrackte Kalorien, Protein, Fett und Kohlenhydrate sowie selbst erfasste Gewichte gehen nach Health. Gewicht, das von dort kam, bleibt außen vor. Wird die Einstellung wieder ausgeschaltet, bleibt das Geschriebene in Health stehen.")
-                                                        .font(.caption)
-                                                        .foregroundStyle(.secondary)
-                                                }
-                                            }
-
-                                            Section("Datenimport") {
-                                                Picker("Quelle", selection: $selectedNutritionImportSource) {
-                                                    ForEach(NutritionImportSource.allCases) { source in
-                                                        Text(source.rawValue).tag(source)
-                                                    }
-                                                }
-
-                                                Button {
-                                                    showingNutritionFileImporter = true
-                                                } label: {
-                                                    if isImportingNutrition {
-                                                        ProgressView()
-                                                    } else {
-                                                        Label("Makro-Daten importieren", systemImage: "square.and.arrow.down")
-                                                    }
-                                                }
-                                                .disabled(isImportingNutrition)
-
-                                                Text("Importierte Tage werden durch einen Eintrag \"Import von \(selectedNutritionImportSource.rawValue)\" mit den Tagesnaehrwerten ersetzt.")
-                                                    .font(.caption)
-                                                    .foregroundStyle(.secondary)
-                                            }
-                                        }
-                                        .navigationTitle("Datenimport")
-                                    } label: {
-                                        Label("Datenimport", systemImage: "square.and.arrow.down")
-                                    }
-                                }
-
-                                Section("Dynamische Zielwerte") {
-                                    LabeledContent("Kalorien", value: "\(previewTargets.calories) kcal")
-                                    LabeledContent("Protein", value: String(format: "%.1f g", previewTargets.proteinGrams))
-                                    LabeledContent("Fett", value: String(format: "%.1f g", previewTargets.fatGrams))
-                                    LabeledContent("Kohlenhydrate", value: String(format: "%.1f g", previewTargets.carbohydrateGrams))
-
-                                    if let trendWeight = previewTargets.currentTrendWeight {
-                                        LabeledContent("Trendgewicht", value: BodyMeasurement.formattedWeight(kilograms: trendWeight, system: measurementSystem))
-                                    }
-
-                                    if let weeklyTrend = previewTargets.weeklyWeightTrend {
-                                        LabeledContent("Trend", value: BodyMeasurement.formattedWeeklyTrend(kilograms: weeklyTrend, system: measurementSystem))
-                                    }
-
-                                    Text(previewTargets.explanation)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-
-                                Section("Rezepte") {
-                                    NavigationLink {
-                                        RecipeManagerView()
-                                    } label: {
-                                        Label("Rezepte verwalten", systemImage: "book.closed")
-                                    }
-                                }
-                            }
-                            .scrollDismissesKeyboard(.interactively)
-                            .navigationTitle("Ernährung & Ziele")
-                        } label: {
-                            Label("Ernährung & Ziele", systemImage: "flame")
-                        }
-
-                        NavigationLink {
-                            FinanceLockGate(
-                                isEnabled: userSettings.financeRequiresBiometrics,
-                                isActive: true,
-                                accent: userSettings.theme.primaryAccent,
-                                lock: financeLock
-                            ) {
-                                Form {
-                                    FinanceSecuritySettingsSection(settings: userSettings)
-
-                                    Section("Datenimport") {
-                                        Picker("Quelle", selection: $selectedFinanceImportSource) {
-                                            ForEach(FinanceImportSource.allCases) { source in
-                                                Text(source.displayName).tag(source)
-                                            }
-                                        }
-
-                                        Button {
-                                            showingFinanceFileImporter = true
-                                        } label: {
-                                            if isImportingFinance {
-                                                ProgressView()
-                                            } else {
-                                                Label("Buchungen importieren", systemImage: "square.and.arrow.down")
-                                            }
-                                        }
-                                        .disabled(isImportingFinance)
-
-                                        Text(selectedFinanceImportSource.supportedFileDescription)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-
-                                    Section("Verwaltung") {
-                                        NavigationLink {
-                                            FinanceCategorySettingsView(
-                                                categories: transactionCategories,
-                                                showingAddCategory: $showingAddTransactionCategory,
-                                                editingCategory: $editingTransactionCategory
-                                            )
-                                        } label: {
-                                            Label("Kategorien", systemImage: "square.grid.2x2")
-                                        }
-                                    
-                                        NavigationLink {
-                                            RecurringTransactionSettingsView(
-                                                recurringTransactions: recurringTransactions,
-                                                modelContext: modelContext
-                                            )
-                                        } label: {
-                                            Label("Wiederkehrende Buchungen", systemImage: "arrow.triangle.2.circlepath")
-                                        }
-
-                                        NavigationLink {
-                                            FinanceBudgetOverviewView()
-                                        } label: {
-                                            Label("Budgets", systemImage: "gauge.with.dots.needle.bottom.50percent")
-                                        }
-
-                                        NavigationLink {
-                                            FinanceDuplicateCleanupView()
-                                        } label: {
-                                            Label("Doppelte Buchungen", systemImage: "doc.on.doc")
-                                        }
-                                    }
-
-                                    Section("Buchungen löschen") {
-                                        Picker("Zeitraum", selection: $selectedFinanceDeletionPeriod) {
-                                            ForEach(FinanceDeletionPeriod.allCases) { period in
-                                                Text(period.title).tag(period)
-                                            }
-                                        }
-
-                                        Button(role: .destructive) {
-                                            showingDeleteFinanceTransactionsConfirmation = true
-                                        } label: {
-                                            Label("\(financeDeletionCount) Buchungen löschen", systemImage: "trash")
-                                                .foregroundStyle(.red)
-                                        }
-                                        .disabled(financeDeletionCount == 0)
-                                    }
-                                }
-                                .confirmationDialog(
-                                    "Buchungen löschen?",
-                                    isPresented: $showingDeleteFinanceTransactionsConfirmation,
-                                    titleVisibility: .visible
-                                ) {
-                                    Button("\(financeDeletionCount) Buchungen endgültig löschen", role: .destructive) {
-                                        deleteFinanceTransactionsInSelectedPeriod()
-                                    }
-                                    Button("Abbrechen", role: .cancel) { }
-                                } message: {
-                                    Text("Diese Aktion kann nicht rückgängig gemacht werden.")
-                                }
-                            }
-                            .navigationTitle("Finanzen")
-                            .task(id: selectedFinanceDeletionPeriod) {
-                                refreshFinanceDeletionCount()
-                            }
-                        } label: {
-                            Label("Finanzen", systemImage: "chart.pie")
-                        }
-                    }
-                }
-                .scrollDismissesKeyboard(.interactively)
-                .navigationTitle("Einstellungen")
-                .fileImporter(
-                    isPresented: $showingNutritionFileImporter,
-                    allowedContentTypes: [.macroFactorWorkbook],
-                    allowsMultipleSelection: false,
-                    onCompletion: handleNutritionImportSelection
-                )
-                .fileImporter(
-                    isPresented: $showingFinanceFileImporter,
-                    allowedContentTypes: UTType.financeImportFile,
-                    allowsMultipleSelection: false,
-                    onCompletion: handleFinanceImportSelection
-                )
-                .sheet(isPresented: $showingAddTransactionCategory) {
-                    AddTransactionCategoryView()
-                }
-                .sheet(item: $editingTransactionCategory) { category in
-                    AddTransactionCategoryView(category: category)
-                }
-                .alert("Profil", isPresented: alertBinding) {
-                    Button("OK", role: .cancel) { }
-                } message: {
-                    Text(alertMessage ?? "")
-                }
-                .onAppear {
-                    currentWeightInput = latestWeight?.weightKilograms
                 }
             } else {
-                ProgressView()
-                    .onAppear {
-                        if settings.isEmpty {
-                            modelContext.insert(UserSettings())
-                        }
-                    }
+                NavigationStack {
+                    settingsList
+                }
+            }
+        }
+        // Ohne eigene Flaeche schimmert das weisse Fenster oben durch, wo die Uhrzeit steht --
+        // dieselbe Stelle wie im Einkauf.
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        // Die Blaetter haengen ueber beiden Aufteilungen: im Stapel steht das Ziel im selben
+        // Bildschirm, in der Seitenleiste in der zweiten Spalte -- ein Dateiwaehler, der nur an
+        // einer der beiden haengt, geht in der anderen nie auf.
+        .fileImporter(
+            isPresented: $showingNutritionFileImporter,
+            allowedContentTypes: [.macroFactorWorkbook],
+            allowsMultipleSelection: false,
+            onCompletion: handleNutritionImportSelection
+        )
+        .fileImporter(
+            isPresented: $showingFinanceFileImporter,
+            allowedContentTypes: UTType.financeImportFile,
+            allowsMultipleSelection: false,
+            onCompletion: handleFinanceImportSelection
+        )
+        .sheet(isPresented: $showingAddTransactionCategory) {
+            AddTransactionCategoryView()
+        }
+        .sheet(item: $editingTransactionCategory) { category in
+            AddTransactionCategoryView(category: category)
+        }
+        .alert("Profil", isPresented: alertBinding) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(alertMessage ?? "")
+        }
+        .onAppear {
+            currentWeightInput = latestWeight?.weightKilograms
+            if settings.isEmpty {
+                modelContext.insert(UserSettings())
             }
         }
         // Kein Blatt, sondern eine Schicht darueber. Als `fullScreenCover` verschwand das
@@ -473,6 +216,378 @@ struct SettingsView: View {
         // Die Tab-Leiste gehoert nicht zur Ueberlagerung und stuende sonst darunter -- man koennte
         // mitten im Zuschneiden den Bereich wechseln.
         .toolbar(pendingProfileCrop == nil ? .visible : .hidden, for: .tabBar)
+    }
+
+
+    @ViewBuilder
+    private var settingsList: some View {
+        if userSettings != nil {
+            Form {
+                Section {
+                    NavigationLink {
+                        profileDestination
+                    } label: {
+                        profileLabel
+                    }
+                }
+
+                Section {
+                    ForEach(SettingsPage.pushablePages) { page in
+                        NavigationLink {
+                            destination(for: page)
+                        } label: {
+                            Label(page.title, systemImage: page.systemImage)
+                        }
+                    }
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("Einstellungen")
+        } else {
+            ProgressView()
+        }
+    }
+
+    // Auf dem iPad steht der Bereich links und sein Inhalt daneben. Eine Liste ueber die volle
+    // Breite, die ihren Inhalt hinter einem Wechsel des ganzen Bildschirms versteckt, verschenkt
+    // genau den Platz, der dort da ist.
+    @ViewBuilder
+    private var sidebar: some View {
+        if userSettings != nil {
+            List(selection: $selectedPage) {
+                Section {
+                    profileLabel
+                        .tag(SettingsPage.profile)
+                }
+
+                Section {
+                    ForEach(SettingsPage.pushablePages) { page in
+                        Label(page.title, systemImage: page.systemImage)
+                            .tag(page)
+                    }
+                }
+            }
+        } else {
+            ProgressView()
+        }
+    }
+
+    private var sidebarHeader: some View {
+        Text("Einstellungen")
+            .font(.title2.weight(.bold))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+    }
+
+    @ViewBuilder
+    private var profileLabel: some View {
+        if let userSettings {
+            ProfileSummaryRow(controller: appleSignIn, settings: userSettings)
+        }
+    }
+
+    @ViewBuilder
+    private var detailPage: some View {
+        if let selectedPage {
+            destination(for: selectedPage)
+        } else {
+            ContentUnavailableView(
+                "Einstellungen",
+                systemImage: "gearshape",
+                description: Text("Wähle links einen Bereich.")
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func destination(for page: SettingsPage) -> some View {
+        switch page {
+        case .profile: profileDestination
+        case .app: appDestination
+        case .nutrition: nutritionDestination
+        case .finance: financeDestination
+        }
+    }
+
+    @ViewBuilder
+    private var profileDestination: some View {
+        if let userSettings {
+            ProfileAccountView(
+                controller: appleSignIn,
+                settings: userSettings,
+                pendingCrop: $pendingProfileCrop
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var appDestination: some View {
+        if let userSettings {
+            @Bindable var bindableSettings = userSettings
+            Form {
+                AppStartSettingsSection(settings: userSettings)
+
+                MeasurementSettingsSection(settings: userSettings)
+
+                Section("Design") {
+                    Picker("Erscheinungsbild", selection: $bindableSettings.appearance) {
+                        ForEach(AppAppearance.allCases) { appearance in
+                            Text(appearance.displayName).tag(appearance)
+                        }
+                    }
+
+                    Picker("Farb-Schema", selection: $bindableSettings.theme) {
+                        ForEach(AppTheme.allCases) { theme in
+                            Text(theme.displayName).tag(theme)
+                        }
+                    }
+                }
+
+                Section("Über YuTrack") {
+                    LabeledContent("Version", value: "0.1.0 (MVP)")
+                    LabeledContent("Entwickler", value: "Paul Simon")
+                }
+            }
+            .navigationTitle("App")
+        }
+    }
+
+    @ViewBuilder
+    private var nutritionDestination: some View {
+        if let userSettings {
+            @Bindable var bindableSettings = userSettings
+            Form {
+                WeightGoalSection(
+                    settings: userSettings,
+                    latestWeight: latestWeight,
+                    currentWeightInput: $currentWeightInput,
+                    onSave: saveCurrentWeight
+                )
+
+                Section("Profil") {
+                    HeightInputRow(settings: userSettings)
+
+                    Stepper(value: $bindableSettings.ageYears, in: 0...120) {
+                        LabeledContent("Alter", value: bindableSettings.ageYears > 0 ? String(localized: "\(bindableSettings.ageYears) Jahre") : String(localized: "Nicht gesetzt"))
+                    }
+
+                    Picker("Geschlecht", selection: selectedSex) {
+                        ForEach(ProfileSex.allCases) { sex in
+                            Text(sex.displayName).tag(sex)
+                        }
+                    }
+                }
+
+                Section {
+                    Picker("Aktivität", selection: selectedActivityLevel) {
+                        ForEach(ActivityLevel.allCases) { level in
+                            Text(level.title).tag(level)
+                        }
+                    }
+
+                    Text(selectedActivityLevel.wrappedValue.subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("Aktivität")
+                } footer: {
+                    Text("Wird nur genutzt, solange noch keine vollständig geloggten Tage vorliegen. Danach wird dein Erhaltungsbedarf aus Gewichtsverlauf und Kalorienhistorie berechnet.")
+                }
+
+                Section {
+                    NavigationLink {
+                        Form {
+                            Section("Health App") {
+                                Button {
+                                    importHealthProfile(userSettings: userSettings)
+                                } label: {
+                                    if isImportingHealth {
+                                        ProgressView()
+                                    } else {
+                                        Label("Daten aus Health importieren", systemImage: "heart.text.square")
+                                    }
+                                }
+                                .disabled(isImportingHealth)
+
+                                Text("Liest Gewicht, Körpergröße, Alter und Geschlecht, wenn HealthKit im Target aktiviert ist und du den Zugriff erlaubst.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+
+                                if HealthExportService.isSupported {
+                                    Toggle("Nach Health schreiben", isOn: healthExportBinding(userSettings: userSettings))
+
+                                    Text("Getrackte Kalorien, Protein, Fett und Kohlenhydrate sowie selbst erfasste Gewichte gehen nach Health. Gewicht, das von dort kam, bleibt außen vor. Wird die Einstellung wieder ausgeschaltet, bleibt das Geschriebene in Health stehen.")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+
+                            Section("Datenimport") {
+                                Picker("Quelle", selection: $selectedNutritionImportSource) {
+                                    ForEach(NutritionImportSource.allCases) { source in
+                                        Text(source.rawValue).tag(source)
+                                    }
+                                }
+
+                                Button {
+                                    showingNutritionFileImporter = true
+                                } label: {
+                                    if isImportingNutrition {
+                                        ProgressView()
+                                    } else {
+                                        Label("Makro-Daten importieren", systemImage: "square.and.arrow.down")
+                                    }
+                                }
+                                .disabled(isImportingNutrition)
+
+                                Text("Importierte Tage werden durch einen Eintrag \"Import von \(selectedNutritionImportSource.rawValue)\" mit den Tagesnaehrwerten ersetzt.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .navigationTitle("Datenimport")
+                    } label: {
+                        Label("Datenimport", systemImage: "square.and.arrow.down")
+                    }
+                }
+
+                Section("Dynamische Zielwerte") {
+                    LabeledContent("Kalorien", value: "\(previewTargets.calories) kcal")
+                    LabeledContent("Protein", value: String(format: "%.1f g", previewTargets.proteinGrams))
+                    LabeledContent("Fett", value: String(format: "%.1f g", previewTargets.fatGrams))
+                    LabeledContent("Kohlenhydrate", value: String(format: "%.1f g", previewTargets.carbohydrateGrams))
+
+                    if let trendWeight = previewTargets.currentTrendWeight {
+                        LabeledContent("Trendgewicht", value: BodyMeasurement.formattedWeight(kilograms: trendWeight, system: measurementSystem))
+                    }
+
+                    if let weeklyTrend = previewTargets.weeklyWeightTrend {
+                        LabeledContent("Trend", value: BodyMeasurement.formattedWeeklyTrend(kilograms: weeklyTrend, system: measurementSystem))
+                    }
+
+                    Text(previewTargets.explanation)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Section("Rezepte") {
+                    NavigationLink {
+                        RecipeManagerView()
+                    } label: {
+                        Label("Rezepte verwalten", systemImage: "book.closed")
+                    }
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("Ernährung & Ziele")
+        }
+    }
+
+    @ViewBuilder
+    private var financeDestination: some View {
+        if let userSettings {
+            @Bindable var bindableSettings = userSettings
+            FinanceLockGate(
+                isEnabled: userSettings.financeRequiresBiometrics,
+                isActive: true,
+                accent: userSettings.theme.primaryAccent,
+                lock: financeLock
+            ) {
+                Form {
+                    FinanceSecuritySettingsSection(settings: userSettings)
+
+                    Section("Datenimport") {
+                        Picker("Quelle", selection: $selectedFinanceImportSource) {
+                            ForEach(FinanceImportSource.allCases) { source in
+                                Text(source.displayName).tag(source)
+                            }
+                        }
+
+                        Button {
+                            showingFinanceFileImporter = true
+                        } label: {
+                            if isImportingFinance {
+                                ProgressView()
+                            } else {
+                                Label("Buchungen importieren", systemImage: "square.and.arrow.down")
+                            }
+                        }
+                        .disabled(isImportingFinance)
+
+                        Text(selectedFinanceImportSource.supportedFileDescription)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Section("Verwaltung") {
+                        NavigationLink {
+                            FinanceCategorySettingsView(
+                                categories: transactionCategories,
+                                showingAddCategory: $showingAddTransactionCategory,
+                                editingCategory: $editingTransactionCategory
+                            )
+                        } label: {
+                            Label("Kategorien", systemImage: "square.grid.2x2")
+                        }
+                    
+                        NavigationLink {
+                            RecurringTransactionSettingsView(
+                                recurringTransactions: recurringTransactions,
+                                modelContext: modelContext
+                            )
+                        } label: {
+                            Label("Wiederkehrende Buchungen", systemImage: "arrow.triangle.2.circlepath")
+                        }
+
+                        NavigationLink {
+                            FinanceBudgetOverviewView()
+                        } label: {
+                            Label("Budgets", systemImage: "gauge.with.dots.needle.bottom.50percent")
+                        }
+
+                        NavigationLink {
+                            FinanceDuplicateCleanupView()
+                        } label: {
+                            Label("Doppelte Buchungen", systemImage: "doc.on.doc")
+                        }
+                    }
+
+                    Section("Buchungen löschen") {
+                        Picker("Zeitraum", selection: $selectedFinanceDeletionPeriod) {
+                            ForEach(FinanceDeletionPeriod.allCases) { period in
+                                Text(period.title).tag(period)
+                            }
+                        }
+
+                        Button(role: .destructive) {
+                            showingDeleteFinanceTransactionsConfirmation = true
+                        } label: {
+                            Label("\(financeDeletionCount) Buchungen löschen", systemImage: "trash")
+                                .foregroundStyle(.red)
+                        }
+                        .disabled(financeDeletionCount == 0)
+                    }
+                }
+                .confirmationDialog(
+                    "Buchungen löschen?",
+                    isPresented: $showingDeleteFinanceTransactionsConfirmation,
+                    titleVisibility: .visible
+                ) {
+                    Button("\(financeDeletionCount) Buchungen endgültig löschen", role: .destructive) {
+                        deleteFinanceTransactionsInSelectedPeriod()
+                    }
+                    Button("Abbrechen", role: .cancel) { }
+                } message: {
+                    Text("Diese Aktion kann nicht rückgängig gemacht werden.")
+                }
+            }
+            .navigationTitle("Finanzen")
+            .task(id: selectedFinanceDeletionPeriod) {
+                refreshFinanceDeletionCount()
+            }
+        }
     }
 
     private var alertBinding: Binding<Bool> {
@@ -896,6 +1011,36 @@ private struct HeightInputRow: View {
 
 // Der Einstieg ins Profil: Bild, Name und Mail auf einen Blick, so wie das Konto oben in den
 // Systemeinstellungen steht.
+nonisolated enum SettingsPage: String, Identifiable, CaseIterable {
+    case profile
+    case app
+    case nutrition
+    case finance
+
+    var id: Self { self }
+
+    // Alles ausser dem Profil: das steht als eigene Zeile mit Bild und Namen darueber.
+    static var pushablePages: [SettingsPage] { [.app, .nutrition, .finance] }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .profile: "Profil & Account"
+        case .app: "App"
+        case .nutrition: "Ernährung & Ziele"
+        case .finance: "Finanzen"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .profile: "person.crop.circle"
+        case .app: "app"
+        case .nutrition: "flame"
+        case .finance: "chart.pie"
+        }
+    }
+}
+
 private struct ProfileSummaryRow: View {
     let controller: AccountController
     @Bindable var settings: UserSettings

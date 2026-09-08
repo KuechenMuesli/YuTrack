@@ -873,8 +873,6 @@ private struct ProfileHeaderSection: View {
     // Das Blatt haengt an einem gehaltenen Wert und nicht an einem, der bei jeder Auswertung neu
     // entsteht: eine frische `id` liest SwiftUI als anderes Blatt und schliesst das offene sofort.
     @State private var pendingCrop: ProfilePhotoCropRequest?
-    @State private var showingReloadConfirmation = false
-    @State private var isReloading = false
 
     private var effectiveSlot: Int {
         settings.shareAvatarColorSlot ?? ShoppingParticipantColorSlot.pickableSlots[0]
@@ -944,10 +942,6 @@ private struct ProfileHeaderSection: View {
         Section {
             AccountPasswordRow(controller: controller)
 
-            Button("Lokale Daten neu laden") {
-                showingReloadConfirmation = true
-            }
-
             Button("Abmelden", role: .destructive) {
                 // Erst hochladen, was noch aussteht, dann abmelden: danach fehlt die Sitzung, und
                 // beim naechsten Anmelden mit einem anderen Konto wird lokal geleert.
@@ -966,33 +960,21 @@ private struct ProfileHeaderSection: View {
                 defer { isPreparingPhoto = false }
                 guard let data = try? await photo.loadTransferable(type: Data.self),
                       let image = UIImage(data: data) else { return }
-                pendingCrop = ProfilePhotoCropRequest(image: image)
+
+                // Zwei Praesentationen duerfen sich nicht ueberschneiden: schliesst sich der
+                // Bildwaehler noch, waehrend das Zuschneiden aufgeht, verwirft SwiftUI das zweite
+                // Blatt -- es blitzt auf und ist wieder weg. Ob das passiert, haengt daran, wie
+                // schnell das Bild geladen war; deshalb traf es mal das eine, mal das andere Foto.
+                try? await Task.sleep(for: .milliseconds(400))
+
+                // Verkleinert: ein Foto aus der Kamera hat zwoelf Megapixel, im Zuschneiden
+                // braucht es davon keines. Der Avatar ist am Ende 240 Punkte gross.
+                pendingCrop = ProfilePhotoCropRequest(image: ProfilePhoto.downscaled(image))
             }
         }
         // Ein eigener Vollbild-Schritt zum Zuschneiden statt den automatischen Mittenzuschnitt
         // sofort zu uebernehmen -- bei einem nicht mittig stehenden Gesicht traf der sonst
         // daneben, und ohne die Wahl wirkte das Ergebnis zufaellig zugeschnitten.
-        // Fuer den Fall, dass lokal Daten eines anderen Kontos liegen -- etwa nach einem Wechsel,
-        // den die App noch nicht mitbekommen hat. Sie lassen sich weder hochladen (der Server
-        // laesst fremde Zeilen nicht aendern) noch von selbst wegraeumen.
-        .confirmationDialog(
-            "Lokale Daten neu laden?",
-            isPresented: $showingReloadConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button("Neu laden", role: .destructive) {
-                Task {
-                    isReloading = true
-                    defer { isReloading = false }
-                    AccountScope.clearSyncedData(in: modelContext)
-                    await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
-                    await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
-                }
-            }
-            Button("Abbrechen", role: .cancel) {}
-        } message: {
-            Text("Einkaufslisten, Buchungen und Belege auf diesem Gerät werden gelöscht und vom Server neu geholt. Was noch nicht hochgeladen wurde, geht dabei verloren.")
-        }
         .fullScreenCover(item: $pendingCrop) { request in
             ShoppingParticipantPhotoCropView(
                 image: request.image,
@@ -1009,6 +991,23 @@ private struct ProfileHeaderSection: View {
 private struct ProfilePhotoCropRequest: Identifiable {
     let id = UUID()
     let image: UIImage
+}
+
+nonisolated enum ProfilePhoto {
+    static let croppingEdge: CGFloat = 1200
+
+    static func downscaled(_ image: UIImage) -> UIImage {
+        let longestEdge = max(image.size.width, image.size.height)
+        guard longestEdge > croppingEdge else { return image }
+
+        let scale = croppingEdge / longestEdge
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
+    }
 }
 
 private struct MeasurementSettingsSection: View {

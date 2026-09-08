@@ -168,6 +168,9 @@ final class ShoppingSyncEngine {
             if known != nil {
                 // Hier war ein Bild und ist es nicht mehr: der Nutzer hat es entfernt.
                 do {
+                    // Nur wenn der Nutzer das Bild selbst entfernt hat -- beim Loeschen eines
+                    // Artikels bleibt die Datei liegen. Eine geloeschte Datei ist endgueltig weg,
+                    // eine Zeile laesst sich zurueckholen.
                     if let path = item.remoteImagePath {
                         try await backend.images.delete(path: path)
                     }

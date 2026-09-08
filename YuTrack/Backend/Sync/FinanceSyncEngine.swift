@@ -459,9 +459,11 @@ final class FinanceSyncEngine {
         for id in plan.deleteOnServer {
             guard var payload = remoteByID[id] else { continue }
             payload.deletedAt = Date()
-            let path = payload.storagePath
+            // Die Datei bleibt liegen. Zeilen bekommen Grabsteine und lassen sich zurueckholen,
+            // Dateien nicht -- eine geloeschte Datei ist endgueltig weg. Ein paar verwaiste Bons
+            // im Speicher sind der guenstigere Fehler; aufraeumen laesst sich das spaeter, ein
+            // verlorener Beleg nicht.
             await push(state: &state.attachments, id: id, fingerprint: nil) {
-                if let path { try? await self.backend.finance.deleteAttachment(path: path) }
                 try await self.backend.finance.upsert(attachments: [payload])
             }
             state.attachmentFiles[id] = nil

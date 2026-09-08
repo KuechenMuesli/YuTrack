@@ -9,7 +9,10 @@ import SwiftData
 // nach, einmalig, und nur fuer Eintraege, die lokal ohne Daten dastehen.
 @MainActor
 enum AttachedDataRepair {
-    private static let completedKey = "attachedDataRepairCompleted"
+    // Die Nummer im Schluessel laesst den Nachtrag erneut laufen. Noetig geworden, weil beim
+    // Wiederherstellen der Zeilen die Dateien in Storage schon geloescht waren -- der alte
+    // Speicher haelt sie weiterhin.
+    private static let completedKey = "attachedDataRepairCompleted2"
 
     static func runIfNeeded(into container: ModelContainer) {
         guard !UserDefaults.standard.bool(forKey: completedKey) else { return }
@@ -22,7 +25,7 @@ enum AttachedDataRepair {
         let missingAttachments = ((try? target.fetch(FetchDescriptor<TransactionAttachment>())) ?? [])
             .filter { $0.data == nil }
         let missingItems = ((try? target.fetch(FetchDescriptor<ShoppingListItem>())) ?? [])
-            .filter { $0.imageData == nil && $0.imageThumbnailData != nil }
+            .filter { $0.imageData == nil }
 
         guard !missingAttachments.isEmpty || !missingItems.isEmpty else {
             UserDefaults.standard.set(true, forKey: completedKey)
@@ -41,6 +44,9 @@ enum AttachedDataRepair {
             for attachment in missingAttachments {
                 guard let data = legacyAttachments[attachment.id]?.data else { continue }
                 attachment.data = data
+                // Der Pfad muss weg: die Datei dahinter gibt es nicht mehr, und mit gesetztem
+                // Pfad hielte der Abgleich das Bild fuer vorhanden und luede es nie wieder hoch.
+                attachment.remoteStoragePath = nil
                 recovered.attachments += 1
             }
 
@@ -51,6 +57,8 @@ enum AttachedDataRepair {
             for item in missingItems {
                 guard let data = legacyItems[item.id]?.imageData else { continue }
                 item.imageData = data
+                item.imageThumbnailData = legacyItems[item.id]?.imageThumbnailData
+                item.remoteImagePath = nil
                 recovered.items += 1
             }
 

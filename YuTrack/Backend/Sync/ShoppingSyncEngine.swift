@@ -1,0 +1,253 @@
+import Foundation
+import SwiftData
+
+// Der Abgleich zwischen dem lokalen Speicher und dem Server. Er laeuft **nach** der Eingabe, nie
+// davor: geschrieben wird weiterhin sofort in SwiftData, sonst waere die Bediengeschwindigkeit
+// dahin, um die es in dieser App zuerst geht.
+@MainActor
+final class ShoppingSyncEngine {
+    static let shared = ShoppingSyncEngine()
+
+    private let backend: BackendEnvironment
+    private var isRunning = false
+
+    init(backend: BackendEnvironment = .shared) {
+        self.backend = backend
+    }
+
+    func syncIfPossible(in modelContext: ModelContext) async {
+        guard backend.isConfigured, !isRunning else { return }
+        guard let sessions = backend.sessions,
+              let userID = try? await sessions.currentUserID()
+        else { return }
+
+        isRunning = true
+        defer { isRunning = false }
+
+        do {
+            try await sync(userID: userID, in: modelContext)
+        } catch {
+            ShoppingSyncLog.failure(error)
+        }
+    }
+
+    private func sync(userID: UUID, in modelContext: ModelContext) async throws {
+        var state = ShoppingSyncState.load(for: userID)
+
+        let localLists = (try? modelContext.fetch(FetchDescriptor<ShoppingList>())) ?? []
+        let listsByID = Dictionary(localLists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+        let remoteLists = try await backend.shopping.lists(changedSince: nil)
+        let remoteListsByID = Dictionary(remoteLists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+        let listPlan = ShoppingSyncPlanner.plan(
+            local: listsByID.mapValues(Self.fingerprint(of:)),
+            known: state.lists,
+            remote: remoteListsByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
+            remotelyDeleted: Set(remoteLists.filter(\.isDeleted).map(\.id))
+        )
+
+        try await applyListPlan(listPlan, lists: listsByID, remote: remoteListsByID, userID: userID, state: &state, in: modelContext)
+
+        // Erst nach den Listen, und nur fuer die, die es danach noch gibt: ein Artikel ohne seine
+        // Liste hat nirgends hin.
+        let survivingLists = (try? modelContext.fetch(FetchDescriptor<ShoppingList>())) ?? []
+        let survivingByID = Dictionary(survivingLists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        try await syncItems(lists: survivingByID, userID: userID, state: &state, in: modelContext)
+
+        state.save(for: userID)
+        try? modelContext.save()
+    }
+
+    private func applyListPlan(
+        _ plan: ShoppingSyncPlanner.Plan,
+        lists: [UUID: ShoppingList],
+        remote: [UUID: RemoteShoppingList],
+        userID: UUID,
+        state: inout ShoppingSyncState,
+        in modelContext: ModelContext
+    ) async throws {
+        for id in plan.apply {
+            guard let payload = remote[id] else { continue }
+            let list = lists[id] ?? {
+                let created = ShoppingList(name: payload.name)
+                created.id = payload.id
+                modelContext.insert(created)
+                return created
+            }()
+            list.name = payload.name
+            list.emoji = payload.emoji ?? ""
+            state.lists[id] = Self.fingerprint(of: payload)
+        }
+
+        for id in plan.deleteLocally {
+            guard let list = lists[id] else { continue }
+            modelContext.delete(list)
+            state.lists[id] = nil
+        }
+
+        let pushed = plan.push.compactMap { id -> RemoteShoppingList? in
+            guard let list = lists[id] else { return nil }
+            return Self.payload(of: list, ownerID: userID)
+        }
+        if !pushed.isEmpty {
+            try await backend.shopping.upsert(lists: pushed)
+            for payload in pushed { state.lists[payload.id] = Self.fingerprint(of: payload) }
+        }
+
+        // Geloescht wird auf dem Server als Grabstein, nicht als entfernte Zeile: ein anderes
+        // Geraet erfaehrt sonst nie davon und legt den Eintrag beim naechsten Senden wieder an.
+        let tombstones = plan.deleteOnServer.compactMap { id -> RemoteShoppingList? in
+            guard var payload = remote[id] else { return nil }
+            payload.deletedAt = Date()
+            return payload
+        }
+        if !tombstones.isEmpty {
+            try await backend.shopping.upsert(lists: tombstones)
+            for payload in tombstones { state.lists[payload.id] = nil }
+        }
+    }
+
+    private func syncItems(
+        lists: [UUID: ShoppingList],
+        userID: UUID,
+        state: inout ShoppingSyncState,
+        in modelContext: ModelContext
+    ) async throws {
+        guard !lists.isEmpty else { return }
+
+        let localItems = (try? modelContext.fetch(FetchDescriptor<ShoppingListItem>()))?
+            .filter { $0.list.map { lists[$0.id] != nil } ?? false } ?? []
+        let itemsByID = Dictionary(localItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+        let remoteItems = try await backend.shopping.items(inLists: Array(lists.keys), changedSince: nil)
+        let remoteByID = Dictionary(remoteItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+        let plan = ShoppingSyncPlanner.plan(
+            local: itemsByID.mapValues(Self.fingerprint(of:)),
+            known: state.items,
+            remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
+            remotelyDeleted: Set(remoteItems.filter(\.isDeleted).map(\.id))
+        )
+
+        for id in plan.apply {
+            guard let payload = remoteByID[id], let list = lists[payload.listID] else { continue }
+            let item = itemsByID[id] ?? {
+                let created = ShoppingListItem(name: payload.name, categoryName: payload.categoryName)
+                created.id = payload.id
+                created.list = list
+                modelContext.insert(created)
+                return created
+            }()
+            item.name = payload.name
+            item.quantity = payload.quantity
+            item.unit = ShoppingUnit.canonical(payload.unit ?? ShoppingUnit.defaultUnit)
+            item.categoryName = payload.categoryName
+            item.isCompleted = payload.isCompleted
+            state.items[id] = Self.fingerprint(of: payload)
+        }
+
+        for id in plan.deleteLocally {
+            guard let item = itemsByID[id] else { continue }
+            modelContext.delete(item)
+            state.items[id] = nil
+        }
+
+        let pushed = plan.push.compactMap { id -> RemoteShoppingItem? in
+            guard let item = itemsByID[id], let listID = item.list?.id else { return nil }
+            return Self.payload(of: item, listID: listID, userID: userID)
+        }
+        if !pushed.isEmpty {
+            try await backend.shopping.upsert(items: pushed)
+            for payload in pushed { state.items[payload.id] = Self.fingerprint(of: payload) }
+        }
+
+        let tombstones = plan.deleteOnServer.compactMap { id -> RemoteShoppingItem? in
+            guard var payload = remoteByID[id] else { return nil }
+            payload.deletedAt = Date()
+            return payload
+        }
+        if !tombstones.isEmpty {
+            try await backend.shopping.upsert(items: tombstones)
+            for payload in tombstones { state.items[payload.id] = nil }
+        }
+    }
+
+    private static func fingerprint(of list: ShoppingList) -> String {
+        ShoppingSyncFingerprint.list(
+            name: list.name,
+            emoji: list.emoji,
+            layoutName: list.layout?.name,
+            categoryNames: (list.layout?.categories ?? []).sorted { $0.sortOrder < $1.sortOrder }.map(\.name)
+        )
+    }
+
+    private static func fingerprint(of payload: RemoteShoppingList) -> String {
+        ShoppingSyncFingerprint.list(
+            name: payload.name,
+            emoji: payload.emoji,
+            layoutName: payload.layoutName,
+            categoryNames: payload.categoryNames
+        )
+    }
+
+    private static func fingerprint(of item: ShoppingListItem) -> String {
+        ShoppingSyncFingerprint.item(
+            name: item.name,
+            quantity: item.quantity,
+            unit: item.unit,
+            categoryName: item.categoryName,
+            isCompleted: item.isCompleted,
+            sortOrder: 0
+        )
+    }
+
+    private static func fingerprint(of payload: RemoteShoppingItem) -> String {
+        ShoppingSyncFingerprint.item(
+            name: payload.name,
+            quantity: payload.quantity,
+            unit: payload.unit,
+            categoryName: payload.categoryName,
+            isCompleted: payload.isCompleted,
+            sortOrder: payload.sortOrder
+        )
+    }
+
+    private static func payload(of list: ShoppingList, ownerID: UUID) -> RemoteShoppingList {
+        RemoteShoppingList(
+            id: list.id,
+            ownerID: ownerID,
+            name: list.name,
+            emoji: list.emoji,
+            layoutName: list.layout?.name,
+            categoryNames: (list.layout?.categories ?? []).sorted { $0.sortOrder < $1.sortOrder }.map(\.name),
+            updatedAt: Date(),
+            deletedAt: nil
+        )
+    }
+
+    private static func payload(of item: ShoppingListItem, listID: UUID, userID: UUID) -> RemoteShoppingItem {
+        RemoteShoppingItem(
+            id: item.id,
+            listID: listID,
+            name: item.name,
+            quantity: item.quantity,
+            unit: item.unit,
+            categoryName: item.categoryName,
+            isCompleted: item.isCompleted,
+            sortOrder: 0,
+            createdByUserID: userID,
+            createdAt: item.createdAt,
+            updatedAt: Date(),
+            deletedAt: nil
+        )
+    }
+}
+
+nonisolated enum ShoppingSyncLog {
+    static func failure(_ error: Error) {
+        // Bewusst nur ins Log: ein fehlgeschlagener Abgleich darf den Einkauf nicht unterbrechen.
+        // Die Daten stehen lokal, der naechste Versuch kommt beim naechsten Start.
+        print("[YuTrack] Abgleich Einkauf: \(error.localizedDescription)")
+    }
+}

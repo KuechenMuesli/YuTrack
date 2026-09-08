@@ -823,6 +823,34 @@ ueber SwiftData und CloudKit.
 Lokal: `supabase start` im Repo-Wurzelverzeichnis (braucht Docker), dann Adresse und `anon key`
 aus der Ausgabe in `YuTrack/Backend/Supabase/SupabaseConfiguration.plist` eintragen.
 
+### Abgleich der Einkaufslisten mit dem Server
+
+**Lokal bleibt die Quelle fuer die Oberflaeche.** Geschrieben wird weiterhin sofort in SwiftData,
+der Abgleich laeuft danach -- alles andere waere gegen die oberste Priorität dieser App. Der
+Abgleich laeuft beim Start und beim Wechsel in den Vordergrund; ohne hinterlegten Dienst oder ohne
+Anmeldung tut er nichts.
+
+- **Verglichen werden Fingerabdruecke, nicht Zeitstempel** (`ShoppingSyncPlanner`, rein und per
+  `swift` pruefbar). Drei Staende stehen sich gegenueber: hier, dort, und der zuletzt geeinigte.
+  Ohne den mittleren liesse sich "hier neu" nicht von "dort geloescht" unterscheiden -- SwiftData
+  fuehrt keine Grabsteine, ein verschwundener Eintrag sieht sonst aus wie einer, den es nie gab.
+- **Bei beidseitiger Aenderung gewinnt der Server.** Nicht weil das klueger waere, sondern weil es
+  die einzige Regel ist, die auf allen Geraeten gleich ausfaellt; jede Regel ueber Geraete-
+  Zeitstempel haengt an deren Uhren. Dieselbe Entscheidung wie im CloudKit-Abgleich.
+- **Ein hier geloeschter Eintrag wird dort zum Grabstein** (`deleted_at`), nicht zur entfernten
+  Zeile. Sonst erfaehrt ein zweites Geraet nie davon und legt ihn beim naechsten Senden wieder an.
+- **Ist ein Eintrag hier vorhanden und dort spurlos verschwunden, wird er hochgeladen** -- nicht
+  geloescht. Ein Eintrag zu viel ist aergerlich, ein verlorener Einkaufszettel schlimmer.
+- **Der geeinigte Stand liegt je Konto getrennt** (`ShoppingSyncState`, Schluessel mit der
+  Nutzerkennung). Ohne diese Trennung hielte die App nach einem Kontowechsel die Listen des einen
+  Kontos fuer den bekannten Stand des anderen und loeschte sie serverseitig weg.
+- **Artikel erst nach den Listen**, und nur fuer Listen, die es danach noch gibt: ein Artikel ohne
+  seine Liste hat nirgends hin.
+- **CloudKit laeuft vorerst weiter.** Beide Abgleiche gleichzeitig sind kein Dauerzustand -- sie
+  wuerden sich gegenseitig ueberschreiben, sobald ein zweites Geraet dazukommt. Abgeschaltet wird
+  CloudKit fuer den Einkauf erst, wenn der Server-Abgleich steht und die Freigabe darauf umgebaut
+  ist.
+
 ### Externe Dienste
 
 Einzige Netzwerkabhängigkeit: **OpenFoodFacts** in [FoodProductLookup.swift](YuTrack/FoodProductLookup.swift).

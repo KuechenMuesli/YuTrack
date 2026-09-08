@@ -1,0 +1,125 @@
+import CryptoKit
+import Foundation
+
+// Wer gewinnt, wenn beide Seiten sich geaendert haben? Der Server. Dieselbe Regel wie beim
+// CloudKit-Abgleich -- sie ist nicht die klügere, sondern die **einzige, die auf allen Geraeten
+// gleich ausfaellt**. Jede Regel, die auf Zeitstempeln der Geraete beruht, haengt an deren Uhren.
+nonisolated enum ShoppingSyncPlanner {
+    struct Plan: Equatable, Sendable {
+        var push: [UUID] = []
+        var apply: [UUID] = []
+        var deleteOnServer: [UUID] = []
+        var deleteLocally: [UUID] = []
+
+        var isEmpty: Bool {
+            push.isEmpty && apply.isEmpty && deleteOnServer.isEmpty && deleteLocally.isEmpty
+        }
+    }
+
+    // `known` ist der Stand, auf den sich beide Seiten zuletzt geeinigt haben. Ohne ihn liesse
+    // sich "hier neu" nicht von "dort geloescht" unterscheiden -- SwiftData fuehrt keine
+    // Grabsteine, ein verschwundener Eintrag sieht sonst aus wie einer, den es nie gab.
+    static func plan(
+        local: [UUID: String],
+        known: [UUID: String],
+        remote: [UUID: String],
+        remotelyDeleted: Set<UUID> = []
+    ) -> Plan {
+        var plan = Plan()
+
+        for id in Set(local.keys).union(known.keys).union(remote.keys).sorted(by: { $0.uuidString < $1.uuidString }) {
+            let localPrint = local[id]
+            let knownPrint = known[id]
+            let remotePrint = remote[id]
+
+            if remotelyDeleted.contains(id) {
+                if localPrint != nil { plan.deleteLocally.append(id) }
+                continue
+            }
+
+            switch (localPrint, remotePrint) {
+            case (nil, nil):
+                continue
+
+            case (nil, .some):
+                // Kennen wir den Eintrag aus einem frueheren Abgleich, ist er hier geloescht
+                // worden. Kennen wir ihn nicht, ist er dort neu.
+                if knownPrint != nil {
+                    plan.deleteOnServer.append(id)
+                } else {
+                    plan.apply.append(id)
+                }
+
+            case (.some, nil):
+                // Auf dem Server nie angekommen -- oder dort geloescht, ohne dass wir einen
+                // Grabstein gesehen haben. Im Zweifel hochladen: ein Eintrag zu viel ist
+                // aergerlich, ein verlorener Einkaufszettel schlimmer.
+                plan.push.append(id)
+
+            case let (.some(localPrint), .some(remotePrint)):
+                if remotePrint != knownPrint {
+                    plan.apply.append(id)
+                } else if localPrint != knownPrint {
+                    plan.push.append(id)
+                }
+            }
+        }
+
+        return plan
+    }
+}
+
+// Beide Seiten muessen denselben Fingerabdruck aus denselben Werten bilden -- sonst sieht jeder
+// Abgleich eine Aenderung, wo keine ist, und die Daten laufen im Kreis.
+nonisolated enum ShoppingSyncFingerprint {
+    static func list(name: String, emoji: String?, layoutName: String?, categoryNames: [String]) -> String {
+        digest([name, emoji ?? "", layoutName ?? "", categoryNames.joined(separator: "\u{1F}")])
+    }
+
+    static func item(
+        name: String,
+        quantity: Double,
+        unit: String?,
+        categoryName: String,
+        isCompleted: Bool,
+        sortOrder: Int
+    ) -> String {
+        digest([
+            name,
+            String(format: "%.3f", quantity),
+            unit ?? "",
+            categoryName,
+            isCompleted ? "1" : "0",
+            String(sortOrder)
+        ])
+    }
+
+    private static func digest(_ parts: [String]) -> String {
+        let joined = parts.joined(separator: "\u{1E}")
+        return SHA256.hash(data: Data(joined.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+// Der geeinigte Stand liegt je Konto getrennt: wer das Konto wechselt, faengt bei null an --
+// sonst hielte die App die Listen des einen Kontos fuer den bekannten Stand des anderen und
+// loeschte sie serverseitig weg.
+nonisolated struct ShoppingSyncState: Codable, Equatable, Sendable {
+    var lists: [UUID: String] = [:]
+    var items: [UUID: String] = [:]
+
+    static func key(for userID: UUID) -> String {
+        "shoppingSyncState-\(userID.uuidString)"
+    }
+
+    static func load(for userID: UUID, defaults: UserDefaults = .standard) -> ShoppingSyncState {
+        guard let data = defaults.data(forKey: key(for: userID)),
+              let state = try? JSONDecoder().decode(ShoppingSyncState.self, from: data)
+        else { return ShoppingSyncState() }
+        return state
+    }
+
+    func save(for userID: UUID, defaults: UserDefaults = .standard) {
+        guard let data = try? JSONEncoder().encode(self) else { return }
+        defaults.set(data, forKey: Self.key(for: userID))
+    }
+}

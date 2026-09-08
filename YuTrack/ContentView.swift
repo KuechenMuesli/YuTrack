@@ -87,6 +87,7 @@ struct ContentView: View {
                 ShoppingShareSyncService.shared.start()
                 await syncHealthDataIfPossible(settings: settings)
                 await HealthExportService.shared.exportIfEnabled(in: modelContext, verifyingHealthContents: true)
+                await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
             }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .background {
@@ -107,6 +108,7 @@ struct ContentView: View {
                     // Beim Wechsel in den Hintergrund bleibt der App oft keine Zeit mehr dafuer --
                     // der Weg nach vorn ist der verlaessliche.
                     await HealthExportService.shared.exportIfEnabled(in: modelContext)
+                    await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                 }
             }
             .onAppear {

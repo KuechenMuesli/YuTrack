@@ -863,6 +863,8 @@ private struct HeightInputRow: View {
 // in geteilten Listen wie auf dem Server. Was Apple bei der Anmeldung geliefert hat, ist nur der
 // erste Wert dieses Feldes, kein zweiter Name daneben.
 private struct ProfileHeaderSection: View {
+    @Environment(\.modelContext) private var modelContext
+
     let controller: AccountController
     @Bindable var settings: UserSettings
 
@@ -941,7 +943,13 @@ private struct ProfileHeaderSection: View {
             AccountPasswordRow(controller: controller)
 
             Button("Abmelden", role: .destructive) {
-                controller.signOut()
+                // Erst hochladen, was noch aussteht, dann abmelden: danach fehlt die Sitzung, und
+                // beim naechsten Anmelden mit einem anderen Konto wird lokal geleert.
+                Task {
+                    await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
+                    await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
+                    controller.signOut()
+                }
             }
         }
         .onChange(of: selectedPhoto) { _, photo in

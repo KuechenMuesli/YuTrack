@@ -4,28 +4,8 @@
     "" : {
       "shouldTranslate" : false
     },
-    "%lld neue Artikel" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld new items"
-          }
-        }
-      }
-    },
     "-" : {
       "shouldTranslate" : false
-    },
-    "Unter diesem Namen und mit diesem Bild sehen dich andere in geteilten Listen. Ohne Farbauswahl bekommst du beim ersten Teilen eine zufällige." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This is the name and picture others see in shared lists. Without a colour choice you get a random one the first time you share."
-          }
-        }
-      }
     },
     "„%@“ gehört auf dem Server einem anderen Konto und wird nicht abgeglichen." : {
       "localizations" : {
@@ -657,6 +637,16 @@
         }
       }
     },
+    "%lld neue Artikel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld new items"
+          }
+        }
+      }
+    },
     "%lld offen" : {
       "localizations" : {
         "en" : {
@@ -1181,6 +1171,7 @@
       }
     },
     "Angezeigter Name" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2209,6 +2200,7 @@
       }
     },
     "Dein Name" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2219,6 +2211,7 @@
       }
     },
     "Deine Daten liegen weiterhin auf dem Gerät und in deiner iCloud. Die Anmeldung ist die Grundlage für ein Konto, an dem sie später hängen." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2423,6 +2416,7 @@
       }
     },
     "Die Anmeldung mit Apple ist für dieses Profil nicht freigeschaltet." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3278,6 +3272,7 @@
       }
     },
     "Einstellungen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4870,6 +4865,7 @@
       }
     },
     "Konto" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6171,6 +6167,7 @@
       }
     },
     "Profil in geteilten Listen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6430,6 +6427,7 @@
       }
     },
     "So erscheinst du an Artikeln in geteilten Listen. Deinen Namen kennt iCloud nur für die anderen, nicht für dich selbst – ohne Eintrag stehen deine eigenen Artikel bei dir als „Du“. Ohne Farbauswahl bekommst du beim ersten Teilen eine zufällige." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6999,6 +6997,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This is the name others see in shared shopping lists. Your real name or a made-up one — either works."
+          }
+        }
+      }
+    },
+    "Unter diesem Namen und mit diesem Bild sehen dich andere in geteilten Listen. Ohne Farbauswahl bekommst du beim ersten Teilen eine zufällige." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is the name and picture others see in shared lists. Without a colour choice you get a random one the first time you share."
           }
         }
       }

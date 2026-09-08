@@ -43,6 +43,14 @@ final class ShoppingMemberDirectory {
         }
     }
 
+    func reset() {
+        currentUserID = nil
+        membersByList = [:]
+        namesByUser = [:]
+        photosByUser = [:]
+        colorSlotsByUser = [:]
+    }
+
     func photo(for userID: UUID) -> Data? {
         photosByUser[userID]
     }

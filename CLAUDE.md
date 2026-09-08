@@ -594,6 +594,14 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   wird vorgelesen und abgetippt, und genau die verwechselt man dabei.
 - **Kein Leserecht auf fremde Profile**: sichtbar sind das eigene und die Profile von Leuten, mit
   denen man eine Liste teilt.
+- **Die lokalen Speicher gehoeren zum Konto, nicht zum Geraet.** Meldet sich jemand anderes an,
+  leert `AccountScope.adopt` alles, was abgeglichen wird -- Listen, Artikel, Layouts, gelernte
+  Regeln, Buchungen, Kategorien, Budgets, Belege -- dazu Name, Bild und Farbe. Ohne diesen Schritt
+  sieht der naechste Angemeldete die Daten des vorigen: das Abmelden raeumt nur die Sitzung weg,
+  nicht den Speicher. Die Mail stimmte dabei (sie kommt aus der Sitzung), Name und Daten nicht.
+  **Beim allerersten Mal wird nichts geleert** -- da gibt es keinen Vorgaenger, und die
+  vorhandenen Daten sind die eigenen, gerade erst umgezogen. Einstellungen wie Theme, Einheiten
+  und Datumsformat bleiben ebenfalls stehen: sie gehoeren zum Geraet.
 - **Es gibt genau einen Namen**, und er steht in `UserSettings.shareDisplayName`. Der Profil-Tab
   ist die einzige Stelle, an der er gepflegt wird; was Apple bei der Anmeldung liefert und was im
   Server-Profil steht, sind nur seine ersten Werte. Geaendert laeuft er von dort in das Profil auf

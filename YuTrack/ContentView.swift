@@ -77,6 +77,15 @@ struct ContentView: View {
                 settings.shareDisplayName = name
                 try? modelContext.save()
             }
+            // Sofort nach dem Anmelden abgleichen: dabei faellt auf, wenn der lokale Bestand zu
+            // einem anderen Konto gehoert -- sonst saehe man dessen Daten bis zum naechsten Takt.
+            .onChange(of: appleSignIn.isSignedIn) { _, isSignedIn in
+                guard isSignedIn else { return }
+                Task {
+                    await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
+                    await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
+                }
+            }
             // Vom Server herein: auf einem neuen Geraet steht lokal noch nichts, das Profil aber
             // kennt den Namen laengst.
             .onChange(of: appleSignIn.displayName) { _, name in

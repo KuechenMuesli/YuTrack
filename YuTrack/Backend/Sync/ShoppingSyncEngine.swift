@@ -71,6 +71,9 @@ final class ShoppingSyncEngine {
         isRunning = true
         defer { isRunning = false }
 
+        // Vor allem anderen: gehoert der lokale Bestand ueberhaupt zu diesem Konto?
+        AccountScope.adopt(userID: userID, in: modelContext)
+
         do {
             lastFailure = nil
             try await sync(userID: userID, in: modelContext)

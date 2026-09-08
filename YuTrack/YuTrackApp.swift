@@ -87,13 +87,6 @@ enum YuTrackModelContainer {
 
     static let cloudKitContainerIdentifier = "iCloud.Paul-Simon.YuTrack"
 
-    // Geteilte Listen liegen in einem EIGENEN Container. NSPersistentCloudKitContainer -- der
-    // Unterbau von SwiftData -- holt Datenbank-Aenderungen fuer *alle* Zonen seiner privaten
-    // Datenbank und versucht auch fremde zu importieren. Lagen unsere Freigabe-Zonen daneben,
-    // scheiterte der Import ("Zone Not Found"), und der Spiegel setzte sich komplett zurueck
-    // ('ZoneDeleted') -- was ohne @Attribute(.unique) Listen und Artikel verdoppelt.
-    static let sharingCloudKitContainerIdentifier = "iCloud.Paul-Simon.YuTrack.Sharing"
-
     static let appGroupIdentifier = "group.Paul-Simon.YuTrack"
 
     static var sharedStoreURL: URL? {

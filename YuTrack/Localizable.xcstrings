@@ -7,96 +7,6 @@
     "-" : {
       "shouldTranslate" : false
     },
-    "Abmelden" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign out"
-          }
-        }
-      }
-    },
-    "Angemeldet" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Signed in"
-          }
-        }
-      }
-    },
-    "Angezeigter Name" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Display name"
-          }
-        }
-      }
-    },
-    "Anmelden" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in"
-          }
-        }
-      }
-    },
-    "Bei YuTrack anmelden" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in to YuTrack"
-          }
-        }
-      }
-    },
-    "Benutzername" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Username"
-          }
-        }
-      }
-    },
-    "Benutzernamen bestehen aus 3 bis 20 Kleinbuchstaben, Ziffern, Punkt oder Unterstrich." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usernames are 3 to 20 characters: lowercase letters, digits, dot or underscore."
-          }
-        }
-      }
-    },
-    "Bestätige die Mail, die wir dir geschickt haben, und melde dich dann an." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Confirm the email we sent you, then sign in."
-          }
-        }
-      }
-    },
-    "Bitte gib einen Namen an." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Please enter a name."
-          }
-        }
-      }
-    },
     "Code" : {
       "localizations" : {
         "en" : {
@@ -113,16 +23,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You do not have permission for that."
-          }
-        }
-      }
-    },
-    "Dafür musst du angemeldet sein." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You need to be signed in for that."
           }
         }
       }
@@ -147,102 +47,12 @@
         }
       }
     },
-    "Das Passwort braucht mindestens 6 Zeichen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The password needs at least 6 characters."
-          }
-        }
-      }
-    },
-    "Deine Daten liegen weiterhin auf dem Gerät und in deiner iCloud. Die Anmeldung ist die Grundlage für ein Konto, an dem sie später hängen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your data stays on the device and in your iCloud. Signing in is the basis for an account it can be tied to later on."
-          }
-        }
-      }
-    },
     "Der Link gilt sieben Tage und kann von mehreren Personen benutzt werden." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The link is valid for seven days and can be used by several people."
-          }
-        }
-      }
-    },
-    "Der Server hat mit %lld geantwortet." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The server responded with %lld."
-          }
-        }
-      }
-    },
-    "Die Anmeldung hat keine Apple-Kennung geliefert." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The sign-in did not return an Apple identifier."
-          }
-        }
-      }
-    },
-    "Die Anmeldung ist abgelaufen. Melde dich erneut an." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your session has expired. Please sign in again."
-          }
-        }
-      }
-    },
-    "Die Anmeldung ist die Grundlage dafür, dass deine Daten an deinem Konto hängen und du Einkaufslisten teilen kannst." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Signing in is what ties your data to your account and lets you share shopping lists."
-          }
-        }
-      }
-    },
-    "Die Anmeldung mit Apple ist für dieses Profil nicht freigeschaltet." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in with Apple is not enabled for this profile."
-          }
-        }
-      }
-    },
-    "Die Anmeldung mit Apple übernimmt deinen Namen für geteilte Einkaufslisten und ist die Grundlage dafür, dass deine Daten später an deinem Konto hängen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Signing in with Apple picks up your name for shared shopping lists and is the basis for tying your data to your account later on."
-          }
-        }
-      }
-    },
-    "Die Antwort des Servers passte nicht: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The server's response did not match: %@"
           }
         }
       }
@@ -257,52 +67,12 @@
         }
       }
     },
-    "Dieser Benutzername ist schon vergeben." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "That username is already taken."
-          }
-        }
-      }
-    },
     "Dieser Einladungslink ist unvollständig." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "This invitation link is incomplete."
-          }
-        }
-      }
-    },
-    "Dieser Link ist abgelaufen oder wurde schon benutzt." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This link has expired or has already been used."
-          }
-        }
-      }
-    },
-    "Du bist angemeldet. Vergib in den Einstellungen ein neues Passwort." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You are signed in. Set a new password in Settings."
-          }
-        }
-      }
-    },
-    "E-Mail" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Email"
           }
         }
       }
@@ -337,72 +107,12 @@
         }
       }
     },
-    "Für dieses Gerät ist kein Server hinterlegt." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No server is configured for this device."
-          }
-        }
-      }
-    },
-    "Getrackte Kalorien, Protein, Fett und Kohlenhydrate sowie selbst erfasste Gewichte gehen nach Health. Gewicht, das von dort kam, bleibt außen vor. Wird die Einstellung wieder ausgeschaltet, bleibt das Geschriebene in Health stehen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tracked calories, protein, fat and carbohydrates as well as weights you entered yourself are written to Health. Weight that came from Health is left out. If you turn this setting off again, what has already been written stays in Health."
-          }
-        }
-      }
-    },
-    "Konto" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Account"
-          }
-        }
-      }
-    },
-    "Leere Antwort des Servers." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The server returned an empty response."
-          }
-        }
-      }
-    },
     "Link teilen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Share link"
-          }
-        }
-      }
-    },
-    "Modus" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mode"
-          }
-        }
-      }
-    },
-    "Nach Health schreiben" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Write to Health"
           }
         }
       }
@@ -417,112 +127,12 @@
         }
       }
     },
-    "Neues Passwort" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New password"
-          }
-        }
-      }
-    },
-    "Passwort geändert." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Password changed."
-          }
-        }
-      }
-    },
-    "Passwort vergessen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forgot password"
-          }
-        }
-      }
-    },
-    "Passwort ändern" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Change password"
-          }
-        }
-      }
-    },
-    "Passwort" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Password"
-          }
-        }
-      }
-    },
     "Per Link einladen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invite by link"
-          }
-        }
-      }
-    },
-    "Registrieren" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign up"
-          }
-        }
-      }
-    },
-    "Später anmelden" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in later"
-          }
-        }
-      }
-    },
-    "Unerwartete Antwort des Servers." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unexpected response from the server."
-          }
-        }
-      }
-    },
-    "Unter diesem Namen können dich andere zu Einkaufslisten einladen. 3 bis 20 Zeichen, klein geschrieben." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Others can invite you to shopping lists under this name. 3 to 20 characters, lowercase."
-          }
-        }
-      }
-    },
-    "Unter diesem Namen sehen dich andere in geteilten Einkaufslisten. Dein echter Name oder ein ausgedachter — beides geht." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This is the name others see in shared shopping lists. Your real name or a made-up one — either works."
           }
         }
       }
@@ -557,22 +167,13 @@
         }
       }
     },
-    "Wir haben dir eine Mail zum Zurücksetzen geschickt." : {
+    "„%@“ löschen?" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We have sent you an email to reset your password."
-          }
-        }
-      }
-    },
-    "Zu viele Versuche in kurzer Zeit. Warte ein paar Minuten und versuch es dann noch einmal." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Too many attempts in a short time. Wait a few minutes and try again."
+            "value" : "Delete “%@”?"
           }
         }
       }
@@ -589,26 +190,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "\"%@\" is still used by these lists: %@. Assign a different layout to those lists first (under \"Manage lists\")."
-          }
-        }
-      }
-    },
-    "oder" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "or"
-          }
-        }
-      }
-    },
-    "wird vergeben …" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "being assigned …"
           }
         }
       }
@@ -858,6 +439,17 @@
         }
       }
     },
+    "%1$lld Buchungen wechseln zu „%2$@“." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld transactions move to “%2$@”."
+          }
+        }
+      }
+    },
     "%1$lld von %2$lld abgeschlossenen Zeiträumen eingehalten" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -865,6 +457,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld of %2$lld completed periods kept"
+          }
+        }
+      }
+    },
+    "%1$lld wiederkehrende Buchungen wechseln zu „%2$@“." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld recurring transactions move to “%2$@”."
           }
         }
       }
@@ -919,6 +522,7 @@
       }
     },
     "%lld Buchungen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -981,6 +585,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete %lld transactions"
+          }
+        }
+      }
+    },
+    "%lld Budgets verlieren diese Kategorie." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld budgets lose this category."
           }
         }
       }
@@ -1070,6 +685,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld total"
+          }
+        }
+      }
+    },
+    "%lld im Rahmen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld on track"
           }
         }
       }
@@ -1193,6 +819,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Imported %lld days from %@."
+          }
+        }
+      }
+    },
+    "%lld überschritten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld over budget"
           }
         }
       }
@@ -1423,6 +1060,17 @@
         }
       }
     },
+    "A bis Z" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A to Z"
+          }
+        }
+      }
+    },
     "Abbrechen" : {
       "localizations" : {
         "en" : {
@@ -1439,6 +1087,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Checked off"
+          }
+        }
+      }
+    },
+    "Abmelden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out"
           }
         }
       }
@@ -1601,6 +1259,17 @@
         }
       }
     },
+    "Älteste zuerst" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oldest first"
+          }
+        }
+      }
+    },
     "An diesem Tag wurden keine Lebensmittel erfasst." : {
       "localizations" : {
         "en" : {
@@ -1631,6 +1300,26 @@
         }
       }
     },
+    "Angemeldet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in"
+          }
+        }
+      }
+    },
+    "Angezeigter Name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Display name"
+          }
+        }
+      }
+    },
     "Anhänge" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1638,6 +1327,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Attachments"
+          }
+        }
+      }
+    },
+    "Anmelden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in"
           }
         }
       }
@@ -1702,6 +1401,17 @@
         }
       }
     },
+    "Artikel aus Foto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Item from photo"
+          }
+        }
+      }
+    },
     "Artikel bearbeiten" : {
       "localizations" : {
         "en" : {
@@ -1718,6 +1428,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dictate items"
+          }
+        }
+      }
+    },
+    "Artikel fotografieren" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photograph item"
           }
         }
       }
@@ -1748,6 +1469,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Item IDs"
+          }
+        }
+      }
+    },
+    "Auf dem Foto erkannt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found on the photo"
           }
         }
       }
@@ -1963,6 +1695,16 @@
         }
       }
     },
+    "Bei YuTrack anmelden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to YuTrack"
+          }
+        }
+      }
+    },
     "Beleg" : {
       "localizations" : {
         "en" : {
@@ -2034,6 +1776,28 @@
         }
       }
     },
+    "Benutzername" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Username"
+          }
+        }
+      }
+    },
+    "Benutzernamen bestehen aus 3 bis 20 Kleinbuchstaben, Ziffern, Punkt oder Unterstrich." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usernames are 3 to 20 characters: lowercase letters, digits, dot or underscore."
+          }
+        }
+      }
+    },
     "Berechnet aus Profil-Grundumsatz; noch zu wenige vollständige Logging-Tage und Gewichtsdaten." : {
       "localizations" : {
         "en" : {
@@ -2070,6 +1834,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Description"
+          }
+        }
+      }
+    },
+    "Bestätige die Mail, die wir dir geschickt haben, und melde dich dann an." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm the email we sent you, then sign in."
           }
         }
       }
@@ -2136,6 +1910,16 @@
         }
       }
     },
+    "Bitte gib einen Namen an." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please enter a name."
+          }
+        }
+      }
+    },
     "Bon hinzufügen?" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2177,12 +1961,45 @@
         }
       }
     },
+    "Buchung hinzufügen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add transaction"
+          }
+        }
+      }
+    },
     "Buchungen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transactions"
+          }
+        }
+      }
+    },
+    "Buchungen %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions %@"
+          }
+        }
+      }
+    },
+    "Buchungen im gewählten Zeitraum" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions in the selected period"
           }
         }
       }
@@ -2257,7 +2074,20 @@
         }
       }
     },
-    "Budget" : {},
+    "Budget" : {
+
+    },
+    "Budget %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget %@"
+          }
+        }
+      }
+    },
     "Budget bearbeiten" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2367,6 +2197,16 @@
         }
       }
     },
+    "Dafür musst du angemeldet sein." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You need to be signed in for that."
+          }
+        }
+      }
+    },
     "Das lässt sich nicht rückgängig machen." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2374,6 +2214,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This cannot be undone."
+          }
+        }
+      }
+    },
+    "Das Passwort braucht mindestens 6 Zeichen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The password needs at least 6 characters."
           }
         }
       }
@@ -2458,6 +2308,16 @@
         }
       }
     },
+    "Deine Daten liegen weiterhin auf dem Gerät und in deiner iCloud. Die Anmeldung ist die Grundlage für ein Konto, an dem sie später hängen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your data stays on the device and in your iCloud. Signing in is the basis for an account it can be tied to later on."
+          }
+        }
+      }
+    },
     "Der Barcode ist ungültig." : {
       "localizations" : {
         "en" : {
@@ -2494,6 +2354,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The item name must not be empty."
+          }
+        }
+      }
+    },
+    "Der Server hat mit %lld geantwortet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server responded with %lld."
           }
         }
       }
@@ -2597,6 +2467,67 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The address must belong to an Apple ID. The person is added but not notified — send them the invitation link afterwards."
+          }
+        }
+      }
+    },
+    "Die Anmeldung hat keine Apple-Kennung geliefert." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sign-in did not return an Apple identifier."
+          }
+        }
+      }
+    },
+    "Die Anmeldung ist abgelaufen. Melde dich erneut an." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your session has expired. Please sign in again."
+          }
+        }
+      }
+    },
+    "Die Anmeldung ist die Grundlage dafür, dass deine Daten an deinem Konto hängen und du Einkaufslisten teilen kannst." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in is what ties your data to your account and lets you share shopping lists."
+          }
+        }
+      }
+    },
+    "Die Anmeldung mit Apple ist für dieses Profil nicht freigeschaltet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with Apple is not enabled for this profile."
+          }
+        }
+      }
+    },
+    "Die Anmeldung mit Apple übernimmt deinen Namen für geteilte Einkaufslisten und ist die Grundlage dafür, dass deine Daten später an deinem Konto hängen." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in with Apple picks up your name for shared shopping lists and is the basis for tying your data to your account later on."
+          }
+        }
+      }
+    },
+    "Die Antwort des Servers passte nicht: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server's response did not match: %@"
           }
         }
       }
@@ -2741,6 +2672,17 @@
         }
       }
     },
+    "Die Kategorie wird entfernt." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The category will be removed."
+          }
+        }
+      }
+    },
     "Die letzte verbleibende Liste kann nicht gelöscht werden." : {
       "localizations" : {
         "en" : {
@@ -2855,12 +2797,33 @@
         }
       }
     },
+    "Dieser Benutzername ist schon vergeben." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That username is already taken."
+          }
+        }
+      }
+    },
     "Dieser Dateityp wird fuer den gewaehlten Anbieter nicht unterstuetzt." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "This file type is not supported for the selected provider."
+          }
+        }
+      }
+    },
+    "Dieser Link ist abgelaufen oder wurde schon benutzt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This link has expired or has already been used."
           }
         }
       }
@@ -2937,6 +2900,16 @@
         }
       }
     },
+    "Du bist angemeldet. Vergib in den Einstellungen ein neues Passwort." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are signed in. Set a new password in Settings."
+          }
+        }
+      }
+    },
     "Dunkel" : {
       "localizations" : {
         "en" : {
@@ -2947,12 +2920,44 @@
         }
       }
     },
+    "Durchschnitt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Average"
+          }
+        }
+      }
+    },
+    "Durchschnitt %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Average %@"
+          }
+        }
+      }
+    },
     "Dynamische Zielwerte" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dynamic targets"
+          }
+        }
+      }
+    },
+    "E-Mail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email"
           }
         }
       }
@@ -3571,6 +3576,17 @@
         }
       }
     },
+    "Etikett wird gelesen …" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading label …"
+          }
+        }
+      }
+    },
     "Export fehlgeschlagen" : {
       "localizations" : {
         "en" : {
@@ -3962,6 +3978,16 @@
         }
       }
     },
+    "Für dieses Gerät ist kein Server hinterlegt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No server is configured for this device."
+          }
+        }
+      }
+    },
     "Für dieses Produkt fehlen Kalorienangaben. Du kannst den Eintrag manuell ergänzen." : {
       "localizations" : {
         "en" : {
@@ -4088,6 +4114,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shared list"
+          }
+        }
+      }
+    },
+    "Getrackte Kalorien, Protein, Fett und Kohlenhydrate sowie selbst erfasste Gewichte gehen nach Health. Gewicht, das von dort kam, bleibt außen vor. Wird die Einstellung wieder ausgeschaltet, bleibt das Geschriebene in Health stehen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tracked calories, protein, fat and carbohydrates as well as weights you entered yourself are written to Health. Weight that came from Health is left out. If you turn this setting off again, what has already been written stays in Health."
           }
         }
       }
@@ -4260,6 +4296,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add"
+          }
+        }
+      }
+    },
+    "Höchste Ausgabe zuerst" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Largest expense first"
+          }
+        }
+      }
+    },
+    "Höchste Einnahme zuerst" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Largest income first"
           }
         }
       }
@@ -4507,6 +4565,17 @@
         }
       }
     },
+    "Kategorie löschen?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete category?"
+          }
+        }
+      }
+    },
     "Kategorien" : {
       "localizations" : {
         "en" : {
@@ -4710,6 +4779,17 @@
         }
       }
     },
+    "Keine Liste gewählt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No list selected"
+          }
+        }
+      }
+    },
     "Keine regelmäßigen Ausgaben im Zeitraum." : {
       "localizations" : {
         "en" : {
@@ -4797,6 +4877,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carbohydrates"
+          }
+        }
+      }
+    },
+    "Konto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account"
           }
         }
       }
@@ -4996,6 +5086,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search food"
+          }
+        }
+      }
+    },
+    "Leere Antwort des Servers." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server returned an empty response."
           }
         }
       }
@@ -5402,6 +5502,16 @@
     "ml" : {
       "shouldTranslate" : false
     },
+    "Modus" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode"
+          }
+        }
+      }
+    },
     "Monat" : {
       "localizations" : {
         "en" : {
@@ -5448,6 +5558,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tomorrow"
+          }
+        }
+      }
+    },
+    "Nach Health schreiben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write to Health"
           }
         }
       }
@@ -5568,6 +5688,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Create new layout..."
+          }
+        }
+      }
+    },
+    "Neues Passwort" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New password"
+          }
+        }
+      }
+    },
+    "Neueste zuerst" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Newest first"
           }
         }
       }
@@ -5800,6 +5941,16 @@
         }
       }
     },
+    "oder" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "or"
+          }
+        }
+      }
+    },
     "Ohne angemeldeten iCloud-Account lässt sich keine Liste freigeben." : {
       "localizations" : {
         "en" : {
@@ -5867,6 +6018,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "P"
+          }
+        }
+      }
+    },
+    "Passwort" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password"
+          }
+        }
+      }
+    },
+    "Passwort ändern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change password"
+          }
+        }
+      }
+    },
+    "Passwort geändert." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password changed."
+          }
+        }
+      }
+    },
+    "Passwort vergessen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forgot password"
           }
         }
       }
@@ -5988,6 +6179,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Regular"
+          }
+        }
+      }
+    },
+    "Registrieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign up"
           }
         }
       }
@@ -6252,12 +6453,34 @@
         }
       }
     },
+    "Sortierung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sorting"
+          }
+        }
+      }
+    },
     "Sparquote" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Savings rate"
+          }
+        }
+      }
+    },
+    "Später anmelden" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in later"
           }
         }
       }
@@ -6422,6 +6645,9 @@
         }
       }
     },
+    "Symbol und Name legt der Eigentümer der Liste fest." : {
+
+    },
     "System" : {
       "localizations" : {
         "en" : {
@@ -6499,6 +6725,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plate"
+          }
+        }
+      }
+    },
+    "Tippe die Wörter an, die zum Artikelnamen gehören." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the words that belong to the item name."
           }
         }
       }
@@ -6704,6 +6941,37 @@
         }
       }
     },
+    "Unerwartete Antwort des Servers." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unexpected response from the server."
+          }
+        }
+      }
+    },
+    "Unter diesem Namen können dich andere zu Einkaufslisten einladen. 3 bis 20 Zeichen, klein geschrieben." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Others can invite you to shopping lists under this name. 3 to 20 characters, lowercase."
+          }
+        }
+      }
+    },
+    "Unter diesem Namen sehen dich andere in geteilten Einkaufslisten. Dein echter Name oder ein ausgedachter — beides geht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is the name others see in shared shopping lists. Your real name or a made-up one — either works."
+          }
+        }
+      }
+    },
     "US" : {
       "localizations" : {
         "en" : {
@@ -6885,6 +7153,17 @@
         }
       }
     },
+    "Wähle links eine Liste aus." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a list on the left."
+          }
+        }
+      }
+    },
     "Was möchtest du auf die Einkaufsliste setzen?" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6932,6 +7211,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continue recording"
+          }
+        }
+      }
+    },
+    "Weitere anzeigen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show more"
           }
         }
       }
@@ -7047,6 +7337,16 @@
         }
       }
     },
+    "Wir haben dir eine Mail zum Zurücksetzen geschickt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We have sent you an email to reset your password."
+          }
+        }
+      }
+    },
     "Wird ausgewertet…" : {
       "localizations" : {
         "en" : {
@@ -7063,6 +7363,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Only used while there are no fully logged days yet. After that your maintenance need is calculated from weight history and calorie history."
+          }
+        }
+      }
+    },
+    "wird vergeben …" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "being assigned …"
           }
         }
       }
@@ -7107,6 +7418,39 @@
         }
       }
     },
+    "Wort" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Word"
+          }
+        }
+      }
+    },
+    "Wortfilter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Word filters"
+          }
+        }
+      }
+    },
+    "Wortfilter entfernen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove word filter"
+          }
+        }
+      }
+    },
     "YNAB CSV mit Date, Payee, Memo und entweder Amount oder Outflow/Inflow." : {
       "localizations" : {
         "en" : {
@@ -7143,6 +7487,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "YuTrack is not allowed to use the microphone or speech recognition. Allow access in iOS Settings."
+          }
+        }
+      }
+    },
+    "Z bis A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Z to A"
           }
         }
       }
@@ -7257,6 +7612,16 @@
         }
       }
     },
+    "Zu viele Versuche in kurzer Zeit. Warte ein paar Minuten und versuch es dann noch einmal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many attempts in a short time. Wait a few minutes and try again."
+          }
+        }
+      }
+    },
     "Zu Zeitpunkt kopieren" : {
       "localizations" : {
         "en" : {
@@ -7287,6 +7652,17 @@
         }
       }
     },
+    "Zum Löschen nach links wischen. Buchungen der gelöschten Kategorie ziehen um, sie gehen nicht verloren." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swipe left to delete. Transactions in the deleted category move over, nothing is lost."
+          }
+        }
+      }
+    },
     "Zurück zum Einkauf" : {
       "localizations" : {
         "en" : {
@@ -7307,104 +7683,6 @@
         }
       }
     },
-    "Zutaten" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ingredients"
-          }
-        }
-      }
-    },
-    "Buchungen %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transactions %@"
-          }
-        }
-      }
-    },
-    "Buchungen im gewählten Zeitraum" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transactions in the selected period"
-          }
-        }
-      }
-    },
-    "%lld überschritten" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld over budget"
-          }
-        }
-      }
-    },
-    "%lld im Rahmen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld on track"
-          }
-        }
-      }
-    },
-    "Weitere anzeigen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show more"
-          }
-        }
-      }
-    },
-    "Wortfilter" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Word filters"
-          }
-        }
-      }
-    },
-    "Wortfilter entfernen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove word filter"
-          }
-        }
-      }
-    },
-    "Wort" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Word"
-          }
-        }
-      }
-    },
     "Zusätzlich zählt jede Buchung, deren Beschreibung eines dieser Wörter enthält – Groß- und Kleinschreibung egal, Wortteile genügen. „Ticket“ nimmt also auch „Konzerttickets“ mit. Eine Buchung zählt höchstens einmal." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7416,277 +7694,12 @@
         }
       }
     },
-    "Budget %@" : {
-      "extractionState" : "manual",
+    "Zutaten" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Budget %@"
-          }
-        }
-      }
-    },
-    "Durchschnitt %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Average %@"
-          }
-        }
-      }
-    },
-    "Durchschnitt" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Average"
-          }
-        }
-      }
-    },
-    "Sortierung" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sorting"
-          }
-        }
-      }
-    },
-    "Neueste zuerst" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Newest first"
-          }
-        }
-      }
-    },
-    "Älteste zuerst" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oldest first"
-          }
-        }
-      }
-    },
-    "Höchste Ausgabe zuerst" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Largest expense first"
-          }
-        }
-      }
-    },
-    "Höchste Einnahme zuerst" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Largest income first"
-          }
-        }
-      }
-    },
-    "A bis Z" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A to Z"
-          }
-        }
-      }
-    },
-    "Z bis A" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Z to A"
-          }
-        }
-      }
-    },
-    "Zum Löschen nach links wischen. Buchungen der gelöschten Kategorie ziehen um, sie gehen nicht verloren." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Swipe left to delete. Transactions in the deleted category move over, nothing is lost."
-          }
-        }
-      }
-    },
-    "Kategorie löschen?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete category?"
-          }
-        }
-      }
-    },
-    "„%@“ löschen?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete “%@”?"
-          }
-        }
-      }
-    },
-    "Die Kategorie wird entfernt." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The category will be removed."
-          }
-        }
-      }
-    },
-    "%1$lld Buchungen wechseln zu „%2$@“." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld transactions move to “%2$@”."
-          }
-        }
-      }
-    },
-    "%1$lld wiederkehrende Buchungen wechseln zu „%2$@“." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld recurring transactions move to “%2$@”."
-          }
-        }
-      }
-    },
-    "%lld Budgets verlieren diese Kategorie." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld budgets lose this category."
-          }
-        }
-      }
-    },
-    "Artikel fotografieren" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Photograph item"
-          }
-        }
-      }
-    },
-    "Artikel aus Foto" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Item from photo"
-          }
-        }
-      }
-    },
-    "Etikett wird gelesen …" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reading label …"
-          }
-        }
-      }
-    },
-    "Auf dem Foto erkannt" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Found on the photo"
-          }
-        }
-      }
-    },
-    "Tippe die Wörter an, die zum Artikelnamen gehören." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap the words that belong to the item name."
-          }
-        }
-      }
-    },
-    "Buchung hinzufügen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add transaction"
-          }
-        }
-      }
-    },
-    "Keine Liste gewählt" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No list selected"
-          }
-        }
-      }
-    },
-    "Wähle links eine Liste aus." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick a list on the left."
+            "value" : "Ingredients"
           }
         }
       }

@@ -209,15 +209,21 @@ enum ShoppingDataMigrations {
         }
     }
 
-    // Freigaben aus der Zeit vor dem eigenen Sharing-Container zeigen auf Zonen, die es dort
-    // nie gab. Die Listen und ihre Artikel bleiben unangetastet, nur der Freigabe-Zustand
-    // faellt weg -- geteilt wird danach neu.
+    // Die abgeloeste iCloud-Freigabe hat Zonennamen und Berechtigungen an den Listen hinterlassen.
+    // Die Felder selbst bleiben im Modell stehen -- sie zu entfernen waere eine Schema-Aenderung
+    // an einem Speicher, der gerade erst umgezogen ist --, aber ihr Inhalt wird geleert, damit
+    // nichts mehr aussieht wie eine bestehende Freigabe.
     @MainActor
     static func clearStaleShareState(in context: ModelContext) {
         let lists = (try? context.fetch(FetchDescriptor<ShoppingList>())) ?? []
         var didChange = false
-        for list in lists where list.shareZoneName != nil {
-            list.clearShareState()
+        for list in lists where list.shareZoneName != nil || list.sharePermissionRaw != nil {
+            list.shareZoneName = nil
+            list.shareZoneOwnerName = nil
+            list.shareOwnerDisplayName = nil
+            list.sharePermissionRaw = nil
+            list.shareParticipantCount = 0
+            list.isShareOwner = false
             didChange = true
         }
         if didChange {

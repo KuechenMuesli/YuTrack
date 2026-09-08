@@ -90,7 +90,6 @@ struct ContentView: View {
             }
             .task {
                 YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
-                ShoppingShareSyncService.shared.start()
                 await syncHealthDataIfPossible(settings: settings)
                 await HealthExportService.shared.exportIfEnabled(in: modelContext, verifyingHealthContents: true)
                 await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
@@ -103,7 +102,6 @@ struct ContentView: View {
                     ShoppingSyncEngine.shared.stopLiveUpdates()
                     financeLock.lock()
                     YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
-                    ShoppingShareSyncService.shared.flushPersistedState()
                     Task {
                         await HealthExportService.shared.exportIfEnabled(in: modelContext)
                     }
@@ -112,7 +110,6 @@ struct ContentView: View {
                 // Der Abgleich liefert Doppel auch dann, wenn die App schon laeuft -- beim Start
                 // allein aufzuraeumen liesse sie bis zum naechsten Kaltstart stehen.
                 ShoppingDataMigrations.deduplicateCategories(in: modelContext)
-                ShoppingShareSyncService.shared.syncNow()
                 Task {
                     await syncHealthDataIfPossible(settings: settings)
                     // Beim Wechsel in den Hintergrund bleibt der App oft keine Zeit mehr dafuer --

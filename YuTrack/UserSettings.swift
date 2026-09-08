@@ -160,6 +160,12 @@ class UserSettings {
     var shareAvatarPhotoData: Data?
     
     // Computed properties for easy access
+    // Der Name, unter dem man selbst in geteilten Listen erscheint -- ein leerer Eintrag zaehlt
+    // wie keiner, sonst stuende dort ein Avatar ohne Initialen.
+    var shareDisplayNameForAvatar: String? {
+        shareDisplayName?.nilIfEmpty
+    }
+
     var appearance: AppAppearance {
         get { appearanceValue ?? .system }
         set { appearanceValue = newValue }
@@ -222,5 +228,14 @@ class UserSettings {
         self.shoppingStartDestinationValue = shoppingStartDestination
         self.measurementSystemValue = measurementSystem
         self.dateDisplayFormatValue = dateDisplayFormat
+    }
+}
+
+
+nonisolated extension String {
+    // Ein leeres Feld ist kein Name, sondern ein nicht gesetztes Feld.
+    var nilIfEmpty: String? {
+        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 }

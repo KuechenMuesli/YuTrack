@@ -68,6 +68,34 @@ class ShoppingList {
     var defaultFinanceCategoryName: String?
     var hasCustomLayoutChoice: Bool = false
 
+    // Ob eine Liste geteilt ist, steht nicht mehr am Modell, sondern in der Mitgliederliste auf
+    // dem Server. Die Felder darunter stammen aus der abgeloesten iCloud-Freigabe; sie bleiben
+    // stehen, damit der gerade erst umgezogene Speicher nicht noch einmal wandern muss.
+    @MainActor
+    var isShared: Bool {
+        ShoppingMemberDirectory.shared.isShared(listID: id)
+    }
+
+    @MainActor
+    var isSharedByMe: Bool {
+        ShoppingMemberDirectory.shared.isOwner(of: id)
+    }
+
+    @MainActor
+    var isReadOnlyShare: Bool {
+        ShoppingMemberDirectory.shared.isReadOnly(listID: id)
+    }
+
+    @MainActor
+    var shareOwnerName: String? {
+        ShoppingMemberDirectory.shared.ownerDisplayName(of: id)
+    }
+
+    @MainActor
+    var shareMemberCount: Int {
+        ShoppingMemberDirectory.shared.participantCount(of: id)
+    }
+
     var shareZoneName: String?
     var shareZoneOwnerName: String?
     var shareOwnerDisplayName: String?
@@ -361,9 +389,8 @@ class ShoppingListItem {
     
     var list: ShoppingList?
 
-    // CKRecord.creatorUserRecordID der Person, die den Artikel angelegt hat -- gesetzt beim
-    // Anwenden eines empfangenen oder gesendeten Datensatzes (siehe ShoppingShareSync). Nur
-    // in geteilten Listen ausgewertet; fuer eine private Liste bleibt das Feld ungenutzt.
+    // Wer den Artikel angelegt hat -- die Nutzerkennung aus dem Konto, gesetzt beim Anwenden
+    // eines empfangenen Datensatzes. Nur in geteilten Listen ausgewertet.
     var addedByUserRecordName: String?
 
     init(

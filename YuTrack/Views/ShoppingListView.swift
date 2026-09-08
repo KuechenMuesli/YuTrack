@@ -110,7 +110,6 @@ struct ShoppingListView: View {
     @State private var categoryToastItemID: UUID?
     @State private var categoryToastID = UUID()
     @State private var showingShareSheet = false
-    @State private var showingCollaborationSheet = false
     @State private var showingInviteSheet = false
     @State private var isMovingItem = false
     @State private var movingItemResetTask: Task<Void, Never>?
@@ -118,7 +117,6 @@ struct ShoppingListView: View {
     @State private var requestedReceiptSource: ReceiptSourceOption?
     @State private var showingBookingPrompt = false
     @State private var pendingBooking: TransactionPrefill?
-    @State private var currentUserRecordNameRefreshToken = 0
 
     private var activeCategories: [ShoppingCategory] {
         if categories.isEmpty {
@@ -188,7 +186,7 @@ struct ShoppingListView: View {
                     .disabled(!canEdit)
             }
             .refreshable {
-                ShoppingShareSyncService.shared.syncNow()
+                await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .scrollDismissesKeyboard(.interactively)
@@ -227,9 +225,6 @@ struct ShoppingListView: View {
             .sheet(isPresented: $showingLayoutsSheet) {
                 ShoppingLayoutsView()
             }
-            .sheet(isPresented: $showingCollaborationSheet) {
-                ShoppingShareView(list: list)
-            }
             .sheet(isPresented: $showingInviteSheet) {
                 ShoppingInviteView(list: list)
             }
@@ -261,10 +256,7 @@ struct ShoppingListView: View {
                 if isShoppingMode {
                     updateShoppingLiveActivity()
                 }
-                if list.isShared {
-                    ShoppingShareSyncService.shared.syncNow()
-                    await resolveCurrentUserRecordNameIfNeeded()
-                }
+                await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
             }
             .onChange(of: liveActivitySnapshot) { _, _ in
                 guard isShoppingMode else { return }
@@ -397,19 +389,11 @@ struct ShoppingListView: View {
 
         Divider()
 
-        Button {
-            showingCollaborationSheet = true
-        } label: {
-            Label(list.isShared ? "Freigabe verwalten" : "Liste freigeben", systemImage: "person.2")
-        }
-
-        // Der zweite Weg, solange beide existieren: ueber iCloud (oben) oder ueber das Konto.
-        // Sobald der Abgleich ueber den Server steht, faellt der obere weg.
         if BackendEnvironment.shared.isConfigured {
             Button {
                 showingInviteSheet = true
             } label: {
-                Label("Per Link einladen", systemImage: "link.badge.plus")
+                Label("Freigabe verwalten", systemImage: "person.2")
             }
         }
     }
@@ -484,7 +468,6 @@ struct ShoppingListView: View {
         ShoppingSyncEngine.shared.requestSync(in: modelContext)
 
         guard list.isShared else { return }
-        ShoppingShareSyncService.shared.requestPush(reason)
     }
 
     // Der Weg ueber das Konto statt ueber iCloud. Dieselbe Darstellung, andere Quelle: die
@@ -517,54 +500,8 @@ struct ShoppingListView: View {
 
     // Nicht in einer `@State`-Kopie festhalten: die wurde nur einmal beim Erscheinen der View
     // gesetzt und blieb `nil` stehen, wenn genau dieser eine Aufloesungsversuch scheiterte
-    // (z. B. CloudKit-Konto noch nicht bereit) -- ein eigener Artikel galt dann dauerhaft als
-    // "von jemand anderem". Der Dienst haelt den Wert selbst zwischengespeichert; hier wird er
-    // bei jeder Berechnung frisch gelesen. `currentUserRecordNameRefreshToken` sorgt dafuer,
-    // dass die View neu zeichnet, sobald die Aufloesung nachtraeglich durchkommt.
-    private var currentUserRecordName: String? {
-        _ = currentUserRecordNameRefreshToken
-        return ShoppingShareSyncService.shared.cachedCurrentUserRecordNameIfKnown
-    }
-
-    private func resolveCurrentUserRecordNameIfNeeded() async {
-        guard ShoppingShareSyncService.shared.cachedCurrentUserRecordNameIfKnown == nil else { return }
-        for attempt in 0..<5 {
-            if await ShoppingShareSyncService.shared.currentUserRecordName() != nil {
-                currentUserRecordNameRefreshToken += 1
-                return
-            }
-            try? await Task.sleep(for: .milliseconds(600 * (attempt + 1)))
-        }
-    }
-
-    // "Du" faellt auch dann, wenn `addedByUserRecordName` noch fehlt -- lokal frisch angelegte
-    // Artikel tragen die eigene Nutzer-Kennung erst nach dem ersten erfolgreichen Senden.
     private func participantInfo(for item: ShoppingListItem) -> ShoppingItemParticipantInfo? {
-        if !list.isShared {
-            return serverParticipantInfo(for: item)
-        }
-        let creator = item.addedByUserRecordName
-        guard let creatorKey = creator,
-              !ShoppingShareSyncService.shared.isCurrentUser(recordName: creator, in: list) else {
-            return ShoppingItemParticipantInfo(
-                displayName: settings.first?.shareDisplayNameForAvatar ?? String(localized: "Du"),
-                identityKey: currentUserRecordName ?? "me",
-                colorSlot: settings.first?.shareAvatarColorSlot,
-                photoData: settings.first?.shareAvatarPhotoData
-            )
-        }
-        let profile = ShoppingShareSyncService.shared.participantProfile(forUserRecordName: creatorKey, in: list)
-        // Der selbst eingetragene Name geht vor: nur er steht auch dann zur Verfuegung, wenn
-        // CloudKit fuer diese Person keine Namensbestandteile herausgibt.
-        let name = profile?.displayName
-            ?? ShoppingShareSyncService.shared.displayName(forUserRecordName: creatorKey, in: list)
-            ?? String(localized: "Unbekannt")
-        return ShoppingItemParticipantInfo(
-            displayName: name,
-            identityKey: creatorKey,
-            colorSlot: profile?.colorSlot,
-            photoData: profile?.photoData
-        )
+        serverParticipantInfo(for: item)
     }
 
     private func itemsForCategory(_ categoryName: String) -> [ShoppingListItem] {
@@ -1138,7 +1075,6 @@ private struct ShoppingCategorySection: View {
                                     .onTapGesture {
                                         if isShoppingMode {
                                             item.isCompleted.toggle()
-                                            ShoppingShareSyncService.shared.requestPush("Artikel abgehakt")
                                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                         } else {
                                             onEdit(item)
@@ -3307,7 +3243,6 @@ struct ShoppingListsHomeView: View {
             list.sortOrder = index
         }
         try? modelContext.save()
-        ShoppingShareSyncService.shared.requestPush("Listen umsortiert")
         UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 0.8)
     }
 
@@ -3321,7 +3256,6 @@ struct ShoppingListsHomeView: View {
 
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 0.8)
         // Beide Listen haben sich geaendert -- die Quelle hat den Artikel verloren.
-        ShoppingShareSyncService.shared.requestPush("Artikel verschoben")
         YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
         refreshLiveActivityIfNeeded(movedFrom: moved)
         return true
@@ -3395,7 +3329,7 @@ struct ShoppingListsHomeView: View {
             }
         }
         .sheet(item: $sharingList) { list in
-            ShoppingShareView(list: list)
+            ShoppingInviteView(list: list)
         }
         .sheet(isPresented: $showingNewListSheet) {
             ShoppingListEditorView(mode: .create) { newID in
@@ -3416,7 +3350,6 @@ struct ShoppingListsHomeView: View {
             Text(blockedDeletionMessage ?? "")
         }
         .task {
-            ShoppingShareSyncService.shared.syncNow()
             navigateToInitialListIfNeeded()
             requestSiriAccessIfNeeded()
             refreshSiriListVocabulary()
@@ -3479,7 +3412,6 @@ struct ShoppingListsHomeView: View {
             .onDelete(perform: deleteLists)
         }
         .refreshable {
-            ShoppingShareSyncService.shared.syncNow()
         }
         // In der Seitenleiste steht der Bereichsname schon in der Tab-Leiste, und die Ueberschrift
         // draengt die Listen nach unten. Auf dem iPhone ist sie dagegen die einzige Beschriftung
@@ -3584,15 +3516,9 @@ struct ShoppingListsHomeView: View {
         }
     }
 
-    // Ohne diesen Schritt bliebe die Zone in iCloud stehen und die eingeladenen Personen
-    // haetten weiter eine Liste, die es hier nicht mehr gibt.
-    private func endSharingBeforeDeleting(_ list: ShoppingList) {
-        guard let zoneID = list.shareZoneID else { return }
-        let isOwner = list.isSharedByMe
-        Task {
-            try? await ShoppingShareCoordinator.removeZone(zoneID, isOwner: isOwner)
-        }
-    }
+    // Eine geloeschte Liste wird beim naechsten Abgleich zum Grabstein und verschwindet damit
+    // auch bei den Eingeladenen -- dafuer braucht es hier nichts weiter.
+    private func endSharingBeforeDeleting(_ list: ShoppingList) {}
 
     private func deleteLists(offsets: IndexSet) {
         for index in offsets {

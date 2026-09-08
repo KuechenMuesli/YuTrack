@@ -51,10 +51,22 @@ final class ShoppingMemberDirectory {
         membersByList[listID]?[userID]
     }
 
-    var isOwnerOfCurrentSelection: Bool { false }
-
     func isOwner(of listID: UUID) -> Bool {
         guard let currentUserID else { return false }
         return membersByList[listID]?[currentUserID] == .owner
+    }
+
+    func isReadOnly(listID: UUID) -> Bool {
+        guard let currentUserID else { return false }
+        return membersByList[listID]?[currentUserID] == .viewer
+    }
+
+    func ownerDisplayName(of listID: UUID) -> String? {
+        guard let owner = membersByList[listID]?.first(where: { $0.value == .owner })?.key else { return nil }
+        return namesByUser[owner]
+    }
+
+    func participantCount(of listID: UUID) -> Int {
+        membersByList[listID]?.count ?? 0
     }
 }

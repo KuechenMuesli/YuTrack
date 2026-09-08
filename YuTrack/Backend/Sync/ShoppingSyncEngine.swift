@@ -49,6 +49,10 @@ final class ShoppingSyncEngine {
                 try? await Task.sleep(for: Self.liveInterval)
                 guard !Task.isCancelled else { return }
                 await self?.syncIfPossible(in: modelContext)
+                // Die Finanzen laufen mit: sonst kommt eine Buchung vom anderen Geraet erst beim
+                // naechsten Wechsel in den Vordergrund an -- auf einem offen liegenden Geraet also
+                // gar nicht.
+                await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
             }
         }
     }

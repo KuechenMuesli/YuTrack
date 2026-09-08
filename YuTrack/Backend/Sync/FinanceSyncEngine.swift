@@ -52,7 +52,7 @@ final class FinanceSyncEngine {
         let local = (try? modelContext.fetch(FetchDescriptor<TransactionCategory>())) ?? []
         let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
-        guard let remote = try? await backend.finance.categories(changedSince: nil) else { return }
+        guard let remote = await fetched({ try await self.backend.finance.categories(changedSince: nil) }, "Kategorien") else { return }
         let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         let plan = ShoppingSyncPlanner.plan(
@@ -104,7 +104,7 @@ final class FinanceSyncEngine {
         let local = (try? modelContext.fetch(FetchDescriptor<Transaction>())) ?? []
         let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
-        guard let remote = try? await backend.finance.transactions(changedSince: nil) else { return }
+        guard let remote = await fetched({ try await self.backend.finance.transactions(changedSince: nil) }, "Buchungen") else { return }
         let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         let plan = ShoppingSyncPlanner.plan(
@@ -158,7 +158,7 @@ final class FinanceSyncEngine {
         let local = (try? modelContext.fetch(FetchDescriptor<RecurringTransaction>())) ?? []
         let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
-        guard let remote = try? await backend.finance.recurring(changedSince: nil) else { return }
+        guard let remote = await fetched({ try await self.backend.finance.recurring(changedSince: nil) }, "wiederkehrende Buchungen") else { return }
         let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         let plan = ShoppingSyncPlanner.plan(
@@ -221,7 +221,7 @@ final class FinanceSyncEngine {
         let local = (try? modelContext.fetch(FetchDescriptor<FinanceBudget>())) ?? []
         let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
-        guard let remote = try? await backend.finance.budgets(changedSince: nil) else { return }
+        guard let remote = await fetched({ try await self.backend.finance.budgets(changedSince: nil) }, "Budgets") else { return }
         let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         let plan = ShoppingSyncPlanner.plan(
@@ -367,6 +367,19 @@ final class FinanceSyncEngine {
             limits: budget.limitsRaw, selectedPeriod: budget.selectedPeriodRaw,
             createdAt: budget.createdAt, updatedAt: Date(), deletedAt: nil
         )
+    }
+
+    // Ein fehlgeschlagener Abruf darf nicht stillschweigend enden: sonst sieht ein Geraet, das
+    // nichts empfaengt, genauso aus wie eines, fuer das es nichts zu empfangen gibt.
+    private func fetched<T>(_ work: () async throws -> [T], _ what: String) async -> [T]? {
+        do {
+            return try await work()
+        } catch {
+            let reason = (error as? BackendError)?.errorDescription ?? error.localizedDescription
+            lastFailure = reason
+            print("[YuTrack] Abgleich Finanzen (\(what)): \(reason)")
+            return nil
+        }
     }
 
     // Einzeln, damit eine abgewiesene Zeile die uebrigen nicht mitreisst -- die Erfahrung aus dem

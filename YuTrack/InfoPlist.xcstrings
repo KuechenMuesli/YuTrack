@@ -58,13 +58,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "YuTrack liest Gewicht, Körpergröße, Alter und Geschlecht aus Health, um Kalorien- und Makroziele zu berechnen."
+            "value" : "YuTrack liest Gewicht, Körpergröße, Alter und Geschlecht aus Health und liest zurück, was es selbst geschrieben hat, um Doppel zu vermeiden."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "YuTrack reads weight, height, age and sex from Health to calculate calorie and macro targets."
+            "value" : "YuTrack reads weight, height, age and sex from Health, and reads back what it wrote itself to avoid duplicates."
+          }
+        }
+      }
+    },
+    "NSHealthUpdateUsageDescription" : {
+      "comment" : "Privacy - Health Update Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YuTrack schreibt getrackte Kalorien, Nährwerte und selbst erfasste Gewichte nach Health, damit sie dort neben deinen übrigen Gesundheitsdaten stehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YuTrack writes tracked calories, nutrients and weights you entered yourself to Health, so they sit alongside the rest of your health data."
           }
         }
       }

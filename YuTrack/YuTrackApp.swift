@@ -47,29 +47,14 @@ enum YuTrackModelContainer {
         ShoppingPurchaseEvent.self
     ]
 
+    // Das Gesamtschema entsteht aus den beiden Teilmengen und wird nicht daneben gepflegt:
+    // steht ein Modell in keiner der beiden, weiss SwiftData beim Einfuegen nicht, in welche Datei
+    // es gehoert, und wirft "Can't assign an object to a store that does not contain the object's
+    // entity" -- erst beim Anlegen, nicht beim Start.
+    static var allModels: [any PersistentModel.Type] { cloudModels + shoppingModels }
+
     static let shared: ModelContainer = {
-        let schema = Schema([
-            Transaction.self,
-            TransactionAttachment.self,
-            RecurringTransaction.self,
-            FoodLog.self,
-            FoodIconRule.self,
-            FoodLogDayStatus.self,
-            DailyCalorieTargetLog.self,
-            CustomFoodRecipe.self,
-            ShoppingLayout.self,
-            ShoppingList.self,
-            ShoppingCategory.self,
-            ShoppingListItem.self,
-            ShoppingCategoryRule.self,
-            ShoppingPurchaseEvent.self,
-            WeightLog.self,
-            UserSettings.self,
-            TransactionCategory.self,
-            ReceiptMerchantRule.self,
-            FoodServingRule.self,
-            FinanceBudget.self
-        ])
+        let schema = Schema(allModels)
         do {
             return try ModelContainer(for: schema, configurations: configurations(syncsWithCloud: true))
         } catch {
@@ -106,7 +91,10 @@ enum YuTrackModelContainer {
         let localURL = localStoreURL
         reportStoreLocations(local: localURL)
 
+        // Benannt, weil SwiftData mit mehreren Speichern anhand der Konfiguration entscheidet,
+        // wohin ein neu eingefuegtes Objekt gehoert.
         let shoppingConfiguration = ModelConfiguration(
+            "shopping",
             schema: Schema(shoppingModels),
             url: shoppingStoreURL,
             cloudKitDatabase: .none
@@ -116,6 +104,7 @@ enum YuTrackModelContainer {
         // schaltet CloudKit ein, sobald die iCloud-Berechtigung vorhanden ist -- dann waere der
         // Rueckfall keiner und die App startet gar nicht.
         let cloudConfiguration = ModelConfiguration(
+            "cloud",
             schema: Schema(cloudModels),
             url: localURL,
             cloudKitDatabase: syncsWithCloud ? .private(cloudKitContainerIdentifier) : .none

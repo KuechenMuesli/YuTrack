@@ -717,6 +717,12 @@ Anmeldung tut er nichts.
   Kalorien (`cloudModels`, alter Speicher `default.store`) und eine rein lokale fuer den Einkauf
   (`shoppingModels`, `shopping.store`). Ziel ist, dass auch die erste verschwindet, sobald
   Finanzen und Kalorien ihren eigenen Abgleich haben.
+  **Beide Konfigurationen sind benannt**, und das Gesamtschema entsteht aus ihren Teilmengen
+  (`allModels`), nicht daneben von Hand. Mit mehreren Speichern entscheidet SwiftData anhand der
+  Konfiguration, wohin ein neu eingefuegtes Objekt gehoert; findet es keine, wirft es
+  `Can't assign an object to a store that does not contain the object's entity` -- und zwar erst
+  **beim Anlegen**, nicht beim Start. Ein Modell, das in keiner der beiden Listen steht, faellt
+  also nirgends auf, bis jemand einen Datensatz dieser Art anlegt.
 - **Der Umzug laeuft einmalig beim Start** (`ShoppingStoreMigration`, vor jeder Ansicht -- sonst
   sieht der Nutzer einmal eine leere App). Kopiert wird alles, auch was der Server nicht traegt:
   Bilder, gelernte Regeln samt bevorzugter Einheit, Kaufhistorie, Sortierreihenfolgen. Ohne die

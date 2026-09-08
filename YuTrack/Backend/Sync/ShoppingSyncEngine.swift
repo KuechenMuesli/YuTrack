@@ -77,6 +77,7 @@ final class ShoppingSyncEngine {
             }()
             list.name = payload.name
             list.emoji = payload.emoji ?? ""
+            Self.adoptLayout(from: payload, for: list, in: modelContext)
             state.lists[id] = Self.fingerprint(of: payload)
         }
 
@@ -170,6 +171,45 @@ final class ShoppingSyncEngine {
         if !tombstones.isEmpty {
             try await backend.shopping.upsert(items: tombstones)
             for payload in tombstones { state.items[payload.id] = nil }
+        }
+    }
+
+    // Das Layout des Eigentuemers reist als Namensliste mit -- dieselbe Loesung wie beim
+    // CloudKit-Abgleich. Ohne sie ordnet der Gast jeden Artikel gegen seine eigenen Kategorien ein,
+    // und was er nicht kennt, landet in "Sonstiges". Ein eigenes Layout des Gastes bleibt
+    // unangetastet: hat er sich einmal fuer eines entschieden, gilt seine Wahl.
+    private static func adoptLayout(
+        from payload: RemoteShoppingList,
+        for list: ShoppingList,
+        in modelContext: ModelContext
+    ) {
+        guard !payload.categoryNames.isEmpty, !list.hasCustomLayoutChoice else { return }
+
+        let layoutName = payload.layoutName ?? payload.name
+        let layout = list.layout ?? {
+            let created = ShoppingLayout(name: layoutName)
+            created.sharedFromListID = payload.id
+            modelContext.insert(created)
+            list.layout = created
+            return created
+        }()
+
+        guard layout.sharedFromListID == payload.id else { return }
+
+        layout.name = layoutName
+        let existing = layout.categories
+        let existingByName = Dictionary(existing.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+
+        for (index, name) in payload.categoryNames.enumerated() {
+            if let category = existingByName[name] {
+                category.sortOrder = index
+            } else {
+                modelContext.insert(ShoppingCategory(name: name, sortOrder: index, layout: layout))
+            }
+        }
+
+        for category in existing where !payload.categoryNames.contains(category.name) {
+            modelContext.delete(category)
         }
     }
 

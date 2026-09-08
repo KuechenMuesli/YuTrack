@@ -97,12 +97,42 @@
         }
       }
     },
+    "Code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code"
+          }
+        }
+      }
+    },
     "Dafür musst du angemeldet sein." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "You need to be signed in for that."
+          }
+        }
+      }
+    },
+    "Darf nur lesen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read only"
+          }
+        }
+      }
+    },
+    "Darf ändern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can edit"
           }
         }
       }
@@ -123,6 +153,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your data stays on the device and in your iCloud. Signing in is the basis for an account it can be tied to later on."
+          }
+        }
+      }
+    },
+    "Der Link gilt sieben Tage und kann von mehreren Personen benutzt werden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The link is valid for seven days and can be used by several people."
           }
         }
       }
@@ -207,6 +247,16 @@
         }
       }
     },
+    "Dieser Einladungslink ist unvollständig." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This invitation link is incomplete."
+          }
+        }
+      }
+    },
     "Dieser Link ist abgelaufen oder wurde schon benutzt." : {
       "localizations" : {
         "en" : {
@@ -233,6 +283,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Email"
+          }
+        }
+      }
+    },
+    "Einladung angenommen. Die Liste erscheint gleich." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitation accepted. The list will appear shortly."
+          }
+        }
+      }
+    },
+    "Einladung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitation"
+          }
+        }
+      }
+    },
+    "Einladungslink erstellen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create invitation link"
           }
         }
       }
@@ -273,6 +353,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The server returned an empty response."
+          }
+        }
+      }
+    },
+    "Link teilen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share link"
           }
         }
       }
@@ -347,6 +437,16 @@
         }
       }
     },
+    "Per Link einladen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite by link"
+          }
+        }
+      }
+    },
     "Registrieren" : {
       "localizations" : {
         "en" : {
@@ -393,6 +493,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This is the name others see in shared shopping lists. Your real name or a made-up one — either works."
+          }
+        }
+      }
+    },
+    "Wer den Code abtippt statt den Link zu öffnen, kommt genauso hinein." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typing the code instead of opening the link works just as well."
+          }
+        }
+      }
+    },
+    "Wer den Link öffnet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whoever opens the link"
           }
         }
       }

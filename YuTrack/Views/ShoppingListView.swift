@@ -111,6 +111,7 @@ struct ShoppingListView: View {
     @State private var categoryToastID = UUID()
     @State private var showingShareSheet = false
     @State private var showingCollaborationSheet = false
+    @State private var showingInviteSheet = false
     @State private var isMovingItem = false
     @State private var movingItemResetTask: Task<Void, Never>?
     @State private var movingItemIdleTask: Task<Void, Never>?
@@ -228,6 +229,9 @@ struct ShoppingListView: View {
             }
             .sheet(isPresented: $showingCollaborationSheet) {
                 ShoppingShareView(list: list)
+            }
+            .sheet(isPresented: $showingInviteSheet) {
+                ShoppingInviteView(list: list)
             }
             .sheet(isPresented: $showingImportSheet) {
                 ShoppingListImportView(initialText: sharedImportText) { text in
@@ -397,6 +401,16 @@ struct ShoppingListView: View {
             showingCollaborationSheet = true
         } label: {
             Label(list.isShared ? "Freigabe verwalten" : "Liste freigeben", systemImage: "person.2")
+        }
+
+        // Der zweite Weg, solange beide existieren: ueber iCloud (oben) oder ueber das Konto.
+        // Sobald der Abgleich ueber den Server steht, faellt der obere weg.
+        if BackendEnvironment.shared.isConfigured {
+            Button {
+                showingInviteSheet = true
+            } label: {
+                Label("Per Link einladen", systemImage: "link.badge.plus")
+            }
         }
     }
 

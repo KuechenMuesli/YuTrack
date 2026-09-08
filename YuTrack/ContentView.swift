@@ -15,6 +15,7 @@ struct ContentView: View {
     @State private var pendingFinanceAddTransaction = false
     @State private var financeLock = FinanceLockController()
     @State private var appleSignIn = AccountController()
+    @State private var inviteMessage: String?
 
     private let shoppingSession = ShoppingSessionStore.shared
 
@@ -61,6 +62,11 @@ struct ContentView: View {
             .preferredColorScheme(settings.appearance.colorScheme)
             .tint(settings.theme.primaryAccent)
             .appleSignInGate(controller: appleSignIn, accent: settings.theme.primaryAccent)
+            .alert("Einladung", isPresented: Binding(get: { inviteMessage != nil }, set: { if !$0 { inviteMessage = nil } })) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text(inviteMessage ?? "")
+            }
             // CloudKit gibt einem den eigenen Apple-ID-Namen nie heraus -- die Anmeldung tut es,
             // aber nur beim allerersten Mal. Ein selbst eingetragener Name bleibt unangetastet.
             .onChange(of: appleSignIn.account, initial: true) { _, account in
@@ -129,6 +135,14 @@ struct ContentView: View {
                 guard url.scheme == "yutrack" else { return }
                 if url.host == AuthCallback.host {
                     Task { await appleSignIn.handleAuthCallback(url) }
+                    return
+                }
+                if url.host == "invite" {
+                    selectedTab = .shopping
+                    Task {
+                        inviteMessage = await ShoppingInviteAcceptor.shared.accept(url, in: modelContext)
+                            ?? String(localized: "Einladung angenommen. Die Liste erscheint gleich.")
+                    }
                     return
                 }
                 switch url.host {

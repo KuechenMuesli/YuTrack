@@ -33,7 +33,18 @@ nonisolated enum ShoppingSyncPlanner {
             let remotePrint = remote[id]
 
             if remotelyDeleted.contains(id) {
-                if localPrint != nil { plan.deleteLocally.append(id) }
+                // Nur was zum geeinigten Stand gehoerte, ist hier wirklich geloescht worden.
+                // Kennen wir den Eintrag nicht, ist er hier neu -- dann hebt der Upload den
+                // Grabstein wieder auf, statt den Eintrag ein zweites Mal verschwinden zu
+                // lassen. Dieselbe Abwaegung wie unten: ein Eintrag zu viel ist aergerlich,
+                // ein verlorener schlimmer.
+                if localPrint != nil {
+                    if knownPrint != nil {
+                        plan.deleteLocally.append(id)
+                    } else {
+                        plan.push.append(id)
+                    }
+                }
                 continue
             }
 

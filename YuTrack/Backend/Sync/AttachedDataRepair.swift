@@ -12,7 +12,7 @@ enum AttachedDataRepair {
     // Die Nummer im Schluessel laesst den Nachtrag erneut laufen. Noetig geworden, weil beim
     // Wiederherstellen der Zeilen die Dateien in Storage schon geloescht waren -- der alte
     // Speicher haelt sie weiterhin.
-    private static let completedKey = "attachedDataRepairCompleted4"
+    private static let completedKey = "attachedDataRepairCompleted5"
 
     static func runIfNeeded(into container: ModelContainer) {
         guard !UserDefaults.standard.bool(forKey: completedKey) else { return }

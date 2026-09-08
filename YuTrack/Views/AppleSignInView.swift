@@ -82,7 +82,10 @@ private struct AppleSignInScreen: View {
                 controller.handle(result)
             }
             .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-            .frame(maxWidth: 280, minHeight: 46)
+            // Feste Hoehe, keine Untergrenze: der Knopf nimmt sich sonst den gesamten Platz, den
+            // die VStack uebrig hat, und steht als weisse Flaeche ueber den halben Bildschirm.
+            .frame(height: 50)
+            .frame(maxWidth: 280)
 
             Button("Später anmelden", action: onSkip)
                 .font(.subheadline)
@@ -126,7 +129,7 @@ struct AppleAccountSettingsSection: View {
                     hasSkipped = false
                 }
                 .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-                .frame(minHeight: 46)
+                .frame(height: 50)
 
                 if let errorMessage = controller.errorMessage {
                     Text(errorMessage)

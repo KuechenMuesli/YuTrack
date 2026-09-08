@@ -679,9 +679,13 @@ Anmeldung tut er nichts.
   Funktion wie ueberall sonst (`is_list_member`).
   **Bilder laufen neben dem Fingerabdruck-Vergleich, nicht darin**: ein neu aufgenommenes Foto
   aendert weder Name noch Menge, der Eintrag gilt also als unveraendert und wuerde nie
-  hochgeladen. Deshalb ein eigener Durchgang mit einer einfachen Frage je Artikel -- liegt das
-  Bild hier und noch nicht dort, oder dort und noch nicht hier? Die Vorschau wird beim Empfangen
-  neu gerechnet, statt sie ein zweites Mal zu uebertragen.
+  hochgeladen. Verglichen werden dort dieselben drei Staende wie sonst -- hier, dort, und der
+  zuletzt geeinigte (`ShoppingSyncState.images`, ein Inhaltsabdruck des Bildes). Der mittlere ist
+  auch hier der entscheidende: ohne ihn ist "hier kein Bild" nicht von "hier geloescht" zu
+  unterscheiden, und ein entferntes Bild kommt beim naechsten Abgleich zurueck. Ein **ersetztes**
+  Bild faellt ueber denselben Abdruck auf; ein Vergleich, der nur auf das Vorhandensein schaut,
+  wuerde es uebersehen. Die Vorschau wird beim Empfangen neu gerechnet, statt sie ein zweites Mal
+  zu uebertragen.
   **Der Pfad wird unabhaengig vom Plan uebernommen**, aus demselben Grund: der Artikel gilt als
   unveraendert, es gaebe also kein Anwenden -- und das andere Geraet erfuehre den Pfad nie.
   Dasselbe gilt fuer `created_by`.

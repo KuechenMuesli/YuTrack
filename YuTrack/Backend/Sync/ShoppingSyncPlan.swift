@@ -72,6 +72,10 @@ nonisolated enum ShoppingSyncPlanner {
 // Beide Seiten muessen denselben Fingerabdruck aus denselben Werten bilden -- sonst sieht jeder
 // Abgleich eine Aenderung, wo keine ist, und die Daten laufen im Kreis.
 nonisolated enum ShoppingSyncFingerprint {
+    static func image(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
     static func list(name: String, emoji: String?, layoutName: String?, categoryNames: [String]) -> String {
         digest([name, emoji ?? "", layoutName ?? "", categoryNames.joined(separator: "\u{1F}")])
     }
@@ -106,6 +110,10 @@ nonisolated enum ShoppingSyncFingerprint {
 nonisolated struct ShoppingSyncState: Codable, Equatable, Sendable {
     var lists: [UUID: String] = [:]
     var items: [UUID: String] = [:]
+    // Der zuletzt geeinigte Stand der Bilder, als Inhaltsabdruck. Ohne ihn ist "hier kein Bild"
+    // nicht von "hier geloescht" zu unterscheiden -- und ein geloeschtes Bild kaeme beim
+    // naechsten Abgleich zurueck.
+    var images: [UUID: String] = [:]
 
     static func key(for userID: UUID) -> String {
         "shoppingSyncState-\(userID.uuidString)"

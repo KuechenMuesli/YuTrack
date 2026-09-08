@@ -100,7 +100,7 @@ final class ShoppingSyncEngine {
         let survivingByID = Dictionary(survivingLists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         try await syncItems(lists: survivingByID, userID: userID, state: &state, in: modelContext)
 
-        await syncImages(lists: survivingByID, in: modelContext)
+        await syncImages(lists: survivingByID, state: &state, in: modelContext)
         await refreshDirectory(userID: userID, listIDs: Array(survivingByID.keys))
 
         state.save(for: userID)
@@ -109,9 +109,14 @@ final class ShoppingSyncEngine {
 
     // Bilder laufen neben dem Fingerabdruck-Vergleich, nicht darin: ein neu aufgenommenes Foto
     // aendert weder Name noch Menge, der Eintrag gilt also als unveraendert und wuerde nie
-    // hochgeladen. Deshalb ein eigener Durchgang mit einer einfachen Frage je Artikel: liegt das
-    // Bild hier und noch nicht dort -- oder dort und noch nicht hier?
-    private func syncImages(lists: [UUID: ShoppingList], in modelContext: ModelContext) async {
+    // hochgeladen. Verglichen werden dieselben drei Staende wie sonst auch -- hier, dort, und der
+    // zuletzt geeinigte. Ohne den mittleren waere "hier kein Bild" nicht von "hier geloescht" zu
+    // unterscheiden, und ein entferntes Bild kaeme beim naechsten Abgleich zurueck.
+    private func syncImages(
+        lists: [UUID: ShoppingList],
+        state: inout ShoppingSyncState,
+        in modelContext: ModelContext
+    ) async {
         guard !lists.isEmpty else { return }
 
         let items = ((try? modelContext.fetch(FetchDescriptor<ShoppingListItem>())) ?? [])
@@ -119,21 +124,39 @@ final class ShoppingSyncEngine {
 
         for item in items {
             guard let listID = item.list?.id else { continue }
+            let known = state.images[item.id]
 
-            if let data = item.imageData, item.remoteImagePath == nil {
+            if let data = item.imageData {
+                let digest = ShoppingSyncFingerprint.image(data)
+                guard digest != known else { continue }
+
                 do {
-                    item.remoteImagePath = try await backend.images.upload(data, listID: listID, itemID: item.id)
-                    // Der Pfad gehoert in die Zeile, sonst findet ihn niemand sonst.
-                    let creator = item.addedByUserRecordName.flatMap(UUID.init(uuidString:))
-                    try await backend.shopping.upsert(items: [Self.payload(of: item, listID: listID, userID: creator)])
+                    let path = try await backend.images.upload(data, listID: listID, itemID: item.id)
+                    item.remoteImagePath = path
+                    try await backend.shopping.upsert(items: [Self.payload(of: item, listID: listID, userID: creator(of: item))])
+                    state.images[item.id] = digest
                 } catch {
-                    item.remoteImagePath = nil
                     ShoppingSyncLog.failure(error)
                 }
                 continue
             }
 
-            if let path = item.remoteImagePath, item.imageData == nil {
+            if known != nil {
+                // Hier war ein Bild und ist es nicht mehr: der Nutzer hat es entfernt.
+                do {
+                    if let path = item.remoteImagePath {
+                        try await backend.images.delete(path: path)
+                    }
+                    item.remoteImagePath = nil
+                    try await backend.shopping.upsert(items: [Self.payload(of: item, listID: listID, userID: creator(of: item))])
+                    state.images[item.id] = nil
+                } catch {
+                    ShoppingSyncLog.failure(error)
+                }
+                continue
+            }
+
+            if let path = item.remoteImagePath {
                 do {
                     let data = try await backend.images.download(path: path)
                     // Das Bild kommt so herunter, wie es hochgeladen wurde -- die Vorschau wird
@@ -141,8 +164,10 @@ final class ShoppingSyncEngine {
                     if let prepared = ShoppingItemImage.prepare(data) {
                         item.imageData = prepared.full
                         item.imageThumbnailData = prepared.thumbnail
+                        state.images[item.id] = ShoppingSyncFingerprint.image(prepared.full)
                     } else {
                         item.imageData = data
+                        state.images[item.id] = ShoppingSyncFingerprint.image(data)
                     }
                 } catch {
                     ShoppingSyncLog.failure(error)
@@ -151,6 +176,10 @@ final class ShoppingSyncEngine {
         }
 
         try? modelContext.save()
+    }
+
+    private func creator(of item: ShoppingListItem) -> UUID? {
+        item.addedByUserRecordName.flatMap(UUID.init(uuidString:))
     }
 
     // Zwei zusaetzliche Abfragen je Abgleich, dafuer traegt jede Zeile den Namen dessen, der sie
@@ -294,8 +323,8 @@ final class ShoppingSyncEngine {
         // Deshalb werden diese beiden Felder unabhaengig vom Plan nachgezogen.
         for (id, payload) in remoteByID where !payload.isDeleted {
             guard let item = itemsByID[id] else { continue }
-            if let path = payload.imagePath, item.remoteImagePath != path {
-                item.remoteImagePath = path
+            if item.remoteImagePath != payload.imagePath {
+                item.remoteImagePath = payload.imagePath
             }
             if item.addedByUserRecordName == nil, let creator = payload.createdByUserID {
                 item.addedByUserRecordName = creator.uuidString

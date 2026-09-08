@@ -1,0 +1,108 @@
+import Foundation
+
+// Baut die Anfragen. Bewusst ohne Fremdbibliothek: die App braucht von Supabase genau zwei Wege
+// -- Anmeldung (GoTrue) und Tabellen (PostgREST) --, und beide sind gewoehnliches REST. Kommt
+// spaeter mehr dazu (Realtime, Storage), ist dieser Typ die Stelle, die durch das offizielle
+// Paket ersetzt wird; die Aufrufstellen merken davon nichts.
+nonisolated struct SupabaseTransport: Sendable {
+    let configuration: SupabaseConfiguration
+    let session: URLSession
+
+    init(configuration: SupabaseConfiguration, session: URLSession = .shared) {
+        self.configuration = configuration
+        self.session = session
+    }
+
+    enum Prefer: String {
+        case upsert = "resolution=merge-duplicates,return=minimal"
+        case minimal = "return=minimal"
+    }
+
+    func authRequest(path: String, query: [URLQueryItem] = [], body: [String: String]) throws -> URLRequest {
+        var request = try baseRequest(path: "/auth/v1" + path, query: query)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+
+    func restRequest(
+        table: String,
+        method: String,
+        query: [URLQueryItem] = [],
+        accessToken: String?,
+        prefer: Prefer? = nil,
+        body: Data? = nil
+    ) throws -> URLRequest {
+        var request = try baseRequest(path: "/rest/v1/" + table, query: query)
+        request.httpMethod = method
+        if let accessToken {
+            request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        }
+        if let prefer {
+            request.setValue(prefer.rawValue, forHTTPHeaderField: "Prefer")
+        }
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = body
+        }
+        return request
+    }
+
+    private func baseRequest(path: String, query: [URLQueryItem]) throws -> URLRequest {
+        guard var components = URLComponents(url: configuration.url, resolvingAgainstBaseURL: false) else {
+            throw BackendError.notConfigured
+        }
+        components.path = (components.path.hasSuffix("/") ? String(components.path.dropLast()) : components.path) + path
+        components.queryItems = query.isEmpty ? nil : query
+
+        guard let url = components.url else { throw BackendError.notConfigured }
+
+        var request = URLRequest(url: url)
+        request.setValue(configuration.anonKey, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(configuration.anonKey)", forHTTPHeaderField: "Authorization")
+        return request
+    }
+
+    func send(_ request: URLRequest) async throws -> Data {
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw BackendError.transport(error.localizedDescription)
+        }
+
+        guard let http = response as? HTTPURLResponse else {
+            throw BackendError.transport(String(localized: "Unerwartete Antwort des Servers."))
+        }
+
+        switch http.statusCode {
+        case 200..<300:
+            return data
+        case 401, 403:
+            throw BackendError.unauthorized
+        default:
+            throw BackendError.server(status: http.statusCode, message: Self.message(from: data))
+        }
+    }
+
+    func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+        guard !data.isEmpty else { throw BackendError.decoding(String(localized: "Leere Antwort des Servers.")) }
+        do {
+            return try SupabaseDate.decoder().decode(type, from: data)
+        } catch {
+            throw BackendError.decoding(error.localizedDescription)
+        }
+    }
+
+    // PostgREST und GoTrue melden Fehler unterschiedlich: mal `message`, mal `error_description`,
+    // mal `msg`. Ohne diese Auswahl steht im Hinweis nur die nackte Statusnummer.
+    static func message(from data: Data) -> String? {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        for key in ["message", "error_description", "msg", "error", "hint"] {
+            if let value = object[key] as? String, !value.isEmpty { return value }
+        }
+        return nil
+    }
+}

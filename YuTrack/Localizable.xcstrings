@@ -37,6 +37,16 @@
         }
       }
     },
+    "Dafür musst du angemeldet sein." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You need to be signed in for that."
+          }
+        }
+      }
+    },
     "Deine Daten liegen weiterhin auf dem Gerät und in deiner iCloud. Die Anmeldung ist die Grundlage für ein Konto, an dem sie später hängen." : {
       "localizations" : {
         "en" : {
@@ -47,12 +57,32 @@
         }
       }
     },
+    "Der Server hat mit %lld geantwortet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server responded with %lld."
+          }
+        }
+      }
+    },
     "Die Anmeldung hat keine Apple-Kennung geliefert." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The sign-in did not return an Apple identifier."
+          }
+        }
+      }
+    },
+    "Die Anmeldung ist abgelaufen. Melde dich erneut an." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your session has expired. Please sign in again."
           }
         }
       }
@@ -87,6 +117,16 @@
         }
       }
     },
+    "Für dieses Gerät ist kein Server hinterlegt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No server is configured for this device."
+          }
+        }
+      }
+    },
     "Getrackte Kalorien, Protein, Fett und Kohlenhydrate sowie selbst erfasste Gewichte gehen nach Health. Gewicht, das von dort kam, bleibt außen vor. Wird die Einstellung wieder ausgeschaltet, bleibt das Geschriebene in Health stehen." : {
       "localizations" : {
         "en" : {
@@ -107,6 +147,16 @@
         }
       }
     },
+    "Leere Antwort des Servers." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server returned an empty response."
+          }
+        }
+      }
+    },
     "Nach Health schreiben" : {
       "localizations" : {
         "en" : {
@@ -123,6 +173,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign in later"
+          }
+        }
+      }
+    },
+    "Unerwartete Antwort des Servers." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unexpected response from the server."
           }
         }
       }

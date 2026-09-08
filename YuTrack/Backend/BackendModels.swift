@@ -1,0 +1,96 @@
+import Foundation
+
+// Die Uebertragungsform der geteilten Daten. Bewusst eigene Typen und **nicht** die `@Model`-
+// Klassen: die Modelle folgen dem, was die Oberflaeche braucht, das Schema dem, was uebertragen
+// wird. Wer beides zusammenlegt, kann keines von beiden mehr ohne das andere aendern.
+nonisolated struct RemoteShoppingList: Codable, Equatable, Sendable, Identifiable {
+    var id: UUID
+    var ownerID: UUID
+    var name: String
+    var emoji: String?
+    var layoutName: String?
+    var categoryNames: [String]
+    var updatedAt: Date
+    // Ein Grabstein statt einer geloeschten Zeile: ohne ihn erfaehrt ein Geraet nie, dass etwas
+    // weg ist -- es kennt den Eintrag noch und legt ihn beim naechsten Senden wieder an.
+    var deletedAt: Date?
+
+    var isDeleted: Bool { deletedAt != nil }
+}
+
+nonisolated struct RemoteShoppingItem: Codable, Equatable, Sendable, Identifiable {
+    var id: UUID
+    var listID: UUID
+    var name: String
+    var quantity: Double
+    var unit: String?
+    var categoryName: String
+    var isCompleted: Bool
+    var sortOrder: Int
+    var createdByUserID: UUID?
+    var createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+
+    var isDeleted: Bool { deletedAt != nil }
+}
+
+nonisolated enum RemoteShoppingRole: String, Codable, Sendable, CaseIterable {
+    case owner
+    case editor
+    case viewer
+
+    var canEdit: Bool { self != .viewer }
+}
+
+nonisolated struct RemoteShoppingMember: Codable, Equatable, Sendable {
+    var listID: UUID
+    var userID: UUID
+    var role: RemoteShoppingRole
+    var displayName: String?
+}
+
+nonisolated struct RemoteProfile: Codable, Equatable, Sendable {
+    var userID: UUID
+    var displayName: String?
+    var avatarColorSlot: Int?
+}
+
+nonisolated struct RemoteSession: Codable, Equatable, Sendable {
+    var userID: UUID
+    var accessToken: String
+    var refreshToken: String
+    var expiresAt: Date
+
+    // Etwas Vorlauf, damit ein Zugriff nicht genau in dem Moment losgeht, in dem das Token
+    // ablaeuft -- die Antwort waere dann eine Abfuhr statt der Daten.
+    func isExpired(at date: Date = Date(), leeway: TimeInterval = 60) -> Bool {
+        expiresAt.addingTimeInterval(-leeway) <= date
+    }
+}
+
+nonisolated enum BackendError: LocalizedError, Equatable {
+    case notConfigured
+    case notSignedIn
+    case unauthorized
+    case server(status: Int, message: String?)
+    case transport(String)
+    case decoding(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .notConfigured:
+            String(localized: "Für dieses Gerät ist kein Server hinterlegt.")
+        case .notSignedIn:
+            String(localized: "Dafür musst du angemeldet sein.")
+        case .unauthorized:
+            String(localized: "Die Anmeldung ist abgelaufen. Melde dich erneut an.")
+        case let .server(status, message):
+            message ?? String(format: String(localized: "Der Server hat mit %lld geantwortet."), status)
+        case let .transport(message):
+            message
+        case let .decoding(message):
+            message
+        }
+    }
+}

@@ -1,0 +1,144 @@
+import Foundation
+
+// Die Spaltennamen des Servers bleiben in diesem Ordner. Die App kennt nur `RemoteShoppingList`
+// und Konsorten -- wer den Dienst wechselt, schreibt diese Umsetzung neu und sonst nichts.
+nonisolated struct SupabaseShoppingListRow: Codable, Equatable, Sendable {
+    var id: UUID
+    var owner_id: UUID
+    var name: String
+    var emoji: String?
+    var layout_name: String?
+    var category_names: [String]
+    var updated_at: Date?
+    var deleted_at: Date?
+
+    init(_ list: RemoteShoppingList) {
+        id = list.id
+        owner_id = list.ownerID
+        name = list.name
+        emoji = list.emoji
+        layout_name = list.layoutName
+        category_names = list.categoryNames
+        // Beim Senden bewusst weggelassen: den Zeitstempel setzt der Server, sonst entscheidet
+        // eine falsch gestellte Geraeteuhr, wessen Aenderung gewinnt.
+        updated_at = nil
+        deleted_at = list.deletedAt
+    }
+
+    var remote: RemoteShoppingList {
+        RemoteShoppingList(
+            id: id,
+            ownerID: owner_id,
+            name: name,
+            emoji: emoji,
+            layoutName: layout_name,
+            categoryNames: category_names,
+            updatedAt: updated_at ?? Date.distantPast,
+            deletedAt: deleted_at
+        )
+    }
+}
+
+nonisolated struct SupabaseShoppingItemRow: Codable, Equatable, Sendable {
+    var id: UUID
+    var list_id: UUID
+    var name: String
+    var quantity: Double
+    var unit: String?
+    var category_name: String
+    var is_completed: Bool
+    var sort_order: Int
+    var created_by: UUID?
+    var created_at: Date?
+    var updated_at: Date?
+    var deleted_at: Date?
+
+    init(_ item: RemoteShoppingItem) {
+        id = item.id
+        list_id = item.listID
+        name = item.name
+        quantity = item.quantity
+        unit = item.unit
+        category_name = item.categoryName
+        is_completed = item.isCompleted
+        sort_order = item.sortOrder
+        created_by = item.createdByUserID
+        created_at = item.createdAt
+        updated_at = nil
+        deleted_at = item.deletedAt
+    }
+
+    var remote: RemoteShoppingItem {
+        RemoteShoppingItem(
+            id: id,
+            listID: list_id,
+            name: name,
+            quantity: quantity,
+            unit: unit,
+            categoryName: category_name,
+            isCompleted: is_completed,
+            sortOrder: sort_order,
+            createdByUserID: created_by,
+            createdAt: created_at ?? Date.distantPast,
+            updatedAt: updated_at ?? Date.distantPast,
+            deletedAt: deleted_at
+        )
+    }
+}
+
+nonisolated struct SupabaseMemberRow: Codable, Equatable, Sendable {
+    var list_id: UUID
+    var user_id: UUID
+    var role: String
+
+    init(_ member: RemoteShoppingMember) {
+        list_id = member.listID
+        user_id = member.userID
+        role = member.role.rawValue
+    }
+
+    var remote: RemoteShoppingMember {
+        RemoteShoppingMember(
+            listID: list_id,
+            userID: user_id,
+            role: RemoteShoppingRole(rawValue: role) ?? .viewer,
+            displayName: nil
+        )
+    }
+}
+
+nonisolated struct SupabaseProfileRow: Codable, Equatable, Sendable {
+    var id: UUID
+    var display_name: String?
+    var avatar_color_slot: Int?
+
+    init(_ profile: RemoteProfile) {
+        id = profile.userID
+        display_name = profile.displayName
+        avatar_color_slot = profile.avatarColorSlot
+    }
+
+    var remote: RemoteProfile {
+        RemoteProfile(userID: id, displayName: display_name, avatarColorSlot: avatar_color_slot)
+    }
+}
+
+nonisolated struct SupabaseSessionRow: Codable, Sendable {
+    struct User: Codable, Sendable {
+        var id: UUID
+    }
+
+    var access_token: String
+    var refresh_token: String
+    var expires_in: Double
+    var user: User
+
+    func session(now: Date = Date()) -> RemoteSession {
+        RemoteSession(
+            userID: user.id,
+            accessToken: access_token,
+            refreshToken: refresh_token,
+            expiresAt: now.addingTimeInterval(expires_in)
+        )
+    }
+}

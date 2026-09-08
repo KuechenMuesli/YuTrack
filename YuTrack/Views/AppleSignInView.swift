@@ -77,7 +77,7 @@ private struct AppleSignInScreen: View {
             }
 
             SignInWithAppleButton(.signIn) { request in
-                request.requestedScopes = [.fullName, .email]
+                controller.prepareRequest(request)
             } onCompletion: { result in
                 controller.handle(result)
             }
@@ -120,7 +120,7 @@ struct AppleAccountSettingsSection: View {
                 }
             } else {
                 SignInWithAppleButton(.signIn) { request in
-                    request.requestedScopes = [.fullName, .email]
+                    controller.prepareRequest(request)
                 } onCompletion: { result in
                     controller.handle(result)
                     hasSkipped = false

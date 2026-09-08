@@ -750,6 +750,44 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   einzige Quelle, aus der die App den eigenen Apple-ID-Namen ueberhaupt erfaehrt (CloudKit gibt
   ihn nie heraus). Ein selbst eingetragener Name bleibt unangetastet.
 
+### Konto und Server (im Aufbau)
+
+Ziel ist ein echtes Konto: angemeldet wird mit Apple, die Daten sollen kuenftig am Konto haengen
+statt allein in der privaten iCloud-Datenbank. **Fertig ist bisher die Anmeldung und die
+Schnittstelle dorthin, nicht der Abgleich** -- Einkauf, Finanzen und Kalorien laufen unveraendert
+ueber SwiftData und CloudKit.
+
+- **Die App spricht nie mit Supabase, sondern mit Protokollen** (`AccountService`,
+  `ShoppingSyncService` in [Backend/BackendServices.swift](YuTrack/Backend/BackendServices.swift)).
+  Der Dienst dahinter steht in genau einem Ordner (`Backend/Supabase`). Ein Wechsel tauscht die
+  Umsetzung, nicht die Aufrufstellen. Auch die Spaltennamen bleiben dort: die App kennt nur
+  `RemoteShoppingList` und Konsorten, die Umsetzung auf `owner_id` und `category_names` steht in
+  `SupabaseRows.swift`.
+- **Ohne hinterlegten Dienst laeuft alles wie bisher.** `SupabaseConfiguration.plist` ist leer
+  ausgeliefert; `BackendEnvironment` setzt dann die `Unconfigured`-Fassungen ein, und jeder Aufruf
+  meldet `notConfigured` statt still nichts zu tun -- ein stiller Rueckfall sieht wie ein
+  gelungener Abgleich aus.
+- **Kein Fremdpaket.** Von Supabase braucht die App zwei Wege -- Anmeldung (GoTrue) und Tabellen
+  (PostgREST) --, beides gewoehnliches REST ueber `URLSession`. Kommt Realtime oder Storage dazu,
+  ist `SupabaseTransport` die Stelle, die durch das offizielle Paket ersetzt wird.
+- **`updated_at` setzt der Server, nicht das Geraet** (Trigger in der Migration, und die App
+  schickt die Spalte gar nicht erst mit). Eine falsch gestellte Geraeteuhr wuerde sonst entweder
+  jede fremde Aenderung ueberschreiben oder nie wieder abgeholt werden.
+- **Geloescht wird mit `deleted_at`, nicht mit `DELETE`.** Ohne Grabstein erfaehrt ein Geraet nie,
+  dass ein Artikel weg ist -- es kennt ihn noch und legt ihn beim naechsten Senden wieder an.
+  Dasselbe Problem, das `ShoppingShareRecords.plan` auf der CloudKit-Seite loest.
+- **Die Nonce ist Pflicht.** Apple legt im Identitaets-Token nur ihren Hash ab; der Server
+  vergleicht ihn mit dem Rohwert, den die App mitschickt. Ohne das liesse sich ein anderswo
+  abgefangenes Token einreichen. Vor jedem Versuch eine neue -- eine wiederverwendete macht genau
+  die Zuordnung wertlos, fuer die es sie gibt.
+- **Die Berechtigungen stehen in der Datenbank, nicht in der App** (Row Level Security in
+  [supabase/migrations](supabase/migrations)). `is_list_member` ist `security definer`, weil eine
+  Richtlinie, die selbst wieder eine Tabelle mit Richtlinie abfragt, sonst in eine Rekursion
+  laeuft. Eine unbekannte Rolle faellt beim Lesen auf `viewer` zurueck, nie auf Schreibrecht.
+
+Lokal: `supabase start` im Repo-Wurzelverzeichnis (braucht Docker), dann Adresse und `anon key`
+aus der Ausgabe in `YuTrack/Backend/Supabase/SupabaseConfiguration.plist` eintragen.
+
 ### Externe Dienste
 
 Einzige Netzwerkabhängigkeit: **OpenFoodFacts** in [FoodProductLookup.swift](YuTrack/FoodProductLookup.swift).

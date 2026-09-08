@@ -4,7 +4,10 @@ import Foundation
 // Dienste melden `notConfigured`, niemand ruft ins Leere.
 nonisolated struct SupabaseConfiguration: Sendable, Equatable {
     let url: URL
-    let anonKey: String
+    // Der oeffentliche Schluessel des Projekts (`sb_publishable_…`, bei aelteren Projekten der
+    // `anon key`). Er darf im Klartext ausgeliefert werden -- was er darf, entscheiden die
+    // Richtlinien in der Datenbank, nicht der Besitz des Schluessels.
+    let apiKey: String
 
     static let resourceName = "SupabaseConfiguration"
 
@@ -20,11 +23,11 @@ nonisolated struct SupabaseConfiguration: Sendable, Equatable {
         guard let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
               let values = plist as? [String: Any],
               let rawURL = (values["url"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              let key = (values["anonKey"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let key = (values["apiKey"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
               !rawURL.isEmpty, !key.isEmpty,
               let url = URL(string: rawURL)
         else { return nil }
-        return SupabaseConfiguration(url: url, anonKey: key)
+        return SupabaseConfiguration(url: url, apiKey: key)
     }
 }
 

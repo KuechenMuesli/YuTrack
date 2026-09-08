@@ -58,9 +58,11 @@ nonisolated struct SupabaseTransport: Sendable {
 
         guard let url = components.url else { throw BackendError.notConfigured }
 
+        // Nur der `apikey`-Header traegt den Projektschluessel. In `Authorization` gehoert
+        // ausschliesslich das Zugriffstoken des angemeldeten Nutzers: die neuen Schluessel
+        // (`sb_publishable_…`) sind keine JWTs mehr, und PostgREST weist sie dort als ungueltig ab.
         var request = URLRequest(url: url)
-        request.setValue(configuration.anonKey, forHTTPHeaderField: "apikey")
-        request.setValue("Bearer \(configuration.anonKey)", forHTTPHeaderField: "Authorization")
+        request.setValue(configuration.apiKey, forHTTPHeaderField: "apikey")
         return request
     }
 

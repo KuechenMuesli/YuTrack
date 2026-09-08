@@ -4,7 +4,7 @@
 <dict>
 	<key>url</key>
 	<string></string>
-	<key>anonKey</key>
+	<key>apiKey</key>
 	<string></string>
 </dict>
 </plist>

@@ -763,6 +763,10 @@ ueber SwiftData und CloudKit.
   Umsetzung, nicht die Aufrufstellen. Auch die Spaltennamen bleiben dort: die App kennt nur
   `RemoteShoppingList` und Konsorten, die Umsetzung auf `owner_id` und `category_names` steht in
   `SupabaseRows.swift`.
+- **Der Projektschluessel steht nur im `apikey`-Header.** In `Authorization` gehoert
+  ausschliesslich das Zugriffstoken des angemeldeten Nutzers: die neuen Schluessel
+  (`sb_publishable_…`) sind keine JWTs mehr, und PostgREST weist sie dort als ungueltig ab. Der
+  alte `anon key` funktionierte in beiden Headern -- daher stammt die Verwechslung.
 - **Ohne hinterlegten Dienst laeuft alles wie bisher.** `SupabaseConfiguration.plist` ist leer
   ausgeliefert; `BackendEnvironment` setzt dann die `Unconfigured`-Fassungen ein, und jeder Aufruf
   meldet `notConfigured` statt still nichts zu tun -- ein stiller Rueckfall sieht wie ein

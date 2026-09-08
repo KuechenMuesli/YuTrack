@@ -287,40 +287,52 @@ private struct ProfileNameEditor: View {
     }
 }
 
-// Geaendert wird das Passwort erst nach einer Bestaetigung per Mail: wer an einem offenen Geraet
-// sitzt, soll es nicht im Vorbeigehen austauschen koennen. Den Link zu oeffnen beweist, dass das
-// Postfach dem Konto gehoert -- danach fragt die App von selbst nach dem neuen Passwort.
+// Das alte Passwort einmal eingeben: es ist der Beleg, dass hier der Kontoinhaber sitzt und
+// nicht jemand an einem offen liegenden Geraet. Geprueft wird es serverseitig, indem sich die App
+// damit noch einmal anmeldet -- eine eigene Pruefung gaebe es sonst nirgends.
 private struct PasswordChangeView: View {
+    @Environment(\.dismiss) private var dismiss
+
     let controller: AccountController
 
-    @State private var didSend = false
+    @State private var current = ""
+    @State private var password = ""
+    @State private var repeated = ""
+    @FocusState private var focus: Field?
 
-    private var email: String? {
-        controller.accountEmail ?? controller.account?.email
+    private enum Field {
+        case current
+        case password
+        case repeated
+    }
+
+    private var isValid: Bool {
+        !current.isEmpty && password.count >= 6 && password == repeated
     }
 
     var body: some View {
         Form {
             Section {
-                Text("Wir schicken dir eine Mail an \(email ?? String(localized: "deine Adresse")). Sobald du den Link darin öffnest, fragt dich die App nach einem neuen Passwort.")
+                SecureField("Aktuelles Passwort", text: $current)
+                    .textContentType(.password)
+                    .focused($focus, equals: .current)
+                    .submitLabel(.next)
+                    .onSubmit { focus = .password }
             }
 
             Section {
-                Button(didSend ? "Mail erneut senden" : "Bestätigungsmail senden") {
-                    guard let email else { return }
-                    Task {
-                        await controller.sendPasswordReset(email: email)
-                        didSend = controller.errorMessage == nil
-                    }
-                }
-                .disabled(controller.isWorking || email == nil)
-            }
+                SecureField("Neues Passwort", text: $password)
+                    .textContentType(.newPassword)
+                    .focused($focus, equals: .password)
+                    .submitLabel(.next)
+                    .onSubmit { focus = .repeated }
 
-            if didSend {
-                Section {
-                    Label("Mail verschickt", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                }
+                SecureField("Wiederholen", text: $repeated)
+                    .textContentType(.newPassword)
+                    .focused($focus, equals: .repeated)
+                    .submitLabel(.done)
+            } footer: {
+                Text("Mindestens 6 Zeichen.")
             }
 
             if let errorMessage = controller.errorMessage {
@@ -332,6 +344,19 @@ private struct PasswordChangeView: View {
         }
         .navigationTitle("Passwort ändern")
         .navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Sichern") {
+                    Task {
+                        guard await controller.changePassword(current: current, new: password) else { return }
+                        dismiss()
+                    }
+                }
+                .disabled(!isValid || controller.isWorking)
+            }
+        }
+        .onAppear { focus = .current }
     }
 }
 

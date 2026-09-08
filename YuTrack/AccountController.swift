@@ -37,7 +37,12 @@ final class AccountController {
     // Was der Server ueber das Konto sagt. Die Mail einer Apple-Anmeldung kennt nur er: der
     // Schluesselbund haelt die Adresse des allerersten Males, geteilt oder weitergeleitet.
     private(set) var accountEmail: String?
-    private(set) var canChangePassword = false
+    // Drei Zustaende, nicht zwei: solange die Antwort des Servers aussteht oder ausgeblieben ist,
+    // wird der Weg zum Passwort **gezeigt**. Ihn wegen einer misslungenen Abfrage zu verstecken
+    // hiesse, eine vorhandene Funktion still zu entfernen.
+    private(set) var hasPasswordIdentity: Bool?
+
+    var canChangePassword: Bool { hasPasswordIdentity != false }
     // Der Rueckweg aus der Zuruecksetzen-Mail. Gesetzt, sobald der Link die App geoeffnet hat --
     // die Oberflaeche fragt daraufhin nach dem neuen Passwort, egal wo man gerade steht.
     var requiresNewPassword = false
@@ -116,7 +121,7 @@ final class AccountController {
         displayName = nil
         errorMessage = nil
         accountEmail = nil
-        canChangePassword = false
+        hasPasswordIdentity = nil
         requiresNewPassword = false
     }
 
@@ -184,7 +189,7 @@ final class AccountController {
         guard backend.isConfigured, isSignedIn else { return }
         guard let user = try? await backend.account.currentUser() else { return }
         accountEmail = user.email
-        canChangePassword = user.hasPassword
+        hasPasswordIdentity = user.hasPassword
     }
 
     func deleteAccount() async -> Bool {
@@ -194,6 +199,46 @@ final class AccountController {
             deleted = true
         }
         return deleted
+    }
+
+    // Geprueft wird das alte Passwort, indem die App sich damit noch einmal anmeldet -- einen
+    // eigenen Weg dafuer gibt es bei GoTrue nicht. Gelingt das, ist die Sitzung obendrein frisch,
+    // und der Server laesst die Aenderung auch dann zu, wenn er eine kuerzliche Anmeldung
+    // verlangt.
+    @discardableResult
+    func changePassword(current: String, new newPassword: String) async -> Bool {
+        guard newPassword.count >= 6 else {
+            errorMessage = String(localized: "Das Passwort braucht mindestens 6 Zeichen.")
+            return false
+        }
+
+        var changed = false
+        await run { [self] in
+            guard let email = accountEmail ?? account?.email else {
+                throw BackendError.notSignedIn
+            }
+
+            do {
+                let session = try await backend.account.signIn(email: email, password: current)
+                await backend.sessions?.adopt(session)
+            } catch let error as BackendError {
+                // Nur die Abweisung heisst "falsches Passwort". Ein Netzfehler als solcher
+                // gemeldet schickt den Nutzer auf die Suche nach einem Tippfehler, den es nicht
+                // gibt.
+                switch error {
+                case .unauthorized, .forbidden:
+                    throw PasswordChangeError.wrongCurrentPassword
+                default:
+                    throw error
+                }
+            }
+
+            try await backend.account.updatePassword(newPassword)
+            hasPasswordIdentity = true
+            changed = true
+            infoMessage = String(localized: "Passwort geändert.")
+        }
+        return changed
     }
 
     @discardableResult
@@ -353,5 +398,13 @@ final class AccountController {
                 }
             }
         }
+    }
+}
+
+nonisolated enum PasswordChangeError: LocalizedError {
+    case wrongCurrentPassword
+
+    var errorDescription: String? {
+        String(localized: "Das aktuelle Passwort stimmt nicht.")
     }
 }

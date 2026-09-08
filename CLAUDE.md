@@ -844,6 +844,13 @@ Anmeldung tut er nichts.
 - **Der geeinigte Stand liegt je Konto getrennt** (`ShoppingSyncState`, Schluessel mit der
   Nutzerkennung). Ohne diese Trennung hielte die App nach einem Kontowechsel die Listen des einen
   Kontos fuer den bekannten Stand des anderen und loeschte sie serverseitig weg.
+- **Jede lokale Aenderung stoesst den Abgleich an**, entprellt um 800 ms
+  (`ShoppingSyncEngine.requestSync`, aufgerufen aus `notifyShareOfLocalChange`). Ohne diesen Weg
+  liefe er nur beim Start und beim Wechsel in den Vordergrund -- zwei Geraete nebeneinander saehen
+  einander dann nie.
+- **Vor dem Einladen wird abgeglichen.** Eine gerade angelegte Liste steht noch nicht auf dem
+  Server, und dort gilt als Eigentuemer nur, wer in einer Zeile steht. Ohne diesen Schritt
+  scheitert das Einladen zu genau der Liste, die man eben erstellt hat -- der haeufigste Fall.
 - **Artikel erst nach den Listen**, und nur fuer Listen, die es danach noch gibt: ein Artikel ohne
   seine Liste hat nirgends hin.
 - **Der Einkauf ist aus iCloud heraus.** CloudKit haengt an der *Konfiguration*, nicht am

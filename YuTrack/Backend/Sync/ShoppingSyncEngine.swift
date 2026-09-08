@@ -10,9 +10,23 @@ final class ShoppingSyncEngine {
 
     private let backend: BackendEnvironment
     private var isRunning = false
+    private var scheduledSync: Task<Void, Never>?
 
     init(backend: BackendEnvironment = .shared) {
         self.backend = backend
+    }
+
+    // Jede lokale Aenderung stoesst den Abgleich an, entprellt: wer einen Artikel tippt, loest
+    // sonst je Tastendruck einen Lauf aus. Ohne diesen Weg wuerde eine Aenderung erst beim
+    // naechsten Wechsel in den Vordergrund sichtbar -- auf dem zweiten Geraet also gar nicht,
+    // solange man beide nebeneinander benutzt.
+    func requestSync(in modelContext: ModelContext) {
+        scheduledSync?.cancel()
+        scheduledSync = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(800))
+            guard !Task.isCancelled else { return }
+            await self?.syncIfPossible(in: modelContext)
+        }
     }
 
     func syncIfPossible(in modelContext: ModelContext) async {

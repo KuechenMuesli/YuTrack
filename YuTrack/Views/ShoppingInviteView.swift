@@ -6,6 +6,7 @@ import UIKit
 // Freigabe: solange beide Wege existieren, soll erkennbar bleiben, welcher gerade benutzt wird.
 struct ShoppingInviteView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
     @Environment(\.appTheme) private var theme: AppTheme
 
     let list: ShoppingList
@@ -88,13 +89,24 @@ struct ShoppingInviteView: View {
         }
     }
 
+    // Zuerst der Abgleich: eine gerade angelegte Liste steht noch gar nicht auf dem Server, und
+    // dort gilt als Eigentuemer nur, wer in einer Zeile steht. Ohne diesen Schritt scheitert das
+    // Einladen zu genau der Liste, die man eben erstellt hat -- der haeufigste Fall ueberhaupt.
     private func createInvite() async {
         isWorking = true
         errorMessage = nil
         defer { isWorking = false }
 
+        await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
+
         do {
             invite = try await backend.invites.createInvite(listID: list.id, role: role)
+        } catch let error as BackendError {
+            if case .forbidden = error {
+                errorMessage = String(localized: "Diese Liste ist noch nicht beim Server angekommen. Versuch es gleich noch einmal.")
+            } else {
+                errorMessage = error.localizedDescription
+            }
         } catch {
             errorMessage = error.localizedDescription
         }

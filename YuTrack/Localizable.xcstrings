@@ -247,6 +247,16 @@
         }
       }
     },
+    "Diese Liste ist noch nicht beim Server angekommen. Versuch es gleich noch einmal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This list has not reached the server yet. Try again in a moment."
+          }
+        }
+      }
+    },
     "Dieser Benutzername ist schon vergeben." : {
       "localizations" : {
         "en" : {

@@ -312,6 +312,7 @@ struct ShoppingListView: View {
                             items: categoryItems,
                             isShoppingMode: isShoppingMode,
                             participantInfo: participantInfo,
+                            isAddedDuringShopping: isAddedDuringShopping,
                             onEdit: { editingItem = $0 },
                             onShowImage: { previewedImageItem = $0 },
                             onDelete: deleteItem,
@@ -509,6 +510,24 @@ struct ShoppingListView: View {
     // gesetzt und blieb `nil` stehen, wenn genau dieser eine Aufloesungsversuch scheiterte
     private func participantInfo(for item: ShoppingListItem) -> ShoppingItemParticipantInfo? {
         serverParticipantInfo(for: item)
+    }
+
+    // Waehrend des Einkaufs steht man im Laden und liest die Liste von oben nach unten. Traegt
+    // jemand anderes in diesem Moment etwas nach, faellt es sonst nirgends auf -- es steht in
+    // seiner Kategorie, als haette es immer schon dort gestanden.
+    //
+    // Eigene Artikel bleiben ungefaerbt: man weiss, was man selbst aufgeschrieben hat. Ein
+    // abgehakter ebenfalls -- wer ihn abhakt, hat ihn gesehen.
+    private func isAddedDuringShopping(_ item: ShoppingListItem) -> Bool {
+        guard isShoppingMode, !item.isCompleted else { return false }
+        guard let startedAt = shoppingSession.startedAt, item.createdAt > startedAt else { return false }
+
+        let directory = ShoppingMemberDirectory.shared
+        guard directory.isShared(listID: list.id) else { return false }
+
+        let creator = item.addedByUserRecordName.flatMap(UUID.init(uuidString:))
+        guard let creator else { return false }
+        return !directory.isCurrentUser(creator)
     }
 
     private func itemsForCategory(_ categoryName: String) -> [ShoppingListItem] {
@@ -1020,10 +1039,13 @@ struct ShoppingItemParticipantInfo {
 }
 
 private struct ShoppingCategorySection: View {
+    @Environment(\.appTheme) private var theme: AppTheme
+
     let category: ShoppingCategory
     let items: [ShoppingListItem]
     let isShoppingMode: Bool
     let participantInfo: (ShoppingListItem) -> ShoppingItemParticipantInfo?
+    let isAddedDuringShopping: (ShoppingListItem) -> Bool
     let onEdit: (ShoppingListItem) -> Void
     let onShowImage: (ShoppingListItem) -> Void
     let onDelete: (ShoppingListItem) -> Void
@@ -1034,6 +1056,19 @@ private struct ShoppingCategorySection: View {
     private func extractID(from url: URL?) -> String? {
         guard let str = url?.absoluteString, str.hasPrefix("shoppingitem://") else { return nil }
         return String(str.dropFirst("shoppingitem://".count))
+    }
+
+    @ViewBuilder
+    private func rowBackground(for item: ShoppingListItem) -> some View {
+        if isAddedDuringShopping(item) {
+            Color(uiColor: .secondarySystemGroupedBackground)
+                .overlay(theme.primaryAccent.opacity(0.16))
+                .overlay(alignment: .leading) {
+                    theme.primaryAccent.frame(width: 4)
+                }
+        } else {
+            Color(uiColor: .secondarySystemGroupedBackground)
+        }
     }
 
     @State private var isTargeted = false
@@ -1077,7 +1112,7 @@ private struct ShoppingCategorySection: View {
                                 )
                                     .padding()
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(Color(uiColor: .secondarySystemGroupedBackground))
+                                    .background(rowBackground(for: item))
                                     .contentShape(Rectangle())
                                     .onTapGesture {
                                         if isShoppingMode {

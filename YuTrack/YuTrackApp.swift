@@ -22,6 +22,7 @@ struct YuTrackApp: App {
         // Vor allem anderen: der Einkauf muss in seinem neuen Speicher stehen, bevor irgendeine
         // Ansicht ihn liest -- sonst sieht der Nutzer einmal eine leere App.
         ShoppingStoreMigration.runIfNeeded(into: YuTrackModelContainer.shared)
+        FinanceStoreMigration.runIfNeeded(into: YuTrackModelContainer.shared)
         ShoppingDataMigrations.runIfNeeded(in: YuTrackModelContainer.shared.mainContext)
     }
 
@@ -38,6 +39,17 @@ enum YuTrackModelContainer {
     // *Konfiguration* haengt und nicht am einzelnen Modell, braucht es dafuer zwei: eine mit
     // iCloud fuer Finanzen und Kalorien, eine rein lokale fuer den Einkauf. Ziel ist, dass auch
     // die erste verschwindet, sobald Finanzen und Kalorien ihren eigenen Abgleich haben.
+    // Die Finanzen gleichen ueber das Konto ab und brauchen iCloud nicht mehr. `ReceiptMerchantRule`
+    // bleibt vorerst drueben: die gelernten Bon-Zuordnungen traegt der Server noch nicht, und ohne
+    // iCloud waeren sie ab sofort geraetegebunden.
+    static let financeModels: [any PersistentModel.Type] = [
+        Transaction.self,
+        TransactionAttachment.self,
+        TransactionCategory.self,
+        RecurringTransaction.self,
+        FinanceBudget.self
+    ]
+
     static let shoppingModels: [any PersistentModel.Type] = [
         ShoppingLayout.self,
         ShoppingList.self,
@@ -51,7 +63,7 @@ enum YuTrackModelContainer {
     // steht ein Modell in keiner der beiden, weiss SwiftData beim Einfuegen nicht, in welche Datei
     // es gehoert, und wirft "Can't assign an object to a store that does not contain the object's
     // entity" -- erst beim Anlegen, nicht beim Start.
-    static var allModels: [any PersistentModel.Type] { cloudModels + shoppingModels }
+    static var allModels: [any PersistentModel.Type] { cloudModels + financeModels + shoppingModels }
 
     static let shared: ModelContainer = {
         let schema = Schema(allModels)
@@ -110,13 +122,19 @@ enum YuTrackModelContainer {
             cloudKitDatabase: syncsWithCloud ? .private(cloudKitContainerIdentifier) : .none
         )
 
-        return [cloudConfiguration, shoppingConfiguration]
+        let financeConfiguration = ModelConfiguration(
+            "finance",
+            schema: Schema(financeModels),
+            url: financeStoreURL,
+            cloudKitDatabase: .none
+        )
+
+        return [cloudConfiguration, financeConfiguration, shoppingConfiguration]
     }
 
+    // Was noch an iCloud haengt: die Kalorien und die Einstellungen. Sie folgen, sobald sie einen
+    // eigenen Abgleich haben -- dann verschwindet diese Konfiguration ganz.
     static let cloudModels: [any PersistentModel.Type] = [
-        Transaction.self,
-        TransactionAttachment.self,
-        RecurringTransaction.self,
         FoodLog.self,
         FoodIconRule.self,
         FoodLogDayStatus.self,
@@ -124,10 +142,8 @@ enum YuTrackModelContainer {
         CustomFoodRecipe.self,
         WeightLog.self,
         UserSettings.self,
-        TransactionCategory.self,
         ReceiptMerchantRule.self,
-        FoodServingRule.self,
-        FinanceBudget.self
+        FoodServingRule.self
     ]
 
     // Der alte, gemeinsame Speicher. Er bleibt liegen: die Finanz- und Kalorienmodelle wohnen
@@ -137,6 +153,10 @@ enum YuTrackModelContainer {
 
     static var shoppingStoreURL: URL {
         URL.applicationSupportDirectory.appending(path: "shopping.store")
+    }
+
+    static var financeStoreURL: URL {
+        URL.applicationSupportDirectory.appending(path: "finance.store")
     }
 
     static var localStoreURL: URL {

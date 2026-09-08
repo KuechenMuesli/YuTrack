@@ -739,13 +739,17 @@ Anmeldung tut er nichts.
   SwiftData nicht mehr ueber iCloud abgleicht. Sie faellt weg, sobald die Einladungen ueber das
   Konto sich bewaehrt haben.
 
-### Abgleich der Finanzen mit dem Server (im Aufbau)
+### Abgleich der Finanzen mit dem Server
 
 Nach demselben Muster wie der Einkauf: Fingerabdruecke dreier Staende, Grabsteine statt
-Loeschungen, `updated_at` vom Server, einzeln hochgeladen. **Fertig ist der Abgleich der Daten,
-nicht der Umzug**: die Finanzmodelle liegen weiterhin im iCloud-gespiegelten Speicher, CloudKit
-laeuft also parallel. Abgeschaltet wird es, wenn der Abgleich sich bewaehrt hat -- dann ziehen sie
-wie der Einkauf in den lokalen Speicher um.
+Loeschungen, `updated_at` vom Server, einzeln hochgeladen. **Die Finanzen sind aus iCloud
+heraus**: sie liegen in `finance.store` mit `cloudKitDatabase: .none`, der Umzug lief einmalig
+beim Start (`FinanceStoreMigration`, dieselbe Machart wie beim Einkauf -- aus einer Kopie gelesen,
+der alte Speicher bleibt unangetastet liegen).
+
+An iCloud haengen jetzt nur noch **Kalorien und Einstellungen**. `ReceiptMerchantRule` ist bewusst
+dort geblieben: die gelernten Bon-Zuordnungen traegt der Server noch nicht, und ohne iCloud waeren
+sie ab sofort geraetegebunden.
 
 - **Finanzen gehoeren einer Person.** Es gibt keine Mitglieder und keine Freigabe; die Richtlinien
   fragen ausschliesslich `owner_id = auth.uid()`. Ein Berechtigungsmodell fuer geteilte Konten

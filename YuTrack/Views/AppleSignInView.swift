@@ -243,6 +243,10 @@ struct AppleAccountSettingsSection: View {
 
                 AccountDisplayNameRow(controller: controller)
 
+                if account.email != nil {
+                    AccountPasswordRow(controller: controller)
+                }
+
                 Button("Abmelden", role: .destructive) {
                     controller.signOut()
                     hasSkipped = true
@@ -305,6 +309,38 @@ private struct AccountDisplayNameRow: View {
                     Text(verbatim: controller.displayName ?? controller.account?.fullName ?? String(localized: "Nicht gesetzt"))
                 }
                 .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+
+// Nur fuer Konten mit E-Mail: wer sich mit Apple anmeldet, hat bei uns gar kein Passwort.
+private struct AccountPasswordRow: View {
+    let controller: AccountController
+
+    @State private var isEditing = false
+    @State private var draft = ""
+
+    var body: some View {
+        if isEditing {
+            HStack {
+                SecureField("Neues Passwort", text: $draft)
+                    .textContentType(.newPassword)
+
+                Button("Sichern") {
+                    Task {
+                        await controller.updatePassword(draft)
+                        draft = ""
+                        isEditing = false
+                    }
+                }
+                .disabled(controller.isWorking || draft.count < 6)
+            }
+        } else {
+            Button("Passwort ändern") {
+                draft = ""
+                isEditing = true
             }
         }
     }

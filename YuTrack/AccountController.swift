@@ -146,6 +146,40 @@ final class AccountController {
         set { UserDefaults.standard.set(newValue, forKey: "pendingDisplayName") }
     }
 
+    // Der Weg zurueck aus der Bestaetigungs- oder Zuruecksetzen-Mail. Die Sitzung steckt fertig
+    // im Link -- es braucht keinen weiteren Ruf zum Server.
+    func handleAuthCallback(_ url: URL) async {
+        guard let result = AuthCallback.parse(url) else { return }
+
+        if let errorDescription = result.errorDescription {
+            errorMessage = errorDescription
+            return
+        }
+
+        guard let session = result.session else {
+            errorMessage = String(localized: "Dieser Link ist abgelaufen oder wurde schon benutzt.")
+            return
+        }
+
+        await adopt(session, email: AppleAccountStore.load()?.email, preferredName: nil)
+
+        if result.kind == .recovery {
+            infoMessage = String(localized: "Du bist angemeldet. Vergib in den Einstellungen ein neues Passwort.")
+        }
+    }
+
+    func updatePassword(_ newPassword: String) async {
+        guard newPassword.count >= 6 else {
+            errorMessage = String(localized: "Das Passwort braucht mindestens 6 Zeichen.")
+            return
+        }
+
+        await run { [self] in
+            try await backend.account.updatePassword(newPassword)
+            infoMessage = String(localized: "Passwort geändert.")
+        }
+    }
+
     func sendPasswordReset(email: String) async {
         await run { [self] in
             try await backend.account.sendPasswordReset(email: email)

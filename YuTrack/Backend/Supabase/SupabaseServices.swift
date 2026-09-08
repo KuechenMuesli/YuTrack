@@ -2,6 +2,7 @@ import Foundation
 
 nonisolated struct SupabaseAccountService: AccountService {
     let transport: SupabaseTransport
+    let sessions: SupabaseSessionProviding
 
     func signInWithApple(identityToken: String, nonce: String) async throws -> RemoteSession {
         let request = try transport.authRequest(
@@ -16,6 +17,7 @@ nonisolated struct SupabaseAccountService: AccountService {
     func signUp(email: String, password: String) async throws -> SignUpOutcome {
         let request = try transport.authRequest(
             path: "/signup",
+            query: [URLQueryItem(name: "redirect_to", value: AuthCallback.redirectURL)],
             body: ["email": email, "password": password]
         )
         let data = try await transport.send(request)
@@ -33,7 +35,18 @@ nonisolated struct SupabaseAccountService: AccountService {
     }
 
     func sendPasswordReset(email: String) async throws {
-        let request = try transport.authRequest(path: "/recover", body: ["email": email])
+        let request = try transport.authRequest(
+            path: "/recover",
+            query: [URLQueryItem(name: "redirect_to", value: AuthCallback.redirectURL)],
+            body: ["email": email]
+        )
+        _ = try await transport.send(request)
+    }
+
+    func updatePassword(_ newPassword: String) async throws {
+        var request = try transport.authRequest(path: "/user", body: ["password": newPassword])
+        request.httpMethod = "PUT"
+        request.setValue("Bearer \(try await sessions.accessToken())", forHTTPHeaderField: "Authorization")
         _ = try await transport.send(request)
     }
 

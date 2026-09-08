@@ -125,6 +125,10 @@ struct ContentView: View {
                     return
                 }
                 guard url.scheme == "yutrack" else { return }
+                if url.host == AuthCallback.host {
+                    Task { await appleSignIn.handleAuthCallback(url) }
+                    return
+                }
                 switch url.host {
                 case "shopping":
                     selectedTab = .shopping

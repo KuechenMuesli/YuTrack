@@ -11,6 +11,7 @@ nonisolated protocol AccountService: Sendable {
     func signUp(email: String, password: String) async throws -> SignUpOutcome
     func signIn(email: String, password: String) async throws -> RemoteSession
     func sendPasswordReset(email: String) async throws
+    func updatePassword(_ newPassword: String) async throws
     func refresh(_ session: RemoteSession) async throws -> RemoteSession
     func signOut(_ session: RemoteSession) async throws
 }
@@ -53,6 +54,10 @@ nonisolated struct UnconfiguredAccountService: AccountService {
     }
 
     func sendPasswordReset(email: String) async throws {
+        throw BackendError.notConfigured
+    }
+
+    func updatePassword(_ newPassword: String) async throws {
         throw BackendError.notConfigured
     }
 

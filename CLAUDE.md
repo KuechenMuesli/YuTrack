@@ -755,6 +755,13 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   sind daran schon gescheitert. Dort kommt der Name aus der Anmeldung selbst (`fullName`, nur beim
   allerersten Mal, deshalb sofort in den Schluesselbund). Aendern laesst er sich danach in den
   Einstellungen.
+- **Der Bestaetigungslink aus der Mail fuehrt zurueck in die App** (`yutrack://auth-callback`,
+  eingetragen als Site URL und zusaetzlich bei jedem Versand als `redirect_to` mitgegeben).
+  Supabases Voreinstellung ist `localhost:3000` und damit fuer eine App nutzlos. Die fertige
+  Sitzung steckt **im Fragment** hinter dem `#` -- das schickt ein Browser nie an einen Server,
+  die Token bleiben auf dem Geraet. `AuthCallback.parse` liest sie; die Nutzerkennung steht nur im
+  Token selbst und wird dort **gelesen, nicht geprueft** -- pruefen tut sie der Server bei jedem
+  Zugriff, hier waere es Theater ohne Schluessel.
 - **Eingeladen wird ausschliesslich per Link** (`yutrack://invite?code=…`, sieben Tage gueltig,
   mehrfach einloesbar). `accept_shopping_invite` laeuft als `security definer`, weil der
   Eingeladene auf die Liste in diesem Moment noch kein Recht hat -- eine gewoehnliche Einfuegung

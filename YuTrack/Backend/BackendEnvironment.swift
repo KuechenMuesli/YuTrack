@@ -68,12 +68,20 @@ nonisolated enum RemoteSessionStore {
 // diese Serialisierung erneuern sie alle gleichzeitig, und alle bis auf einen bekommen fuer ihr
 // Erneuerungs-Token eine Abfuhr.
 actor BackendSessionProvider: SupabaseSessionProviding {
-    private let accountService: AccountService
+    private var accountService: AccountService
     private var session: RemoteSession?
 
     init(accountService: AccountService, session: RemoteSession? = RemoteSessionStore.load()) {
         self.accountService = accountService
         self.session = session
+    }
+
+    nonisolated func attach(accountService: AccountService) {
+        Task { await setAccountService(accountService) }
+    }
+
+    private func setAccountService(_ service: AccountService) {
+        accountService = service
     }
 
     func adopt(_ session: RemoteSession) {
@@ -126,8 +134,11 @@ final class BackendEnvironment {
         }
 
         let transport = SupabaseTransport(configuration: configuration)
-        let accountService = SupabaseAccountService(transport: transport)
-        let sessionProvider = BackendSessionProvider(accountService: accountService)
+        // Das Erneuern der Sitzung braucht den Anmeldedienst, das Aendern des Passworts braucht
+        // die Sitzung -- deshalb kennt der Anbieter den Dienst erst nach dessen Aufbau.
+        let sessionProvider = BackendSessionProvider(accountService: UnconfiguredAccountService())
+        let accountService = SupabaseAccountService(transport: transport, sessions: sessionProvider)
+        sessionProvider.attach(accountService: accountService)
 
         isConfigured = true
         account = accountService

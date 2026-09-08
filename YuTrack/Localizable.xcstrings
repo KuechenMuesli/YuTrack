@@ -107,6 +107,16 @@
         }
       }
     },
+    "Das Passwort braucht mindestens 6 Zeichen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The password needs at least 6 characters."
+          }
+        }
+      }
+    },
     "Deine Daten liegen weiterhin auf dem Gerät und in deiner iCloud. Die Anmeldung ist die Grundlage für ein Konto, an dem sie später hängen." : {
       "localizations" : {
         "en" : {
@@ -197,6 +207,26 @@
         }
       }
     },
+    "Dieser Link ist abgelaufen oder wurde schon benutzt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This link has expired or has already been used."
+          }
+        }
+      }
+    },
+    "Du bist angemeldet. Vergib in den Einstellungen ein neues Passwort." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are signed in. Set a new password in Settings."
+          }
+        }
+      }
+    },
     "E-Mail" : {
       "localizations" : {
         "en" : {
@@ -267,12 +297,42 @@
         }
       }
     },
+    "Neues Passwort" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New password"
+          }
+        }
+      }
+    },
+    "Passwort geändert." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password changed."
+          }
+        }
+      }
+    },
     "Passwort vergessen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Forgot password"
+          }
+        }
+      }
+    },
+    "Passwort ändern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change password"
           }
         }
       }

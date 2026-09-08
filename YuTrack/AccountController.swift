@@ -230,11 +230,13 @@ final class AccountController {
         do {
             guard let userID = try await backend.sessions?.currentUserID() else { return }
             let existing = try await backend.profiles.ownProfile()
+            // Der uebergebene Name gewinnt: er kommt aus dem Profil-Feld, und das ist die eine
+            // Stelle, an der er gepflegt wird. Alles andere sind Rueckfaelle fuer den ersten Start.
             let account = AppleAccountStore.load()
             let name = preferredName
                 ?? Self.pendingName
-                ?? account?.fullName
                 ?? existing?.displayName
+                ?? account?.fullName
                 ?? DisplayNameSuggestion.fromEmail(account?.email)
             Self.pendingName = nil
 

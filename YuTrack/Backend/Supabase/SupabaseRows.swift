@@ -145,15 +145,32 @@ nonisolated struct SupabaseProfileRow: Codable, Equatable, Sendable {
     var id: UUID
     var display_name: String?
     var avatar_color_slot: Int?
+    var avatar_path: String?
 
     init(_ profile: RemoteProfile) {
         id = profile.userID
         display_name = profile.displayName
         avatar_color_slot = profile.avatarColorSlot
+        avatar_path = profile.avatarPath
+    }
+
+    // Leere Felder ausdruecklich als `null`, sonst laesst sich ein einmal gesetzter Wert nie
+    // wieder leeren -- ein Upsert aendert keine Spalte, die er nicht bekommt.
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(display_name, forKey: .display_name)
+        try container.encode(avatar_color_slot, forKey: .avatar_color_slot)
+        try container.encode(avatar_path, forKey: .avatar_path)
     }
 
     var remote: RemoteProfile {
-        RemoteProfile(userID: id, displayName: display_name, avatarColorSlot: avatar_color_slot)
+        RemoteProfile(
+            userID: id,
+            displayName: display_name,
+            avatarColorSlot: avatar_color_slot,
+            avatarPath: avatar_path
+        )
     }
 }
 

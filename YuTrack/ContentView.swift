@@ -48,7 +48,7 @@ struct ContentView: View {
                     }
                 }
 
-                Tab("Einstellungen", systemImage: "gear", value: AppTab.settings) {
+                Tab("Profil", systemImage: "person.crop.circle", value: AppTab.settings) {
                     SettingsView()
                 }
             }
@@ -67,8 +67,8 @@ struct ContentView: View {
             } message: {
                 Text(inviteMessage ?? "")
             }
-            // CloudKit gibt einem den eigenen Apple-ID-Namen nie heraus -- die Anmeldung tut es,
-            // aber nur beim allerersten Mal. Ein selbst eingetragener Name bleibt unangetastet.
+            // Es gibt genau einen Namen: `UserSettings.shareDisplayName`. Was Apple bei der
+            // Anmeldung liefert, ist nur sein erster Wert -- und nur, solange nichts drinsteht.
             .onChange(of: appleSignIn.account, initial: true) { _, account in
                 guard let name = account?.fullName,
                       !name.isEmpty,
@@ -76,6 +76,29 @@ struct ContentView: View {
                 else { return }
                 settings.shareDisplayName = name
                 try? modelContext.save()
+            }
+            // Sofort nach dem Anmelden abgleichen: dabei faellt auf, wenn der lokale Bestand zu
+            // einem anderen Konto gehoert -- sonst saehe man dessen Daten bis zum naechsten Takt.
+            .onChange(of: appleSignIn.isSignedIn) { _, isSignedIn in
+                guard isSignedIn else { return }
+                Task {
+                    await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
+                    await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
+                }
+            }
+            // Vom Server herein: auf einem neuen Geraet steht lokal noch nichts, das Profil aber
+            // kennt den Namen laengst.
+            .onChange(of: appleSignIn.displayName) { _, name in
+                guard let name, !name.isEmpty,
+                      (settings.shareDisplayName ?? "").trimmingCharacters(in: .whitespaces).isEmpty
+                else { return }
+                settings.shareDisplayName = name
+                try? modelContext.save()
+            }
+            // Und hinaus: wer den Namen im Profil aendert, aendert ihn ueberall.
+            .onChange(of: settings.shareDisplayName) { _, name in
+                guard let name = name?.trimmingCharacters(in: .whitespaces), !name.isEmpty else { return }
+                Task { await appleSignIn.publishProfile(preferredName: name) }
             }
             .environment(financeLock)
             .environment(appleSignIn)

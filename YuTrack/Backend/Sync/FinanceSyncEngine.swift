@@ -63,6 +63,12 @@ final class FinanceSyncEngine {
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id))
         )
 
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: byID.count, remoteCount: remoteByID.count) else {
+            lastFailure = String(localized: "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten.")
+            print("[YuTrack] Abgleich Finanzen angehalten: haette alles geloescht")
+            return
+        }
+
         for id in plan.apply {
             guard let payload = remoteByID[id] else { continue }
             let category = byID[id] ?? {
@@ -114,6 +120,12 @@ final class FinanceSyncEngine {
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id))
         )
+
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: byID.count, remoteCount: remoteByID.count) else {
+            lastFailure = String(localized: "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten.")
+            print("[YuTrack] Abgleich Finanzen angehalten: haette alles geloescht")
+            return
+        }
 
         for id in plan.apply {
             guard let payload = remoteByID[id] else { continue }
@@ -168,6 +180,12 @@ final class FinanceSyncEngine {
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id))
         )
+
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: byID.count, remoteCount: remoteByID.count) else {
+            lastFailure = String(localized: "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten.")
+            print("[YuTrack] Abgleich Finanzen angehalten: haette alles geloescht")
+            return
+        }
 
         for id in plan.apply {
             guard let payload = remoteByID[id] else { continue }
@@ -231,6 +249,12 @@ final class FinanceSyncEngine {
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id))
         )
+
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: byID.count, remoteCount: remoteByID.count) else {
+            lastFailure = String(localized: "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten.")
+            print("[YuTrack] Abgleich Finanzen angehalten: haette alles geloescht")
+            return
+        }
 
         for id in plan.apply {
             guard let payload = remoteByID[id] else { continue }
@@ -390,6 +414,12 @@ final class FinanceSyncEngine {
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id))
         )
 
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: byID.count, remoteCount: remoteByID.count) else {
+            lastFailure = String(localized: "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten.")
+            print("[YuTrack] Abgleich Finanzen angehalten: haette alles geloescht")
+            return
+        }
+
         for id in plan.apply {
             guard let payload = remoteByID[id] else { continue }
             // Ohne seine Buchung hat ein Beleg nirgends hin -- beim naechsten Durchgang ist sie da.
@@ -429,9 +459,11 @@ final class FinanceSyncEngine {
         for id in plan.deleteOnServer {
             guard var payload = remoteByID[id] else { continue }
             payload.deletedAt = Date()
-            let path = payload.storagePath
+            // Die Datei bleibt liegen. Zeilen bekommen Grabsteine und lassen sich zurueckholen,
+            // Dateien nicht -- eine geloeschte Datei ist endgueltig weg. Ein paar verwaiste Bons
+            // im Speicher sind der guenstigere Fehler; aufraeumen laesst sich das spaeter, ein
+            // verlorener Beleg nicht.
             await push(state: &state.attachments, id: id, fingerprint: nil) {
-                if let path { try? await self.backend.finance.deleteAttachment(path: path) }
                 try await self.backend.finance.upsert(attachments: [payload])
             }
             state.attachmentFiles[id] = nil

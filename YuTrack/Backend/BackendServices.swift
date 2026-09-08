@@ -27,6 +27,11 @@ nonisolated protocol ShoppingImageService: Sendable {
     func upload(_ data: Data, listID: UUID, itemID: UUID) async throws -> String
     func download(path: String) async throws -> Data
     func delete(path: String) async throws
+
+    // Das Profilbild liegt in einem eigenen Eimer: es gehoert zur Person, nicht zu einer Liste,
+    // und wer eine Liste verlaesst, soll sein Gesicht nicht dort zuruecklassen.
+    func uploadProfilePhoto(_ data: Data, userID: UUID) async throws -> String
+    func downloadProfilePhoto(path: String) async throws -> Data
 }
 
 nonisolated protocol ShoppingInviteService: Sendable {
@@ -89,6 +94,8 @@ nonisolated struct UnconfiguredShoppingImageService: ShoppingImageService {
     func upload(_ data: Data, listID: UUID, itemID: UUID) async throws -> String { throw BackendError.notConfigured }
     func download(path: String) async throws -> Data { throw BackendError.notConfigured }
     func delete(path: String) async throws { throw BackendError.notConfigured }
+    func uploadProfilePhoto(_ data: Data, userID: UUID) async throws -> String { throw BackendError.notConfigured }
+    func downloadProfilePhoto(path: String) async throws -> Data { throw BackendError.notConfigured }
 }
 
 nonisolated struct UnconfiguredShoppingInviteService: ShoppingInviteService {

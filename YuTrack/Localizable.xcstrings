@@ -4,16 +4,6 @@
     "" : {
       "shouldTranslate" : false
     },
-    "%lld neue Artikel" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld new items"
-          }
-        }
-      }
-    },
     "-" : {
       "shouldTranslate" : false
     },
@@ -647,6 +637,16 @@
         }
       }
     },
+    "%lld neue Artikel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld new items"
+          }
+        }
+      }
+    },
     "%lld offen" : {
       "localizations" : {
         "en" : {
@@ -1171,6 +1171,7 @@
       }
     },
     "Angezeigter Name" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2199,6 +2200,7 @@
       }
     },
     "Dein Name" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2209,11 +2211,32 @@
       }
     },
     "Deine Daten liegen weiterhin auf dem Gerät und in deiner iCloud. Die Anmeldung ist die Grundlage für ein Konto, an dem sie später hängen." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your data stays on the device and in your iCloud. Signing in is the basis for an account it can be tied to later on."
+          }
+        }
+      }
+    },
+    "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sync would have deleted all data on the server and was stopped."
+          }
+        }
+      }
+    },
+    "Der Abgleich haette alle Listen auf dem Server geloescht und wurde angehalten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sync would have deleted all lists on the server and was stopped."
           }
         }
       }
@@ -2413,6 +2436,7 @@
       }
     },
     "Die Anmeldung mit Apple ist für dieses Profil nicht freigeschaltet." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3165,6 +3189,17 @@
         }
       }
     },
+    "Einkaufslisten, Buchungen und Belege auf diesem Gerät werden gelöscht und vom Server neu geholt. Was noch nicht hochgeladen wurde, geht dabei verloren." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shopping lists, transactions and receipts on this device are deleted and fetched from the server again. Anything not yet uploaded will be lost."
+          }
+        }
+      }
+    },
     "Einladen" : {
       "localizations" : {
         "en" : {
@@ -3268,6 +3303,7 @@
       }
     },
     "Einstellungen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4860,6 +4896,7 @@
       }
     },
     "Konto" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5340,6 +5377,28 @@
         }
       }
     },
+    "Lokale Daten neu laden" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reload local data"
+          }
+        }
+      }
+    },
+    "Lokale Daten neu laden?" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reload local data?"
+          }
+        }
+      }
+    },
     "Löschen" : {
       "localizations" : {
         "en" : {
@@ -5620,6 +5679,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Name already taken"
+          }
+        }
+      }
+    },
+    "Neu laden" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reload"
           }
         }
       }
@@ -6161,6 +6231,7 @@
       }
     },
     "Profil in geteilten Listen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6420,6 +6491,7 @@
       }
     },
     "So erscheinst du an Artikeln in geteilten Listen. Deinen Namen kennt iCloud nur für die anderen, nicht für dich selbst – ohne Eintrag stehen deine eigenen Artikel bei dir als „Du“. Ohne Farbauswahl bekommst du beim ersten Teilen eine zufällige." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6989,6 +7061,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This is the name others see in shared shopping lists. Your real name or a made-up one — either works."
+          }
+        }
+      }
+    },
+    "Unter diesem Namen und mit diesem Bild sehen dich andere in geteilten Listen. Ohne Farbauswahl bekommst du beim ersten Teilen eine zufällige." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is the name and picture others see in shared lists. Without a colour choice you get a random one the first time you share."
           }
         }
       }

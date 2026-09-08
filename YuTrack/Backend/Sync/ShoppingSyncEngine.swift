@@ -71,6 +71,9 @@ final class ShoppingSyncEngine {
         isRunning = true
         defer { isRunning = false }
 
+        // Vor allem anderen: gehoert der lokale Bestand ueberhaupt zu diesem Konto?
+        AccountScope.adopt(userID: userID, in: modelContext)
+
         do {
             lastFailure = nil
             try await sync(userID: userID, in: modelContext)
@@ -96,6 +99,12 @@ final class ShoppingSyncEngine {
             remotelyDeleted: Set(remoteLists.filter(\.isDeleted).map(\.id))
         )
 
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(listPlan, localCount: listsByID.count, remoteCount: remoteListsByID.count) else {
+            lastFailure = String(localized: "Der Abgleich haette alle Listen auf dem Server geloescht und wurde angehalten.")
+            print("[YuTrack] Abgleich Einkauf angehalten: haette alle Listen geloescht")
+            return
+        }
+
         try await applyListPlan(listPlan, lists: listsByID, remote: remoteListsByID, userID: userID, state: &state, in: modelContext)
 
         // Erst nach den Listen, und nur fuer die, die es danach noch gibt: ein Artikel ohne seine
@@ -105,7 +114,7 @@ final class ShoppingSyncEngine {
         try await syncItems(lists: survivingByID, userID: userID, state: &state, in: modelContext)
 
         await syncImages(lists: survivingByID, state: &state, in: modelContext)
-        await refreshDirectory(userID: userID, listIDs: Array(survivingByID.keys))
+        await refreshDirectory(userID: userID, listIDs: Array(survivingByID.keys), in: modelContext)
 
         state.save(for: userID)
         try? modelContext.save()
@@ -159,6 +168,9 @@ final class ShoppingSyncEngine {
             if known != nil {
                 // Hier war ein Bild und ist es nicht mehr: der Nutzer hat es entfernt.
                 do {
+                    // Nur wenn der Nutzer das Bild selbst entfernt hat -- beim Loeschen eines
+                    // Artikels bleibt die Datei liegen. Eine geloeschte Datei ist endgueltig weg,
+                    // eine Zeile laesst sich zurueckholen.
                     if let path = item.remoteImagePath {
                         try await backend.images.delete(path: path)
                     }
@@ -200,7 +212,7 @@ final class ShoppingSyncEngine {
     // Zwei zusaetzliche Abfragen je Abgleich, dafuer traegt jede Zeile den Namen dessen, der sie
     // angelegt hat. Faellt eine davon aus, bleibt das Verzeichnis wie es war -- ein fehlender
     // Avatar ist besser als eine Liste, die deshalb nicht abgleicht.
-    private func refreshDirectory(userID: UUID, listIDs: [UUID]) async {
+    private func refreshDirectory(userID: UUID, listIDs: [UUID], in modelContext: ModelContext) async {
         guard !listIDs.isEmpty else { return }
 
         do {
@@ -208,10 +220,55 @@ final class ShoppingSyncEngine {
             // Das eigene Profil gehoert dazu: sonst steht an den eigenen Zeilen "Du" statt der
             // Initialen, und der Avatar sieht anders aus als der, den die anderen sehen.
             let profiles = try await backend.shopping.profiles(ids: Array(Set(members.map(\.userID))))
-            ShoppingMemberDirectory.shared.update(currentUserID: userID, members: members, profiles: profiles)
+            let photos = await profilePhotos(for: profiles, userID: userID, in: modelContext)
+            ShoppingMemberDirectory.shared.update(
+                currentUserID: userID,
+                members: members,
+                profiles: profiles,
+                photos: photos
+            )
         } catch {
             ShoppingSyncLog.failure(error)
         }
+    }
+
+    // Das eigene Bild geht hoch, die fremden kommen herunter. Gehalten wird beides nur im
+    // Verzeichnis: die Bilder der anderen sind eine Anzeige, kein Bestand -- sie gehoeren nicht
+    // in den eigenen Speicher.
+    private func profilePhotos(
+        for profiles: [RemoteProfile],
+        userID: UUID,
+        in modelContext: ModelContext
+    ) async -> [UUID: Data] {
+        var descriptor = FetchDescriptor<UserSettings>(predicate: #Predicate { $0.id == "singleton" })
+        descriptor.fetchLimit = 1
+        let settings = (try? modelContext.fetch(descriptor))?.first
+
+        if let own = settings?.shareAvatarPhotoData {
+            let digest = ShoppingSyncFingerprint.image(own)
+            if settings?.shareAvatarPhotoFingerprint != digest {
+                do {
+                    let path = try await backend.images.uploadProfilePhoto(own, userID: userID)
+                    var profile = profiles.first { $0.userID == userID }
+                        ?? RemoteProfile(userID: userID, displayName: nil, avatarColorSlot: nil, avatarPath: nil)
+                    profile.avatarPath = path
+                    profile.avatarColorSlot = settings?.shareAvatarColorSlot
+                    try await backend.shopping.upsertOwnProfile(profile)
+                    settings?.shareAvatarPhotoFingerprint = digest
+                    try? modelContext.save()
+                } catch {
+                    ShoppingSyncLog.failure(error)
+                }
+            }
+        }
+
+        var photos: [UUID: Data] = [:]
+        for profile in profiles where profile.userID != userID {
+            guard let path = profile.avatarPath else { continue }
+            guard let data = try? await backend.images.downloadProfilePhoto(path: path) else { continue }
+            photos[profile.userID] = data
+        }
+        return photos
     }
 
     private func applyListPlan(
@@ -300,6 +357,11 @@ final class ShoppingSyncEngine {
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remoteItems.filter(\.isDeleted).map(\.id))
         )
+
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: itemsByID.count, remoteCount: remoteByID.count) else {
+            print("[YuTrack] Abgleich Einkauf angehalten: haette alle Artikel geloescht")
+            return
+        }
 
         for id in plan.apply {
             guard let payload = remoteByID[id], let list = lists[payload.listID] else { continue }

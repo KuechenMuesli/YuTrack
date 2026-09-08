@@ -158,6 +158,9 @@ class UserSettings {
     var shareDisplayName: String?
     var shareAvatarColorSlot: Int?
     var shareAvatarPhotoData: Data?
+    // Der zuletzt hochgeladene Stand des eigenen Bildes. Ohne ihn liefe es bei jedem Abgleich
+    // erneut hoch -- und ein ausgetauschtes Bild fiele nicht auf.
+    var shareAvatarPhotoFingerprint: String?
     
     // Computed properties for easy access
     // Der Name, unter dem man selbst in geteilten Listen erscheint -- ein leerer Eintrag zaehlt

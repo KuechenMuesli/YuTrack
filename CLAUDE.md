@@ -594,6 +594,27 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   wird vorgelesen und abgetippt, und genau die verwechselt man dabei.
 - **Kein Leserecht auf fremde Profile**: sichtbar sind das eigene und die Profile von Leuten, mit
   denen man eine Liste teilt.
+- **Die lokalen Speicher gehoeren zum Konto, nicht zum Geraet.** Meldet sich jemand anderes an,
+  leert `AccountScope.adopt` alles, was abgeglichen wird -- Listen, Artikel, Layouts, gelernte
+  Regeln, Buchungen, Kategorien, Budgets, Belege -- dazu Name, Bild und Farbe. Ohne diesen Schritt
+  sieht der naechste Angemeldete die Daten des vorigen: das Abmelden raeumt nur die Sitzung weg,
+  nicht den Speicher. Die Mail stimmte dabei (sie kommt aus der Sitzung), Name und Daten nicht.
+  **Beim allerersten Mal wird nichts geleert** -- da gibt es keinen Vorgaenger, und die
+  vorhandenen Daten sind die eigenen, gerade erst umgezogen. Einstellungen wie Theme, Einheiten
+  und Datumsformat bleiben ebenfalls stehen: sie gehoeren zum Geraet.
+  **Fuer den Fall, dass die App den Wechsel verpasst hat**, gibt es im Profil "Lokale Daten neu
+  laden". Fremde Zeilen lassen sich weder hochladen -- der Server erlaubt kein Aendern fremder
+  Zeilen und meldet `new row violates row-level security policy` -- noch raeumen sie sich von
+  selbst weg.
+- **Es gibt genau einen Namen**, und er steht in `UserSettings.shareDisplayName`. Der Profil-Tab
+  ist die einzige Stelle, an der er gepflegt wird; was Apple bei der Anmeldung liefert und was im
+  Server-Profil steht, sind nur seine ersten Werte. Geaendert laeuft er von dort in das Profil auf
+  dem Server, und auf einem neuen Geraet von dort zurueck.
+- **Das Profilbild liegt in einem eigenen Eimer** (`profile-photos`, Pfad `<user_id>/avatar.jpg`):
+  es gehoert zur Person, nicht zu einer Liste -- wer eine Liste verlaesst, soll sein Gesicht nicht
+  dort zuruecklassen. Sichtbar ist es fuer Leute, mit denen man eine Liste teilt
+  (`shares_list_with`). Die Bilder der anderen liegen nur im Verzeichnis, nicht im eigenen
+  Speicher: sie sind Anzeige, kein Bestand.
 - Der Name fuellt `UserSettings.shareDisplayName`, **wenn dort noch nichts steht** -- das ist die
   einzige Quelle, aus der die App den eigenen Apple-ID-Namen ueberhaupt erfaehrt (CloudKit gibt
   ihn nie heraus). Ein selbst eingetragener Name bleibt unangetastet.
@@ -669,6 +690,12 @@ Anmeldung tut er nichts.
   Zeile. Sonst erfaehrt ein zweites Geraet nie davon und legt ihn beim naechsten Senden wieder an.
 - **Ist ein Eintrag hier vorhanden und dort spurlos verschwunden, wird er hochgeladen** -- nicht
   geloescht. Ein Eintrag zu viel ist aergerlich, ein verlorener Einkaufszettel schlimmer.
+- **Wer lokal leert, muss den geeinigten Stand mitleeren.** "Hier weg, aber im geeinigten Stand
+  vorhanden" heisst fuer den Planer: der Nutzer hat geloescht -- und der Server bekommt Grabsteine
+  fuer den gesamten Bestand. Genau so sind einmal alle Daten eines Kontos verschwunden.
+  `AccountScope.clearSyncedData` leert deshalb beides, und `looksLikeDataLoss` haelt einen
+  Abgleich an, der **alles** loeschen wuerde, waehrend lokal nichts mehr steht. Einzelne
+  Loeschungen laufen weiter durch; angehalten wird nur der Fall, der nach Datenverlust aussieht.
 - **Der geeinigte Stand liegt je Konto getrennt** (`ShoppingSyncState`, Schluessel mit der
   Nutzerkennung). Ohne diese Trennung hielte die App nach einem Kontowechsel die Listen des einen
   Kontos fuer den bekannten Stand des anderen und loeschte sie serverseitig weg.

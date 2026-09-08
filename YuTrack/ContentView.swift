@@ -14,7 +14,7 @@ struct ContentView: View {
     @State private var incomingReceipt: ReceiptFileRequest?
     @State private var pendingFinanceAddTransaction = false
     @State private var financeLock = FinanceLockController()
-    @State private var appleSignIn = AppleSignInController()
+    @State private var appleSignIn = AccountController()
 
     private let shoppingSession = ShoppingSessionStore.shared
 

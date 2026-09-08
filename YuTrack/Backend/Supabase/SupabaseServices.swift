@@ -13,6 +13,30 @@ nonisolated struct SupabaseAccountService: AccountService {
         return try transport.decode(SupabaseSessionRow.self, from: data).session()
     }
 
+    func signUp(email: String, password: String) async throws -> RemoteSession {
+        let request = try transport.authRequest(
+            path: "/signup",
+            body: ["email": email, "password": password]
+        )
+        let data = try await transport.send(request)
+        return try transport.decode(SupabaseSessionRow.self, from: data).session()
+    }
+
+    func signIn(email: String, password: String) async throws -> RemoteSession {
+        let request = try transport.authRequest(
+            path: "/token",
+            query: [URLQueryItem(name: "grant_type", value: "password")],
+            body: ["email": email, "password": password]
+        )
+        let data = try await transport.send(request)
+        return try transport.decode(SupabaseSessionRow.self, from: data).session()
+    }
+
+    func sendPasswordReset(email: String) async throws {
+        let request = try transport.authRequest(path: "/recover", body: ["email": email])
+        _ = try await transport.send(request)
+    }
+
     func refresh(_ session: RemoteSession) async throws -> RemoteSession {
         let request = try transport.authRequest(
             path: "/token",
@@ -135,5 +159,118 @@ nonisolated struct SupabaseShoppingService: ShoppingSyncService {
             body: body
         )
         _ = try await transport.send(request)
+    }
+}
+
+nonisolated struct SupabaseProfileService: ProfileService {
+    let transport: SupabaseTransport
+    let sessions: SupabaseSessionProviding
+
+    func ownProfile() async throws -> RemoteProfile? {
+        let userID = try await sessions.currentUserID()
+        let request = try transport.restRequest(
+            table: "profiles",
+            method: "GET",
+            query: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "id", value: "eq.\(userID.uuidString)")
+            ],
+            accessToken: try await sessions.accessToken()
+        )
+        let data = try await transport.send(request)
+        return try transport.decode([SupabaseProfileRow].self, from: data).first?.remote
+    }
+
+    func save(_ profile: RemoteProfile) async throws {
+        let body = try SupabaseDate.encoder().encode([SupabaseProfileRow(profile)])
+        let request = try transport.restRequest(
+            table: "profiles",
+            method: "POST",
+            accessToken: try await sessions.accessToken(),
+            prefer: .upsert,
+            body: body
+        )
+        do {
+            _ = try await transport.send(request)
+        } catch let error as BackendError {
+            // Die Eindeutigkeit steht als Bedingung in der Datenbank; hier kommt sie als 409
+            // zurueck. Ohne diese Uebersetzung stuende beim Nutzer eine Statusnummer.
+            if case let .server(status, _) = error, status == 409 {
+                throw BackendError.usernameTaken
+            }
+            throw error
+        }
+    }
+
+    func isUsernameAvailable(_ username: String) async throws -> Bool {
+        let request = try transport.rpcRequest(
+            function: "is_username_available",
+            accessToken: try await sessions.accessToken(),
+            arguments: ["candidate": username]
+        )
+        let data = try await transport.send(request)
+        return try transport.decode(Bool.self, from: data)
+    }
+
+    func findProfile(username: String) async throws -> RemoteProfile? {
+        let request = try transport.rpcRequest(
+            function: "find_profile_by_username",
+            accessToken: try await sessions.accessToken(),
+            arguments: ["candidate": username]
+        )
+        let data = try await transport.send(request)
+        return try transport.decode([SupabaseProfileLookupRow].self, from: data).first?.remote
+    }
+}
+
+nonisolated struct SupabaseInviteService: ShoppingInviteService {
+    let transport: SupabaseTransport
+    let sessions: SupabaseSessionProviding
+
+    // Der Code entsteht im Geraet und nicht im Server: so bestimmt die App das Alphabet -- ohne
+    // Zeichen, die sich beim Vorlesen verwechseln lassen.
+    func createInvite(listID: UUID, role: RemoteShoppingRole) async throws -> ShoppingInvite {
+        let code = Username.randomToken(length: 10)
+        let request = try transport.rpcRequest(
+            function: "create_shopping_invite",
+            accessToken: try await sessions.accessToken(),
+            arguments: [
+                "target_list": listID.uuidString,
+                "invite_role": role.rawValue,
+                "code": code
+            ]
+        )
+        _ = try await transport.send(request)
+
+        return ShoppingInvite(
+            code: code,
+            listID: listID,
+            role: role,
+            expiresAt: Date().addingTimeInterval(7 * 24 * 3600)
+        )
+    }
+
+    func acceptInvite(code: String) async throws -> UUID {
+        let request = try transport.rpcRequest(
+            function: "accept_shopping_invite",
+            accessToken: try await sessions.accessToken(),
+            arguments: ["invite_code": code]
+        )
+        let data = try await transport.send(request)
+        return try transport.decode(UUID.self, from: data)
+    }
+
+    func invite(username: String, toList listID: UUID, role: RemoteShoppingRole) async throws -> UUID {
+        let request = try transport.rpcRequest(
+            function: "invite_user_by_username",
+            accessToken: try await sessions.accessToken(),
+            arguments: [
+                "target_list": listID.uuidString,
+                "candidate": username,
+                "invite_role": role.rawValue
+            ]
+        )
+        let data = try await transport.send(request)
+        return try transport.decode(UUID.self, from: data)
     }
 }

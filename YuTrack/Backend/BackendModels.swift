@@ -52,8 +52,27 @@ nonisolated struct RemoteShoppingMember: Codable, Equatable, Sendable {
 
 nonisolated struct RemoteProfile: Codable, Equatable, Sendable {
     var userID: UUID
+    var username: String?
     var displayName: String?
     var avatarColorSlot: Int?
+}
+
+nonisolated struct ShoppingInvite: Codable, Equatable, Sendable {
+    var code: String
+    var listID: UUID
+    var role: RemoteShoppingRole
+    var expiresAt: Date
+
+    // Ein eigenes Schema und keine Web-Adresse: fuer einen Link, den auch ein Browser oeffnen
+    // kann, braeuchte es eine hinterlegte Domain (Associated Domains). Solange es die nicht gibt,
+    // waere eine https-Adresse ein Link, der ins Leere fuehrt.
+    var url: URL? {
+        var components = URLComponents()
+        components.scheme = "yutrack"
+        components.host = "invite"
+        components.queryItems = [URLQueryItem(name: "code", value: code)]
+        return components.url
+    }
 }
 
 nonisolated struct RemoteSession: Codable, Equatable, Sendable {
@@ -73,6 +92,8 @@ nonisolated enum BackendError: LocalizedError, Equatable {
     case notConfigured
     case notSignedIn
     case unauthorized
+    case usernameTaken
+    case usernameInvalid
     case server(status: Int, message: String?)
     case transport(String)
     case decoding(String)
@@ -85,6 +106,10 @@ nonisolated enum BackendError: LocalizedError, Equatable {
             String(localized: "Dafür musst du angemeldet sein.")
         case .unauthorized:
             String(localized: "Die Anmeldung ist abgelaufen. Melde dich erneut an.")
+        case .usernameTaken:
+            String(localized: "Dieser Benutzername ist schon vergeben.")
+        case .usernameInvalid:
+            String(localized: "Benutzernamen bestehen aus 3 bis 20 Kleinbuchstaben, Ziffern, Punkt oder Unterstrich.")
         case let .server(status, message):
             message ?? String(format: String(localized: "Der Server hat mit %lld geantwortet."), status)
         case let .transport(message):

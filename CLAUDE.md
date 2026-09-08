@@ -720,7 +720,7 @@ würde dort etwas kaputt machen:
 Ebenfalls offen: `ParameterPresentation`-`Summary` in `AddShoppingListItemIntent` wird von der
 String-Extraktion nicht erfasst.
 
-### Anmeldung mit Apple
+### Anmeldung und Konto
 
 Erster Schritt zu einem echten Konto: die App kann sich mit Apple anmelden, **die Daten liegen
 aber weiterhin lokal und in der privaten iCloud-Datenbank**. Der Login ist damit heute Identitaet
@@ -746,6 +746,23 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
 - **Eine zurueckgezogene Anmeldung meldet Apple nicht von sich aus**: `refreshCredentialState()`
   fragt beim Start und bei jeder Rueckkehr in den Vordergrund nach und meldet ab, wenn die
   Apple-ID die Freigabe entzogen hat.
+- **Nach der Anmeldung mit Apple wird nicht nach einem Benutzernamen gefragt.** Apple sieht einen
+  solchen Zwischenschritt als ueberfluessig an -- Apps sind daran schon gescheitert. Der Name wird
+  stattdessen aus dem oertlichen Teil der Mailadresse abgeleitet (`Username.suggestion`), bei einer
+  Weiterleitungsadresse (`privaterelay.appleid.com`) oder unbrauchbarem Rest zufaellig vergeben,
+  und ist danach in den Einstellungen aenderbar. Bei der Registrierung mit E-Mail waehlt ihn der
+  Nutzer dagegen selbst -- dort ist es kein Zwischenschritt, sondern Teil des Formulars.
+- **Die Regel fuer Benutzernamen steht zweimal** -- als Bedingung in der Datenbank und in
+  `Username.isValid`. Das ist Absicht: die eine prueft, die andere sagt es dem Nutzer, bevor er
+  sichert. Wer eine aendert, muss die andere mitziehen.
+- **Eingeladen wird ueber gespeicherte Funktionen**, nicht ueber Einfuegungen: wer eine Einladung
+  annimmt, hat auf die Liste in diesem Moment noch kein Recht, eine gewoehnliche Einfuegung
+  schluege an der Richtlinie fehl. `accept_shopping_invite` und `invite_user_by_username` laufen
+  deshalb als `security definer` und pruefen die Berechtigung selbst.
+- **Kein Leserecht auf fremde Profile.** Die Suche nach einem Benutzernamen laeuft ueber
+  `find_profile_by_username` und gibt drei Felder bei genau einem Treffer heraus; ein Leserecht
+  auf die Tabelle waere ein Verzeichnis aller Konten. Sichtbar sind nur das eigene Profil und die
+  Profile von Leuten, mit denen man eine Liste teilt.
 - Der Name fuellt `UserSettings.shareDisplayName`, **wenn dort noch nichts steht** -- das ist die
   einzige Quelle, aus der die App den eigenen Apple-ID-Namen ueberhaupt erfaehrt (CloudKit gibt
   ihn nie heraus). Ein selbst eingetragener Name bleibt unangetastet.

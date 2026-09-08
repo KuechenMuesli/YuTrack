@@ -27,12 +27,42 @@
         }
       }
     },
+    "Anmelden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in"
+          }
+        }
+      }
+    },
     "Bei YuTrack anmelden" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign in to YuTrack"
+          }
+        }
+      }
+    },
+    "Benutzername" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Username"
+          }
+        }
+      }
+    },
+    "Benutzernamen bestehen aus 3 bis 20 Kleinbuchstaben, Ziffern, Punkt oder Unterstrich." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usernames are 3 to 20 characters: lowercase letters, digits, dot or underscore."
           }
         }
       }
@@ -87,6 +117,16 @@
         }
       }
     },
+    "Die Anmeldung ist die Grundlage dafür, dass deine Daten an deinem Konto hängen und du Einkaufslisten teilen kannst." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in is what ties your data to your account and lets you share shopping lists."
+          }
+        }
+      }
+    },
     "Die Anmeldung mit Apple ist für dieses Profil nicht freigeschaltet." : {
       "localizations" : {
         "en" : {
@@ -103,6 +143,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signing in with Apple picks up your name for shared shopping lists and is the basis for tying your data to your account later on."
+          }
+        }
+      }
+    },
+    "Dieser Benutzername ist schon vergeben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That username is already taken."
           }
         }
       }
@@ -157,12 +207,52 @@
         }
       }
     },
+    "Modus" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode"
+          }
+        }
+      }
+    },
     "Nach Health schreiben" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Write to Health"
+          }
+        }
+      }
+    },
+    "Passwort vergessen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forgot password"
+          }
+        }
+      }
+    },
+    "Passwort" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password"
+          }
+        }
+      }
+    },
+    "Registrieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign up"
           }
         }
       }
@@ -187,6 +277,26 @@
         }
       }
     },
+    "Unter diesem Namen können dich andere zu Einkaufslisten einladen. 3 bis 20 Zeichen, klein geschrieben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Others can invite you to shopping lists under this name. 3 to 20 characters, lowercase."
+          }
+        }
+      }
+    },
+    "Wir haben dir eine Mail zum Zurücksetzen geschickt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We have sent you an email to reset your password."
+          }
+        }
+      }
+    },
     "\"%@\" wird noch von folgenden Listen verwendet: %@. Weise diesen Listen zuerst ein anderes Layout zu (unter \"Listen verwalten\")." : {
       "localizations" : {
         "de" : {
@@ -199,6 +309,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "\"%@\" is still used by these lists: %@. Assign a different layout to those lists first (under \"Manage lists\")."
+          }
+        }
+      }
+    },
+    "oder" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "or"
+          }
+        }
+      }
+    },
+    "wird vergeben …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "being assigned …"
           }
         }
       }

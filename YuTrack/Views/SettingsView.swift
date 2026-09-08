@@ -62,7 +62,7 @@ struct SettingsView: View {
     @State private var targetsCache = NutritionTargetsCache()
 
     @Environment(FinanceLockController.self) private var financeLock
-    @Environment(AppleSignInController.self) private var appleSignIn
+    @Environment(AccountController.self) private var appleSignIn
     @Environment(\.measurementSystem) private var measurementSystem
 
     private var userSettings: UserSettings? {

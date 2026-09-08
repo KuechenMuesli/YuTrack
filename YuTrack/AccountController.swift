@@ -22,7 +22,7 @@ nonisolated enum AppleSignInEntitlement {
 
 @MainActor
 @Observable
-final class AppleSignInController {
+final class AccountController {
     enum State: Equatable {
         case unknown
         case signedOut
@@ -31,7 +31,9 @@ final class AppleSignInController {
 
     private(set) var state: State = .unknown
     private(set) var errorMessage: String?
-    private(set) var isExchangingSession = false
+    private(set) var isWorking = false
+    private(set) var username: String?
+    private(set) var infoMessage: String?
 
     private let backend: BackendEnvironment
     // Der Rohwert der Nonce bleibt hier, bis die Antwort da ist: im Token steht nur ihr Hash, und
@@ -104,11 +106,126 @@ final class AppleSignInController {
 
         AppleAccountStore.clear()
         state = .signedOut
+        username = nil
         errorMessage = nil
+    }
+
+    // --- Anmeldung mit E-Mail und Passwort
+
+    func signIn(email: String, password: String) async {
+        await run { [self] in
+            let session = try await backend.account.signIn(email: email, password: password)
+            await adopt(session, email: email, preferredUsername: nil)
+        }
+    }
+
+    // Der gewuenschte Benutzername wird **vor** dem Anlegen geprueft: sonst steht das Konto
+    // bereits, und der Nutzer bekommt als erstes eine Fehlermeldung ueber etwas, das er beim
+    // Registrieren schon eingegeben hatte.
+    func signUp(email: String, password: String, username desiredUsername: String) async {
+        let normalized = Username.normalize(desiredUsername)
+        guard Username.isValid(normalized) else {
+            errorMessage = BackendError.usernameInvalid.errorDescription
+            return
+        }
+
+        await run { [self] in
+            let session = try await backend.account.signUp(email: email, password: password)
+            await adopt(session, email: email, preferredUsername: normalized)
+        }
+    }
+
+    func sendPasswordReset(email: String) async {
+        await run { [self] in
+            try await backend.account.sendPasswordReset(email: email)
+            infoMessage = String(localized: "Wir haben dir eine Mail zum Zurücksetzen geschickt.")
+        }
+    }
+
+    func setUsername(_ candidate: String) async {
+        let normalized = Username.normalize(candidate)
+        guard Username.isValid(normalized) else {
+            errorMessage = BackendError.usernameInvalid.errorDescription
+            return
+        }
+
+        await run { [self] in
+            guard try await backend.profiles.isUsernameAvailable(normalized) else {
+                throw BackendError.usernameTaken
+            }
+            guard let existing = try await backend.profiles.ownProfile() else { return }
+            var profile = existing
+            profile.username = normalized
+            try await backend.profiles.save(profile)
+            username = normalized
+        }
+    }
+
+    private func adopt(_ session: RemoteSession, email: String?, preferredUsername: String?) async {
+        await backend.sessions?.adopt(session)
+
+        let account = AppleAccountName.merged(
+            existing: AppleAccountStore.load(),
+            userIdentifier: session.userID.uuidString,
+            fullName: nil,
+            email: email
+        )
+        AppleAccountStore.save(account)
+        state = .signedIn(account)
+
+        await ensureUsername(email: email, preferred: preferredUsername)
+    }
+
+    // Nach der Anmeldung mit Apple wird bewusst **nicht** nach einem Namen gefragt -- Apple sieht
+    // einen solchen Zwischenschritt als ueberfluessig an. Also wird einer abgeleitet und, falls
+    // vergeben, so lange durchgezaehlt, bis einer frei ist. Aendern laesst er sich danach jederzeit.
+    func ensureUsername(email: String?, preferred: String? = nil) async {
+        guard backend.isConfigured else { return }
+
+        do {
+            let existingProfile = try await backend.profiles.ownProfile()
+            let userID = try await backend.sessions?.currentUserID()
+            guard let userID else { return }
+            var profile = existingProfile
+                ?? RemoteProfile(userID: userID, username: nil, displayName: nil, avatarColorSlot: nil)
+
+            if let existing = profile.username, Username.isValid(existing) {
+                username = existing
+                return
+            }
+
+            var candidate = preferred ?? Username.suggestion(fromEmail: email)
+            for attempt in 0..<6 {
+                if try await backend.profiles.isUsernameAvailable(candidate) {
+                    profile.username = candidate
+                    try await backend.profiles.save(profile)
+                    username = candidate
+                    return
+                }
+                candidate = Username.nextCandidate(after: candidate, attempt: attempt)
+            }
+            errorMessage = BackendError.usernameTaken.errorDescription
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func run(_ work: @escaping () async throws -> Void) async {
+        isWorking = true
+        errorMessage = nil
+        infoMessage = nil
+        defer { isWorking = false }
+
+        do {
+            try await work()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     func clearError() {
         errorMessage = nil
+        infoMessage = nil
     }
 
     private func apply(_ credential: ASAuthorizationAppleIDCredential) {
@@ -141,14 +258,18 @@ final class AppleSignInController {
         }
 
         pendingNonce = nil
-        isExchangingSession = true
+        isWorking = true
 
+        // Aus dem Schluesselbund und nicht aus dem Anmeldevorgang: beim zweiten Anmelden liefert
+        // Apple keine Adresse mehr, gemerkt ist sie trotzdem.
+        let email = AppleAccountStore.load()?.email
         let service = backend.account
         Task { [weak self] in
-            defer { Task { @MainActor in self?.isExchangingSession = false } }
+            defer { Task { @MainActor in self?.isWorking = false } }
             do {
                 let session = try await service.signInWithApple(identityToken: identityToken, nonce: nonce)
                 await sessions.adopt(session)
+                await self?.ensureUsername(email: email)
             } catch {
                 await MainActor.run {
                     self?.errorMessage = error.localizedDescription

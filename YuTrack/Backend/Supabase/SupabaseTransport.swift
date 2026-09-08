@@ -49,6 +49,20 @@ nonisolated struct SupabaseTransport: Sendable {
         return request
     }
 
+    // Gespeicherte Funktionen laufen ueber denselben Weg wie Tabellen, nur unter `/rpc/`. Sie
+    // sind der einzige Weg fuer alles, was der Aufrufer selbst noch nicht darf -- eine Einladung
+    // annehmen etwa, wo er auf die Liste bis zu diesem Moment kein Recht hat.
+    func rpcRequest(function: String, accessToken: String?, arguments: [String: Any]) throws -> URLRequest {
+        var request = try baseRequest(path: "/rest/v1/rpc/" + function, query: [])
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let accessToken {
+            request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        }
+        request.httpBody = try JSONSerialization.data(withJSONObject: arguments)
+        return request
+    }
+
     private func baseRequest(path: String, query: [URLQueryItem]) throws -> URLRequest {
         guard var components = URLComponents(url: configuration.url, resolvingAgainstBaseURL: false) else {
             throw BackendError.notConfigured

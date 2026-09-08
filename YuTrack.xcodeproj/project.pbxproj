@@ -618,6 +618,7 @@
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "YuTrack liest Gewicht, Körpergröße, Alter und Geschlecht aus Health und liest zurück, was es selbst geschrieben hat, um Doppel zu vermeiden.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "YuTrack schreibt getrackte Kalorien, Nährwerte und selbst erfasste Gewichte nach Health, damit sie dort neben deinen übrigen Gesundheitsdaten stehen.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "YuTrack nutzt das Mikrofon, um diktierte Artikel für die Einkaufsliste aufzunehmen.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "YuTrack braucht den Zugriff nur, um ein ausgewähltes Foto aus iCloud zu laden, wenn es nicht auf dem Gerät liegt.";
 				INFOPLIST_KEY_NSSiriUsageDescription = "Damit du Artikel per Siri auf deine Einkaufsliste setzen kannst.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "YuTrack wandelt deine Ansage in Text um, um daraus Artikel für die Einkaufsliste zu erstellen.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
@@ -660,6 +661,7 @@
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "YuTrack liest Gewicht, Körpergröße, Alter und Geschlecht aus Health und liest zurück, was es selbst geschrieben hat, um Doppel zu vermeiden.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "YuTrack schreibt getrackte Kalorien, Nährwerte und selbst erfasste Gewichte nach Health, damit sie dort neben deinen übrigen Gesundheitsdaten stehen.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "YuTrack nutzt das Mikrofon, um diktierte Artikel für die Einkaufsliste aufzunehmen.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "YuTrack braucht den Zugriff nur, um ein ausgewähltes Foto aus iCloud zu laden, wenn es nicht auf dem Gerät liegt.";
 				INFOPLIST_KEY_NSSiriUsageDescription = "Damit du Artikel per Siri auf deine Einkaufsliste setzen kannst.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "YuTrack wandelt deine Ansage in Text um, um daraus Artikel für die Einkaufsliste zu erstellen.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;

@@ -14,6 +14,8 @@ nonisolated protocol AccountService: Sendable {
     func updatePassword(_ newPassword: String) async throws
     func refresh(_ session: RemoteSession) async throws -> RemoteSession
     func signOut(_ session: RemoteSession) async throws
+    func currentUser() async throws -> RemoteAccountUser
+    func deleteAccount() async throws
 }
 
 nonisolated protocol ProfileService: Sendable {
@@ -32,6 +34,7 @@ nonisolated protocol ShoppingImageService: Sendable {
     // und wer eine Liste verlaesst, soll sein Gesicht nicht dort zuruecklassen.
     func uploadProfilePhoto(_ data: Data, userID: UUID) async throws -> String
     func downloadProfilePhoto(path: String) async throws -> Data
+    func deleteProfilePhoto(path: String) async throws
 }
 
 nonisolated protocol ShoppingInviteService: Sendable {
@@ -93,6 +96,14 @@ nonisolated struct UnconfiguredAccountService: AccountService {
     func signOut(_ session: RemoteSession) async throws {
         throw BackendError.notConfigured
     }
+
+    func currentUser() async throws -> RemoteAccountUser {
+        throw BackendError.notConfigured
+    }
+
+    func deleteAccount() async throws {
+        throw BackendError.notConfigured
+    }
 }
 
 nonisolated struct UnconfiguredProfileService: ProfileService {
@@ -106,6 +117,7 @@ nonisolated struct UnconfiguredShoppingImageService: ShoppingImageService {
     func delete(path: String) async throws { throw BackendError.notConfigured }
     func uploadProfilePhoto(_ data: Data, userID: UUID) async throws -> String { throw BackendError.notConfigured }
     func downloadProfilePhoto(path: String) async throws -> Data { throw BackendError.notConfigured }
+    func deleteProfilePhoto(path: String) async throws { throw BackendError.notConfigured }
 }
 
 nonisolated struct UnconfiguredShoppingInviteService: ShoppingInviteService {

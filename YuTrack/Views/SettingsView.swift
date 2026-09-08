@@ -28,6 +28,7 @@ struct SettingsView: View {
     @State private var selectedNutritionImportSource: NutritionImportSource = .macroFactor
     @State private var selectedFinanceImportSource: FinanceImportSource = .yuTrack
     @State private var financeDeletionCount = 0
+    @State private var pendingProfileCrop: ProfilePhotoCropRequest?
 
     // Nur das Fenster, das die Zielwerte ueberhaupt auswerten -- der Einstellungen-Tab holte
     // vorher jeden Eintrag, den es je gab, und das beim blossen Hinschauen.
@@ -135,7 +136,17 @@ struct SettingsView: View {
             if let userSettings {
                 @Bindable var bindableSettings = userSettings
                 Form {
-                    ProfileHeaderSection(controller: appleSignIn, settings: userSettings)
+                    Section {
+                        NavigationLink {
+                            ProfileAccountView(
+                                controller: appleSignIn,
+                                settings: userSettings,
+                                pendingCrop: $pendingProfileCrop
+                            )
+                        } label: {
+                            ProfileSummaryRow(controller: appleSignIn, settings: userSettings)
+                        }
+                    }
 
                     Section {
                         NavigationLink {
@@ -402,7 +413,7 @@ struct SettingsView: View {
                     }
                 }
                 .scrollDismissesKeyboard(.interactively)
-                .navigationTitle("Profil")
+                .navigationTitle("Einstellungen")
                 .fileImporter(
                     isPresented: $showingNutritionFileImporter,
                     allowedContentTypes: [.macroFactorWorkbook],
@@ -438,6 +449,30 @@ struct SettingsView: View {
                     }
             }
         }
+        // Kein Blatt, sondern eine Schicht darueber. Als `fullScreenCover` verschwand das
+        // Zuschneiden gelegentlich sofort wieder: der Bildwaehler schloss sich noch, und UIKit
+        // laesst waehrenddessen keine zweite Praesentation zu -- ob es klappte, hing daran, wie
+        // schnell das Foto geladen war. Eine Ueberlagerung ist keine Praesentation und kann
+        // deshalb nicht verworfen werden.
+        .overlay {
+            if let request = pendingProfileCrop, let userSettings {
+                ShoppingParticipantPhotoCropView(
+                    image: request.image,
+                    onDone: { data in
+                        userSettings.shareAvatarPhotoData = data
+                        userSettings.shareAvatarSourcePhotoData = request.sourceData
+                        pendingProfileCrop = nil
+                    },
+                    onCancel: { pendingProfileCrop = nil }
+                )
+                .ignoresSafeArea()
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: pendingProfileCrop?.id)
+        // Die Tab-Leiste gehoert nicht zur Ueberlagerung und stuende sonst darunter -- man koennte
+        // mitten im Zuschneiden den Bereich wechseln.
+        .toolbar(pendingProfileCrop == nil ? .visible : .hidden, for: .tabBar)
     }
 
     private var alertBinding: Binding<Bool> {
@@ -859,181 +894,40 @@ private struct HeightInputRow: View {
     }
 }
 
-// Ein Ort fuer den Namen, nicht drei. Er steht hier, wird hier geaendert und gilt ueberall --
-// in geteilten Listen wie auf dem Server. Was Apple bei der Anmeldung geliefert hat, ist nur der
-// erste Wert dieses Feldes, kein zweiter Name daneben.
-private struct ProfileHeaderSection: View {
-    @Environment(\.modelContext) private var modelContext
-
+// Der Einstieg ins Profil: Bild, Name und Mail auf einen Blick, so wie das Konto oben in den
+// Systemeinstellungen steht.
+private struct ProfileSummaryRow: View {
     let controller: AccountController
     @Bindable var settings: UserSettings
-
-    @State private var selectedPhoto: PhotosPickerItem?
-    @State private var isPreparingPhoto = false
-    // Das Blatt haengt an einem gehaltenen Wert und nicht an einem, der bei jeder Auswertung neu
-    // entsteht: eine frische `id` liest SwiftUI als anderes Blatt und schliesst das offene sofort.
-    @State private var pendingCrop: ProfilePhotoCropRequest?
-    @State private var pendingSignOutFailure: String?
 
     private var effectiveSlot: Int {
         settings.shareAvatarColorSlot ?? ShoppingParticipantColorSlot.pickableSlots[0]
     }
 
     var body: some View {
-        Section {
-            HStack(spacing: 16) {
-                ShoppingParticipantAvatar(
-                    displayName: settings.shareDisplayNameForAvatar ?? String(localized: "Du"),
-                    identityKey: "me",
-                    colorSlot: effectiveSlot,
-                    photoData: settings.shareAvatarPhotoData,
-                    diameter: 64
-                )
-
-                VStack(alignment: .leading, spacing: 8) {
-                    PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                        Label(
-                            settings.shareAvatarPhotoData == nil ? "Foto hinzufügen" : "Foto ändern",
-                            systemImage: "photo"
-                        )
-                    }
-
-                    if settings.shareAvatarPhotoData != nil {
-                        Button("Foto entfernen", role: .destructive) {
-                            settings.shareAvatarPhotoData = nil
-                        }
-                    }
-                }
-            }
-            .padding(.vertical, 4)
-
-            TextField("Name", text: Binding(
-                get: { settings.shareDisplayName ?? "" },
-                set: { settings.shareDisplayName = $0.nilIfEmpty }
-            ))
-            .textContentType(.name)
-
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
-                ForEach(ShoppingParticipantColorSlot.pickableSlots, id: \.self) { slot in
-                    Button {
-                        settings.shareAvatarColorSlot = slot
-                    } label: {
-                        Circle()
-                            .fill(ShoppingParticipantColorSlot.color(forSlot: slot, anchorHue: settings.theme.primaryAccent.categoryPaletteHue))
-                            .frame(width: 30, height: 30)
-                            .overlay {
-                                if slot == effectiveSlot {
-                                    Image(systemName: "checkmark")
-                                        .font(.caption.weight(.bold))
-                                        .foregroundStyle(.white)
-                                }
-                            }
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.vertical, 4)
-            if let email = controller.account?.email {
-                LabeledContent("E-Mail", value: email)
-            }
-        } footer: {
-            Text("Unter diesem Namen und mit diesem Bild sehen dich andere in geteilten Listen. Ohne Farbauswahl bekommst du beim ersten Teilen eine zufällige.")
-        }
-
-        Section {
-            AccountPasswordRow(controller: controller)
-
-            Button("Abmelden", role: .destructive) {
-                // Erst hochladen, was noch aussteht, dann abmelden: danach fehlt die Sitzung, und
-                // beim naechsten Anmelden mit einem anderen Konto wird lokal geleert. Scheitert
-                // das Hochladen, ist genau das der Moment, in dem es jemand erfahren muss -- was
-                // hier bleibt, ist nach dem Kontowechsel weg.
-                Task {
-                    await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
-                    await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
-                    await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
-
-                    let failures = [
-                        ShoppingSyncEngine.shared.lastFailure,
-                        FinanceSyncEngine.shared.lastFailure,
-                        NutritionSyncEngine.shared.lastFailure
-                    ].compactMap { $0 }
-
-                    guard let failure = failures.first else {
-                        controller.signOut()
-                        return
-                    }
-                    pendingSignOutFailure = failure
-                }
-            }
-        }
-        .alert(
-            "Nicht alles konnte hochgeladen werden",
-            isPresented: Binding(get: { pendingSignOutFailure != nil }, set: { if !$0 { pendingSignOutFailure = nil } })
-        ) {
-            Button("Abbrechen", role: .cancel) { pendingSignOutFailure = nil }
-            Button("Trotzdem abmelden", role: .destructive) {
-                pendingSignOutFailure = nil
-                controller.signOut()
-            }
-        } message: {
-            Text("\(pendingSignOutFailure ?? "")\n\nÄnderungen, die noch nicht auf dem Server stehen, gehen verloren, sobald sich jemand anderes anmeldet.")
-        }
-        .onChange(of: selectedPhoto) { _, photo in
-            guard let photo else { return }
-            selectedPhoto = nil
-            isPreparingPhoto = true
-            Task {
-                defer { isPreparingPhoto = false }
-                guard let data = try? await photo.loadTransferable(type: Data.self),
-                      let image = UIImage(data: data) else { return }
-
-                // Zwei Praesentationen duerfen sich nicht ueberschneiden: schliesst sich der
-                // Bildwaehler noch, waehrend das Zuschneiden aufgeht, verwirft SwiftUI das zweite
-                // Blatt -- es blitzt auf und ist wieder weg. Ob das passiert, haengt daran, wie
-                // schnell das Bild geladen war; deshalb traf es mal das eine, mal das andere Foto.
-                try? await Task.sleep(for: .milliseconds(400))
-
-                // Verkleinert: ein Foto aus der Kamera hat zwoelf Megapixel, im Zuschneiden
-                // braucht es davon keines. Der Avatar ist am Ende 240 Punkte gross.
-                pendingCrop = ProfilePhotoCropRequest(image: ProfilePhoto.downscaled(image))
-            }
-        }
-        // Ein eigener Vollbild-Schritt zum Zuschneiden statt den automatischen Mittenzuschnitt
-        // sofort zu uebernehmen -- bei einem nicht mittig stehenden Gesicht traf der sonst
-        // daneben, und ohne die Wahl wirkte das Ergebnis zufaellig zugeschnitten.
-        .fullScreenCover(item: $pendingCrop) { request in
-            ShoppingParticipantPhotoCropView(
-                image: request.image,
-                onDone: { data in
-                    settings.shareAvatarPhotoData = data
-                    pendingCrop = nil
-                },
-                onCancel: { pendingCrop = nil }
+        HStack(spacing: 14) {
+            ShoppingParticipantAvatar(
+                displayName: settings.shareDisplayNameForAvatar ?? String(localized: "Du"),
+                identityKey: "me",
+                colorSlot: effectiveSlot,
+                photoData: settings.shareAvatarPhotoData,
+                diameter: 52
             )
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(settings.shareDisplayNameForAvatar ?? String(localized: "Profil & Account"))
+                    .font(.headline)
+
+                if let email = controller.accountEmail ?? controller.account?.email {
+                    Text(email)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
         }
-    }
-}
-
-private struct ProfilePhotoCropRequest: Identifiable {
-    let id = UUID()
-    let image: UIImage
-}
-
-nonisolated enum ProfilePhoto {
-    static let croppingEdge: CGFloat = 1200
-
-    static func downscaled(_ image: UIImage) -> UIImage {
-        let longestEdge = max(image.size.width, image.size.height)
-        guard longestEdge > croppingEdge else { return image }
-
-        let scale = croppingEdge / longestEdge
-        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        let format = UIGraphicsImageRendererFormat.default()
-        format.scale = 1
-        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
-            image.draw(in: CGRect(origin: .zero, size: size))
-        }
+        .padding(.vertical, 6)
     }
 }
 

@@ -964,6 +964,26 @@
         }
       }
     },
+    "Account löschen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete account"
+          }
+        }
+      }
+    },
+    "Account wirklich löschen?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Really delete this account?"
+          }
+        }
+      }
+    },
     "Aktionen" : {
       "localizations" : {
         "en" : {
@@ -1000,6 +1020,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Current weight"
+          }
+        }
+      }
+    },
+    "Aktuelles Passwort" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current password"
           }
         }
       }
@@ -1358,6 +1389,16 @@
         }
       }
     },
+    "Auf dem Gerät ist zu wenig Speicher frei, um dieses Foto aus iCloud zu laden. Gib etwas Speicher frei, oder öffne das Foto einmal in der Fotos-App." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is not enough free storage on this device to download that photo from iCloud. Free up some space, or open the photo once in the Photos app."
+          }
+        }
+      }
+    },
     "Auf Einkaufsliste" : {
       "localizations" : {
         "en" : {
@@ -1485,6 +1526,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Selected day"
+          }
+        }
+      }
+    },
+    "Ausschnitt ändern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adjust framing"
           }
         }
       }
@@ -1722,6 +1773,16 @@
         }
       }
     },
+    "Bestätigungsmail senden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send confirmation email"
+          }
+        }
+      }
+    },
     "Betrag" : {
       "localizations" : {
         "en" : {
@@ -1764,12 +1825,32 @@
         }
       }
     },
+    "Bild bearbeiten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit photo"
+          }
+        }
+      }
+    },
     "Bild entfernen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove image"
+          }
+        }
+      }
+    },
+    "Bild hinzufügen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add photo"
           }
         }
       }
@@ -2121,6 +2202,17 @@
         }
       }
     },
+    "Das aktuelle Passwort stimmt nicht." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That current password is not correct."
+          }
+        }
+      }
+    },
     "Das lässt sich nicht rückgängig machen." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2212,6 +2304,16 @@
         }
       }
     },
+    "Dein Konto und alle Daten auf dem Server werden dauerhaft gelöscht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account and all data on the server will be permanently deleted."
+          }
+        }
+      }
+    },
     "Dein Name" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2219,6 +2321,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your name"
+          }
+        }
+      }
+    },
+    "deine Adresse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "your address"
           }
         }
       }
@@ -2810,6 +2922,27 @@
         }
       }
     },
+    "Dieses Foto ließ sich nicht laden." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This photo could not be loaded."
+          }
+        }
+      }
+    },
+    "Dieses Foto ließ sich nicht laden. Wähle ein anderes oder nimm eines auf." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This photo could not be loaded. Pick a different one or take a new one."
+          }
+        }
+      }
+    },
     "dieses Jahr" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2873,6 +3006,7 @@
       }
     },
     "Du bist angemeldet. Vergib in den Einstellungen ein neues Passwort." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3022,6 +3156,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A budget groups one or more categories and gets an amount per period."
+          }
+        }
+      }
+    },
+    "Ein Foto, das nur in iCloud liegt, braucht Zugriff auf deine Fotos. Erlaube ihn in den Einstellungen oder wähle ein anderes Bild." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A photo that lives only in iCloud needs access to your photos. Allow it in Settings or pick a different image."
           }
         }
       }
@@ -3316,7 +3460,6 @@
       }
     },
     "Einstellungen" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3660,6 +3803,16 @@
         }
       }
     },
+    "Farbe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color"
+          }
+        }
+      }
+    },
     "Fertig" : {
       "localizations" : {
         "en" : {
@@ -3823,6 +3976,7 @@
       }
     },
     "Foto ändern" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3842,6 +3996,16 @@
         }
       }
     },
+    "Foto auswählen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose photo"
+          }
+        }
+      }
+    },
     "Foto entfernen" : {
       "localizations" : {
         "en" : {
@@ -3853,11 +4017,22 @@
       }
     },
     "Foto hinzufügen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add photo"
+          }
+        }
+      }
+    },
+    "Foto nicht geladen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo could not be loaded"
           }
         }
       }
@@ -5371,6 +5546,16 @@
         }
       }
     },
+    "Listen, Buchungen, Belege und Mahlzeiten werden endgültig gelöscht. Das lässt sich nicht rückgängig machen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lists, transactions, receipts and meals will be deleted for good. This cannot be undone."
+          }
+        }
+      }
+    },
     "Listenname" : {
       "localizations" : {
         "en" : {
@@ -5430,6 +5615,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Meals"
+          }
+        }
+      }
+    },
+    "Mail erneut senden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send email again"
+          }
+        }
+      }
+    },
+    "Mail verschickt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email sent"
           }
         }
       }
@@ -5560,6 +5765,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Preparing microphone…"
+          }
+        }
+      }
+    },
+    "Mindestens 6 Zeichen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At least 6 characters."
           }
         }
       }
@@ -6082,6 +6297,16 @@
         }
       }
     },
+    "Ohne Bild erscheinst du in geteilten Listen mit deinen Initialen in dieser Farbe." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without a photo you appear in shared lists as your initials in this color."
+          }
+        }
+      }
+    },
     "Ohne Code auf dem Gerät bleiben die Finanzen offen." : {
       "localizations" : {
         "en" : {
@@ -6267,6 +6492,16 @@
         }
       }
     },
+    "Profil & Account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile & Account"
+          }
+        }
+      }
+    },
     "Profil in geteilten Listen" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6274,6 +6509,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profile in shared lists"
+          }
+        }
+      }
+    },
+    "Profilbild" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile photo"
           }
         }
       }
@@ -6597,6 +6842,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Savings rate"
+          }
+        }
+      }
+    },
+    "Später" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later"
           }
         }
       }
@@ -7125,7 +7380,18 @@
         }
       }
     },
+    "Unter diesem Namen sehen dich andere in geteilten Listen. Er muss nicht eindeutig sein." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is the name others see in shared lists. It does not have to be unique."
+          }
+        }
+      }
+    },
     "Unter diesem Namen und mit diesem Bild sehen dich andere in geteilten Listen. Ohne Farbauswahl bekommst du beim ersten Teilen eine zufällige." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7490,6 +7756,16 @@
         }
       }
     },
+    "Wiederholen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repeat"
+          }
+        }
+      }
+    },
     "Wiederholung" : {
       "localizations" : {
         "en" : {
@@ -7536,6 +7812,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "We have sent you an email to reset your password."
+          }
+        }
+      }
+    },
+    "Wir schicken dir eine Mail an %@. Sobald du den Link darin öffnest, fragt dich die App nach einem neuen Passwort." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We will send an email to %@. Once you open the link inside, the app asks you for a new password."
           }
         }
       }

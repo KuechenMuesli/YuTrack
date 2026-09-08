@@ -55,7 +55,7 @@ struct ReceiptCaptureModifier: ViewModifier {
                 allowsMultipleSelection: false,
                 onCompletion: handleFileSelection
             )
-            .photosPicker(isPresented: $showingPhotoPicker, selection: $selectedPhoto, matching: .images)
+            .photosPicker(isPresented: $showingPhotoPicker, selection: $selectedPhoto, matching: .images, photoLibrary: .shared())
             .onChange(of: selectedPhoto) { _, item in
                 guard let item else { return }
                 selectedPhoto = nil
@@ -105,7 +105,7 @@ struct ReceiptCaptureModifier: ViewModifier {
     }
 
     private func readPickedPhoto(_ item: PhotosPickerItem) async {
-        guard let data = try? await item.loadTransferable(type: Data.self) else { return }
+        guard let data = try? await PhotoImport.data(from: item) else { return }
         read(data: data, typeIdentifier: UTType.jpeg.identifier, fileName: "Bon.jpg")
     }
 

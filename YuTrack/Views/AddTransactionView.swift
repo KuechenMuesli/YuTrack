@@ -249,7 +249,7 @@ struct AddTransactionView: View {
                 allowsMultipleSelection: false,
                 onCompletion: handleFileSelection
             )
-            .photosPicker(isPresented: $showingPhotoPicker, selection: $selectedPhoto, matching: .images)
+            .photosPicker(isPresented: $showingPhotoPicker, selection: $selectedPhoto, matching: .images, photoLibrary: .shared())
             .onChange(of: selectedPhoto) { _, item in
                 guard let item else { return }
                 selectedPhoto = nil
@@ -298,7 +298,7 @@ struct AddTransactionView: View {
     }
 
     private func appendPickedPhoto(_ item: PhotosPickerItem) async {
-        guard let data = try? await item.loadTransferable(type: Data.self) else { return }
+        guard let data = try? await PhotoImport.data(from: item) else { return }
         appendAttachment(data: data, typeIdentifier: UTType.jpeg.identifier, fileName: "Bon.jpg")
     }
 

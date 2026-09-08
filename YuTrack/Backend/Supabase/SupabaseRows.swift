@@ -237,3 +237,33 @@ nonisolated struct SupabaseSessionRow: Codable, Sendable {
         )
     }
 }
+
+// Die Antwort von `/auth/v1/user`. Woher die Anmeldung stammt, steht dort an drei Stellen --
+// gelesen werden alle drei, weil GoTrue je nach Anmeldeweg nicht jede fuellt.
+nonisolated struct SupabaseUserRow: Decodable, Sendable {
+    struct AppMetadata: Decodable, Sendable {
+        var provider: String?
+        var providers: [String]?
+    }
+
+    struct Identity: Decodable, Sendable {
+        var provider: String?
+    }
+
+    var id: UUID
+    var email: String?
+    var app_metadata: AppMetadata?
+    var identities: [Identity]?
+
+    var user: RemoteAccountUser {
+        var providers = Set<String>()
+        if let provider = app_metadata?.provider { providers.insert(provider) }
+        for provider in app_metadata?.providers ?? [] { providers.insert(provider) }
+        for identity in identities ?? [] {
+            guard let provider = identity.provider else { continue }
+            providers.insert(provider)
+        }
+        let trimmed = email?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return RemoteAccountUser(id: id, email: (trimmed?.isEmpty ?? true) ? nil : trimmed, providers: providers)
+    }
+}

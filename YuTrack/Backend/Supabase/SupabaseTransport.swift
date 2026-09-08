@@ -18,11 +18,18 @@ nonisolated struct SupabaseTransport: Sendable {
         case minimal = "return=minimal"
     }
 
-    func authRequest(path: String, query: [URLQueryItem] = [], body: [String: String]) throws -> URLRequest {
+    func authRequest(
+        path: String,
+        query: [URLQueryItem] = [],
+        method: String = "POST",
+        body: [String: String]? = nil
+    ) throws -> URLRequest {
         var request = try baseRequest(path: "/auth/v1" + path, query: query)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        request.httpMethod = method
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
         return request
     }
 

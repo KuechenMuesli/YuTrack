@@ -216,32 +216,3 @@ struct AccountCredentialsForm: View {
 }
 
 // Nur fuer Konten mit E-Mail: wer sich mit Apple anmeldet, hat bei uns gar kein Passwort.
-struct AccountPasswordRow: View {
-    let controller: AccountController
-
-    @State private var isEditing = false
-    @State private var draft = ""
-
-    var body: some View {
-        if isEditing {
-            HStack {
-                SecureField("Neues Passwort", text: $draft)
-                    .textContentType(.newPassword)
-
-                Button("Sichern") {
-                    Task {
-                        await controller.updatePassword(draft)
-                        draft = ""
-                        isEditing = false
-                    }
-                }
-                .disabled(controller.isWorking || draft.count < 6)
-            }
-        } else {
-            Button("Passwort ändern") {
-                draft = ""
-                isEditing = true
-            }
-        }
-    }
-}

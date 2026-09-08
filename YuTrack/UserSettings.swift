@@ -161,6 +161,10 @@ class UserSettings {
     // Der zuletzt hochgeladene Stand des eigenen Bildes. Ohne ihn liefe es bei jedem Abgleich
     // erneut hoch -- und ein ausgetauschtes Bild fiele nicht auf.
     var shareAvatarPhotoFingerprint: String?
+    // Das ungeschnittene Bild, aus dem der Avatar entstanden ist. Nur hier auf dem Geraet und nie
+    // auf dem Server: es dient allein dazu, den Ausschnitt spaeter noch einmal verschieben zu
+    // koennen -- aus dem fertigen Quadrat liesse sich das nicht mehr herausholen.
+    @Attribute(.externalStorage) var shareAvatarSourcePhotoData: Data?
     
     // Computed properties for easy access
     // Der Name, unter dem man selbst in geteilten Listen erscheint -- ein leerer Eintrag zaehlt

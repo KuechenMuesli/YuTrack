@@ -50,6 +50,25 @@ nonisolated struct SupabaseAccountService: AccountService {
         _ = try await transport.send(request)
     }
 
+    func currentUser() async throws -> RemoteAccountUser {
+        var request = try transport.authRequest(path: "/user", method: "GET")
+        request.setValue("Bearer \(try await sessions.accessToken())", forHTTPHeaderField: "Authorization")
+        let data = try await transport.send(request)
+        return try transport.decode(SupabaseUserRow.self, from: data).user
+    }
+
+    // Der Aufrufer darf seine Zeile in `auth.users` nicht anruehren -- das Loeschen laeuft
+    // deshalb als gespeicherte Funktion mit erhoehten Rechten, die ausschliesslich `auth.uid()`
+    // entfernt.
+    func deleteAccount() async throws {
+        let request = try transport.rpcRequest(
+            function: "delete_own_account",
+            accessToken: try await sessions.accessToken(),
+            arguments: [:]
+        )
+        _ = try await transport.send(request)
+    }
+
     func refresh(_ session: RemoteSession) async throws -> RemoteSession {
         let request = try transport.authRequest(
             path: "/token",
@@ -358,5 +377,15 @@ nonisolated struct SupabaseImageService: ShoppingImageService {
             accessToken: try await sessions.accessToken()
         )
         return try await transport.send(request)
+    }
+
+    func deleteProfilePhoto(path: String) async throws {
+        let request = try transport.storageRequest(
+            bucket: Self.profileBucket,
+            objectPath: path,
+            method: "DELETE",
+            accessToken: try await sessions.accessToken()
+        )
+        _ = try await transport.send(request)
     }
 }

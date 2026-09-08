@@ -2296,7 +2296,7 @@ private struct ShoppingItemEditor: View {
                             }
                         }
 
-                        PhotosPicker(selection: $selectedPhoto, matching: .images) {
+                        PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
                             Label("Aus Fotos wählen", systemImage: "photo.on.rectangle")
                         }
                     }
@@ -2326,7 +2326,7 @@ private struct ShoppingItemEditor: View {
                 guard let photo else { return }
                 selectedPhoto = nil
                 Task {
-                    guard let data = try? await photo.loadTransferable(type: Data.self) else { return }
+                    guard let data = try? await PhotoImport.data(from: photo) else { return }
                     attachImage(data)
                 }
             }

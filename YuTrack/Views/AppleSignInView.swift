@@ -57,7 +57,8 @@ private struct AppleSignInScreen: View {
     let accent: Color
 
     @State private var email = ""
-    @State private var continuingWithEmail = false
+    @State private var pendingStep: EmailStep?
+    @State private var isChecking = false
     @FocusState private var isEmailFocused: Bool
 
     private var trimmedEmail: String {
@@ -80,8 +81,11 @@ private struct AppleSignInScreen: View {
                         }
                         .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
                         // Feste Hoehe, keine Untergrenze: der Knopf nimmt sich sonst den ganzen
-                        // Platz, den die VStack uebrig hat.
-                        .frame(height: 50)
+                        // Platz, den die VStack uebrig hat. Die Kapselform ist dieselbe wie bei
+                        // den Feldern -- eckige Knoepfe neben runden Feldern sehen aus wie zwei
+                        // verschiedene Apps.
+                        .frame(height: SignInMetrics.controlHeight)
+                        .clipShape(Capsule())
 
                         Divider()
                             .padding(.vertical, 6)
@@ -97,14 +101,20 @@ private struct AppleSignInScreen: View {
                             .inputFieldSurface()
 
                         Button(action: continueWithEmail) {
-                            Text("Mit E-Mail fortfahren")
-                                .font(.body.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 50)
+                            Group {
+                                if isChecking {
+                                    ProgressView()
+                                } else {
+                                    Text("Mit E-Mail fortfahren")
+                                        .font(.body.weight(.semibold))
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.roundedRectangle(radius: 12))
-                        .disabled(!EmailAddress.isValid(trimmedEmail))
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.large)
+                        .disabled(!EmailAddress.isValid(trimmedEmail) || isChecking)
                     }
                     .frame(maxWidth: 320)
 
@@ -131,17 +141,26 @@ private struct AppleSignInScreen: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .background(SignInBackground(accent: accent))
-            .navigationDestination(isPresented: $continuingWithEmail) {
-                EmailPasswordView(controller: controller, email: trimmedEmail)
+            .navigationDestination(item: $pendingStep) { step in
+                EmailPasswordView(controller: controller, step: step)
             }
         }
     }
 
+    // Der Server weiss, ob es die Adresse gibt -- danach steht fest, ob als naechstes ein
+    // Passwort oder ein neues Konto gefragt ist. Antwortet er nicht, entscheidet der Nutzer.
     private func continueWithEmail() {
-        guard EmailAddress.isValid(trimmedEmail) else { return }
+        guard EmailAddress.isValid(trimmedEmail), !isChecking else { return }
         isEmailFocused = false
         controller.clearError()
-        continuingWithEmail = true
+
+        let address = trimmedEmail
+        Task {
+            isChecking = true
+            defer { isChecking = false }
+            let knownAccount = await controller.accountExists(email: address)
+            pendingStep = EmailStep(email: address, knownAccount: knownAccount)
+        }
     }
 }
 
@@ -190,12 +209,20 @@ private struct SignInBackground: View {
 // dieselbe Frage auch dem, der fremde Adressen durchprobiert.
 private struct EmailPasswordView: View {
     let controller: AccountController
-    let email: String
+    let step: EmailStep
 
-    @State private var isRegistering = false
+    @State private var isRegistering: Bool
     @State private var password = ""
     @State private var name = ""
     @FocusState private var focus: Field?
+
+    init(controller: AccountController, step: EmailStep) {
+        self.controller = controller
+        self.step = step
+        _isRegistering = State(initialValue: step.knownAccount == false)
+    }
+
+    private var email: String { step.email }
 
     private enum Field {
         case password
@@ -254,10 +281,10 @@ private struct EmailPasswordView: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    .frame(height: 50)
                 }
                 .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.roundedRectangle(radius: 12))
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
                 .disabled(!canSubmit)
 
                 if !isRegistering {
@@ -270,19 +297,23 @@ private struct EmailPasswordView: View {
 
                 messages
 
-                Divider()
-                    .padding(.vertical, 4)
+                // Nur wenn der Server nicht geantwortet hat: sonst steht der Modus fest, und ein
+                // Umschalter daneben stellt ihn wieder in Frage.
+                if step.knownAccount == nil {
+                    Divider()
+                        .padding(.vertical, 4)
 
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        controller.clearError()
-                        isRegistering.toggle()
-                        focus = isRegistering ? .name : .password
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            controller.clearError()
+                            isRegistering.toggle()
+                            focus = isRegistering ? .name : .password
+                        }
+                    } label: {
+                        Text(isRegistering ? "Ich habe schon ein Konto" : "Noch kein Konto? Mit dieser Adresse registrieren")
+                            .font(.footnote)
+                            .multilineTextAlignment(.center)
                     }
-                } label: {
-                    Text(isRegistering ? "Ich habe schon ein Konto" : "Noch kein Konto? Mit dieser Adresse registrieren")
-                        .font(.footnote)
-                        .multilineTextAlignment(.center)
                 }
             }
             .frame(maxWidth: 320)
@@ -328,6 +359,21 @@ private struct EmailPasswordView: View {
 // Reine Logik, damit sie sich einzeln pruefen laesst: der Knopf bleibt aus, solange die Adresse
 // offensichtlich unvollstaendig ist -- ein Versuch mit "paul@" kostet sonst einen Serverlauf und
 // eine Fehlermeldung, die nichts erklaert.
+nonisolated struct EmailStep: Identifiable, Hashable {
+    let email: String
+    // `nil` heisst: der Server hat nicht geantwortet.
+    let knownAccount: Bool?
+
+    var id: String { email }
+}
+
+nonisolated enum SignInMetrics {
+    // Die Hoehe des Apple-Knopfes. Die eigenen Knoepfe bekommen sie nicht als Rahmen, sondern
+    // ueber `controlSize(.large)`: `borderedProminent` legt seine Polsterung **um** den Rahmen,
+    // eine gesetzte Hoehe von 50 ergibt also einen Knopf von ueber 70 Punkten.
+    static let controlHeight: CGFloat = 50
+}
+
 nonisolated enum EmailAddress {
     static func isValid(_ raw: String) -> Bool {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)

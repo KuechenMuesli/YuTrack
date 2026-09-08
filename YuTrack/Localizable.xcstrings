@@ -6101,7 +6101,18 @@
         }
       }
     },
+    "Noch kein Konto? Mit dieser Adresse registrieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No account yet? Sign up with this address"
+          }
+        }
+      }
+    },
     "Noch kein Konto? Registrieren" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8255,16 +8266,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingredients"
-          }
-        }
-      }
-    },
-    "Noch kein Konto? Mit dieser Adresse registrieren" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No account yet? Sign up with this address"
           }
         }
       }

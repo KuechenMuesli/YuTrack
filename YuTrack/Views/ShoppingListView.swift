@@ -1753,7 +1753,7 @@ private struct ShoppingItemRow: View {
                     identityKey: participant.identityKey,
                     colorSlot: participant.colorSlot,
                     photoData: participant.photoData,
-                    diameter: 22
+                    diameter: 34
                 )
             }
         }

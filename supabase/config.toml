@@ -320,10 +320,12 @@ max_frequency = "5s"
 # `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
 # `twitter`, `x`, `slack`, `spotify`, `workos`, `zoom`.
 [auth.external.apple]
-enabled = false
-client_id = ""
-# DO NOT commit your OAuth provider secret to git. Use environment variable substitution instead:
-secret = "env(SUPABASE_AUTH_EXTERNAL_APPLE_SECRET)"
+enabled = true
+# Die Bundle-ID der App: das Identitaets-Token von Apple traegt sie als Empfaenger, und genau
+# dagegen prueft Supabase. Ein Geheimnis braucht dieser Weg nicht -- das gilt nur fuer die
+# Anmeldung ueber den Browser, nicht fuer die native mit Identitaets-Token.
+client_id = "Paul-Simon.YuTrack"
+secret = ""
 # Overrides the default auth callback URL derived from auth.external_url.
 redirect_uri = ""
 # Overrides the default auth provider URL. Used to support self-hosted gitlab, single-tenant Azure,

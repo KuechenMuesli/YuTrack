@@ -7,66 +7,6 @@
     "-" : {
       "shouldTranslate" : false
     },
-    "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The sync would have deleted all data on the server and was stopped."
-          }
-        }
-      }
-    },
-    "Der Abgleich haette alle Listen auf dem Server geloescht und wurde angehalten." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The sync would have deleted all lists on the server and was stopped."
-          }
-        }
-      }
-    },
-    "Einkaufslisten, Buchungen und Belege auf diesem Gerät werden gelöscht und vom Server neu geholt. Was noch nicht hochgeladen wurde, geht dabei verloren." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shopping lists, transactions and receipts on this device are deleted and fetched from the server again. Anything not yet uploaded will be lost."
-          }
-        }
-      }
-    },
-    "Lokale Daten neu laden" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reload local data"
-          }
-        }
-      }
-    },
-    "Lokale Daten neu laden?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reload local data?"
-          }
-        }
-      }
-    },
-    "Neu laden" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reload"
-          }
-        }
-      }
-    },
     "„%@“ gehört auf dem Server einem anderen Konto und wird nicht abgeglichen." : {
       "localizations" : {
         "en" : {
@@ -2281,6 +2221,26 @@
         }
       }
     },
+    "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sync would have deleted all data on the server and was stopped."
+          }
+        }
+      }
+    },
+    "Der Abgleich haette alle Listen auf dem Server geloescht und wurde angehalten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sync would have deleted all lists on the server and was stopped."
+          }
+        }
+      }
+    },
     "Der Barcode ist ungültig." : {
       "localizations" : {
         "en" : {
@@ -3225,6 +3185,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shopping lists"
+          }
+        }
+      }
+    },
+    "Einkaufslisten, Buchungen und Belege auf diesem Gerät werden gelöscht und vom Server neu geholt. Was noch nicht hochgeladen wurde, geht dabei verloren." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shopping lists, transactions and receipts on this device are deleted and fetched from the server again. Anything not yet uploaded will be lost."
           }
         }
       }
@@ -5406,6 +5377,28 @@
         }
       }
     },
+    "Lokale Daten neu laden" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reload local data"
+          }
+        }
+      }
+    },
+    "Lokale Daten neu laden?" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reload local data?"
+          }
+        }
+      }
+    },
     "Löschen" : {
       "localizations" : {
         "en" : {
@@ -5686,6 +5679,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Name already taken"
+          }
+        }
+      }
+    },
+    "Neu laden" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reload"
           }
         }
       }

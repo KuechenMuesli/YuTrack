@@ -2912,7 +2912,18 @@
         }
       }
     },
+    "Dieses Foto ließ sich nicht laden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This photo could not be loaded."
+          }
+        }
+      }
+    },
     "Dieses Foto ließ sich nicht laden. Wähle ein anderes oder nimm eines auf." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3135,6 +3146,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A budget groups one or more categories and gets an amount per period."
+          }
+        }
+      }
+    },
+    "Ein Foto, das nur in iCloud liegt, braucht Zugriff auf deine Fotos. Erlaube ihn in den Einstellungen oder wähle ein anderes Bild." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A photo that lives only in iCloud needs access to your photos. Allow it in Settings or pick a different image."
           }
         }
       }
@@ -8149,26 +8170,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingredients"
-          }
-        }
-      }
-    },
-    "Dieses Foto ließ sich nicht laden." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This photo could not be loaded."
-          }
-        }
-      }
-    },
-    "Ein Foto, das nur in iCloud liegt, braucht Zugriff auf deine Fotos. Erlaube ihn in den Einstellungen oder wähle ein anderes Bild." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A photo that lives only in iCloud needs access to your photos. Allow it in Settings or pick a different image."
           }
         }
       }

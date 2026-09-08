@@ -352,6 +352,32 @@ Bewusst **nicht** umgerechnet werden **Nährwerte**: Protein/Fett/Kohlenhydrate,
 `gramEquivalent` bleiben in Gramm. Die Nährwertdaten (OpenFoodFacts, Rezepte) rechnen pro 100 g, und
 Nährwertangaben sind auch im imperialen Raum in Gramm ausgezeichnet.
 
+### Apple Health
+
+Zwei Richtungen, zwei Zustaendige: `HealthProfileService` **liest** (Gewicht, Groesse, Alter,
+Geschlecht), `HealthExportService` **schreibt** (Kalorien, Protein, Fett, Kohlenhydrate je
+`FoodLog`, dazu jedes selbst erfasste Gewicht). Das Schreiben ist ausdrueckliche Wahl des Nutzers
+(`UserSettings.healthExportEnabled`, Einstellungen -> Health App) und braucht neben der
+HealthKit-Berechtigung `NSHealthUpdateUsageDescription` in den **Build-Settings** -- nicht von Hand
+in `InfoPlist.xcstrings`, sonst fehlt der Text im Bundle.
+
+- **Gewicht mit `source == "Health"` geht nie zurueck.** Es kam von dort; zurueckgeschrieben
+  entstuenden fremde Messungen als eigene Datensaetze.
+- **Was geschrieben wird, entscheidet ein Fingerabdruck** (`HealthExportPlanner`, rein und per
+  `swift` pruefbar), gespeichert als `healthSyncFingerprint` am jeweiligen Log. Ohne ihn muesste
+  jeder Abgleich den ganzen Bestand neu schreiben, und ein geaenderter Eintrag bliebe in Health der
+  alte. Die erlaubten Datenarten stecken mit im Fingerabdruck: erlaubt der Nutzer spaeter
+  zusaetzlich Protein, laufen die Eintraege dadurch noch einmal durch den Export.
+- **Ein leeres Leseergebnis heisst "unbekannt", nicht "nichts vorhanden".** HealthKit beantwortet
+  eine verweigerte Leseerlaubnis mit einer leeren Antwort statt mit einem Fehler; wer daraus
+  "alles weg" ableitet, loescht den Health-Bestand der App. `presentInHealth == nil` schaltet
+  deshalb das Loeschen ab und laesst nur das Schreiben laufen.
+- **Ersetzt statt verdoppelt** wird ueber `HKMetadataKeySyncIdentifier` (die Log-UUID plus Art) und
+  `HKMetadataKeySyncVersion`; beide muessen zusammen gesetzt sein, sonst lehnt HealthKit den Save ab.
+- Der volle Abgleich inklusive Loeschen laeuft beim **Start** (`verifyingHealthContents: true`), weil
+  er den eigenen Health-Bestand einmal ganz liest. Beim Wechsel nach vorn und in den Hintergrund
+  laeuft nur das Schreiben.
+
 ### Feature-Landkarte
 
 | Bereich | Einstieg | Kernlogik |

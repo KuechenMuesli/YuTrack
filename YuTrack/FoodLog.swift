@@ -13,6 +13,9 @@ class FoodLog {
     var fatGrams: Double?
     var carbohydrateGrams: Double?
     var icon: String?
+    // Der zuletzt nach Health geschriebene Stand dieses Eintrags. Ohne ihn wuesste der Export
+    // nicht, was sich geaendert hat, und muesste jedes Mal alles neu schreiben.
+    var healthSyncFingerprint: String?
 
     init(
         name: String,

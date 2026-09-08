@@ -224,6 +224,14 @@ struct SettingsView: View {
                                                 Text("Liest Gewicht, Körpergröße, Alter und Geschlecht, wenn HealthKit im Target aktiviert ist und du den Zugriff erlaubst.")
                                                     .font(.caption)
                                                     .foregroundStyle(.secondary)
+
+                                                if HealthExportService.isSupported {
+                                                    Toggle("Nach Health schreiben", isOn: healthExportBinding(userSettings: userSettings))
+
+                                                    Text("Getrackte Kalorien, Protein, Fett und Kohlenhydrate sowie selbst erfasste Gewichte gehen nach Health. Gewicht, das von dort kam, bleibt außen vor. Wird die Einstellung wieder ausgeschaltet, bleibt das Geschriebene in Health stehen.")
+                                                        .font(.caption)
+                                                        .foregroundStyle(.secondary)
+                                                }
                                             }
 
                                             Section("Datenimport") {
@@ -442,6 +450,30 @@ struct SettingsView: View {
         guard let currentWeightInput, currentWeightInput > 0 else { return }
         modelContext.insert(WeightLog(weightKilograms: currentWeightInput, source: "Manuell"))
         alertMessage = String(localized: "Gewicht gespeichert.")
+    }
+
+    // Erst die Erlaubnis, dann der erste Abgleich -- ohne Erlaubnis schriebe der Export ins Leere,
+    // und der Schalter stuende auf an, ohne dass je etwas in Health ankommt.
+    private func healthExportBinding(userSettings: UserSettings) -> Binding<Bool> {
+        Binding(
+            get: { userSettings.healthExportEnabled },
+            set: { isOn in
+                userSettings.healthExportEnabled = isOn
+                try? modelContext.save()
+                guard isOn else { return }
+
+                Task {
+                    do {
+                        try await HealthExportService.shared.requestAuthorization()
+                        await HealthExportService.shared.exportIfEnabled(in: modelContext, verifyingHealthContents: true)
+                    } catch {
+                        userSettings.healthExportEnabled = false
+                        try? modelContext.save()
+                        alertMessage = error.localizedDescription
+                    }
+                }
+            }
+        )
     }
 
     private func importHealthProfile(userSettings: UserSettings) {

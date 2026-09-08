@@ -138,6 +138,7 @@ class UserSettings {
     var profileSex: String = "Andere"
     var activityFactor: Double = 1.35
     var financeRequiresBiometrics: Bool = false
+    var healthExportEnabled: Bool = false
     
     // Make these optional to handle migration from old records smoothly
     var appearanceValue: AppAppearance? = AppAppearance.system

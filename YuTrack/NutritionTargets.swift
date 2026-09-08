@@ -7,6 +7,7 @@ class WeightLog {
     var weightKilograms: Double = 0
     var date: Date = Date()
     var source: String = ""
+    var healthSyncFingerprint: String?
 
     init(weightKilograms: Double, date: Date = Date(), source: String = "Manuell") {
         self.weightKilograms = weightKilograms

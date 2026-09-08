@@ -7,6 +7,26 @@
     "-" : {
       "shouldTranslate" : false
     },
+    "Getrackte Kalorien, Protein, Fett und Kohlenhydrate sowie selbst erfasste Gewichte gehen nach Health. Gewicht, das von dort kam, bleibt außen vor. Wird die Einstellung wieder ausgeschaltet, bleibt das Geschriebene in Health stehen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tracked calories, protein, fat and carbohydrates as well as weights you entered yourself are written to Health. Weight that came from Health is left out. If you turn this setting off again, what has already been written stays in Health."
+          }
+        }
+      }
+    },
+    "Nach Health schreiben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write to Health"
+          }
+        }
+      }
+    },
     "\"%@\" wird noch von folgenden Listen verwendet: %@. Weise diesen Listen zuerst ein anderes Layout zu (unter \"Listen verwalten\")." : {
       "localizations" : {
         "de" : {

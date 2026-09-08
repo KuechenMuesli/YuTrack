@@ -1709,6 +1709,8 @@ private struct ShoppingItemRow: View {
     let participant: ShoppingItemParticipantInfo?
     let onShowImage: () -> Void
 
+    private static let participantAvatarDiameter: CGFloat = 34
+
     private var themeAccent: Color {
         theme.primaryAccent
     }
@@ -1755,10 +1757,11 @@ private struct ShoppingItemRow: View {
                     identityKey: participant.identityKey,
                     colorSlot: participant.colorSlot,
                     photoData: participant.photoData,
-                    diameter: 34
+                    diameter: Self.participantAvatarDiameter
                 )
             }
         }
+        .frame(minHeight: Self.participantAvatarDiameter)
         .padding(.vertical, 2)
     }
 }

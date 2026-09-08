@@ -93,6 +93,7 @@ struct ContentView: View {
                 await syncHealthDataIfPossible(settings: settings)
                 await HealthExportService.shared.exportIfEnabled(in: modelContext, verifyingHealthContents: true)
                 await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
+                await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
                 ShoppingSyncEngine.shared.startLiveUpdates(in: modelContext)
             }
             .onChange(of: scenePhase) { _, newPhase in
@@ -104,6 +105,7 @@ struct ContentView: View {
                     YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
                     Task {
                         await HealthExportService.shared.exportIfEnabled(in: modelContext)
+                        await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
                     }
                 }
                 guard newPhase == .active else { return }
@@ -116,6 +118,7 @@ struct ContentView: View {
                     // der Weg nach vorn ist der verlaessliche.
                     await HealthExportService.shared.exportIfEnabled(in: modelContext)
                     await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
+                    await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
                     ShoppingSyncEngine.shared.startLiveUpdates(in: modelContext)
                 }
             }

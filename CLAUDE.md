@@ -733,6 +733,25 @@ Anmeldung tut er nichts.
   SwiftData nicht mehr ueber iCloud abgleicht. Sie faellt weg, sobald die Einladungen ueber das
   Konto sich bewaehrt haben.
 
+### Abgleich der Finanzen mit dem Server (im Aufbau)
+
+Nach demselben Muster wie der Einkauf: Fingerabdruecke dreier Staende, Grabsteine statt
+Loeschungen, `updated_at` vom Server, einzeln hochgeladen. **Fertig ist der Abgleich der Daten,
+nicht der Umzug**: die Finanzmodelle liegen weiterhin im iCloud-gespiegelten Speicher, CloudKit
+laeuft also parallel. Abgeschaltet wird es, wenn der Abgleich sich bewaehrt hat -- dann ziehen sie
+wie der Einkauf in den lokalen Speicher um.
+
+- **Finanzen gehoeren einer Person.** Es gibt keine Mitglieder und keine Freigabe; die Richtlinien
+  fragen ausschliesslich `owner_id = auth.uid()`. Ein Berechtigungsmodell fuer geteilte Konten
+  vorwegzunehmen hiesse, eines zu pflegen, das niemand benutzt.
+- **Fuenf Arten von Datensaetzen** (Kategorien, Buchungen, wiederkehrende Buchungen, Budgets,
+  Belege) laufen durch denselben Planer wie der Einkauf -- er kennt nur `[UUID: String]` und ist
+  deshalb wiederverwendbar.
+- **Belege liegen in Storage** (`finance-attachments`, Pfad `<owner_id>/<attachment_id>`), die
+  Zeile in der Tabelle sagt nur, dass es sie gibt. Der Abgleich der Dateien selbst steht noch aus.
+- Zeichenketten-Felder wie `reminderLeadTimesRaw` oder `limitsRaw` reisen **so, wie sie lokal
+  liegen**. Sie hier zu zerlegen hiesse, dieselbe Kodierung an zwei Stellen zu pflegen.
+
 ### Externe Dienste
 
 Einzige Netzwerkabhängigkeit: **OpenFoodFacts** in [FoodProductLookup.swift](YuTrack/FoodProductLookup.swift).

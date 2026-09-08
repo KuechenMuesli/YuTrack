@@ -131,3 +131,30 @@ nonisolated struct ShoppingSyncState: Codable, Equatable, Sendable {
         defaults.set(data, forKey: Self.key(for: userID))
     }
 }
+
+// Getrennt vom Einkauf, aber nach demselben Muster: der zuletzt geeinigte Stand je Art von
+// Datensatz, abgelegt je Konto. Ohne die Trennung nach Konto hielte die App nach einem Wechsel
+// die Buchungen des einen fuer den bekannten Stand des anderen.
+nonisolated struct FinanceSyncState: Codable, Equatable, Sendable {
+    var categories: [UUID: String] = [:]
+    var transactions: [UUID: String] = [:]
+    var recurring: [UUID: String] = [:]
+    var budgets: [UUID: String] = [:]
+    var attachments: [UUID: String] = [:]
+
+    static func key(for userID: UUID) -> String {
+        "financeSyncState-\(userID.uuidString)"
+    }
+
+    static func load(for userID: UUID, defaults: UserDefaults = .standard) -> FinanceSyncState {
+        guard let data = defaults.data(forKey: key(for: userID)),
+              let state = try? JSONDecoder().decode(FinanceSyncState.self, from: data)
+        else { return FinanceSyncState() }
+        return state
+    }
+
+    func save(for userID: UUID, defaults: UserDefaults = .standard) {
+        guard let data = try? JSONEncoder().encode(self) else { return }
+        defaults.set(data, forKey: Self.key(for: userID))
+    }
+}

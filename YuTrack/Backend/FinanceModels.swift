@@ -1,0 +1,82 @@
+import Foundation
+
+// Die Uebertragungsform der Finanzdaten. Wie beim Einkauf eigene Typen und nicht die
+// `@Model`-Klassen: die Modelle folgen dem, was die Oberflaeche braucht, das Schema dem, was
+// uebertragen wird.
+nonisolated struct RemoteTransaction: Codable, Equatable, Sendable, Identifiable {
+    var id: UUID
+    var ownerID: UUID
+    var title: String
+    var amount: Double
+    var date: Date
+    var category: String
+    var notes: String
+    var recurrenceID: UUID?
+    var updatedAt: Date
+    var deletedAt: Date?
+
+    var isDeleted: Bool { deletedAt != nil }
+}
+
+nonisolated struct RemoteTransactionCategory: Codable, Equatable, Sendable, Identifiable {
+    var id: UUID
+    var ownerID: UUID
+    var name: String
+    var emoji: String
+    var sortOrder: Int
+    var monthlyBudget: Double
+    var updatedAt: Date
+    var deletedAt: Date?
+
+    var isDeleted: Bool { deletedAt != nil }
+}
+
+nonisolated struct RemoteRecurringTransaction: Codable, Equatable, Sendable, Identifiable {
+    var id: UUID
+    var ownerID: UUID
+    var title: String
+    var amount: Double
+    var category: String
+    var startDate: Date
+    var intervalValue: Int
+    var intervalUnit: String
+    var isActive: Bool
+    // Die Erinnerungen liegen schon lokal als Zeichenkette im Modell -- sie hier zu zerlegen
+    // hiesse, dieselbe Kodierung an zwei Stellen zu pflegen.
+    var reminderLeadTimes: String
+    var createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+
+    var isDeleted: Bool { deletedAt != nil }
+}
+
+nonisolated struct RemoteFinanceBudget: Codable, Equatable, Sendable, Identifiable {
+    var id: UUID
+    var ownerID: UUID
+    var name: String
+    var sortOrder: Int
+    var categoryNames: String
+    var titleFilters: String
+    var limits: String
+    var selectedPeriod: String
+    var createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+
+    var isDeleted: Bool { deletedAt != nil }
+}
+
+nonisolated struct RemoteTransactionAttachment: Codable, Equatable, Sendable, Identifiable {
+    var id: UUID
+    var ownerID: UUID
+    var transactionID: UUID
+    var fileName: String
+    var typeIdentifier: String
+    var storagePath: String?
+    var createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+
+    var isDeleted: Bool { deletedAt != nil }
+}

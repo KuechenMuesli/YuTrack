@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var incomingReceipt: ReceiptFileRequest?
     @State private var pendingFinanceAddTransaction = false
     @State private var financeLock = FinanceLockController()
+    @State private var appleSignIn = AppleSignInController()
 
     private let shoppingSession = ShoppingSessionStore.shared
 
@@ -59,7 +60,19 @@ struct ContentView: View {
             }
             .preferredColorScheme(settings.appearance.colorScheme)
             .tint(settings.theme.primaryAccent)
+            .appleSignInGate(controller: appleSignIn, accent: settings.theme.primaryAccent)
+            // CloudKit gibt einem den eigenen Apple-ID-Namen nie heraus -- die Anmeldung tut es,
+            // aber nur beim allerersten Mal. Ein selbst eingetragener Name bleibt unangetastet.
+            .onChange(of: appleSignIn.account, initial: true) { _, account in
+                guard let name = account?.fullName,
+                      !name.isEmpty,
+                      (settings.shareDisplayName ?? "").trimmingCharacters(in: .whitespaces).isEmpty
+                else { return }
+                settings.shareDisplayName = name
+                try? modelContext.save()
+            }
             .environment(financeLock)
+            .environment(appleSignIn)
             .environment(\.appTheme, settings.theme)
             .environment(\.measurementSystem, settings.measurementSystem)
             .environment(\.dateDisplayFormat, settings.dateDisplayFormat)

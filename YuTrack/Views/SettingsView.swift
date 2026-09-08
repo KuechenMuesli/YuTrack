@@ -62,6 +62,7 @@ struct SettingsView: View {
     @State private var targetsCache = NutritionTargetsCache()
 
     @Environment(FinanceLockController.self) private var financeLock
+    @Environment(AppleSignInController.self) private var appleSignIn
     @Environment(\.measurementSystem) private var measurementSystem
 
     private var userSettings: UserSettings? {
@@ -134,6 +135,8 @@ struct SettingsView: View {
             if let userSettings {
                 @Bindable var bindableSettings = userSettings
                 Form {
+                    AppleAccountSettingsSection(controller: appleSignIn, settings: userSettings)
+
                     Section {
                         NavigationLink {
                             Form {

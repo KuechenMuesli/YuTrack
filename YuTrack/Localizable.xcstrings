@@ -7,6 +7,86 @@
     "-" : {
       "shouldTranslate" : false
     },
+    "Abmelden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out"
+          }
+        }
+      }
+    },
+    "Angemeldet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in"
+          }
+        }
+      }
+    },
+    "Bei YuTrack anmelden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to YuTrack"
+          }
+        }
+      }
+    },
+    "Deine Daten liegen weiterhin auf dem Gerät und in deiner iCloud. Die Anmeldung ist die Grundlage für ein Konto, an dem sie später hängen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your data stays on the device and in your iCloud. Signing in is the basis for an account it can be tied to later on."
+          }
+        }
+      }
+    },
+    "Die Anmeldung hat keine Apple-Kennung geliefert." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sign-in did not return an Apple identifier."
+          }
+        }
+      }
+    },
+    "Die Anmeldung mit Apple ist für dieses Profil nicht freigeschaltet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with Apple is not enabled for this profile."
+          }
+        }
+      }
+    },
+    "Die Anmeldung mit Apple übernimmt deinen Namen für geteilte Einkaufslisten und ist die Grundlage dafür, dass deine Daten später an deinem Konto hängen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in with Apple picks up your name for shared shopping lists and is the basis for tying your data to your account later on."
+          }
+        }
+      }
+    },
+    "E-Mail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email"
+          }
+        }
+      }
+    },
     "Getrackte Kalorien, Protein, Fett und Kohlenhydrate sowie selbst erfasste Gewichte gehen nach Health. Gewicht, das von dort kam, bleibt außen vor. Wird die Einstellung wieder ausgeschaltet, bleibt das Geschriebene in Health stehen." : {
       "localizations" : {
         "en" : {
@@ -17,12 +97,32 @@
         }
       }
     },
+    "Konto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account"
+          }
+        }
+      }
+    },
     "Nach Health schreiben" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Write to Health"
+          }
+        }
+      }
+    },
+    "Später anmelden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in later"
           }
         }
       }

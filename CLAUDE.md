@@ -720,6 +720,36 @@ würde dort etwas kaputt machen:
 Ebenfalls offen: `ParameterPresentation`-`Summary` in `AddShoppingListItemIntent` wird von der
 String-Extraktion nicht erfasst.
 
+### Anmeldung mit Apple
+
+Erster Schritt zu einem echten Konto: die App kann sich mit Apple anmelden, **die Daten liegen
+aber weiterhin lokal und in der privaten iCloud-Datenbank**. Der Login ist damit heute Identitaet
+und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
+
+- **Namen und Mail gibt Apple nur beim allerersten Mal heraus.** Wer sie dort nicht wegschreibt,
+  bekommt sie nie wieder, auch nicht bei erneuter Anmeldung mit derselben Apple-ID.
+  `AppleAccountName.merged` behaelt deshalb den gemerkten Stand, wenn eine spaetere Anmeldung ohne
+  Angaben zurueckkommt -- ohne das loeschte der zweite Login den Namen des ersten.
+- **Das Konto liegt im Schluesselbund, nicht in SwiftData.** Ueber CloudKit gespiegelt haette es
+  auf einem zweiten Geraet eine Anmeldung vorgetaeuscht, die dort nie stattgefunden hat.
+  Nebenwirkung des Schluesselbunds: er ueberlebt das Loeschen der App -- genau deshalb ist er hier
+  richtig, denn Apple liefert den Namen nach einer Neuinstallation nicht noch einmal.
+- **`com.apple.developer.applesignin` braucht wie Siri das Provisioning-Profil.** Steht die
+  Berechtigung nur in der Entitlements-Datei, laesst sich die App nicht mehr aufs Geraet ziehen.
+  `AppleSignInEntitlement.isActive` prueft das eingebettete Profil und blendet Anmeldeschirm und
+  Knopf aus, wenn sie fehlt -- die App bleibt dann benutzbar, statt einen Knopf anzubieten, der
+  nie funktioniert.
+- **Der Anmeldeschirm ist ueberspringbar, solange die Daten lokal liegen** (`Später anmelden`,
+  gemerkt in `@AppStorage`). Ein Pflicht-Login vor lokalen Daten sperrt den Nutzer im Fehlerfall
+  aus seinen eigenen Buchungen aus, ohne irgendetwas zu schuetzen. Sobald die Daten wirklich am
+  Konto haengen, wird daraus eine Schranke.
+- **Eine zurueckgezogene Anmeldung meldet Apple nicht von sich aus**: `refreshCredentialState()`
+  fragt beim Start und bei jeder Rueckkehr in den Vordergrund nach und meldet ab, wenn die
+  Apple-ID die Freigabe entzogen hat.
+- Der Name fuellt `UserSettings.shareDisplayName`, **wenn dort noch nichts steht** -- das ist die
+  einzige Quelle, aus der die App den eigenen Apple-ID-Namen ueberhaupt erfaehrt (CloudKit gibt
+  ihn nie heraus). Ein selbst eingetragener Name bleibt unangetastet.
+
 ### Externe Dienste
 
 Einzige Netzwerkabhängigkeit: **OpenFoodFacts** in [FoodProductLookup.swift](YuTrack/FoodProductLookup.swift).

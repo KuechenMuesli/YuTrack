@@ -63,6 +63,12 @@ final class FinanceSyncEngine {
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id))
         )
 
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: byID.count, remoteCount: remoteByID.count) else {
+            lastFailure = String(localized: "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten.")
+            print("[YuTrack] Abgleich Finanzen angehalten: haette alles geloescht")
+            return
+        }
+
         for id in plan.apply {
             guard let payload = remoteByID[id] else { continue }
             let category = byID[id] ?? {
@@ -114,6 +120,12 @@ final class FinanceSyncEngine {
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id))
         )
+
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: byID.count, remoteCount: remoteByID.count) else {
+            lastFailure = String(localized: "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten.")
+            print("[YuTrack] Abgleich Finanzen angehalten: haette alles geloescht")
+            return
+        }
 
         for id in plan.apply {
             guard let payload = remoteByID[id] else { continue }
@@ -168,6 +180,12 @@ final class FinanceSyncEngine {
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id))
         )
+
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: byID.count, remoteCount: remoteByID.count) else {
+            lastFailure = String(localized: "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten.")
+            print("[YuTrack] Abgleich Finanzen angehalten: haette alles geloescht")
+            return
+        }
 
         for id in plan.apply {
             guard let payload = remoteByID[id] else { continue }
@@ -231,6 +249,12 @@ final class FinanceSyncEngine {
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id))
         )
+
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: byID.count, remoteCount: remoteByID.count) else {
+            lastFailure = String(localized: "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten.")
+            print("[YuTrack] Abgleich Finanzen angehalten: haette alles geloescht")
+            return
+        }
 
         for id in plan.apply {
             guard let payload = remoteByID[id] else { continue }
@@ -389,6 +413,12 @@ final class FinanceSyncEngine {
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id))
         )
+
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: byID.count, remoteCount: remoteByID.count) else {
+            lastFailure = String(localized: "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten.")
+            print("[YuTrack] Abgleich Finanzen angehalten: haette alles geloescht")
+            return
+        }
 
         for id in plan.apply {
             guard let payload = remoteByID[id] else { continue }

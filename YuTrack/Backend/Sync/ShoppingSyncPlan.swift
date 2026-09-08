@@ -67,6 +67,14 @@ nonisolated enum ShoppingSyncPlanner {
 
         return plan
     }
+
+    // Eine Bremse gegen den schlimmsten Fall: wenn ein Abgleich **alles** loeschen will, was auf
+    // dem Server steht, und lokal nichts mehr da ist, dann ist mit hoher Wahrscheinlichkeit der
+    // lokale Bestand abhandengekommen -- nicht der Nutzer hat alles geloescht. Ein Eintrag zu
+    // viel ist aergerlich, ein geleerter Server ist ein Verlust.
+    static func looksLikeDataLoss(_ plan: Plan, localCount: Int, remoteCount: Int) -> Bool {
+        localCount == 0 && remoteCount > 2 && plan.deleteOnServer.count == remoteCount
+    }
 }
 
 // Beide Seiten muessen denselben Fingerabdruck aus denselben Werten bilden -- sonst sieht jeder

@@ -7,6 +7,26 @@
     "-" : {
       "shouldTranslate" : false
     },
+    "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sync would have deleted all data on the server and was stopped."
+          }
+        }
+      }
+    },
+    "Der Abgleich haette alle Listen auf dem Server geloescht und wurde angehalten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sync would have deleted all lists on the server and was stopped."
+          }
+        }
+      }
+    },
     "Einkaufslisten, Buchungen und Belege auf diesem Gerät werden gelöscht und vom Server neu geholt. Was noch nicht hochgeladen wurde, geht dabei verloren." : {
       "localizations" : {
         "en" : {

@@ -99,6 +99,12 @@ final class ShoppingSyncEngine {
             remotelyDeleted: Set(remoteLists.filter(\.isDeleted).map(\.id))
         )
 
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(listPlan, localCount: listsByID.count, remoteCount: remoteListsByID.count) else {
+            lastFailure = String(localized: "Der Abgleich haette alle Listen auf dem Server geloescht und wurde angehalten.")
+            print("[YuTrack] Abgleich Einkauf angehalten: haette alle Listen geloescht")
+            return
+        }
+
         try await applyListPlan(listPlan, lists: listsByID, remote: remoteListsByID, userID: userID, state: &state, in: modelContext)
 
         // Erst nach den Listen, und nur fuer die, die es danach noch gibt: ein Artikel ohne seine
@@ -348,6 +354,11 @@ final class ShoppingSyncEngine {
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remoteItems.filter(\.isDeleted).map(\.id))
         )
+
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: itemsByID.count, remoteCount: remoteByID.count) else {
+            print("[YuTrack] Abgleich Einkauf angehalten: haette alle Artikel geloescht")
+            return
+        }
 
         for id in plan.apply {
             guard let payload = remoteByID[id], let list = lists[payload.listID] else { continue }

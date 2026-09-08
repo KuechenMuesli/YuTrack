@@ -29,15 +29,18 @@ enum AccountScope {
 
         clearSyncedData(in: modelContext)
         clearProfile(in: modelContext)
-        ShoppingSyncState().save(for: previous)
-        FinanceSyncState().save(for: previous)
         ShoppingMemberDirectory.shared.reset()
 
         print("[YuTrack] Kontowechsel: lokale Daten von \(previous.uuidString) geleert")
         return true
     }
 
+    // **Wer lokal leert, muss den geeinigten Stand mitleeren.** Sonst heisst "hier weg, aber im
+    // geeinigten Stand vorhanden" beim naechsten Abgleich: der Nutzer hat geloescht -- und der
+    // Server bekommt Grabsteine fuer den gesamten Bestand. Genau so ist es einmal passiert.
     static func clearSyncedData(in modelContext: ModelContext) {
+        forgetAgreedState()
+
         delete(ShoppingListItem.self, in: modelContext)
         delete(ShoppingList.self, in: modelContext)
         delete(ShoppingCategory.self, in: modelContext)
@@ -64,6 +67,16 @@ enum AccountScope {
         settings.shareAvatarPhotoData = nil
         settings.shareAvatarPhotoFingerprint = nil
         settings.shareAvatarColorSlot = nil
+    }
+
+    // Alle Konten, nicht nur das aktuelle: der Bestand ist weg, also ist mit niemandem mehr
+    // etwas vereinbart.
+    static func forgetAgreedState() {
+        let defaults = UserDefaults.standard
+        for key in defaults.dictionaryRepresentation().keys
+        where key.hasPrefix("shoppingSyncState-") || key.hasPrefix("financeSyncState-") {
+            defaults.removeObject(forKey: key)
+        }
     }
 
     private static func delete<T: PersistentModel>(_ type: T.Type, in modelContext: ModelContext) {

@@ -690,6 +690,12 @@ Anmeldung tut er nichts.
   Zeile. Sonst erfaehrt ein zweites Geraet nie davon und legt ihn beim naechsten Senden wieder an.
 - **Ist ein Eintrag hier vorhanden und dort spurlos verschwunden, wird er hochgeladen** -- nicht
   geloescht. Ein Eintrag zu viel ist aergerlich, ein verlorener Einkaufszettel schlimmer.
+- **Wer lokal leert, muss den geeinigten Stand mitleeren.** "Hier weg, aber im geeinigten Stand
+  vorhanden" heisst fuer den Planer: der Nutzer hat geloescht -- und der Server bekommt Grabsteine
+  fuer den gesamten Bestand. Genau so sind einmal alle Daten eines Kontos verschwunden.
+  `AccountScope.clearSyncedData` leert deshalb beides, und `looksLikeDataLoss` haelt einen
+  Abgleich an, der **alles** loeschen wuerde, waehrend lokal nichts mehr steht. Einzelne
+  Loeschungen laufen weiter durch; angehalten wird nur der Fall, der nach Datenverlust aussieht.
 - **Der geeinigte Stand liegt je Konto getrennt** (`ShoppingSyncState`, Schluessel mit der
   Nutzerkennung). Ohne diese Trennung hielte die App nach einem Kontowechsel die Listen des einen
   Kontos fuer den bekannten Stand des anderen und loeschte sie serverseitig weg.

@@ -58,6 +58,15 @@ enum ShoppingStoreMigration {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
         let target = directory.appending(path: source.lastPathComponent)
+        // Ausgelagerte Blobs stehen NICHT in der Store-Datei: `@Attribute(.externalStorage)` legt
+        // sie in einem Nachbarverzeichnis `.<name>_SUPPORT` ab. Wer es nicht mitkopiert, liest
+        // spaeter `nil` -- und zwar nur bei den grossen, denn kleine schreibt Core Data direkt in
+        // die Datei. Ein Beleg von 20 kB kam also an, einer von 2 MB nicht.
+        let support = supportDirectory(for: source)
+        if FileManager.default.fileExists(atPath: support.path(percentEncoded: false)) {
+            try? FileManager.default.copyItem(at: support, to: supportDirectory(for: target))
+        }
+
         // Die Begleitdateien gehoeren dazu: ohne sie fehlt alles, was noch im Journal steht und
         // nicht in die Hauptdatei geschrieben wurde.
         for suffix in ["", "-wal", "-shm"] {
@@ -70,6 +79,12 @@ enum ShoppingStoreMigration {
         }
 
         return target
+    }
+
+    // Core Data nennt das Verzeichnis nach der Store-Datei: `default.store` -> `.default_SUPPORT`.
+    private static func supportDirectory(for store: URL) -> URL {
+        store.deletingLastPathComponent()
+            .appending(path: ".\(store.deletingPathExtension().lastPathComponent)_SUPPORT")
     }
 
     private struct Counts {

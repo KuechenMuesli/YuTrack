@@ -728,6 +728,11 @@ Anmeldung tut er nichts.
   Bilder, gelernte Regeln samt bevorzugter Einheit, Kaufhistorie, Sortierreihenfolgen. Ohne die
   beiden letzten faengt die App bei null an: Kategorien wieder raten, Vorschlaege blind, der
   Wortschatz der Spracherkennung leer.
+  **Ausgelagerte Blobs stehen nicht in der Store-Datei**: `@Attribute(.externalStorage)` legt sie
+  in einem Nachbarverzeichnis `.<name>_SUPPORT` ab, und zwar nur die grossen -- kleine schreibt
+  Core Data direkt hinein. Wer beim Kopieren nur die `.store` mitnimmt, liest spaeter `nil`, und
+  das faellt erst bei den grossen Bildern auf. `AttachedDataRepair` holt nach, was den ersten
+  Umzuegen dadurch gefehlt hat; moeglich ist das nur, weil der alte Speicher unberuehrt liegt.
   **Gelesen wird aus einer Kopie** des alten Speichers -- die Datei ist vom laufenden Container
   schon geoeffnet, und zwei Zugriffe auf dieselbe SQLite-Datei sind der zuverlaessige Weg in eine
   Sperre. Die Begleitdateien (`-wal`, `-shm`) gehoeren mitkopiert, sonst fehlt alles, was noch im

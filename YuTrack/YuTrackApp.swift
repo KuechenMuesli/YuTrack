@@ -23,6 +23,7 @@ struct YuTrackApp: App {
         // Ansicht ihn liest -- sonst sieht der Nutzer einmal eine leere App.
         ShoppingStoreMigration.runIfNeeded(into: YuTrackModelContainer.shared)
         FinanceStoreMigration.runIfNeeded(into: YuTrackModelContainer.shared)
+        AttachedDataRepair.runIfNeeded(into: YuTrackModelContainer.shared)
         ShoppingDataMigrations.runIfNeeded(in: YuTrackModelContainer.shared.mainContext)
     }
 

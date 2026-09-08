@@ -1,0 +1,100 @@
+import Foundation
+import SwiftData
+
+// Nachtrag zu den beiden Umzuegen: sie haben die Store-Datei kopiert, aber nicht das Verzeichnis
+// mit den ausgelagerten Blobs (`@Attribute(.externalStorage)`). Kleine Daten schreibt Core Data
+// direkt in die Datei -- die kamen mit; grosse standen daneben und fehlten danach.
+//
+// Der alte Speicher ist unberuehrt geblieben, also liegen sie noch dort. Dieser Schritt holt sie
+// nach, einmalig, und nur fuer Eintraege, die lokal ohne Daten dastehen.
+@MainActor
+enum AttachedDataRepair {
+    private static let completedKey = "attachedDataRepairCompleted"
+
+    static func runIfNeeded(into container: ModelContainer) {
+        guard !UserDefaults.standard.bool(forKey: completedKey) else { return }
+        guard FileManager.default.fileExists(atPath: YuTrackModelContainer.legacyStoreURL.path(percentEncoded: false)) else {
+            UserDefaults.standard.set(true, forKey: completedKey)
+            return
+        }
+
+        let target = ModelContext(container)
+        let missingAttachments = ((try? target.fetch(FetchDescriptor<TransactionAttachment>())) ?? [])
+            .filter { $0.data == nil }
+        let missingItems = ((try? target.fetch(FetchDescriptor<ShoppingListItem>())) ?? [])
+            .filter { $0.imageData == nil && $0.imageThumbnailData != nil }
+
+        guard !missingAttachments.isEmpty || !missingItems.isEmpty else {
+            UserDefaults.standard.set(true, forKey: completedKey)
+            return
+        }
+
+        do {
+            let legacy = try legacyContainer()
+            let source = ModelContext(legacy)
+            var recovered = (attachments: 0, items: 0)
+
+            let legacyAttachments = Dictionary(
+                ((try? source.fetch(FetchDescriptor<TransactionAttachment>())) ?? []).map { ($0.id, $0) },
+                uniquingKeysWith: { first, _ in first }
+            )
+            for attachment in missingAttachments {
+                guard let data = legacyAttachments[attachment.id]?.data else { continue }
+                attachment.data = data
+                recovered.attachments += 1
+            }
+
+            let legacyItems = Dictionary(
+                ((try? source.fetch(FetchDescriptor<ShoppingListItem>())) ?? []).map { ($0.id, $0) },
+                uniquingKeysWith: { first, _ in first }
+            )
+            for item in missingItems {
+                guard let data = legacyItems[item.id]?.imageData else { continue }
+                item.imageData = data
+                recovered.items += 1
+            }
+
+            try target.save()
+            UserDefaults.standard.set(true, forKey: completedKey)
+            print("[YuTrack] Ausgelagerte Daten nachgeholt: \(recovered.attachments) Belege, \(recovered.items) Artikelbilder")
+        } catch {
+            // Nicht als erledigt vermerken: beim naechsten Start noch einmal versuchen.
+            print("[YuTrack] Nachholen der ausgelagerten Daten fehlgeschlagen: \(error)")
+        }
+    }
+
+    private static func legacyContainer() throws -> ModelContainer {
+        let copyURL = try copyOfLegacyStore()
+        let schema = Schema([TransactionAttachment.self, Transaction.self, ShoppingListItem.self, ShoppingList.self])
+        let configuration = ModelConfiguration("legacyBlobs", schema: schema, url: copyURL, cloudKitDatabase: .none)
+        return try ModelContainer(for: schema, configurations: [configuration])
+    }
+
+    private static func copyOfLegacyStore() throws -> URL {
+        let source = YuTrackModelContainer.legacyStoreURL
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "blob-repair", directoryHint: .isDirectory)
+        try? FileManager.default.removeItem(at: directory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        let target = directory.appending(path: source.lastPathComponent)
+        let support = supportDirectory(for: source)
+        if FileManager.default.fileExists(atPath: support.path(percentEncoded: false)) {
+            try FileManager.default.copyItem(at: support, to: supportDirectory(for: target))
+        }
+        for suffix in ["", "-wal", "-shm"] {
+            let from = URL(fileURLWithPath: source.path(percentEncoded: false) + suffix)
+            guard FileManager.default.fileExists(atPath: from.path(percentEncoded: false)) else { continue }
+            try FileManager.default.copyItem(
+                at: from,
+                to: URL(fileURLWithPath: target.path(percentEncoded: false) + suffix)
+            )
+        }
+        return target
+    }
+
+    private static func supportDirectory(for store: URL) -> URL {
+        store.deletingLastPathComponent()
+            .appending(path: ".\(store.deletingPathExtension().lastPathComponent)_SUPPORT")
+    }
+}

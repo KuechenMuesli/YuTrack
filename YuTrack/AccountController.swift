@@ -130,9 +130,23 @@ final class AccountController {
         }
 
         await run { [self] in
-            let session = try await backend.account.signUp(email: email, password: password)
-            await adopt(session, email: email, preferredUsername: normalized)
+            switch try await backend.account.signUp(email: email, password: password) {
+            case let .signedIn(session):
+                await adopt(session, email: email, preferredUsername: normalized)
+            case .confirmationRequired:
+                // Der Wunschname muss die Wartezeit ueberstehen: gesetzt werden kann er erst mit
+                // einer Sitzung, und die gibt es erst nach der Bestaetigung.
+                Self.pendingUsername = normalized
+                infoMessage = String(localized: "Bestätige die Mail, die wir dir geschickt haben, und melde dich dann an.")
+            }
         }
+    }
+
+    // Bewusst in den UserDefaults und nicht im Speicher: zwischen Registrierung und Bestaetigung
+    // liegt ein Wechsel in die Mail-App, und die App kann in der Zeit beendet werden.
+    private static var pendingUsername: String? {
+        get { UserDefaults.standard.string(forKey: "pendingUsername") }
+        set { UserDefaults.standard.set(newValue, forKey: "pendingUsername") }
     }
 
     func sendPasswordReset(email: String) async {
@@ -194,7 +208,8 @@ final class AccountController {
                 return
             }
 
-            var candidate = preferred ?? Username.suggestion(fromEmail: email)
+            var candidate = preferred ?? Self.pendingUsername ?? Username.suggestion(fromEmail: email)
+            Self.pendingUsername = nil
             for attempt in 0..<6 {
                 if try await backend.profiles.isUsernameAvailable(candidate) {
                     profile.username = candidate

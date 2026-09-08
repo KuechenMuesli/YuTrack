@@ -67,6 +67,16 @@
         }
       }
     },
+    "Bestätige die Mail, die wir dir geschickt haben, und melde dich dann an." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm the email we sent you, then sign in."
+          }
+        }
+      }
+    },
     "Dafür musst du angemeldet sein." : {
       "localizations" : {
         "en" : {
@@ -143,6 +153,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signing in with Apple picks up your name for shared shopping lists and is the basis for tying your data to your account later on."
+          }
+        }
+      }
+    },
+    "Die Antwort des Servers passte nicht: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server's response did not match: %@"
           }
         }
       }

@@ -157,6 +157,34 @@ nonisolated struct SupabaseInviteRow: Codable, Equatable, Sendable {
     }
 }
 
+// Zwei Antwortformen an einem Endpunkt: mit abgeschalteter Mailbestaetigung kommt die Sitzung
+// zurueck, mit eingeschalteter nur der angelegte Nutzer. Deshalb ist hier alles optional und die
+// Entscheidung faellt am Zugriffstoken.
+nonisolated struct SupabaseSignUpRow: Codable, Sendable {
+    var access_token: String?
+    var refresh_token: String?
+    var expires_in: Double?
+    var user: SupabaseSessionRow.User?
+    var id: UUID?
+
+    func outcome(now: Date = Date()) -> SignUpOutcome {
+        guard let access_token,
+              let refresh_token,
+              let expires_in,
+              let userID = user?.id ?? id
+        else { return .confirmationRequired }
+
+        return .signedIn(
+            RemoteSession(
+                userID: userID,
+                accessToken: access_token,
+                refreshToken: refresh_token,
+                expiresAt: now.addingTimeInterval(expires_in)
+            )
+        )
+    }
+}
+
 nonisolated struct SupabaseSessionRow: Codable, Sendable {
     struct User: Codable, Sendable {
         var id: UUID

@@ -88,6 +88,14 @@ nonisolated struct RemoteSession: Codable, Equatable, Sendable {
     }
 }
 
+// Eine Registrierung endet nicht zwangslaeufig angemeldet: steht die Mailbestaetigung an, gibt es
+// noch keine Sitzung. Das ist kein Fehler, sondern ein zweiter Zustand -- wer ihn als Fehler
+// behandelt, meldet dem Nutzer einen Absturz, obwohl sein Konto angelegt wurde.
+nonisolated enum SignUpOutcome: Equatable, Sendable {
+    case signedIn(RemoteSession)
+    case confirmationRequired
+}
+
 nonisolated enum BackendError: LocalizedError, Equatable {
     case notConfigured
     case notSignedIn
@@ -115,7 +123,7 @@ nonisolated enum BackendError: LocalizedError, Equatable {
         case let .transport(message):
             message
         case let .decoding(message):
-            message
+            String(format: String(localized: "Die Antwort des Servers passte nicht: %@"), message)
         }
     }
 }

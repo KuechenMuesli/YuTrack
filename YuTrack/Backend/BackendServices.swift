@@ -8,7 +8,7 @@ nonisolated protocol AccountService: Sendable {
     // Nonce reist mit, weil Apple nur ihren Hash im Token ablegt: erst der Rohwert beweist, dass
     // das Token zu genau dieser Anmeldung gehoert und nicht abgefangen wurde.
     func signInWithApple(identityToken: String, nonce: String) async throws -> RemoteSession
-    func signUp(email: String, password: String) async throws -> RemoteSession
+    func signUp(email: String, password: String) async throws -> SignUpOutcome
     func signIn(email: String, password: String) async throws -> RemoteSession
     func sendPasswordReset(email: String) async throws
     func refresh(_ session: RemoteSession) async throws -> RemoteSession
@@ -47,7 +47,7 @@ nonisolated struct UnconfiguredAccountService: AccountService {
         throw BackendError.notConfigured
     }
 
-    func signUp(email: String, password: String) async throws -> RemoteSession {
+    func signUp(email: String, password: String) async throws -> SignUpOutcome {
         throw BackendError.notConfigured
     }
 

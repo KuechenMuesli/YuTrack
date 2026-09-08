@@ -13,13 +13,13 @@ nonisolated struct SupabaseAccountService: AccountService {
         return try transport.decode(SupabaseSessionRow.self, from: data).session()
     }
 
-    func signUp(email: String, password: String) async throws -> RemoteSession {
+    func signUp(email: String, password: String) async throws -> SignUpOutcome {
         let request = try transport.authRequest(
             path: "/signup",
             body: ["email": email, "password": password]
         )
         let data = try await transport.send(request)
-        return try transport.decode(SupabaseSessionRow.self, from: data).session()
+        return try transport.decode(SupabaseSignUpRow.self, from: data).outcome()
     }
 
     func signIn(email: String, password: String) async throws -> RemoteSession {

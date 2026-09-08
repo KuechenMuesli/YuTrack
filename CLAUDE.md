@@ -757,9 +757,14 @@ sie ab sofort geraetegebunden.
 - **Fuenf Arten von Datensaetzen** (Kategorien, Buchungen, wiederkehrende Buchungen, Budgets,
   Belege) laufen durch denselben Planer wie der Einkauf -- er kennt nur `[UUID: String]` und ist
   deshalb wiederverwendbar.
+- **Pfade in Storage werden als `uuid` verglichen, nicht als Text.** `UUID.uuidString` liefert in
+  Swift Grossbuchstaben, `auth.uid()::text` kommt klein zurueck -- ein Textvergleich ist damit nie
+  wahr, und Upload wie Download werden abgewiesen. Sichtbar wird das als Beleg, der als Zeile
+  ankommt und als Datei nie. Bei den Artikelbildern stand zufaellig von Anfang an ein Cast auf
+  `uuid`, deshalb sind sie nie aufgefallen.
 - **Belege laufen in zwei Schritten**: erst die Zeilen -- wer hat welchen Beleg an welcher
   Buchung --, dann die Dateien in Storage (`finance-attachments`, Pfad
-  `<owner_id>/<attachment_id>`). Getrennt, weil eine Datei mehrere Megabyte hat und der Abgleich
+  `<owner_id>/<attachment_id>`, **klein geschrieben**). Getrennt, weil eine Datei mehrere Megabyte hat und der Abgleich
   alle acht Sekunden laeuft. Fuer die Dateien gilt derselbe Dreiervergleich wie bei den
   Artikelbildern, mit dem Inhaltsabdruck als geeinigtem Stand -- ohne ihn ist "hier keine Datei"
   nicht von "hier geloescht" zu trennen. Ein Beleg ohne seine Buchung wird uebersprungen, nicht

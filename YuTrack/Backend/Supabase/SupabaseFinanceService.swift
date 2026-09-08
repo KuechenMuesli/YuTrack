@@ -300,9 +300,11 @@ nonisolated struct SupabaseFinanceService: FinanceSyncService {
     }
 
     // Der Pfad traegt die Nutzerkennung voran -- damit steht die Berechtigung im Namen, wie bei
-    // den Artikelbildern auch.
+    // den Artikelbildern auch. **Klein geschrieben**: `uuidString` liefert Grossbuchstaben, und
+    // ein Vergleich mit `auth.uid()` als Text waere damit nie wahr. Die Richtlinie vergleicht
+    // inzwischen als `uuid`, aber der Pfad soll auch beim Nachsehen im Dashboard passen.
     func uploadAttachment(_ data: Data, ownerID: UUID, attachmentID: UUID) async throws -> String {
-        let path = "\(ownerID.uuidString)/\(attachmentID.uuidString)"
+        let path = "\(ownerID.uuidString.lowercased())/\(attachmentID.uuidString.lowercased())"
         let request = try transport.storageRequest(
             bucket: Self.bucket,
             objectPath: path,

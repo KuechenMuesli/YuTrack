@@ -846,10 +846,26 @@ Anmeldung tut er nichts.
   Kontos fuer den bekannten Stand des anderen und loeschte sie serverseitig weg.
 - **Artikel erst nach den Listen**, und nur fuer Listen, die es danach noch gibt: ein Artikel ohne
   seine Liste hat nirgends hin.
-- **CloudKit laeuft vorerst weiter.** Beide Abgleiche gleichzeitig sind kein Dauerzustand -- sie
-  wuerden sich gegenseitig ueberschreiben, sobald ein zweites Geraet dazukommt. Abgeschaltet wird
-  CloudKit fuer den Einkauf erst, wenn der Server-Abgleich steht und die Freigabe darauf umgebaut
-  ist.
+- **Der Einkauf ist aus iCloud heraus.** CloudKit haengt an der *Konfiguration*, nicht am
+  einzelnen Modell -- deshalb hat der Container jetzt **zwei**: eine mit iCloud fuer Finanzen und
+  Kalorien (`cloudModels`, alter Speicher `default.store`) und eine rein lokale fuer den Einkauf
+  (`shoppingModels`, `shopping.store`). Ziel ist, dass auch die erste verschwindet, sobald
+  Finanzen und Kalorien ihren eigenen Abgleich haben.
+- **Der Umzug laeuft einmalig beim Start** (`ShoppingStoreMigration`, vor jeder Ansicht -- sonst
+  sieht der Nutzer einmal eine leere App). Kopiert wird alles, auch was der Server nicht traegt:
+  Bilder, gelernte Regeln samt bevorzugter Einheit, Kaufhistorie, Sortierreihenfolgen. Ohne die
+  beiden letzten faengt die App bei null an: Kategorien wieder raten, Vorschlaege blind, der
+  Wortschatz der Spracherkennung leer.
+  **Gelesen wird aus einer Kopie** des alten Speichers -- die Datei ist vom laufenden Container
+  schon geoeffnet, und zwei Zugriffe auf dieselbe SQLite-Datei sind der zuverlaessige Weg in eine
+  Sperre. Die Begleitdateien (`-wal`, `-shm`) gehoeren mitkopiert, sonst fehlt alles, was noch im
+  Journal steht. Der **alte Speicher wird nicht angeruehrt** und bleibt als Rueckfall liegen.
+  Schlaegt der Umzug fehl, wird er **nicht** als erledigt vermerkt: ein leerer Einkauf ist besser
+  zu ertragen als einer, der stillschweigend fuer immer leer bleibt.
+- **Die alte Freigabe ueber `CKShare` laeuft noch daneben.** Sie greift auf einen eigenen
+  CloudKit-Container zu und ist vom Umzug unberuehrt, aber sie spiegelt jetzt Daten, die
+  SwiftData nicht mehr ueber iCloud abgleicht. Sie faellt weg, sobald die Einladungen ueber das
+  Konto sich bewaehrt haben.
 
 ### Externe Dienste
 

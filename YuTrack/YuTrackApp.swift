@@ -19,6 +19,9 @@ struct YuTrackApp: App {
         if #available(iOS 17.0, *) {
             YuTrackAppShortcuts.updateAppShortcutParameters()
         }
+        // Vor allem anderen: der Einkauf muss in seinem neuen Speicher stehen, bevor irgendeine
+        // Ansicht ihn liest -- sonst sieht der Nutzer einmal eine leere App.
+        ShoppingStoreMigration.runIfNeeded(into: YuTrackModelContainer.shared)
         ShoppingDataMigrations.runIfNeeded(in: YuTrackModelContainer.shared.mainContext)
     }
 
@@ -31,6 +34,19 @@ struct YuTrackApp: App {
 }
 
 enum YuTrackModelContainer {
+    // Der Einkauf gleicht ueber das Konto ab, nicht mehr ueber iCloud. Weil CloudKit an der
+    // *Konfiguration* haengt und nicht am einzelnen Modell, braucht es dafuer zwei: eine mit
+    // iCloud fuer Finanzen und Kalorien, eine rein lokale fuer den Einkauf. Ziel ist, dass auch
+    // die erste verschwindet, sobald Finanzen und Kalorien ihren eigenen Abgleich haben.
+    static let shoppingModels: [any PersistentModel.Type] = [
+        ShoppingLayout.self,
+        ShoppingList.self,
+        ShoppingCategory.self,
+        ShoppingListItem.self,
+        ShoppingCategoryRule.self,
+        ShoppingPurchaseEvent.self
+    ]
+
     static let shared: ModelContainer = {
         let schema = Schema([
             Transaction.self,
@@ -55,14 +71,14 @@ enum YuTrackModelContainer {
             FinanceBudget.self
         ])
         do {
-            return try ModelContainer(for: schema, configurations: [configuration(for: schema, syncsWithCloud: true)])
+            return try ModelContainer(for: schema, configurations: configurations(syncsWithCloud: true))
         } catch {
             // Ohne Rueckfall bliebe die App beim Start stehen -- etwa wenn kein iCloud-Account
             // angemeldet ist oder das Schema die CloudKit-Pruefung nicht besteht. Lieber lokal
             // weiterarbeiten als gar nicht starten; die Daten bleiben dieselben, nur ohne Abgleich.
             print("[YuTrack] iCloud-Abgleich nicht moeglich, weiter ohne Sync: \(error)")
             do {
-                return try ModelContainer(for: schema, configurations: [configuration(for: schema, syncsWithCloud: false)])
+                return try ModelContainer(for: schema, configurations: configurations(syncsWithCloud: false))
             } catch {
                 fatalError("Could not create ModelContainer: \(error)")
             }
@@ -93,22 +109,52 @@ enum YuTrackModelContainer {
     // Der Pfad steht ausgeschrieben, weil `groupContainer: .automatic` seit der
     // App-Group-Berechtigung in den Gruppen-Container aufloest statt nach
     // Application Support -- und damit am vorhandenen Store vorbeizeigt.
-    private static func configuration(for schema: Schema, syncsWithCloud: Bool) -> ModelConfiguration {
+    private static func configurations(syncsWithCloud: Bool) -> [ModelConfiguration] {
         let localURL = localStoreURL
         reportStoreLocations(local: localURL)
 
-        guard syncsWithCloud else {
-            // `.none` muss ausdruecklich stehen: ohne Angabe nimmt SwiftData `.automatic` und
-            // schaltet CloudKit ein, sobald die iCloud-Berechtigung vorhanden ist -- dann waere
-            // der Rueckfall keiner und die App startet gar nicht.
-            return ModelConfiguration(schema: schema, url: localURL, cloudKitDatabase: .none)
-        }
-
-        return ModelConfiguration(
-            schema: schema,
-            url: localURL,
-            cloudKitDatabase: .private(cloudKitContainerIdentifier)
+        let shoppingConfiguration = ModelConfiguration(
+            schema: Schema(shoppingModels),
+            url: shoppingStoreURL,
+            cloudKitDatabase: .none
         )
+
+        // `.none` muss ausdruecklich stehen: ohne Angabe nimmt SwiftData `.automatic` und
+        // schaltet CloudKit ein, sobald die iCloud-Berechtigung vorhanden ist -- dann waere der
+        // Rueckfall keiner und die App startet gar nicht.
+        let cloudConfiguration = ModelConfiguration(
+            schema: Schema(cloudModels),
+            url: localURL,
+            cloudKitDatabase: syncsWithCloud ? .private(cloudKitContainerIdentifier) : .none
+        )
+
+        return [cloudConfiguration, shoppingConfiguration]
+    }
+
+    static let cloudModels: [any PersistentModel.Type] = [
+        Transaction.self,
+        TransactionAttachment.self,
+        RecurringTransaction.self,
+        FoodLog.self,
+        FoodIconRule.self,
+        FoodLogDayStatus.self,
+        DailyCalorieTargetLog.self,
+        CustomFoodRecipe.self,
+        WeightLog.self,
+        UserSettings.self,
+        TransactionCategory.self,
+        ReceiptMerchantRule.self,
+        FoodServingRule.self,
+        FinanceBudget.self
+    ]
+
+    // Der alte, gemeinsame Speicher. Er bleibt liegen: die Finanz- und Kalorienmodelle wohnen
+    // weiterhin darin, und die Einkaufstabellen stehen unberuehrt daneben -- der Rueckfall,
+    // falls beim Umzug etwas schiefgeht.
+    static var legacyStoreURL: URL { localStoreURL }
+
+    static var shoppingStoreURL: URL {
+        URL.applicationSupportDirectory.appending(path: "shopping.store")
     }
 
     static var localStoreURL: URL {

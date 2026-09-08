@@ -25,6 +25,21 @@ nonisolated struct SupabaseShoppingListRow: Codable, Equatable, Sendable {
         deleted_at = list.deletedAt
     }
 
+    // Von Hand kodiert, und zwar mit `encode` statt `encodeIfPresent`: Swift laesst `nil`-Felder
+    // sonst weg, und ein Upsert aendert keine Spalte, die er nicht bekommt -- ein einmal gesetzter
+    // Wert liesse sich nie wieder leeren. `updated_at` fehlt dagegen absichtlich: das setzt der
+    // Server, und `null` verstiesse gegen die Bedingung der Spalte.
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(owner_id, forKey: .owner_id)
+        try container.encode(name, forKey: .name)
+        try container.encode(emoji, forKey: .emoji)
+        try container.encode(layout_name, forKey: .layout_name)
+        try container.encode(category_names, forKey: .category_names)
+        try container.encode(deleted_at, forKey: .deleted_at)
+    }
+
     var remote: RemoteShoppingList {
         RemoteShoppingList(
             id: id,
@@ -68,6 +83,22 @@ nonisolated struct SupabaseShoppingItemRow: Codable, Equatable, Sendable {
         created_at = item.createdAt
         updated_at = nil
         deleted_at = item.deletedAt
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(list_id, forKey: .list_id)
+        try container.encode(name, forKey: .name)
+        try container.encode(quantity, forKey: .quantity)
+        try container.encode(unit, forKey: .unit)
+        try container.encode(category_name, forKey: .category_name)
+        try container.encode(is_completed, forKey: .is_completed)
+        try container.encode(sort_order, forKey: .sort_order)
+        try container.encode(created_by, forKey: .created_by)
+        try container.encode(image_path, forKey: .image_path)
+        try container.encode(created_at, forKey: .created_at)
+        try container.encode(deleted_at, forKey: .deleted_at)
     }
 
     var remote: RemoteShoppingItem {

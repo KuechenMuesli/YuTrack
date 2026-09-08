@@ -622,6 +622,11 @@ ueber SwiftData und CloudKit.
 - **Kein Fremdpaket.** Von Supabase braucht die App zwei Wege -- Anmeldung (GoTrue) und Tabellen
   (PostgREST) --, beides gewoehnliches REST ueber `URLSession`. Kommt Realtime oder Storage dazu,
   ist `SupabaseTransport` die Stelle, die durch das offizielle Paket ersetzt wird.
+- **Die Zeilen kodieren ihre leeren Felder von Hand als `null`.** Swift laesst `nil`-Optionale
+  beim Kodieren weg, und ein Upsert aendert keine Spalte, die er nicht bekommt -- ein einmal
+  gesetzter Wert liesse sich damit nie wieder leeren. Genau daran scheiterte das Entfernen eines
+  Artikelbildes: der Pfad blieb stehen, und die anderen Geraete zeigten es weiter. `updated_at`
+  fehlt in diesen Kodierungen dagegen absichtlich.
 - **`updated_at` setzt der Server, nicht das Geraet** (Trigger in der Migration, und die App
   schickt die Spalte gar nicht erst mit). Eine falsch gestellte Geraeteuhr wuerde sonst entweder
   jede fremde Aenderung ueberschreiben oder nie wieder abgeholt werden.
@@ -685,7 +690,10 @@ Anmeldung tut er nichts.
   unterscheiden, und ein entferntes Bild kommt beim naechsten Abgleich zurueck. Ein **ersetztes**
   Bild faellt ueber denselben Abdruck auf; ein Vergleich, der nur auf das Vorhandensein schaut,
   wuerde es uebersehen. Die Vorschau wird beim Empfangen neu gerechnet, statt sie ein zweites Mal
-  zu uebertragen.
+  zu uebertragen. **Loescht jemand ein Bild, verschwindet es ueberall**: der Server bekommt eine
+  Loeschung in Storage *und* eine geleerte Spalte, und wer sich ueber dasselbe Bild einig war und
+  keinen Pfad mehr sieht, entfernt es ebenfalls. Ein eigenes, noch nicht gesendetes Bild ist davon
+  nicht betroffen -- dahinter steht kein geeinigter Abdruck.
   **Der Pfad wird unabhaengig vom Plan uebernommen**, aus demselben Grund: der Artikel gilt als
   unveraendert, es gaebe also kein Anwenden -- und das andere Geraet erfuehre den Pfad nie.
   Dasselbe gilt fuer `created_by`.

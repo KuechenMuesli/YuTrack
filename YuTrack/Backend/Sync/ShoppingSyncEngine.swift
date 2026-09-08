@@ -128,6 +128,17 @@ final class ShoppingSyncEngine {
 
             if let data = item.imageData {
                 let digest = ShoppingSyncFingerprint.image(data)
+
+                // Dort geloescht: wir waren uns ueber dieses Bild einig, und der Server kennt es
+                // nicht mehr. Ein eigener, noch nicht gesendeter Stand sieht anders aus -- dann
+                // steht kein geeinigter Abdruck dahinter.
+                if digest == known, item.remoteImagePath == nil {
+                    item.imageData = nil
+                    item.imageThumbnailData = nil
+                    state.images[item.id] = nil
+                    continue
+                }
+
                 guard digest != known else { continue }
 
                 do {
@@ -460,7 +471,9 @@ final class ShoppingSyncEngine {
             categoryName: item.categoryName,
             isCompleted: item.isCompleted,
             sortOrder: 0,
-            createdByUserID: userID,
+            // Wer den Artikel angelegt hat, aendert sich nicht dadurch, dass jemand anderes ihn
+            // sendet -- der Uebergebene ist nur der Rueckfall fuer den ersten Versand.
+            createdByUserID: item.addedByUserRecordName.flatMap(UUID.init(uuidString:)) ?? userID,
             imagePath: item.remoteImagePath,
             createdAt: item.createdAt,
             updatedAt: Date(),

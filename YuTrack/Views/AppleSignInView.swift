@@ -2,9 +2,9 @@ import AuthenticationServices
 import SwiftData
 import SwiftUI
 
-// Solange die Daten lokal liegen, ist die Anmeldung ein Angebot und keine Schranke: "Später" muss
-// bleiben, bis die Daten wirklich am Konto haengen. Ein Pflicht-Login vor lokalen Daten sperrt im
-// Fehlerfall den Nutzer aus seinen eigenen Buchungen aus, ohne irgendetwas zu schuetzen.
+// Ohne Anmeldung geht nichts mehr: sobald Daten am Konto haengen, waere ein "Später" die Tuer,
+// hinter der man die Daten eines anderen Kontos vor sich haette. Ausgenommen bleibt der Fall, dass
+// die Berechtigung im Profil fehlt -- dann gaebe es keinen Weg hinein, und die App waere zu.
 extension View {
     func appleSignInGate(controller: AccountController, accent: Color) -> some View {
         modifier(AppleSignInGate(controller: controller, accent: accent))
@@ -13,15 +13,12 @@ extension View {
 
 struct AppleSignInGate: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage(AppleSignInGate.skippedKey) private var hasSkipped = false
 
     let controller: AccountController
     let accent: Color
 
-    static var skippedKey: String { "appleSignInSkipped" }
-
     private var showsScreen: Bool {
-        AppleSignInEntitlement.isActive && !controller.isSignedIn && !hasSkipped
+        AppleSignInEntitlement.isActive && !controller.isSignedIn
     }
 
     func body(content: Content) -> some View {
@@ -31,13 +28,14 @@ struct AppleSignInGate: ViewModifier {
             .allowsHitTesting(!showsScreen)
             .overlay {
                 if showsScreen {
-                    AppleSignInScreen(controller: controller, accent: accent) {
-                        hasSkipped = true
-                    }
+                    AppleSignInScreen(controller: controller, accent: accent)
                 }
             }
             .task {
                 await controller.refreshCredentialState()
+                // Der Name steht im Profil auf dem Server, nicht im Geraet: ohne dieses Laden
+                // stuende nach jedem Neustart "Nicht gesetzt" da, obwohl er laengst vergeben ist.
+                await controller.publishProfile()
             }
             .onChange(of: scenePhase) { _, newPhase in
                 guard newPhase == .active else { return }
@@ -51,7 +49,6 @@ private struct AppleSignInScreen: View {
 
     let controller: AccountController
     let accent: Color
-    let onSkip: () -> Void
 
     var body: some View {
         ScrollView {
@@ -113,9 +110,6 @@ private struct AppleSignInScreen: View {
             // die VStack uebrig hat, und steht als weisse Flaeche ueber den halben Bildschirm.
             .frame(height: 50)
             .frame(maxWidth: 280)
-
-            Button("Später anmelden", action: onSkip)
-                .font(.subheadline)
         }
         .padding(32)
         .frame(maxWidth: .infinity)
@@ -223,7 +217,6 @@ struct AccountCredentialsForm: View {
 
 struct AppleAccountSettingsSection: View {
     @Environment(\.colorScheme) private var colorScheme
-    @AppStorage(AppleSignInGate.skippedKey) private var hasSkipped = false
 
     let controller: AccountController
     @Bindable var settings: UserSettings
@@ -249,7 +242,6 @@ struct AppleAccountSettingsSection: View {
 
                 Button("Abmelden", role: .destructive) {
                     controller.signOut()
-                    hasSkipped = true
                 }
             } else {
                 AccountCredentialsForm(controller: controller)
@@ -258,7 +250,6 @@ struct AppleAccountSettingsSection: View {
                     controller.prepareRequest(request)
                 } onCompletion: { result in
                     controller.handle(result)
-                    hasSkipped = false
                 }
                 .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
                 .frame(height: 50)

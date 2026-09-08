@@ -750,11 +750,19 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   Namensvorschlaegen und einem Suchweg -- gebraucht wurde er nur zum Einladen, und das laeuft
   ueber einen Link genauso. Was bleibt, ist der **Anzeigename**: er darf doppelt vorkommen, echt
   oder ausgedacht sein.
+- **Ohne Anmeldung ist die App zu.** Der Anmeldeschirm liegt ueber allem und laesst sich nicht
+  ueberspringen -- sobald Daten am Konto haengen, waere ein "Spaeter" die Tuer, hinter der man die
+  Daten eines fremden Kontos vor sich haette. Ausgenommen bleibt der Fall, dass
+  `com.apple.developer.applesignin` im Provisioning-Profil fehlt: dann gaebe es keinen Weg hinein,
+  und die App waere unbenutzbar.
 - **Gefragt wird nach dem Namen nur beim Registrieren mit E-Mail.** Nach einer Anmeldung mit Apple
   ausdruecklich nicht -- Apple sieht einen solchen Zwischenschritt als ueberfluessig an, und Apps
   sind daran schon gescheitert. Dort kommt der Name aus der Anmeldung selbst (`fullName`, nur beim
   allerersten Mal, deshalb sofort in den Schluesselbund). Aendern laesst er sich danach in den
-  Einstellungen.
+  Einstellungen. Wer sich schon einmal angemeldet hatte, bekommt von Apple **nie wieder** einen
+  Namen -- dort greift `DisplayNameSuggestion.fromEmail` als Rueckfall, besser ein abgeleiteter
+  Name als "Nicht gesetzt". Der Name liegt im Profil auf dem Server und wird beim Start geladen;
+  ohne dieses Laden stuende nach jedem Neustart wieder "Nicht gesetzt" da.
 - **Der Bestaetigungslink aus der Mail fuehrt zurueck in die App** (`yutrack://auth-callback`,
   eingetragen als Site URL und zusaetzlich bei jedem Versand als `redirect_to` mitgegeben).
   Supabases Voreinstellung ist `localhost:3000` und damit fuer eine App nutzlos. Die fertige

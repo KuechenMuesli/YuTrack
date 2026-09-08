@@ -230,10 +230,12 @@ final class AccountController {
         do {
             guard let userID = try await backend.sessions?.currentUserID() else { return }
             let existing = try await backend.profiles.ownProfile()
+            let account = AppleAccountStore.load()
             let name = preferredName
                 ?? Self.pendingName
-                ?? AppleAccountStore.load()?.fullName
+                ?? account?.fullName
                 ?? existing?.displayName
+                ?? DisplayNameSuggestion.fromEmail(account?.email)
             Self.pendingName = nil
 
             if let existing, existing.displayName == name || name == nil {

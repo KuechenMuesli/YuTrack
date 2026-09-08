@@ -1110,7 +1110,8 @@ private struct ShoppingCategorySection: View {
                                     participant: participantInfo(item),
                                     onShowImage: { onShowImage(item) }
                                 )
-                                    .padding()
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 10)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .background(rowBackground(for: item))
                                     .contentShape(Rectangle())
@@ -1690,7 +1691,8 @@ private struct ShoppingCompletedSection: View {
                 participant: participantInfo(item),
                 onShowImage: { onShowImage(item) }
             )
-                .padding()
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color(uiColor: .secondarySystemGroupedBackground))
                 .contentShape(Rectangle())

@@ -24,8 +24,6 @@ struct ShoppingInviteView: View {
     var body: some View {
         NavigationStack {
             Form {
-                inviteSection
-
                 if !members.isEmpty {
                     Section {
                         ForEach(members, id: \.userID) { member in
@@ -49,6 +47,15 @@ struct ShoppingInviteView: View {
                             Text("Nach links wischen entfernt jemanden von der Liste. Seine Kopie bleibt bei ihm stehen, sie wird nur nicht mehr abgeglichen.")
                         }
                     }
+                }
+
+
+                // Einladen kann nur der Eigentuemer -- ein Gast saehe sonst einen Knopf, den der
+                // Server abweist. Die Pruefung fragt nach "fremde Liste" und nicht nach
+                // "Eigentuemer": eine gerade angelegte eigene Liste kennt noch keine
+                // Mitgliederzeile, waere danach also faelschlich fremd.
+                if !ShoppingListRemoval.isGuest(list) {
+                    inviteSection
                 }
 
                 if let errorMessage {
@@ -82,26 +89,28 @@ struct ShoppingInviteView: View {
     @ViewBuilder
     private var inviteSection: some View {
         if let invite, let url = invite.url {
-            // Der Code steht als Kopf ueber der Karte und nicht als erste Zeile darin: eine Zeile
-            // mit durchsichtigem Hintergrund traegt die abgerundete Oberkante der Karte, und die
-            // Karte darunter faengt dann sichtbar eckig an.
+            // Der Code steht in einem **eigenen** Abschnitt und nicht als erste Zeile der Karte:
+            // eine Zeile mit durchsichtigem Hintergrund traegt sonst deren abgerundete Oberkante,
+            // und die Karte darunter faengt sichtbar eckig an. In einem `header` waere er richtig
+            // platziert, aber grau -- die Kopfzeile faerbt ihren Inhalt selbst.
             Section {
-                ShoppingCopyButton(title: "Link kopieren", systemImage: "link", value: url.absoluteString)
-                ShoppingCopyButton(title: "Code kopieren", systemImage: "number", value: invite.code)
-                ShareLink(item: url) {
-                    Label("Link teilen", systemImage: "square.and.arrow.up")
-                }
-            } header: {
                 Text(InviteCode.spaced(invite.code))
                     .font(.system(.largeTitle, design: .rounded, weight: .semibold))
                     .monospacedDigit()
-                    .foregroundStyle(.primary)
-                    .textCase(nil)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.bottom, 8)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+
+            Section {
+                // Kein eigener "Link kopieren": das Teilen-Blatt bietet Kopieren selbst an.
+                ShareLink(item: url) {
+                    Label("Link teilen", systemImage: "square.and.arrow.up")
+                }
+                ShoppingCopyButton(title: "Code kopieren", systemImage: "number", value: invite.code)
             } footer: {
-                Text("Gültig bis \(invite.expiresAt.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat))). Wer den Code abtippt statt den Link zu öffnen, kommt genauso hinein.")
+                Text("Gültig bis \(invite.expiresAt.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat))).")
             }
 
             Section {

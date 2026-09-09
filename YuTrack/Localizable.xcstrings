@@ -1,57 +1,13 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
-    "Liste verlassen?" : {
+    "Gültig bis %@." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Leave list?"
-          }
-        }
-      }
-    },
-    "Verlassen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leave"
-          }
-        }
-      }
-    },
-    "Verlassen nicht möglich" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cannot leave"
-          }
-        }
-      }
-    },
-    "Die Liste gehört jemand anderem. Sie verschwindet nur bei dir – für alle anderen bleibt sie stehen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The list belongs to someone else. It disappears only for you — for everyone else it stays."
-          }
-        }
-      }
-    },
-    "Du siehst die Liste danach nicht mehr. Für alle anderen bleibt sie unverändert." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You will no longer see the list. For everyone else it stays unchanged."
+            "value" : "Valid until %@."
           }
         }
       }
@@ -2988,6 +2944,17 @@
         }
       }
     },
+    "Die Liste gehört jemand anderem. Sie verschwindet nur bei dir – für alle anderen bleibt sie stehen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list belongs to someone else. It disappears only for you — for everyone else it stays."
+          }
+        }
+      }
+    },
     "Die Liste steht für jeden mit dem Link offen. Einzelne Berechtigungen und das Entfernen von Personen gibt es erst wieder, wenn die Freigabe auf \"Nur eingeladene Personen\" steht." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3267,6 +3234,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You are signed in. Set a new password in Settings."
+          }
+        }
+      }
+    },
+    "Du siehst die Liste danach nicht mehr. Für alle anderen bleibt sie unverändert." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You will no longer see the list. For everyone else it stays unchanged."
           }
         }
       }
@@ -4774,9 +4752,6 @@
         }
       }
     },
-    "Gültig bis %@. Wer den Code abtippt statt den Link zu öffnen, kommt genauso hinein." : {
-
-    },
     "Hakt einen Artikel auf der Einkaufsliste ab." : {
       "localizations" : {
         "en" : {
@@ -5830,16 +5805,6 @@
         }
       }
     },
-    "Link kopieren" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copy link"
-          }
-        }
-      }
-    },
     "Link kopiert" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5965,12 +5930,22 @@
       }
     },
     "Liste verlassen" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Leave list"
+          }
+        }
+      }
+    },
+    "Liste verlassen?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave list?"
           }
         }
       }
@@ -7986,6 +7961,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enlarge"
+          }
+        }
+      }
+    },
+    "Verlassen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave"
+          }
+        }
+      }
+    },
+    "Verlassen nicht möglich" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot leave"
           }
         }
       }

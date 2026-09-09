@@ -3223,8 +3223,11 @@ struct ShoppingListEditorView: View {
 
                 if isEditing {
                     Section {
-                        Button(isGuestList ? "Liste verlassen" : "Liste löschen", role: .destructive) {
+                        Button(role: .destructive) {
                             showingDeleteConfirmation = true
+                        } label: {
+                            Text(isGuestList ? "Liste verlassen" : "Liste löschen")
+                                .foregroundStyle(.red)
                         }
                         .disabled(!isGuestList && isLastRemainingList)
                     } footer: {
@@ -3267,10 +3270,9 @@ struct ShoppingListEditorView: View {
             } message: {
                 Text(leaveErrorMessage ?? "")
             }
-            .confirmationDialog(
+            .alert(
                 isGuestList ? "Liste verlassen?" : "Liste löschen?",
-                isPresented: $showingDeleteConfirmation,
-                titleVisibility: .visible
+                isPresented: $showingDeleteConfirmation
             ) {
                 if isGuestList {
                     Button("Verlassen", role: .destructive) { leaveList() }
@@ -3711,12 +3713,16 @@ struct ShoppingListsHomeView: View {
                 }
                 .listRowBackground(dropHighlight(for: list))
                 .swipeActions(edge: .leading) {
-                    Button {
-                        editingList = list
-                    } label: {
-                        Label("Bearbeiten", systemImage: "pencil")
+                    // Nicht fuer Gaeste: Name, Symbol und Layout bestimmt der Eigentuemer der
+                    // Liste. Der Weg hinaus liegt in der Wischgeste nach links.
+                    if !ShoppingListRemoval.isGuest(list) {
+                        Button {
+                            editingList = list
+                        } label: {
+                            Label("Bearbeiten", systemImage: "pencil")
+                        }
+                        .tint(.orange)
                     }
-                    .tint(.orange)
 
                     Button {
                         sharingList = list

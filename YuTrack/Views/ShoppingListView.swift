@@ -96,6 +96,7 @@ struct ShoppingListView: View {
     @State private var photoForNewItem: ShoppingPhotoDraft?
     @State private var sharedImportText: String = ""
     @State private var editingItem: ShoppingListItem?
+    @State private var unreadSince: Date?
     @State private var previewedImageItem: ShoppingListItem?
     private let shoppingSession = ShoppingSessionStore.shared
 
@@ -250,6 +251,10 @@ struct ShoppingListView: View {
                 if isShoppingMode {
                     updateShoppingLiveActivity()
                 }
+                // Der Stand **vor** dem Abhaken: er faerbt die neuen Artikel, solange man auf
+                // diesem Bildschirm ist. Danach gilt alles als gesehen, und beim naechsten
+                // Hinschauen ist die Faerbung weg.
+                unreadSince = ShoppingUnreadStore.lastSeen(listID: list.id)
                 ShoppingUnreadStore.markSeen(listID: list.id)
                 await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                 // Ein zweites Mal nach dem Abgleich: was er gerade hereingeholt hat, hat man
@@ -309,6 +314,7 @@ struct ShoppingListView: View {
                             isAddedDuringShopping: isAddedDuringShopping,
                             onEdit: { editingItem = $0 },
                             onShowImage: { previewedImageItem = $0 },
+                            unreadSince: unreadSince,
                             onDelete: deleteItem,
                             onMoveStarted: startMovingItem,
                             onTargetingChanged: dragTargetingChanged,
@@ -467,19 +473,12 @@ struct ShoppingListView: View {
         let directory = ShoppingMemberDirectory.shared
         guard directory.isShared(listID: list.id) else { return nil }
 
+        // Eigene Artikel tragen kein Bild: man weiss, was man selbst aufgeschrieben hat. Dieselbe
+        // Regel wie bei den ungelesenen und den waehrend des Einkaufs nachgetragenen Artikeln --
+        // der Avatar sagt "das war jemand anderes", und bei einer Reihe eigener Zeilen sagte er
+        // nichts und nahm nur Platz.
         let creator = item.addedByUserRecordName.flatMap(UUID.init(uuidString:))
-        guard let creator, !directory.isCurrentUser(creator) else {
-            // Auch die eigenen Zeilen tragen Initialen oder das eigene Bild -- "Du" waere ein
-            // Avatar, der anders aussieht als der, den die anderen von einem sehen.
-            return ShoppingItemParticipantInfo(
-                displayName: directory.currentUserDisplayName
-                    ?? settings.first?.shareDisplayNameForAvatar
-                    ?? String(localized: "Du"),
-                identityKey: directory.currentUserID?.uuidString ?? "me",
-                colorSlot: settings.first?.shareAvatarColorSlot,
-                photoData: settings.first?.shareAvatarPhotoData
-            )
-        }
+        guard let creator, !directory.isCurrentUser(creator) else { return nil }
 
         return ShoppingItemParticipantInfo(
             displayName: directory.displayName(for: creator) ?? String(localized: "Unbekannt"),
@@ -1029,10 +1028,27 @@ private struct ShoppingCategorySection: View {
     let isAddedDuringShopping: (ShoppingListItem) -> Bool
     let onEdit: (ShoppingListItem) -> Void
     let onShowImage: (ShoppingListItem) -> Void
+    // Der Stand, mit dem dieser Bildschirm geoeffnet wurde -- nicht der laufende: der wird beim
+    // Hinschauen sofort fortgeschrieben, und die Faerbung waere im selben Moment wieder weg.
+    let unreadSince: Date?
     let onDelete: (ShoppingListItem) -> Void
     let onMoveStarted: () -> Void
     let onTargetingChanged: (Bool) -> Void
     let onDrop: ([String]) -> Bool
+
+    // Dieselbe Regel, die auch die Zahl in der Uebersicht zaehlt -- Zahl und Faerbung duerfen nie
+    // verschiedene Artikel meinen.
+    private func isNewSinceLastVisit(_ item: ShoppingListItem) -> Bool {
+        ShoppingUnread.isUnread(
+            ShoppingUnread.Entry(
+                createdAt: item.createdAt,
+                createdBy: item.addedByUserRecordName,
+                isCompleted: item.isCompleted
+            ),
+            since: unreadSince,
+            currentUserID: ShoppingMemberDirectory.shared.currentUserID?.uuidString
+        )
+    }
 
     private func extractID(from url: URL?) -> String? {
         guard let str = url?.absoluteString, str.hasPrefix("shoppingitem://") else { return nil }
@@ -1040,15 +1056,23 @@ private struct ShoppingCategorySection: View {
     }
 
     @ViewBuilder
+    // Drei Staerken, und die Reihenfolge ist Absicht: waehrend des Einkaufs nachgetragen ist das
+    // dringendste Signal und behaelt den Balken; neu seit dem letzten Hinschauen ist nur ein
+    // Hauch, damit die Liste nicht bunt wird.
     private func rowBackground(for item: ShoppingListItem) -> some View {
-        if isAddedDuringShopping(item) {
-            Color(uiColor: .secondarySystemGroupedBackground)
-                .overlay(theme.primaryAccent.opacity(0.16))
-                .overlay(alignment: .leading) {
-                    theme.primaryAccent.frame(width: 4)
-                }
-        } else {
-            Color(uiColor: .secondarySystemGroupedBackground)
+        Group {
+            if isAddedDuringShopping(item) {
+                Color(uiColor: .secondarySystemGroupedBackground)
+                    .overlay(theme.primaryAccent.opacity(0.16))
+                    .overlay(alignment: .leading) {
+                        theme.primaryAccent.frame(width: 4)
+                    }
+            } else if isNewSinceLastVisit(item) {
+                Color(uiColor: .secondarySystemGroupedBackground)
+                    .overlay(theme.primaryAccent.opacity(0.08))
+            } else {
+                Color(uiColor: .secondarySystemGroupedBackground)
+            }
         }
     }
 
@@ -2143,6 +2167,8 @@ private struct ShoppingCategoryListEditor: View {
 private struct ShoppingItemEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.measurementSystem) private var measurementSystem
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     @Bindable var item: ShoppingListItem
     @State private var focusedField: ShoppingInputField?
     @State private var showingCamera = false
@@ -2182,6 +2208,59 @@ private struct ShoppingItemEditor: View {
         )
     }
     
+    // In der Zeile bleibt der eigene Artikel ohne Bild -- hier steht der Urheber trotzdem, auch
+    // wenn man es selbst war. Die Zeile soll ruhig bleiben, die Detailansicht vollstaendig sein.
+    @ViewBuilder
+    private var authorSection: some View {
+        if let listID = item.list?.id,
+           ShoppingMemberDirectory.shared.isShared(listID: listID),
+           let author {
+            Section {
+                HStack(spacing: 12) {
+                    ShoppingParticipantAvatar(
+                        displayName: author.displayName,
+                        identityKey: author.identityKey,
+                        colorSlot: author.colorSlot,
+                        photoData: author.photoData,
+                        diameter: 36
+                    )
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: author.displayName)
+                        Text(item.createdAt.formatted(
+                            DateDisplay.styled(.dateTime.day().month().year().hour().minute(), format: dateDisplayFormat)
+                        ))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
+                }
+            } header: {
+                Text("Hinzugefügt von")
+            }
+        }
+    }
+
+    private var author: ShoppingItemParticipantInfo? {
+        let directory = ShoppingMemberDirectory.shared
+        let creator = item.addedByUserRecordName.flatMap(UUID.init(uuidString:))
+
+        guard let creator, !directory.isCurrentUser(creator) else {
+            return ShoppingItemParticipantInfo(
+                displayName: String(localized: "Du"),
+                identityKey: directory.currentUserID?.uuidString ?? "me",
+                colorSlot: settings.first?.shareAvatarColorSlot,
+                photoData: settings.first?.shareAvatarPhotoData
+            )
+        }
+
+        return ShoppingItemParticipantInfo(
+            displayName: directory.displayName(for: creator) ?? String(localized: "Unbekannt"),
+            identityKey: creator.uuidString,
+            colorSlot: directory.colorSlot(for: creator),
+            photoData: directory.photo(for: creator)
+        )
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -2257,6 +2336,8 @@ private struct ShoppingItemEditor: View {
                         }
                     }
                 }
+
+                authorSection
             }
             .navigationTitle("Artikel bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
@@ -3488,14 +3569,17 @@ struct ShoppingListsHomeView: View {
     @State private var didAutoNavigate = false
     @State private var dropTargetListID: UUID?
     @State private var unreadCounts: [UUID: Int] = [:]
+    @State private var unreadSummaries: [UUID: String] = [:]
     @Query private var allItemsForBadges: [ShoppingListItem]
 
     // Die Zahl haengt an drei Dingen, die sich unabhaengig voneinander aendern: den Artikeln, dem
     // zuletzt gesehenen Stand und dem eigenen Konto. Deshalb einmal berechnet und gehalten, statt
     // in jeder Zeile bei jeder Body-Auswertung neu.
     private func refreshUnreadCounts() {
-        let currentUserID = ShoppingMemberDirectory.shared.currentUserID?.uuidString
+        let directory = ShoppingMemberDirectory.shared
+        let currentUserID = directory.currentUserID?.uuidString
         var counts: [UUID: Int] = [:]
+        var summaries: [UUID: String] = [:]
 
         for list in lists {
             ShoppingUnreadStore.seedIfNeeded(listID: list.id)
@@ -3508,14 +3592,33 @@ struct ShoppingListsHomeView: View {
                         isCompleted: $0.isCompleted
                     )
                 }
-            counts[list.id] = ShoppingUnread.count(
-                entries,
-                since: ShoppingUnreadStore.lastSeen(listID: list.id),
-                currentUserID: currentUserID
+            let since = ShoppingUnreadStore.lastSeen(listID: list.id)
+
+            counts[list.id] = ShoppingUnread.count(entries, since: since, currentUserID: currentUserID)
+
+            let names = Dictionary(
+                entries.compactMap { entry -> (String, String)? in
+                    guard let createdBy = entry.createdBy,
+                          let id = UUID(uuidString: createdBy),
+                          let name = directory.displayName(for: id)
+                    else { return nil }
+                    return (createdBy, name)
+                },
+                uniquingKeysWith: { first, _ in first }
+            )
+
+            summaries[list.id] = ShoppingUnreadSummary.text(
+                for: ShoppingUnreadSummary.contributions(
+                    entries,
+                    since: since,
+                    currentUserID: currentUserID,
+                    namesByUser: names
+                )
             )
         }
 
         unreadCounts = counts
+        unreadSummaries = summaries
     }
 
     // Ohne Bearbeitungsmodus: ein langer Druck hebt die Zeile auf. Sie traegt zwar auch ein
@@ -3682,7 +3785,11 @@ struct ShoppingListsHomeView: View {
         List(selection: $selectedList) {
             ForEach(lists) { list in
                 NavigationLink(value: list) {
-                    ShoppingListRow(list: list, unreadCount: unreadCounts[list.id] ?? 0)
+                    ShoppingListRow(
+                        list: list,
+                        unreadCount: unreadCounts[list.id] ?? 0,
+                        unreadSummary: unreadSummaries[list.id]
+                    )
                 }
                 // Ein Artikel laesst sich aus einer Liste heraus aufnehmen, hierher
                 // zurueckwandern und auf einer anderen Liste ablegen. Eine nur lesbare
@@ -3909,6 +4016,7 @@ private struct ShoppingListRow: View {
 
     let list: ShoppingList
     let unreadCount: Int
+    let unreadSummary: String?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -3945,7 +4053,11 @@ private struct ShoppingListRow: View {
         }
     }
 
+    // Steht etwas Neues an, beantwortet die Zeile das -- Layout und Freigabe sagen in diesem
+    // Moment nichts, wonach jemand gefragt haette.
     private var subtitle: String {
+        if let unreadSummary { return unreadSummary }
+
         let layoutName = list.layout?.name ?? String(localized: "Kein Layout")
         guard list.isShared else { return layoutName }
         return "\(layoutName) · \(shareDescription)"

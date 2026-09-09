@@ -21,12 +21,19 @@ final class FinanceSyncEngine {
 
     func syncIfPossible(in modelContext: ModelContext) async {
         guard backend.isConfigured, !isRunning else { return }
+
+        // **Vor** dem `await` gesetzt, nicht danach: `currentUserID()` haelt an, und in dieser
+        // Luecke kommt ein zweiter Aufrufer durch dieselbe Sperre. Beim Start gibt es genau zwei
+        // -- `ContentView.task` und der Wechsel nach `.active` --, beide lasen dann denselben
+        // lokalen Bestand, bevor einer von beiden etwas eingefuegt hatte, und legten fuer jeden
+        // empfangenen Datensatz ein eigenes Objekt an. Daher die kurz doppelten Artikel nach dem
+        // Start, waehrend der Server jeden nur einmal fuehrt.
+        isRunning = true
+        defer { isRunning = false }
+
         guard let sessions = backend.sessions,
               let userID = try? await sessions.currentUserID()
         else { return }
-
-        isRunning = true
-        defer { isRunning = false }
 
         var state = FinanceSyncState.load(for: userID)
         lastFailure = nil
@@ -46,12 +53,19 @@ final class FinanceSyncEngine {
     // fragen: sonst haenge das Speichern einer Buchung wieder an einer Antwort aus dem Netz.
     func pushLocalChanges(in modelContext: ModelContext) async {
         guard backend.isConfigured, !isRunning else { return }
+
+        // **Vor** dem `await` gesetzt, nicht danach: `currentUserID()` haelt an, und in dieser
+        // Luecke kommt ein zweiter Aufrufer durch dieselbe Sperre. Beim Start gibt es genau zwei
+        // -- `ContentView.task` und der Wechsel nach `.active` --, beide lasen dann denselben
+        // lokalen Bestand, bevor einer von beiden etwas eingefuegt hatte, und legten fuer jeden
+        // empfangenen Datensatz ein eigenes Objekt an. Daher die kurz doppelten Artikel nach dem
+        // Start, waehrend der Server jeden nur einmal fuehrt.
+        isRunning = true
+        defer { isRunning = false }
+
         guard let sessions = backend.sessions,
               let userID = try? await sessions.currentUserID()
         else { return }
-
-        isRunning = true
-        defer { isRunning = false }
 
         var state = FinanceSyncState.load(for: userID)
         tally = (0, 0)

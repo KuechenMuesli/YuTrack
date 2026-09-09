@@ -236,6 +236,23 @@ In der Listenuebersicht traegt eine Liste eine Zahl, wenn seit dem letzten Hinsc
   Zahl.
 - Gesehen wird beim Oeffnen **und** nach dem Abgleich in der offenen Liste -- was er gerade
   hereingeholt hat, hat man beim Hinschauen ebenfalls gesehen.
+- **Steht etwas Neues an, sagt die Uebersicht wer und wie viel** ("Paul hat 3 Artikel
+  hinzugefuegt") statt Layout und Freigabe -- die sagen in diesem Moment nichts, wonach jemand
+  gefragt haette. Zusammengesetzt wird der Satz in `ShoppingUnreadSummary` und nicht in der View:
+  dort gehen Einzahl und Mehrzahl auseinander, und das laesst sich so isoliert pruefen. Die
+  haeufigste Person steht vorn, bei Gleichstand alphabetisch -- sonst haengt die Zeile an der
+  Reihenfolge im Speicher und sieht bei jedem Hinschauen anders aus.
+- **"Geteilt mit N Personen" zaehlt die anderen, nicht alle** (`otherParticipantCount`): zu
+  zweit ist eine Liste mit **einer** Person geteilt. Man selbst zaehlt nicht zu denen, mit denen
+  man teilt.
+- **In der offenen Liste stehen genau diese Artikel leicht eingefaerbt.** Gefaerbt wird gegen den
+  Stand, mit dem der Bildschirm **geoeffnet** wurde (`unreadSince`), nicht gegen den laufenden --
+  der wird beim Hinschauen sofort fortgeschrieben, und die Faerbung waere im selben Moment wieder
+  weg. Beim naechsten Hinschauen ist sie es dann auch.
+  **Zahl und Faerbung fragen dieselbe Regel** (`ShoppingUnread.isUnread`): zwei Regeln, die
+  auseinanderlaufen koennen, waeren eine Zahl fuer Artikel, die nirgends hervorstechen.
+  Die Faerbung ist schwaecher als die fuer waehrend des Einkaufs nachgetragene Artikel und traegt
+  keinen Balken -- das bleibt das dringendere Signal.
 
 ### Neue Artikel im laufenden Einkauf
 
@@ -248,6 +265,11 @@ hinterlegt und mit einem Balken am linken Rand.
   ersten Empfangen einer Liste jeder Artikel als eben erst hinzugefuegt.
 - **Eigene Artikel bleiben ungefaerbt**, abgehakte auch: man weiss, was man selbst aufgeschrieben
   hat, und wer abhakt, hat gesehen. Dieselbe Regel wie bei den ungelesenen Artikeln.
+- **Und dieselbe beim Profilbild am Zeilenende**: es steht nur an fremden Artikeln. Der Avatar
+  sagt "das war jemand anderes" -- an einer Reihe eigener Zeilen sagte er nichts und nahm Platz.
+  **In der Detailansicht steht der Urheber trotzdem**, auch wenn man es selbst war ("Du"): die
+  Zeile soll ruhig bleiben, das Detail vollstaendig sein. Abschaltbar ist die Anzeige in der
+  Zeile ueber Einstellungen -> Einkauf.
 
 ### Vorgeschlagene Artikel (Einkauf)
 
@@ -825,6 +847,29 @@ Anmeldung tut er nichts.
   Zeitstempel haengt an deren Uhren. Dieselbe Entscheidung wie im CloudKit-Abgleich.
 - **Ein hier geloeschter Eintrag wird dort zum Grabstein** (`deleted_at`), nicht zur entfernten
   Zeile. Sonst erfaehrt ein zweites Geraet nie davon und legt ihn beim naechsten Senden wieder an.
+- **Die Sperre gegen zwei gleichzeitige Abgleiche wird `vor` dem ersten `await` gesetzt.**
+  Zwischen `guard !isRunning` und `isRunning = true` lag ein `await sessions.currentUserID()`, und
+  in dieser Luecke kam ein zweiter Aufrufer durch dieselbe Sperre. Beim Start gibt es genau zwei
+  -- `ContentView.task` und der Wechsel nach `.active` --, beide lasen denselben lokalen Bestand,
+  bevor einer von beiden etwas eingefuegt hatte, und legten fuer jeden empfangenen Datensatz ein
+  eigenes Objekt an. So entstanden nach jedem Start kurz doppelte Artikel, obwohl der Server jeden
+  nur einmal fuehrt. `@MainActor` schuetzt davor **nicht**: es macht die Abschnitte zwischen den
+  `await`s atomar, nicht den ganzen Aufruf. Die Regel gilt fuer alle drei Abgleiche und fuer beide
+  Wege (`syncIfPossible`, `pushLocalChanges`).
+- **Speichern im Abgleich wird nicht verschluckt** (`persist`). Schlaegt es fehl, bleiben die
+  gerade angelegten Artikel als unbestaetigte Einfuegungen liegen -- der naechste Durchgang findet
+  sie nicht und legt sie ein zweites Mal an. Genau so entstehen Doppel, die ein Neustart wieder
+  wegnimmt, ohne dass je etwas im Log stand. Mit `try?` sieht das aus wie ein gelungener Abgleich.
+- **Aufgeraeumt wird auch nach dem Abgleich**, nicht nur beim Start und beim Wechsel nach vorn:
+  entsteht ein Doppel waehrend die App laeuft, stuende es sonst bis zum naechsten Start da.
+- **Ein Nachschlagen, das danebengreifen kann, darf nicht in ein Einfuegen muenden.** Die Artikel
+  wurden in der Menge der abgeglichenen Listen gesucht, aber unbedingt angelegt -- wer durch diese
+  Einschraenkung fiel, bekam ein **zweites** Objekt mit derselben Kennung. Zwei Objekte mit
+  gleicher `id` sind fuer die Oberflaeche derselbe Eintrag: sie stehen doppelt da, und eine
+  Wischgeste faerbt beide Zeilen rot. Auffallen tut es erst beim naechsten Start, weil
+  `deduplicateShoppingListsAndItems` dort aufraeumt -- der Fehler sieht deshalb aus wie ein
+  Anzeigefehler und ist keiner. Gesucht wird jetzt ueber **alle** Artikel; eingeschraenkt bleibt
+  nur der Plan.
 - **Ist ein Eintrag hier vorhanden und dort spurlos verschwunden, wird er hochgeladen** -- nicht
   geloescht. Ein Eintrag zu viel ist aergerlich, ein verlorener Einkaufszettel schlimmer.
 - **Wer lokal leert, muss den geeinigten Stand mitleeren.** "Hier weg, aber im geeinigten Stand

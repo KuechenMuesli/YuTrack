@@ -107,4 +107,12 @@ final class ShoppingMemberDirectory {
     func participantCount(of listID: UUID) -> Int {
         membersByList[listID]?.count ?? 0
     }
+
+    // Mit wie vielen **anderen** die Liste geteilt ist. Zu zweit ist sie mit einer Person geteilt,
+    // nicht mit zweien -- man selbst zaehlt nicht zu denen, mit denen man teilt.
+    func otherParticipantCount(of listID: UUID) -> Int {
+        guard let members = membersByList[listID] else { return 0 }
+        guard let currentUserID else { return members.count }
+        return members.keys.count { $0 != currentUserID }
+    }
 }

@@ -226,10 +226,12 @@ enable_signup = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
-# An: ohne Bestaetigung ist ein Konto nur so echt wie die getippte Adresse -- und die Mail, die
-# diese Vorlagen gestalten, gaebe es gar nicht. Aus demselben Grund wie oben: `config push`
-# schickt den Wert mit.
-enable_confirmations = true
+# Aus: eine Bestaetigung vor der ersten Nutzung ist Reibung ohne Gegenwert -- wer sich gerade
+# angemeldet hat, will die Liste sehen und nicht in sein Postfach wechseln. Supabase kennt kein
+# "schicken, aber nicht verlangen": mit `false` geht **gar keine** Bestaetigungsmail raus, und
+# `/signup` liefert sofort eine Sitzung. Der Preis: eine Adresse ist damit nicht belegt, sie ist
+# nur getippt. Aus demselben Grund wie oben: `config push` schickt den Wert mit.
+enable_confirmations = false
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.

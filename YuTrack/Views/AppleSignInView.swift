@@ -216,6 +216,7 @@ private struct EmailPasswordView: View {
 
     @State private var isRegistering: Bool
     @State private var password = ""
+    @State private var repeatPassword = ""
     @State private var name = ""
     @FocusState private var focus: Field?
 
@@ -230,12 +231,18 @@ private struct EmailPasswordView: View {
 
     private enum Field {
         case password
+        case repeatPassword
         case name
     }
 
+    private var stage: SignUpForm.Stage {
+        SignUpForm.stage(password: password, repeatPassword: repeatPassword, name: name)
+    }
+
     private var canSubmit: Bool {
-        guard !controller.isWorking, password.count >= 6 else { return false }
-        return !isRegistering || !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard !controller.isWorking else { return false }
+        guard isRegistering else { return password.count >= SignUpForm.minimumPasswordLength }
+        return stage == .ready
     }
 
     var body: some View {
@@ -246,28 +253,53 @@ private struct EmailPasswordView: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                if isRegistering {
-                    TextField("Name", text: $name)
-                        .textContentType(.name)
-                        .focused($focus, equals: .name)
-                        .submitLabel(.next)
-                        .onSubmit { focus = .password }
-                        .frame(height: SignInMetrics.fieldContentHeight)
-                        .inputFieldSurface()
-                }
-
-                SecureField("Passwort", text: $password)
+                SecureField(isRegistering ? "Passwort festlegen" : "Passwort", text: $password)
                     .textContentType(isRegistering ? .newPassword : .password)
                     .focused($focus, equals: .password)
-                    .submitLabel(.go)
+                    .submitLabel(isRegistering ? .next : .go)
                     .onSubmit {
-                        guard canSubmit else { return }
-                        Task { await submit() }
+                        guard isRegistering else {
+                            if canSubmit { Task { await submit() } }
+                            return
+                        }
+                        focus = .repeatPassword
                     }
                     .frame(height: SignInMetrics.fieldContentHeight)
                     .inputFieldSurface()
 
-                if isRegistering {
+                // Ein Feld nach dem anderen: wer registriert, sieht immer genau einen naechsten
+                // Schritt statt eines Formulars, das ihn abfragt.
+                if isRegistering, SignUpForm.showsRepeatPassword(stage) {
+                    SecureField("Passwort wiederholen", text: $repeatPassword)
+                        .textContentType(.newPassword)
+                        .focused($focus, equals: .repeatPassword)
+                        .submitLabel(.next)
+                        .onSubmit { focus = .name }
+                        .frame(height: SignInMetrics.fieldContentHeight)
+                        .inputFieldSurface()
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+
+                    if SignUpForm.showsMismatch(password: password, repeatPassword: repeatPassword) {
+                        Text("Die beiden Passwörter sind nicht gleich.")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+
+                if isRegistering, SignUpForm.showsName(stage) {
+                    TextField("Name", text: $name)
+                        .textContentType(.name)
+                        .focused($focus, equals: .name)
+                        .submitLabel(.go)
+                        .onSubmit {
+                            guard canSubmit else { return }
+                            Task { await submit() }
+                        }
+                        .frame(height: SignInMetrics.fieldContentHeight)
+                        .inputFieldSurface()
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+
                     Text("Unter diesem Namen sehen dich andere in geteilten Einkaufslisten. Dein echter Name oder ein ausgedachter — beides geht.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -314,7 +346,9 @@ private struct EmailPasswordView: View {
                         withAnimation(.easeInOut(duration: 0.2)) {
                             controller.clearError()
                             isRegistering.toggle()
-                            focus = isRegistering ? .name : .password
+                            repeatPassword = ""
+                            name = ""
+                            focus = .password
                         }
                     } label: {
                         Text(isRegistering ? "Ich habe schon ein Konto" : "Noch kein Konto? Mit dieser Adresse registrieren")
@@ -326,6 +360,7 @@ private struct EmailPasswordView: View {
             .frame(maxWidth: 320)
             .frame(maxWidth: .infinity)
             .padding(24)
+            .animation(.easeInOut(duration: 0.2), value: stage)
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
@@ -360,6 +395,7 @@ private struct EmailPasswordView: View {
             await controller.signIn(email: email, password: password)
         }
         password = ""
+        repeatPassword = ""
     }
 }
 

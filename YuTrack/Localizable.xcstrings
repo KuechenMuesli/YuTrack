@@ -1,6 +1,39 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "Passwort festlegen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a password"
+          }
+        }
+      }
+    },
+    "Passwort wiederholen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repeat password"
+          }
+        }
+      }
+    },
+    "Die beiden Passwörter sind nicht gleich." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The two passwords do not match."
+          }
+        }
+      }
+    },
     "Jemand" : {
       "extractionState" : "manual",
       "localizations" : {

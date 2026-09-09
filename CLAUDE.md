@@ -653,6 +653,16 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   Daten eines fremden Kontos vor sich haette. Ausgenommen bleibt der Fall, dass
   `com.apple.developer.applesignin` im Provisioning-Profil fehlt: dann gaebe es keinen Weg hinein,
   und die App waere unbenutzbar.
+- **Der Weg zum Konto entsteht Feld fuer Feld** (`SignUpForm`, rein und per `swift` pruefbar):
+  Adresse, Passwort, Passwort wiederholen, Name. Jedes Feld erscheint erst, wenn das davor steht
+  -- wer registriert, sieht immer genau einen naechsten Schritt statt eines Formulars, das ihn
+  abfragt. **Gewarnt wird erst bei echter Abweichung**, nicht solange die Wiederholung nur noch
+  nicht fertig ist: waehrend des richtigen Tippens ist sie immer ein Anfang des Passworts, und
+  eine Warnung bei jedem Zeichen ist ein Vorwurf statt einer Hilfe.
+- **Bestaetigt werden muss die Adresse nicht** (`enable_confirmations = false`). Supabase kennt
+  kein "schicken, aber nicht verlangen": damit geht gar keine Bestaetigungsmail raus und
+  `/signup` liefert sofort eine Sitzung. Die App kann beides -- `SignUpOutcome` unterscheidet
+  `signedIn` und `confirmationRequired` --, das Umlegen des Flags reicht also.
 - **Gefragt wird nach dem Namen nur beim Registrieren mit E-Mail.** Nach einer Anmeldung mit Apple
   ausdruecklich nicht -- Apple sieht einen solchen Zwischenschritt als ueberfluessig an, und Apps
   sind daran schon gescheitert. Dort kommt der Name aus der Anmeldung selbst (`fullName`, nur beim
@@ -662,8 +672,10 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   Name als "Nicht gesetzt". Der Name liegt im Profil auf dem Server und wird beim Start geladen;
   ohne dieses Laden stuende nach jedem Neustart wieder "Nicht gesetzt" da.
 - **Die Mails haben eigene Vorlagen** (`supabase/templates/`, eingetragen in `config.toml`).
-  Nur die beiden, die die App wirklich ausloest: Registrieren mit E-Mail (`confirmation`) und
-  Passwort zuruecksetzen (`recovery`). Fuer Einladungen, Magic Link und Adresswechsel gibt es
+  Zwei Stueck: Registrieren mit E-Mail (`confirmation`) und Passwort zuruecksetzen (`recovery`).
+  **Die erste liegt derzeit brach**: `enable_confirmations` steht auf `false`, damit vor der
+  ersten Nutzung nichts zu bestaetigen ist. Sie bleibt trotzdem liegen -- es ist ein Flag, und
+  ohne Vorlage kaeme im Ernstfall wieder die Standardmail. Fuer Einladungen, Magic Link und Adresswechsel gibt es
   keine -- die Wege kommen hier nicht vor, und eine Vorlage fuer etwas Ungenutztes veraltet still.
   **Der Aufbau steht in beiden Dateien doppelt**: E-Mail-Clients kennen kein Include, und ein
   Baukasten waere ein Werkzeug fuer zwei Dateien. Wer den Aufbau aendert, aendert beide.

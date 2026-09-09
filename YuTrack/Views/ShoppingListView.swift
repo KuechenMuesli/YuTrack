@@ -2918,6 +2918,16 @@ struct ShoppingLayoutsView: View {
                     }
                 }
 
+                Section {
+                    NavigationLink {
+                        CommunityLayoutsView()
+                    } label: {
+                        Label("Community Layouts", systemImage: "square.grid.2x2.fill")
+                    }
+                } footer: {
+                    Text("Layouts, die andere veröffentlicht haben. Gespeicherte werden zu einer eigenen Kopie.")
+                }
+
                 Section("Vorhandene Layouts") {
                     ForEach(layouts) { layout in
                         NavigationLink {
@@ -3005,6 +3015,8 @@ private struct ShoppingLayoutDetailView: View {
             }
 
             ShoppingCategoryListEditor(layout: layout)
+
+            CommunityLayoutPublishSection(layout: layout)
         }
         .environment(\.editMode, $editMode)
         .navigationTitle(layout.name)

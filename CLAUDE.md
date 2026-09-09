@@ -184,6 +184,7 @@ in `InfoPlist.xcstrings`, sonst fehlt der Text im Bundle.
 |---|---|---|
 | Einkauf | `ShoppingListsHomeView` → `ShoppingListView` | `ShoppingCategoryResolver`, `ShoppingLayoutRefiler`, `ShoppingItemParser` |
 | Geteilte Listen | `ShoppingShareView` | `ShoppingShareSyncService`, `ShoppingShareCoordinator`, `ShoppingShareRecords` |
+| Community Layouts | `ShoppingLayoutsView` → `CommunityLayoutsView` | `CommunityLayoutService`, `SupabaseCommunityLayoutService` |
 | Finanzen | `FinanceView` → `AddTransactionView` | `RecurringTransactionService`, `FinanceImportService` |
 | Kalorien | `CalorieView` → `MealJournalView` → `FoodMacroDetailView` | `FoodProductLookup`, `NutritionTargets`, `NutritionImportService` |
 | Einstellungen | `SettingsView` | Import, Kategorien, wiederkehrende Buchungen, Design |
@@ -809,6 +810,40 @@ Anmeldung tut er nichts.
   CloudKit-Container zu und ist vom Umzug unberuehrt, aber sie spiegelt jetzt Daten, die
   SwiftData nicht mehr ueber iCloud abgleicht. Sie faellt weg, sobald die Einladungen ueber das
   Konto sich bewaehrt haben.
+
+### Community Layouts
+
+Ein Ladenlayout laesst sich veroeffentlichen (`ShoppingLayoutDetailView` -> Abschnitt
+"Community"); die veroeffentlichten stehen unter Layouts verwalten -> Community Layouts, mit
+Suche, Sortierung (Beliebt / Neu / Aelteste) und Likes.
+
+- **Ein Community-Layout ist eine Kopiervorlage, kein geteilter Datensatz.** Wer speichert,
+  bekommt ein gewoehnliches eigenes Layout mit eigener Kennung; danach verbindet die beiden
+  nichts mehr. Deshalb gibt es hier keinen Abgleich, keine Mitgliedschaft und nichts Lokales --
+  die Liste wird bei jedem Hinschauen frisch geholt.
+- **Aus demselben Grund wird wirklich geloescht statt einen Grabstein zu setzen.** Grabsteine
+  gibt es, damit ein Geraet vom Verschwinden erfaehrt, das den Eintrag noch kennt; hier kennt
+  ihn keines.
+- **Die Kennung ist auf beiden Seiten dieselbe.** "Ist dieses Layout schon veroeffentlicht?"
+  beantwortet damit der Server (`layout(id:)`) -- im lokalen Modell steht dafuer kein Feld, und
+  es braucht keine Schema-Aenderung.
+- **Veroeffentlichen und Aendern sind getrennte Wege**, weil sie es auf dem Server auch sind:
+  `like_count` gehoert dem Server, und eine Richtlinie kennt keine Spalten. Deshalb steht das
+  Aenderungsrecht auf `name` und `category_names` (`revoke update … grant update (…)`), und ein
+  Upsert, der `author_id` mitschreiben muesste, scheiterte daran.
+- **Der Fremdschluessel zeigt auf `profiles`, nicht auf `auth.users`** -- nur so kommt der Name
+  des Autors in derselben Abfrage mit, statt in einer Runde je Zeile. Ein Konto, das noch nie
+  abgeglichen hat, hat dort keine Zeile; ein `before insert`-Trigger legt sie an, sonst
+  scheiterte das Veroeffentlichen ausgerechnet beim ersten Mal.
+- **Wer veroeffentlicht, macht seinen Anzeigenamen sichtbar** -- die Richtlinie auf `profiles`
+  hat dafuer einen zweiten Zweig (`is_community_layout_author`). Sonst bleibt die Sichtbarkeit
+  von Profilen, wie sie war.
+- **Sichtbar sind nur die eigenen Likes**, die Zahl steht an der Zeile. Wer wen mag, geht
+  niemanden etwas an -- und nach `count(*)` je Zeile liesse sich nicht sortieren.
+- **Der Haken sitzt sofort, gesendet wird danach.** Scheitert es, faellt die Anzeige zurueck.
+- Die Suche laeuft ueber `ilike` und einen in Anfuehrungszeichen gesetzten Begriff
+  (`CommunityLayoutSearchFilter`, rein und per `swift` pruefbar): PostgREST liest den Wert eines
+  Filters selbst, Komma und Klammer trennen dort Argumente.
 
 ### Abgleich der Finanzen mit dem Server
 

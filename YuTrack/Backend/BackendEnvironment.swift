@@ -123,6 +123,7 @@ final class BackendEnvironment {
     let images: ShoppingImageService
     let finance: FinanceSyncService
     let nutrition: NutritionSyncService
+    let communityLayouts: CommunityLayoutService
     let sessions: BackendSessionProvider?
 
     init(configuration: SupabaseConfiguration? = SupabaseConfiguration.fromBundle()) {
@@ -135,6 +136,7 @@ final class BackendEnvironment {
             images = UnconfiguredShoppingImageService()
             finance = UnconfiguredFinanceSyncService()
             nutrition = UnconfiguredNutritionSyncService()
+            communityLayouts = UnconfiguredCommunityLayoutService()
             sessions = nil
             return
         }
@@ -154,6 +156,7 @@ final class BackendEnvironment {
         images = SupabaseImageService(transport: transport, sessions: sessionProvider)
         finance = SupabaseFinanceService(transport: transport, sessions: sessionProvider)
         nutrition = SupabaseNutritionService(transport: transport, sessions: sessionProvider)
+        communityLayouts = SupabaseCommunityLayoutService(transport: transport, sessions: sessionProvider)
         sessions = sessionProvider
     }
 }

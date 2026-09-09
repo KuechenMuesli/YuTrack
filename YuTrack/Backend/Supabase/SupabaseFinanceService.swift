@@ -15,6 +15,7 @@ nonisolated struct SupabaseTransactionRow: Codable, Sendable {
         try container.encode(date, forKey: .date)
         try container.encode(category, forKey: .category)
         try container.encode(notes, forKey: .notes)
+        try container.encode(tags, forKey: .tags)
         try container.encode(recurrence_id, forKey: .recurrence_id)
         try container.encode(deleted_at, forKey: .deleted_at)
     }
@@ -26,6 +27,7 @@ nonisolated struct SupabaseTransactionRow: Codable, Sendable {
     var date: Date
     var category: String
     var notes: String
+    var tags: String
     var recurrence_id: UUID?
     var deleted_at: Date?
 
@@ -37,6 +39,7 @@ nonisolated struct SupabaseTransactionRow: Codable, Sendable {
         date = value.date
         category = value.category
         notes = value.notes
+        tags = value.tagsRaw
         recurrence_id = value.recurrenceID
         deleted_at = value.deletedAt
     }
@@ -44,7 +47,7 @@ nonisolated struct SupabaseTransactionRow: Codable, Sendable {
     var remote: RemoteTransaction {
         RemoteTransaction(
             id: id, ownerID: owner_id, title: title, amount: amount, date: date,
-            category: category, notes: notes, recurrenceID: recurrence_id,
+            category: category, notes: notes, tagsRaw: tags, recurrenceID: recurrence_id,
             updatedAt: updated_at ?? Date.distantPast, deletedAt: deleted_at
         )
     }

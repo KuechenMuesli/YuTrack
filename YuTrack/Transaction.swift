@@ -10,6 +10,13 @@ class Transaction {
 	var category: String = ""
 	var recurrenceID: UUID?
 	var notes: String = ""
+	// Frei vergebene Schlagworte, als eine Zeichenkette am Datensatz -- siehe `FinanceTagList`.
+	var tagsRaw: String = ""
+
+	var tags: [String] {
+		get { FinanceTagList.decode(tagsRaw) }
+		set { tagsRaw = FinanceTagList.encode(newValue) }
+	}
 
 	// CloudKit verlangt to-many-Beziehungen optional; nach aussen bleibt es ein Array.
 	@Relationship(deleteRule: .cascade, inverse: \TransactionAttachment.transaction)

@@ -1237,6 +1237,19 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   laedt sonst in einem Rutsch den ganzen Zeitraum nach.
   Der Filter selbst bleibt unangetastet – `FinanceTransactionFilter.predicate` steht schon dicht an
   der Grenze des Typecheckers (siehe Kommentar dort), ein weiterer Term gehoert da nicht hinein.
+- **Tags an Buchungen liegen als eine Zeichenkette** (`Transaction.tagsRaw`, zerlegt in
+  `FinanceTagList`), nicht als eigene Tabelle mit Beziehung -- dieselbe Entscheidung wie bei
+  `reminderLeadTimesRaw`: der Abgleich reicht solche Felder unveraendert durch, und eine zweite
+  Art von Datensatz haette eine eigene Richtlinie und einen eigenen Grabstein gebraucht.
+  Getrennt wird mit **Zeilenumbruch**, nicht mit Komma: "Urlaub, Spanien" ist ein Tag.
+  **Wer den Fingerabdruck einer Buchung anfasst, muss beide Seiten anfassen** -- lokal und
+  Server. Nennen sie verschiedene Felder, gilt jede Buchung als beidseitig geaendert, und das
+  heisst: der Server gewinnt.
+- **Die Suche steht nicht im Praedikat.** Sie trifft Titel, Kategorie, Notizen *und* Tags -- das
+  waeren vier Terme statt einem, und ab sieben bricht der Typechecker ab. Sie laeuft deshalb wie
+  der Beleg-Filter daneben (`FinanceTransactionSearch`, rein und per `swift` pruefbar). Ob
+  ueberhaupt nachgefiltert werden muss, sagt `needsPostFilter` -- ohne Suche und ohne
+  Beleg-Filter beantwortet die Abfrage allein schon alles.
 - **Der Beleg-Filter ("Nur mit Beleg") laeuft neben dem Praedikat, nicht darin** – aus genau dem
   Grund darueber: der groesste Zweig liegt bei sechs Termen, ab sieben bricht der Typechecker ab.
   Die Regel steht an einer Stelle (`FinanceTransactionFilter.includes`), angewandt wird sie von

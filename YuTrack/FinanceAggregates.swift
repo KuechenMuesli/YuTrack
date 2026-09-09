@@ -483,11 +483,15 @@ nonisolated struct FinanceTransactionFilter: Hashable, Sendable {
     // Nicht zu einem #Predicate zusammenfassen: ab sieben Termen bricht der Typechecker ab.
     // Die Ausschlussliste entfällt, sobald eine Einschlussliste greift – eine Kategorie kann in
     // `categoryStates` nie beides zugleich sein.
+    //
+    // **Die Suche steht nicht mehr hier drin.** Sie soll Titel, Notizen *und* Tags treffen, und
+    // das waeren drei Terme statt einem -- der Typechecker macht das nicht mit. Sie laeuft
+    // deshalb wie der Beleg-Filter neben dem Praedikat (`includes`), und der groesste Zweig hier
+    // ist dadurch von sechs auf fuenf Terme geschrumpft.
     @MainActor
     var predicate: Predicate<Transaction> {
         let start: Date = effectiveStartDate
         let end: Date = effectiveEndDate
-        let search: String = searchText
         let included: [String] = effectiveIncludedCategories
         let excluded: [String] = excludedCategories
         let minimumAmount: Double = transactionType == .income ? 0 : -.infinity
@@ -498,27 +502,10 @@ nonisolated struct FinanceTransactionFilter: Hashable, Sendable {
         }
 
         if included.isEmpty {
-            if search.isEmpty {
-                return #Predicate<Transaction> { transaction in
-                    transaction.date >= start && transaction.date < end
-                        && transaction.amount > minimumAmount && transaction.amount < maximumAmount
-                        && excluded.contains(transaction.category) == false
-                }
-            }
-
             return #Predicate<Transaction> { transaction in
                 transaction.date >= start && transaction.date < end
                     && transaction.amount > minimumAmount && transaction.amount < maximumAmount
                     && excluded.contains(transaction.category) == false
-                    && transaction.title.localizedStandardContains(search)
-            }
-        }
-
-        if search.isEmpty {
-            return #Predicate<Transaction> { transaction in
-                transaction.date >= start && transaction.date < end
-                    && transaction.amount > minimumAmount && transaction.amount < maximumAmount
-                    && included.contains(transaction.category)
             }
         }
 
@@ -526,7 +513,6 @@ nonisolated struct FinanceTransactionFilter: Hashable, Sendable {
             transaction.date >= start && transaction.date < end
                 && transaction.amount > minimumAmount && transaction.amount < maximumAmount
                 && included.contains(transaction.category)
-                && transaction.title.localizedStandardContains(search)
         }
     }
 
@@ -536,8 +522,20 @@ nonisolated struct FinanceTransactionFilter: Hashable, Sendable {
     // an einer Stelle, auch wenn sie an zwei Stellen angewandt wird.
     @MainActor
     func includes(_ transaction: Transaction) -> Bool {
-        guard requiresReceipt else { return true }
-        return !(transaction.attachmentsValue?.isEmpty ?? true)
+        if requiresReceipt, transaction.attachmentsValue?.isEmpty ?? true { return false }
+        return FinanceTransactionSearch.matches(
+            searchText,
+            title: transaction.title,
+            category: transaction.category,
+            notes: transaction.notes,
+            tagsRaw: transaction.tagsRaw
+        )
+    }
+
+    // Ob die Abfrage allein schon alles beantwortet -- dann braucht keine Liste nachzufiltern und
+    // keine Seite nachzuladen.
+    var needsPostFilter: Bool {
+        requiresReceipt || !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     @MainActor
@@ -574,7 +572,7 @@ final class FinanceAggregateStore {
         guard countedFilter != filter || countedRevision != revision else { return }
         countedFilter = filter
         countedRevision = revision
-        guard filter.requiresReceipt else {
+        guard filter.needsPostFilter else {
             matchingTransactionCount = (try? context.fetchCount(filter.descriptor())) ?? 0
             return
         }

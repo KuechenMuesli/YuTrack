@@ -1,112 +1,57 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
-    "Code kopieren" : {
+    "Liste verlassen?" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Copy code"
+            "value" : "Leave list?"
           }
         }
       }
     },
-    "Neuen Code erstellen" : {
+    "Verlassen" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Create a new code"
+            "value" : "Leave"
           }
         }
       }
     },
-    "Einladung zurückziehen" : {
+    "Verlassen nicht möglich" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Withdraw invitation"
+            "value" : "Cannot leave"
           }
         }
       }
     },
-    "Wer neu beitritt" : {
+    "Die Liste gehört jemand anderem. Sie verschwindet nur bei dir – für alle anderen bleibt sie stehen." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Who joins from now on"
+            "value" : "The list belongs to someone else. It disappears only for you — for everyone else it stays."
           }
         }
       }
     },
-    "Sechsstelliger Code" : {
+    "Du siehst die Liste danach nicht mehr. Für alle anderen bleibt sie unverändert." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Six-digit code"
-          }
-        }
-      }
-    },
-    "Das ergibt keinen Code. Sechs Ziffern oder ein Einladungslink." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "That is not a code. Six digits, or an invitation link."
-          }
-        }
-      }
-    },
-    "Gilt für alle, die ab jetzt beitreten. Wer schon dabei ist, behält seine Rechte – die lassen sich unten je Person ändern." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Applies to everyone joining from now on. Anyone already in keeps their rights — those can be changed per person below."
-          }
-        }
-      }
-    },
-    "Ein zurückgezogener Code funktioniert sofort nicht mehr. Wer damit schon beigetreten ist, bleibt dabei. Ein neuer Code zieht den alten ebenfalls zurück." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A withdrawn code stops working immediately. Anyone who already joined with it stays. Creating a new code withdraws the old one as well."
-          }
-        }
-      }
-    },
-    "Diesen Code gibt es nicht oder er gilt nicht mehr." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This code does not exist or is no longer valid."
-          }
-        }
-      }
-    },
-    "Wer dir eine Liste freigibt, schickt dir einen Link oder einen sechsstelligen Code. Beides gehört hier hinein." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Whoever shares a list with you sends a link or a six-digit code. Either one belongs here."
+            "value" : "You will no longer see the list. For everyone else it stays unchanged."
           }
         }
       }
@@ -2344,6 +2289,7 @@
       "shouldTranslate" : false
     },
     "Code" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2359,6 +2305,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Require passcode"
+          }
+        }
+      }
+    },
+    "Code kopieren" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy code"
           }
         }
       }
@@ -2452,6 +2409,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "That current password is not correct."
+          }
+        }
+      }
+    },
+    "Das ergibt keinen Code. Sechs Ziffern oder ein Einladungslink." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That is not a code. Six digits, or an invitation link."
           }
         }
       }
@@ -3125,6 +3093,17 @@
         }
       }
     },
+    "Diesen Code gibt es nicht oder er gilt nicht mehr." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This code does not exist or is no longer valid."
+          }
+        }
+      }
+    },
     "diesen Monat" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3457,6 +3436,17 @@
         }
       }
     },
+    "Ein zurückgezogener Code funktioniert sofort nicht mehr. Wer damit schon beigetreten ist, bleibt dabei. Ein neuer Code zieht den alten ebenfalls zurück." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A withdrawn code stops working immediately. Anyone who already joined with it stays. Creating a new code withdraws the old one as well."
+          }
+        }
+      }
+    },
     "Eine eingeladene Person bekommt von iCloud keine Nachricht. Schick ihr diesen Link, damit sie beitreten kann. Wer nicht eingeladen ist, kann ihn nicht öffnen." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3669,6 +3659,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invitation accepted. The list will appear shortly."
+          }
+        }
+      }
+    },
+    "Einladung zurückziehen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdraw invitation"
           }
         }
       }
@@ -4731,6 +4732,17 @@
         }
       }
     },
+    "Gilt für alle, die ab jetzt beitreten. Wer schon dabei ist, behält seine Rechte – die lassen sich unten je Person ändern." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applies to everyone joining from now on. Anyone already in keeps their rights — those can be changed per person below."
+          }
+        }
+      }
+    },
     "Gilt für Gewicht, Körpergröße und die Mengen auf der Einkaufsliste. Bereits erfasste Werte werden umgerechnet, nicht überschrieben. Nährwerte bleiben in Gramm." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4761,6 +4773,9 @@
           }
         }
       }
+    },
+    "Gültig bis %@. Wer den Code abtippt statt den Link zu öffnen, kommt genauso hinein." : {
+
     },
     "Hakt einen Artikel auf der Einkaufsliste ab." : {
       "localizations" : {
@@ -6410,6 +6425,17 @@
         }
       }
     },
+    "Neuen Code erstellen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create a new code"
+          }
+        }
+      }
+    },
     "Neues Gewicht" : {
       "localizations" : {
         "en" : {
@@ -7182,6 +7208,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Black & white"
+          }
+        }
+      }
+    },
+    "Sechsstelliger Code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Six-digit code"
           }
         }
       }
@@ -8247,6 +8284,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Whoever opens the link"
+          }
+        }
+      }
+    },
+    "Wer dir eine Liste freigibt, schickt dir einen Link oder einen sechsstelligen Code. Beides gehört hier hinein." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whoever shares a list with you sends a link or a six-digit code. Either one belongs here."
+          }
+        }
+      }
+    },
+    "Wer neu beitritt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who joins from now on"
           }
         }
       }

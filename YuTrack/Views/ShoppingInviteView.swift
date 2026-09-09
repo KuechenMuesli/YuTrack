@@ -82,22 +82,24 @@ struct ShoppingInviteView: View {
     @ViewBuilder
     private var inviteSection: some View {
         if let invite, let url = invite.url {
+            // Der Code steht als Kopf ueber der Karte und nicht als erste Zeile darin: eine Zeile
+            // mit durchsichtigem Hintergrund traegt die abgerundete Oberkante der Karte, und die
+            // Karte darunter faengt dann sichtbar eckig an.
             Section {
-                Text(InviteCode.grouped(invite.code))
-                    .font(.system(.largeTitle, design: .rounded, weight: .semibold))
-                    .monospacedDigit()
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.vertical, 4)
-                    .listRowBackground(Color.clear)
-
                 ShoppingCopyButton(title: "Link kopieren", systemImage: "link", value: url.absoluteString)
                 ShoppingCopyButton(title: "Code kopieren", systemImage: "number", value: invite.code)
                 ShareLink(item: url) {
                     Label("Link teilen", systemImage: "square.and.arrow.up")
                 }
             } header: {
-                Text("Einladung")
+                Text(InviteCode.spaced(invite.code))
+                    .font(.system(.largeTitle, design: .rounded, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.primary)
+                    .textCase(nil)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.bottom, 8)
             } footer: {
                 Text("Gültig bis \(invite.expiresAt.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat))). Wer den Code abtippt statt den Link zu öffnen, kommt genauso hinein.")
             }

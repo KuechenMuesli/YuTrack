@@ -33,12 +33,19 @@ nonisolated enum InviteCode {
         return cleaned.count == length ? cleaned : nil
     }
 
-    // Zum Vorlesen in zwei Bloecken: sechs Ziffern am Stueck verliest man sich, drei und drei
-    // nicht. Nur die Anzeige -- eingegeben und gespeichert wird der Code ohne Luecke.
-    static func grouped(_ code: String) -> String {
-        guard code.count == length else { return code }
-        let middle = code.index(code.startIndex, offsetBy: length / 2)
-        return "\(code[code.startIndex..<middle]) \(code[middle...])"
+    // Zum Vorlesen und zum Tippen in zwei Bloecken: sechs Ziffern am Stueck verliest man sich,
+    // drei und drei nicht. Die Luecke steht schon beim Eingeben, deshalb wirkt sie ab der
+    // vierten Ziffer. Nur Anzeige -- eingegeben und gespeichert wird der Code ohne Luecke.
+    static func spaced(_ digits: String) -> String {
+        let half = length / 2
+        guard digits.count > half else { return digits }
+        let middle = digits.index(digits.startIndex, offsetBy: half)
+        return "\(digits[digits.startIndex..<middle]) \(digits[middle...])"
+    }
+
+    // Was beim Tippen im Feld stehen bleibt: Ziffern, hoechstens so viele wie ein Code hat.
+    static func digits(from text: String) -> String {
+        String(text.filter(\.isNumber).prefix(length))
     }
 }
 

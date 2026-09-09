@@ -72,6 +72,23 @@ final class ShoppingSyncEngine {
         }
     }
 
+    // Nach dem Verlassen einer fremden Liste: der zuletzt geeinigte Stand muss mit weg. Sonst
+    // liest der Planer beim naechsten Durchgang "hier weg, aber bekannt" als Loeschung und
+    // schickt Grabsteine fuer eine Liste, die jemand anderem gehoert.
+    func forgetSyncState(listID: UUID, itemIDs: [UUID]) async {
+        guard let sessions = backend.sessions,
+              let userID = try? await sessions.currentUserID()
+        else { return }
+
+        var state = ShoppingSyncState.load(for: userID)
+        state.lists[listID] = nil
+        for id in itemIDs {
+            state.items[id] = nil
+            state.images[id] = nil
+        }
+        state.save(for: userID)
+    }
+
     // Hochgeladen wird sofort, wenn sich hier etwas aendert -- der Takt fragt nur noch nach, was
     // von anderswo kam. Verglichen wird dafuer allein hier gegen zuletzt geeinigt, ohne den
     // Server zu fragen: sonst haenge der Artikel auf der Liste wieder an einer Antwort aus dem

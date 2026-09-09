@@ -3121,9 +3121,15 @@ struct ShoppingListEditorView: View {
     @State private var showingNewLayoutAlert = false
     @State private var newLayoutName = ""
     @State private var showingDeleteConfirmation = false
+    // Nur Ziffern, hoechstens sechs. Die Luecke ist Anzeige und steht in `inviteFieldText`.
     @State private var inviteInput = ""
     @State private var isJoining = false
     @State private var joinErrorMessage: String?
+    @State private var leaveErrorMessage: String?
+    @State private var pasteFailed = false
+    // Ein Fehlversuch zaehlt beim Server gegen die Bremse. Derselbe Code wird deshalb nicht
+    // zweimal von selbst probiert -- nur auf ausdruecklichen Druck.
+    @State private var autoAttemptedCode: String?
 
     init(mode: ShoppingListEditorMode, onSave: @escaping (UUID) -> Void = { _ in }) {
         self.mode = mode
@@ -3158,6 +3164,11 @@ struct ShoppingListEditorView: View {
     private var isGuestShare: Bool {
         guard case .edit(let list) = mode else { return false }
         return list.isShared && !list.isSharedByMe
+    }
+
+    private var isGuestList: Bool {
+        guard case .edit(let list) = mode else { return false }
+        return ShoppingListRemoval.isGuest(list)
     }
 
     private var isLastRemainingList: Bool {
@@ -3212,12 +3223,14 @@ struct ShoppingListEditorView: View {
 
                 if isEditing {
                     Section {
-                        Button("Liste löschen", role: .destructive) {
+                        Button(isGuestList ? "Liste verlassen" : "Liste löschen", role: .destructive) {
                             showingDeleteConfirmation = true
                         }
-                        .disabled(isLastRemainingList)
+                        .disabled(!isGuestList && isLastRemainingList)
                     } footer: {
-                        if isLastRemainingList {
+                        if isGuestList {
+                            Text("Die Liste gehört jemand anderem. Sie verschwindet nur bei dir – für alle anderen bleibt sie stehen.")
+                        } else if isLastRemainingList {
                             Text("Die letzte verbleibende Liste kann nicht gelöscht werden.")
                         }
                     }
@@ -3249,15 +3262,26 @@ struct ShoppingListEditorView: View {
             } message: {
                 Text(joinErrorMessage ?? "")
             }
+            .alert("Verlassen nicht möglich", isPresented: leaveErrorBinding) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(leaveErrorMessage ?? "")
+            }
             .confirmationDialog(
-                "Liste löschen?",
+                isGuestList ? "Liste verlassen?" : "Liste löschen?",
                 isPresented: $showingDeleteConfirmation,
                 titleVisibility: .visible
             ) {
-                Button("Löschen", role: .destructive) { deleteList() }
+                if isGuestList {
+                    Button("Verlassen", role: .destructive) { leaveList() }
+                } else {
+                    Button("Löschen", role: .destructive) { deleteList() }
+                }
                 Button("Abbrechen", role: .cancel) {}
             } message: {
-                Text("Alle Artikel dieser Liste werden ebenfalls gelöscht.")
+                Text(isGuestList
+                     ? "Du siehst die Liste danach nicht mehr. Für alle anderen bleibt sie unverändert."
+                     : "Alle Artikel dieser Liste werden ebenfalls gelöscht.")
             }
         }
     }
@@ -3269,30 +3293,29 @@ struct ShoppingListEditorView: View {
             HStack {
                 // Zifferntastatur: der Code besteht aus sechs Ziffern, und ein Link kommt ueber
                 // den Einfuegen-Knopf herein, nicht ueber die Tastatur.
-                TextField("Sechsstelliger Code", text: $inviteInput)
+                TextField("Sechsstelliger Code", text: inviteFieldText)
                     .keyboardType(.numberPad)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .onSubmit { join() }
+                    .font(.system(.body, design: .rounded))
+                    .monospacedDigit()
+                    .onSubmit { join(silently: false) }
 
                 PasteButton(payloadType: String.self) { strings in
-                    guard let text = strings.first else { return }
-                    inviteInput = text
-                    join()
+                    paste(strings.first)
                 }
                 .labelStyle(.iconOnly)
                 .buttonBorderShape(.capsule)
             }
 
             // Ohne diesen Hinweis tut ein Einfuegen, das keinen Code enthaelt, sichtbar gar nichts.
-            if !inviteInput.isEmpty, InviteCode.extract(from: inviteInput) == nil {
+            // Beim Tippen steht er nicht da: eine halb eingegebene Zahl ist kein Fehler.
+            if pasteFailed {
                 Label("Das ergibt keinen Code. Sechs Ziffern oder ein Einladungslink.", systemImage: "exclamationmark.circle")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
 
             Button {
-                join()
+                join(silently: false)
             } label: {
                 if isJoining {
                     ProgressView()
@@ -3306,13 +3329,44 @@ struct ShoppingListEditorView: View {
         } footer: {
             Text("Wer dir eine Liste freigibt, schickt dir einen Link oder einen sechsstelligen Code. Beides gehört hier hinein.")
         }
+        // Sobald die sechste Ziffer steht, wird es versucht -- ohne dass jemand noch einen Knopf
+        // sucht. Geht es schief, bleibt die Maske stehen und sagt nichts: wer gerade tippt, hat
+        // sich vielleicht nur vertippt, und ein Fehler mitten in der Eingabe waere im Weg.
+        .onChange(of: inviteInput) { _, _ in
+            pasteFailed = false
+            guard let code = InviteCode.extract(from: inviteInput), code != autoAttemptedCode else { return }
+            autoAttemptedCode = code
+            join(silently: true)
+        }
+    }
+
+    // Ziffern hinein, Luecke heraus: gespeichert wird der Code ohne Luecke, im Feld steht er mit.
+    private var inviteFieldText: Binding<String> {
+        Binding(
+            get: { InviteCode.spaced(inviteInput) },
+            set: { inviteInput = InviteCode.digits(from: $0) }
+        )
+    }
+
+    // Eingefuegt wird meist ein Link, nicht eine Zahl -- deshalb erst herausloesen, dann ins Feld.
+    private func paste(_ text: String?) {
+        guard let text, let code = InviteCode.extract(from: text) else {
+            pasteFailed = true
+            return
+        }
+        pasteFailed = false
+        inviteInput = code
     }
 
     private var joinErrorBinding: Binding<Bool> {
         Binding(get: { joinErrorMessage != nil }, set: { if !$0 { joinErrorMessage = nil } })
     }
 
-    private func join() {
+    private var leaveErrorBinding: Binding<Bool> {
+        Binding(get: { leaveErrorMessage != nil }, set: { if !$0 { leaveErrorMessage = nil } })
+    }
+
+    private func join(silently: Bool) {
         guard let code = InviteCode.extract(from: inviteInput), !isJoining else { return }
 
         isJoining = true
@@ -3321,6 +3375,7 @@ struct ShoppingListEditorView: View {
 
             switch await ShoppingInviteAcceptor.shared.join(code: code, in: modelContext) {
             case let .failed(message):
+                guard !silently else { return }
                 joinErrorMessage = message
             case let .joined(listID):
                 UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
@@ -3381,6 +3436,21 @@ struct ShoppingListEditorView: View {
         try? modelContext.save()
         refreshSiriListVocabulary()
         dismiss()
+    }
+
+    private func leaveList() {
+        guard case .edit(let list) = mode else { return }
+        let remainingList = allLists.first { $0.id != list.id }
+
+        Task {
+            if let message = await ShoppingListRemoval.leave(list, in: modelContext) {
+                leaveErrorMessage = message
+                return
+            }
+            refreshSiriListVocabulary()
+            if let remainingList { onSave(remainingList.id) }
+            dismiss()
+        }
     }
 
     private func deleteList() {
@@ -3655,6 +3725,20 @@ struct ShoppingListsHomeView: View {
                     }
                     .tint(.blue)
                 }
+                // Ausdruecklich statt der Standardgeste von `onDelete`: die heisst immer
+                // "Löschen", und bei einer fremden Liste waere das das falsche Wort fuer das,
+                // was passiert.
+                .swipeActions(edge: .trailing) {
+                    let isGuest = ShoppingListRemoval.isGuest(list)
+                    Button(role: .destructive) {
+                        remove(list)
+                    } label: {
+                        Label(
+                            isGuest ? "Verlassen" : "Löschen",
+                            systemImage: isGuest ? "rectangle.portrait.and.arrow.right" : "trash"
+                        )
+                    }
+                }
             }
             .onMove(perform: moveLists)
             .onDelete(perform: deleteLists)
@@ -3768,13 +3852,27 @@ struct ShoppingListsHomeView: View {
     // auch bei den Eingeladenen -- dafuer braucht es hier nichts weiter.
     private func endSharingBeforeDeleting(_ list: ShoppingList) {}
 
+    private func remove(_ list: ShoppingList) {
+        guard let index = lists.firstIndex(where: { $0.id == list.id }) else { return }
+        deleteLists(offsets: IndexSet(integer: index))
+    }
+
     private func deleteLists(offsets: IndexSet) {
         for index in offsets {
+            let list = lists[index]
+
+            // Eine fremde Liste wird verlassen, nicht geloescht -- und das darf auch die letzte
+            // sein: sonst sitzt man in der Liste eines anderen fest. Fehlt danach jede, legt
+            // `ShoppingDefaultsResolver` eine neue an.
+            if ShoppingListRemoval.isGuest(list) {
+                leave(list)
+                continue
+            }
+
             guard lists.count > 1 else {
                 blockedDeletionMessage = String(localized: "Es muss mindestens eine Liste vorhanden sein.")
                 continue
             }
-            let list = lists[index]
             let wasSelected = selectedList?.id == list.id
             shoppingSession.endIfRunning(for: list.id)
             endSharingBeforeDeleting(list)
@@ -3791,6 +3889,26 @@ struct ShoppingListsHomeView: View {
         }
         try? modelContext.save()
         refreshSiriListVocabulary()
+    }
+
+    private func leave(_ list: ShoppingList) {
+        let listID = list.id
+        let wasSelected = selectedList?.id == listID
+        shoppingSession.endIfRunning(for: listID)
+
+        Task {
+            if let message = await ShoppingListRemoval.leave(list, in: modelContext) {
+                blockedDeletionMessage = message
+                return
+            }
+
+            if lastUsedListIDString == listID.uuidString { lastUsedListIDString = "" }
+            if selectedList?.id == listID { selectedList = nil }
+            if wasSelected, selectedList == nil {
+                selectedList = lists.first { $0.id != listID }
+            }
+            refreshSiriListVocabulary()
+        }
     }
 }
 

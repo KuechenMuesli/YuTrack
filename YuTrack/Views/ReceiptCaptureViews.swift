@@ -137,4 +137,20 @@ nonisolated enum ReceiptThumbnailRenderer {
         guard let page = PDFDocument(data: data)?.page(at: 0) else { return nil }
         return page.thumbnail(of: size, for: .cropBox).pngData()
     }
+
+    static func downscaledImage(_ data: Data, longestEdge: CGFloat) -> Data? {
+        guard let image = UIImage(data: data) else { return nil }
+
+        let currentEdge = max(image.size.width, image.size.height)
+        guard currentEdge > longestEdge else { return data }
+
+        let scale = longestEdge / currentEdge
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }.jpegData(compressionQuality: 0.8)
+    }
 }

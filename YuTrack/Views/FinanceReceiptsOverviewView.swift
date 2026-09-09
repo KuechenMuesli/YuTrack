@@ -25,42 +25,32 @@ struct FinanceReceiptsOverviewView: View {
             }
     }
 
-    private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: 128, maximum: 190), spacing: 12)]
-    }
-
     var body: some View {
         let visibleEntries = entries
         let sections = FinanceReceiptSection.sections(for: visibleEntries)
 
-        return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 24, pinnedViews: .sectionHeaders) {
-                ForEach(sections) { section in
-                    Section {
-                        LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                            ForEach(section.entries) { entry in
-                                FinanceReceiptTile(
-                                    entry: entry,
-                                    emoji: emoji(for: entry),
-                                    dateDisplayFormat: dateDisplayFormat,
-                                    onOpenReceipt: { open(entry) },
-                                    onOpenTransaction: { editedTransaction = entry.transaction }
-                                )
-                            }
-                        }
-                        .padding(.horizontal)
-                    } header: {
-                        FinanceReceiptSectionHeader(
-                            title: section.title(dateDisplayFormat: dateDisplayFormat),
-                            count: section.entries.count
+        return List {
+            ForEach(sections) { section in
+                Section {
+                    ForEach(section.entries) { entry in
+                        FinanceReceiptRow(
+                            entry: entry,
+                            emoji: emoji(for: entry),
+                            dateDisplayFormat: dateDisplayFormat,
+                            onOpenReceipt: { open(entry) },
+                            onOpenTransaction: { editedTransaction = entry.transaction }
                         )
+                    }
+                } header: {
+                    HStack {
+                        Text(section.title(dateDisplayFormat: dateDisplayFormat))
+                        Spacer()
+                        Text("\(section.entries.count)")
                     }
                 }
             }
-            .padding(.vertical)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
-        .scrollDismissesKeyboard(.immediately)
+        .listStyle(.insetGrouped)
         .overlay {
             if visibleEntries.isEmpty {
                 emptyState
@@ -69,14 +59,6 @@ struct FinanceReceiptsOverviewView: View {
         .searchable(text: $searchText, prompt: Text("Beleg oder Buchung suchen"))
         .navigationTitle("Belege")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Text("\(attachments.count)")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel(Text("\(attachments.count) Belege"))
-            }
-        }
         .sheet(item: $openedReceipts) { request in
             ReceiptViewer(
                 documents: request.documents,
@@ -228,26 +210,9 @@ struct FinanceReceiptSection: Identifiable {
     }
 }
 
-private struct FinanceReceiptSectionHeader: View {
-    let title: String
-    let count: Int
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title)
-                .font(.headline)
-            Text("\(count)")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Spacer()
-        }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .background(.bar)
-    }
-}
-
-private struct FinanceReceiptTile: View {
+// Links der Beleg, rechts die Buchung -- beides eigene Tap-Ziele: der Beleg oeffnet den
+// Betrachter, die Angaben daneben die Buchung.
+private struct FinanceReceiptRow: View {
     @Environment(\.appTheme) private var theme: AppTheme
 
     let entry: FinanceReceiptEntry
@@ -257,15 +222,17 @@ private struct FinanceReceiptTile: View {
     let onOpenTransaction: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        HStack(spacing: 12) {
             Button(action: onOpenReceipt) {
                 FinanceReceiptPreview(attachment: entry.attachment)
+                    .frame(width: 44, height: 58)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Beleg ansehen"))
 
-            caption
+            details
         }
+        .padding(.vertical, 4)
         .contextMenu {
             Button {
                 onOpenReceipt()
@@ -284,40 +251,50 @@ private struct FinanceReceiptTile: View {
     }
 
     @ViewBuilder
-    private var caption: some View {
+    private var details: some View {
         if let transaction = entry.transaction {
             Button(action: onOpenTransaction) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
-                        Text(emoji)
-                            .font(.caption)
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 3) {
                         Text(transaction.title)
-                            .font(.footnote.weight(.medium))
+                            .font(.body.weight(.medium))
                             .lineLimit(1)
+
+                        HStack(spacing: 4) {
+                            Text(emoji)
+                            Text(transaction.category)
+                                .lineLimit(1)
+                            Text("·")
+                                .foregroundStyle(.tertiary)
+                            Text(transaction.date.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat)))
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
-                    HStack(spacing: 4) {
-                        Text(transaction.amount, format: .currency(code: "EUR"))
-                            .foregroundStyle(transaction.amount < 0 ? Color.secondary : theme.incomeColor)
-                        Text("·")
-                            .foregroundStyle(.tertiary)
-                        Text(transaction.date.formatted(DateDisplay.styled(.dateTime.day().month(), format: dateDisplayFormat)))
-                            .foregroundStyle(.secondary)
-                    }
-                    .font(.caption2)
-                    .lineLimit(1)
+
+                    Spacer(minLength: 8)
+
+                    Text(transaction.amount, format: .currency(code: "EUR"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(transaction.amount < 0 ? Color.primary : theme.incomeColor)
+                        .lineLimit(1)
+
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.tertiary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("Buchung bearbeiten"))
+            .accessibilityHint(Text("Öffnet die Buchung"))
         } else {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(entry.title)
-                    .font(.footnote.weight(.medium))
+                    .font(.body.weight(.medium))
                     .lineLimit(1)
                 Text("Ohne Buchung")
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -326,11 +303,11 @@ private struct FinanceReceiptTile: View {
 }
 
 // Der Beleg wird verkleinert im Hintergrund gerendert und im Zwischenspeicher gehalten: die
-// Originale sind mehrere Megabyte gross, und beim Zurueckscrollen kaeme sonst jede Kachel erneut
+// Originale sind mehrere Megabyte gross, und beim Zurueckscrollen kaeme sonst jede Zeile erneut
 // durch das Rendern.
 //
 // `attachment.data` liegt in `.externalStorage` und wird beim Zugriff von der Platte geholt --
-// deshalb steht die Pruefung im Ladeschritt und nicht im `body`, der je Kachel vielfach laeuft.
+// deshalb steht die Pruefung im Ladeschritt und nicht im `body`, der je Zeile vielfach laeuft.
 private struct FinanceReceiptPreview: View {
     let attachment: TransactionAttachment
 
@@ -341,7 +318,7 @@ private struct FinanceReceiptPreview: View {
     var body: some View {
         ZStack {
             Rectangle()
-                .fill(Color(uiColor: .secondarySystemGroupedBackground))
+                .fill(Color(uiColor: .tertiarySystemFill))
 
             if let image {
                 Image(uiImage: image)
@@ -351,15 +328,14 @@ private struct FinanceReceiptPreview: View {
                 placeholder(systemImage: "icloud.and.arrow.down")
             } else if isRendering {
                 ProgressView()
+                    .controlSize(.small)
             } else {
                 placeholder(systemImage: attachment.isPDF ? "doc.text" : "doc.richtext")
             }
         }
-        .frame(maxWidth: .infinity)
-        .aspectRatio(3.0 / 4.0, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.08))
         }
         .task(id: attachment.id) {
@@ -369,7 +345,7 @@ private struct FinanceReceiptPreview: View {
 
     private func placeholder(systemImage: String) -> some View {
         Image(systemName: systemImage)
-            .font(.title2)
+            .font(.footnote)
             .foregroundStyle(.secondary)
     }
 
@@ -391,8 +367,8 @@ private struct FinanceReceiptPreview: View {
         let isPDF = attachment.isPDF
         let rendered = await Task.detached(priority: .utility) {
             isPDF
-                ? ReceiptThumbnailRenderer.firstPagePNG(ofPDF: data, size: CGSize(width: 360, height: 480))
-                : ReceiptThumbnailRenderer.downscaledImage(data, longestEdge: 480)
+                ? ReceiptThumbnailRenderer.firstPagePNG(ofPDF: data, size: CGSize(width: 180, height: 240))
+                : ReceiptThumbnailRenderer.downscaledImage(data, longestEdge: 240)
         }.value
 
         guard let rendered, let decoded = UIImage(data: rendered) else { return }
@@ -407,7 +383,7 @@ final class ReceiptThumbnailCache {
     private let cache = NSCache<NSUUID, UIImage>()
 
     private init() {
-        cache.countLimit = 200
+        cache.countLimit = 300
     }
 
     func image(for id: UUID) -> UIImage? {

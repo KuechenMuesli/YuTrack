@@ -7,6 +7,9 @@
     "-" : {
       "shouldTranslate" : false
     },
+    "·" : {
+      "shouldTranslate" : false
+    },
     "„%@“ gehört auf dem Server einem anderen Konto und wird nicht abgeglichen." : {
       "localizations" : {
         "en" : {
@@ -1641,83 +1644,6 @@
         }
       }
     },
-    "Belege" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Receipts"
-          }
-        }
-      }
-    },
-    "Belege, die du an eine Buchung hängst, sammeln sich hier." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Receipts you attach to a transaction collect here."
-          }
-        }
-      }
-    },
-    "Beleg oder Buchung suchen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Search receipt or transaction"
-          }
-        }
-      }
-    },
-    "Buchung" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transaction"
-          }
-        }
-      }
-    },
-    "Keine Belege" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No receipts"
-          }
-        }
-      }
-    },
-    "Ohne Buchung" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Without transaction"
-          }
-        }
-      }
-    },
-    "%lld Belege" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld receipts"
-          }
-        }
-      }
-    },
     "Beleg ansehen" : {
       "localizations" : {
         "en" : {
@@ -1748,12 +1674,45 @@
         }
       }
     },
+    "Beleg oder Buchung suchen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search receipt or transaction"
+          }
+        }
+      }
+    },
     "Beleg wird gelesen …" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reading receipt …"
+          }
+        }
+      }
+    },
+    "Belege" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receipts"
+          }
+        }
+      }
+    },
+    "Belege, die du an eine Buchung hängst, sammeln sich hier." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receipts you attach to a transaction collect here."
           }
         }
       }
@@ -1980,6 +1939,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "British"
+          }
+        }
+      }
+    },
+    "Buchung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transaction"
           }
         }
       }
@@ -4978,6 +4948,17 @@
         }
       }
     },
+    "Keine Belege" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No receipts"
+          }
+        }
+      }
+    },
     "Keine Buchungen" : {
       "localizations" : {
         "en" : {
@@ -6455,6 +6436,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Without a photo you appear in shared lists as your initials in this color."
+          }
+        }
+      }
+    },
+    "Öffnet die Buchung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the transaction"
+          }
+        }
+      }
+    },
+    "Ohne Buchung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without transaction"
           }
         }
       }

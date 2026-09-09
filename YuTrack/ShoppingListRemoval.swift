@@ -16,6 +16,13 @@ enum ShoppingListRemoval {
     // lautet bewusst "gehoert die Liste jemand anderem, dem ich nicht als Admin zuarbeite" und
     // nicht "bin ich Eigentuemer" -- eine gerade angelegte eigene Liste kennt noch keine
     // Mitgliederzeile und waere sonst faelschlich fremd.
+    // Eine geteilte Liste wird **immer** verlassen, auch vom Eigentuemer: geloescht wird sie erst,
+    // wenn der Letzte gegangen ist. Alles andere hiesse, dass einer den anderen ihre Liste unter
+    // den Fuessen wegzieht. Die Nachfolge regelt der Server (`leave_shopping_list`).
+    static func leavesInsteadOfDeleting(_ list: ShoppingList) -> Bool {
+        ShoppingMemberDirectory.shared.isShared(listID: list.id)
+    }
+
     static func canManageList(_ list: ShoppingList) -> Bool {
         !isGuest(list) || ShoppingMemberDirectory.shared.canManageMembers(of: list.id)
     }
@@ -24,15 +31,11 @@ enum ShoppingListRemoval {
     // Bestand. Umgekehrt speichert das Loeschen, `didSave` stoesst das Hochladen an, und der
     // Planer sieht "hier weg, dort bekannt" -- genau den Grabstein, den es zu vermeiden gilt.
     static func leave(_ list: ShoppingList, in context: ModelContext) async -> String? {
-        guard let userID = ShoppingMemberDirectory.shared.currentUserID else {
-            return String(localized: "Dafür musst du angemeldet sein.")
-        }
-
         let listID = list.id
         let itemIDs = list.items.map(\.id)
 
         do {
-            try await BackendEnvironment.shared.shopping.removeMember(userID: userID, fromList: listID)
+            try await BackendEnvironment.shared.shopping.leaveList(listID)
         } catch {
             return error.localizedDescription
         }

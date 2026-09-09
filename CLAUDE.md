@@ -132,6 +132,11 @@ Laeuft ueber das Konto und Supabase, siehe [Abgleich der Einkaufslisten mit dem
 Server](#abgleich-der-einkaufslisten-mit-dem-server). Freigegeben wird ueber einen Einladungslink
 im Titelmenue der Liste ("Freigabe verwalten"); dort stehen auch die Mitglieder samt Rolle.
 
+**Alles zu einer Liste steht in `ShoppingListManagementView`** ("Liste verwalten"): Emoji und Name
+oben, darunter das Layout (beides nur fuer Eigentuemer und Admins), die eigene Finanzkategorie
+(die haengt am Geraet und reist nicht mit), die Einladungen als **Unterseite** -- sie werden selten
+gebraucht, wer dabei ist viel oefter -- die Mitglieder, und ganz unten der Weg hinaus.
+
 **Beigetreten wird beim Anlegen einer Liste**, nicht ueber einen eigenen Bildschirm: der Weg
 hinein ist derselbe Wunsch wie "neue Liste", und ein zweiter Knopf in der Uebersicht haette den
 haeufigen Fall um einen Tap verlaengert. Ob dort ein Code oder ein Link landet, ist egal --
@@ -665,6 +670,13 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   Eigentuemer eine Sammlung von Links, von denen er keinen mehr zuordnen kann. Die Rolle am Code
   laesst sich nachtraeglich aendern; sie gilt fuer **kuenftige** Beitritte. Wer schon dabei ist,
   behaelt seine Rolle: die steht in der Mitgliederliste, nicht am Code.
+- **Eine geteilte Liste wird immer verlassen, nie geloescht** -- auch vom Eigentuemer. Geloescht
+  wird sie erst, wenn der Letzte gegangen ist; alles andere hiesse, dass einer den anderen ihre
+  Liste unter den Fuessen wegzieht. Geht der Eigentuemer, uebernimmt ein Admin, sonst irgendwer.
+  Das regelt `leave_shopping_list` auf dem Server -- **nicht** ein Loeschen der eigenen
+  Mitgliedszeile: seit den Admin-Rollen darf nur ein Admin an `shopping_list_members` schreiben,
+  ein Bearbeiter kaeme also nicht einmal an die eigene Zeile. Die Richtlinie filtert das **still**
+  weg: die Anfrage kommt als Erfolg zurueck und hat nichts getan.
 - **Eine fremde Liste wird verlassen, nicht geloescht** (`ShoppingListRemoval`). Beides sah
   vorher gleich aus, und das Ergebnis war fatal: der Abgleich trug einen Grabstein ein, und die
   Liste war fuer **alle** weg -- auch fuer den Eigentuemer. Zwei Seiten sichern das:

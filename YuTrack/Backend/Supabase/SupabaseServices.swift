@@ -244,6 +244,21 @@ nonisolated struct SupabaseShoppingService: ShoppingSyncService {
         }
     }
 
+    func leaveList(_ listID: UUID) async throws {
+        let request = try transport.rpcRequest(
+            function: "leave_shopping_list",
+            accessToken: try await sessions.accessToken(),
+            arguments: ["target_list": listID.uuidString]
+        )
+        let data = try await transport.send(request)
+        guard try transport.decode(Bool.self, from: data) else {
+            throw BackendError.server(
+                status: 200,
+                message: String(localized: "Der Server hat das Verlassen nicht ausgeführt.")
+            )
+        }
+    }
+
     func upsertOwnProfile(_ profile: RemoteProfile) async throws {
         try await upsert(rows: [SupabaseProfileRow(profile)], into: "profiles")
     }

@@ -73,6 +73,9 @@ nonisolated protocol ShoppingSyncService: Sendable {
     // Beteiligten muessen zusammen umspringen, sonst hat die Liste zwischendrin zwei
     // Eigentuemer oder keinen.
     func transferOwnership(ofList listID: UUID, to userID: UUID) async throws
+    // Verlassen ist kein gewoehnliches Loeschen der eigenen Mitgliedszeile: die Richtlinie laesst
+    // das gar nicht zu, und es haengt die Nachfolge daran. Beides regelt der Server.
+    func leaveList(_ listID: UUID) async throws
     func upsertOwnProfile(_ profile: RemoteProfile) async throws
     // Ein Grabstein braucht die alte Zeile nicht: gesetzt wird eine einzige Spalte. Das ist der
     // Unterschied, der das sofortige Hochladen ohne vorheriges Holen ueberhaupt erlaubt.
@@ -157,6 +160,7 @@ nonisolated struct UnconfiguredShoppingSyncService: ShoppingSyncService {
     func setMember(_ member: RemoteShoppingMember) async throws { throw BackendError.notConfigured }
     func removeMember(userID: UUID, fromList listID: UUID) async throws { throw BackendError.notConfigured }
     func transferOwnership(ofList listID: UUID, to userID: UUID) async throws { throw BackendError.notConfigured }
+    func leaveList(_ listID: UUID) async throws { throw BackendError.notConfigured }
     func upsertOwnProfile(_ profile: RemoteProfile) async throws { throw BackendError.notConfigured }
     func markDeleted(_ ids: [UUID], of kind: ShoppingRecordKind) async throws { throw BackendError.notConfigured }
 }

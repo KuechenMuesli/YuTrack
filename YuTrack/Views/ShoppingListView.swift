@@ -230,7 +230,7 @@ struct ShoppingListView: View {
                 ShoppingLayoutsView()
             }
             .sheet(isPresented: $showingInviteSheet) {
-                ShoppingInviteView(list: list)
+                ShoppingListManagementView(list: list)
             }
             .sheet(isPresented: $showingImportSheet) {
                 ShoppingListImportView(initialText: sharedImportText) { text in
@@ -405,7 +405,7 @@ struct ShoppingListView: View {
             Button {
                 showingInviteSheet = true
             } label: {
-                Label("Freigabe verwalten", systemImage: "person.2")
+                Label("Liste verwalten", systemImage: "person.2")
             }
         }
     }
@@ -3168,7 +3168,7 @@ struct ShoppingListEditorView: View {
 
     private var isGuestList: Bool {
         guard case .edit(let list) = mode else { return false }
-        return ShoppingListRemoval.isGuest(list)
+        return ShoppingListRemoval.leavesInsteadOfDeleting(list)
     }
 
     private var isLastRemainingList: Bool {
@@ -3628,7 +3628,7 @@ struct ShoppingListsHomeView: View {
             }
         }
         .sheet(item: $sharingList) { list in
-            ShoppingInviteView(list: list)
+            ShoppingListManagementView(list: list)
         }
         .sheet(isPresented: $showingNewListSheet) {
             ShoppingListEditorView(mode: .create) { newID in
@@ -3724,7 +3724,7 @@ struct ShoppingListsHomeView: View {
                     Button {
                         sharingList = list
                     } label: {
-                        Label("Freigeben", systemImage: "person.2")
+                        Label("Verwalten", systemImage: "person.2")
                     }
                     .tint(.blue)
                 }
@@ -3732,7 +3732,7 @@ struct ShoppingListsHomeView: View {
                 // "Löschen", und bei einer fremden Liste waere das das falsche Wort fuer das,
                 // was passiert.
                 .swipeActions(edge: .trailing) {
-                    let isGuest = ShoppingListRemoval.isGuest(list)
+                    let isGuest = ShoppingListRemoval.leavesInsteadOfDeleting(list)
                     Button(role: .destructive) {
                         remove(list)
                     } label: {
@@ -3747,7 +3747,6 @@ struct ShoppingListsHomeView: View {
                 }
             }
             .onMove(perform: moveLists)
-            .onDelete(perform: deleteLists)
         }
         .refreshable {
         }
@@ -3870,7 +3869,7 @@ struct ShoppingListsHomeView: View {
             // Eine fremde Liste wird verlassen, nicht geloescht -- und das darf auch die letzte
             // sein: sonst sitzt man in der Liste eines anderen fest. Fehlt danach jede, legt
             // `ShoppingDefaultsResolver` eine neue an.
-            if ShoppingListRemoval.isGuest(list) {
+            if ShoppingListRemoval.leavesInsteadOfDeleting(list) {
                 leave(list)
                 continue
             }

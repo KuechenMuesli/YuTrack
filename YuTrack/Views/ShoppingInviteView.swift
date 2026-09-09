@@ -4,73 +4,72 @@ import UIKit
 
 // Einladen ueber das Konto, nicht ueber iCloud. Der Bildschirm steht bewusst neben der bisherigen
 // Freigabe: solange beide Wege existieren, soll erkennbar bleiben, welcher gerade benutzt wird.
-struct ShoppingInviteView: View {
+struct ShoppingListManagementView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(\.appTheme) private var theme: AppTheme
     @Environment(\.dateDisplayFormat) private var dateDisplayFormat
 
-    let list: ShoppingList
+    @Bindable var list: ShoppingList
 
-    @State private var role: RemoteShoppingRole = .editor
-    @State private var invite: ShoppingInvite?
+    @Query(sort: \ShoppingLayout.createdAt) private var allLayouts: [ShoppingLayout]
+    @Query(sort: \TransactionCategory.sortOrder) private var financeCategories: [TransactionCategory]
+
     @State private var errorMessage: String?
-    @State private var isWorking = false
     @State private var members: [RemoteShoppingMember] = []
     @State private var names: [UUID: String] = [:]
+    @State private var showingLeaveConfirmation = false
 
     private var backend: BackendEnvironment { .shared }
 
     var body: some View {
         NavigationStack {
             Form {
-                if !members.isEmpty {
-                    Section {
-                        ForEach(members, id: \.userID) { member in
-                            let isMe = member.userID == ShoppingMemberDirectory.shared.currentUserID
-                            let canManage = canManageMembers && member.role != .owner && !isMe
+                headerSection
 
-                            NavigationLink {
-                                ShoppingMemberDetailView(
-                                    member: member,
-                                    name: names[member.userID],
-                                    isMe: isMe,
-                                    canManage: canManageMembers,
-                                    canTransferOwnership: isOwner,
-                                    onChangeRole: { newRole in
-                                        await change(member, to: newRole)
-                                    },
-                                    onTransferOwnership: {
-                                        await transferOwnership(to: member)
-                                    },
-                                    onRemove: {
-                                        await remove(member)
-                                    }
-                                )
-                            } label: {
-                                ShoppingMemberRow(
-                                    member: member,
-                                    name: names[member.userID],
-                                    isMe: isMe,
-                                    canManage: canManage,
-                                    onRemove: { Task { _ = await remove(member) } }
-                                )
+                if canManage {
+                    Section {
+                        Picker("Standard-Layout", selection: layoutBinding) {
+                            ForEach(selectableLayouts) { layout in
+                                Text(layout.name).tag(Optional(layout.id))
                             }
                         }
-                    } header: {
-                        Text("Wer Zugriff hat")
                     } footer: {
-                        if canManageMembers {
-                            Text("Tippe auf eine Person, um ihre Rechte zu ändern.")
+                        Text("Legt fest, welche Kategorien und deren Reihenfolge diese Liste verwendet – für alle.")
+                    }
+                }
+
+                Section {
+                    Picker("Finanzkategorie", selection: $list.defaultFinanceCategoryName) {
+                        Text("Keine").tag(String?.none)
+                        ForEach(financeCategories) { category in
+                            Text("\(category.emoji) \(category.name)").tag(Optional(category.name))
+                        }
+                    }
+                } header: {
+                    Text("Nur für dich")
+                } footer: {
+                    Text("Wird vorgeschlagen, wenn du nach einem Einkauf eine Buchung anlegst. Diese Wahl bleibt auf deinem Gerät.")
+                }
+
+                if canManage {
+                    Section {
+                        NavigationLink {
+                            ShoppingInviteDetailView(list: list)
+                        } label: {
+                            Label("Einladungen", systemImage: "person.badge.plus")
                         }
                     }
                 }
 
+                membersSection
 
-                // Einladen koennen Eigentuemer und Admins -- ein Bearbeiter saehe sonst einen
-                // Knopf, den der Server abweist.
-                if ShoppingListRemoval.canManageList(list) {
-                    inviteSection
+                Section {
+                    DestructiveRowButton(title: "Liste verlassen") {
+                        showingLeaveConfirmation = true
+                    }
+                } footer: {
+                    Text(leaveFooter)
                 }
 
                 if let errorMessage {
@@ -83,144 +82,140 @@ struct ShoppingInviteView: View {
             }
             .task {
                 await loadMembers()
-                await loadInvite()
             }
-            .onChange(of: role) { _, newRole in
-                // Beim Laden einer vorhandenen Einladung wird `role` auf ihren Wert gesetzt --
-                // ohne diesen Vergleich schickte allein das Anschauen eine Aenderung hinterher.
-                guard let invite, invite.role != newRole else { return }
-                Task { await updateRole(newRole) }
-            }
-            .navigationTitle("Einladen")
+            .navigationTitle("Liste verwalten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") { dismiss() }
                 }
             }
+            .alert("Liste verlassen?", isPresented: $showingLeaveConfirmation) {
+                Button("Verlassen", role: .destructive) { leave() }
+                Button("Abbrechen", role: .cancel) {}
+            } message: {
+                Text(leaveFooter)
+            }
+        }
+    }
+
+    // Emoji und Name stehen mittig ueber allem: sie sind die Liste, alles andere sind Angaben zu
+    // ihr. Wer sie nicht aendern darf, sieht sie trotzdem -- nur eben nicht als Eingabefeld.
+    @ViewBuilder
+    private var headerSection: some View {
+        Section {
+            VStack(spacing: 12) {
+                if canManage {
+                    EmojiKeyboardButton(emoji: emojiBinding)
+                } else {
+                    Text(list.displayEmoji)
+                        .font(.largeTitle)
+                }
+
+                if canManage {
+                    TextField("Listenname", text: $list.name)
+                        .font(.title2.weight(.semibold))
+                        .multilineTextAlignment(.center)
+                } else {
+                    Text(verbatim: list.name)
+                        .font(.title2.weight(.semibold))
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
     }
 
     @ViewBuilder
-    private var inviteSection: some View {
-        if let invite, let url = invite.url {
-            // Der Code steht in einem **eigenen** Abschnitt und nicht als erste Zeile der Karte:
-            // eine Zeile mit durchsichtigem Hintergrund traegt sonst deren abgerundete Oberkante,
-            // und die Karte darunter faengt sichtbar eckig an. In einem `header` waere er richtig
-            // platziert, aber grau -- die Kopfzeile faerbt ihren Inhalt selbst.
+    private var membersSection: some View {
+        if !members.isEmpty {
             Section {
-                Text(InviteCode.spaced(invite.code))
-                    .font(.system(.largeTitle, design: .rounded, weight: .semibold))
-                    .monospacedDigit()
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            }
+                ForEach(members, id: \.userID) { member in
+                    let isMe = member.userID == ShoppingMemberDirectory.shared.currentUserID
+                    let mayManage = canManage && member.role != .owner && !isMe
 
-            Section {
-                // Kein eigener "Link kopieren": das Teilen-Blatt bietet Kopieren selbst an.
-                ShareLink(item: url) {
-                    Label("Link teilen", systemImage: "square.and.arrow.up")
-                }
-                ShoppingCopyButton(title: "Code kopieren", systemImage: "number", value: invite.code)
-            } footer: {
-                Text("Gültig bis \(invite.expiresAt.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat))).")
-            }
-
-            Section {
-                rolePicker
-            } header: {
-                Text("Wer neu beitritt")
-            } footer: {
-                Text("Gilt für alle, die ab jetzt beitreten. Wer schon dabei ist, behält seine Rechte – die lassen sich unten je Person ändern.")
-            }
-
-            Section {
-                Button {
-                    Task { await createInvite() }
-                } label: {
-                    if isWorking {
-                        ProgressView()
-                    } else {
-                        Label("Neuen Code erstellen", systemImage: "arrow.triangle.2.circlepath")
+                    NavigationLink {
+                        ShoppingMemberDetailView(
+                            member: member,
+                            name: names[member.userID],
+                            isMe: isMe,
+                            canManage: canManage,
+                            canTransferOwnership: isOwner,
+                            onChangeRole: { newRole in await change(member, to: newRole) },
+                            onTransferOwnership: { await transferOwnership(to: member) },
+                            onRemove: { await remove(member) }
+                        )
+                    } label: {
+                        ShoppingMemberRow(
+                            member: member,
+                            name: names[member.userID],
+                            isMe: isMe,
+                            canManage: mayManage,
+                            onRemove: { Task { _ = await remove(member) } }
+                        )
                     }
                 }
-                .disabled(isWorking)
-
-                DestructiveRowButton(title: "Einladung zurückziehen", systemImage: "link.badge.plus") {
-                    Task { await revokeInvite() }
-                }
-                .disabled(isWorking)
-            } footer: {
-                Text("Ein zurückgezogener Code funktioniert sofort nicht mehr. Wer damit schon beigetreten ist, bleibt dabei. Ein neuer Code zieht den alten ebenfalls zurück.")
-            }
-        } else {
-            Section {
-                rolePicker
             } header: {
-                Text("Wer den Link öffnet")
+                Text("Wer Zugriff hat")
             } footer: {
-                Text("Der Link gilt sieben Tage und kann von mehreren Personen benutzt werden.")
-            }
-
-            Section {
-                Button {
-                    Task { await createInvite() }
-                } label: {
-                    if isWorking {
-                        ProgressView()
-                    } else {
-                        Label("Einladungslink erstellen", systemImage: "link.badge.plus")
-                    }
+                if canManage {
+                    Text("Tippe auf eine Person, um ihre Rechte zu ändern.")
                 }
-                .disabled(isWorking || !backend.isConfigured)
             }
         }
     }
 
-    private var rolePicker: some View {
-        Picker("Berechtigung", selection: $role) {
-            Text("Darf ändern").tag(RemoteShoppingRole.editor)
-            Text("Darf nur lesen").tag(RemoteShoppingRole.viewer)
+    private var canManage: Bool {
+        ShoppingListRemoval.canManageList(list)
+    }
+
+    // Gast-Layouts gehoeren zu genau einer geteilten Liste und haben in der Auswahl einer anderen
+    // nichts verloren.
+    private var selectableLayouts: [ShoppingLayout] {
+        allLayouts.filter { !$0.isGuestLayout || $0.sharedFromListID == list.id }
+    }
+
+    private var layoutBinding: Binding<UUID?> {
+        Binding(
+            get: { list.layout?.id },
+            set: { newID in
+                guard let layout = selectableLayouts.first(where: { $0.id == newID }),
+                      layout.id != list.layout?.id
+                else { return }
+
+                list.layout = layout
+                list.hasCustomLayoutChoice = !layout.isGuestLayout
+                let context = modelContext
+                Task { @MainActor in
+                    await ShoppingLayoutRefiler.refileItems(of: list, into: layout, context: context)
+                }
+            }
+        )
+    }
+
+    private var emojiBinding: Binding<String> {
+        Binding(get: { list.displayEmoji }, set: { list.emoji = $0 })
+    }
+
+    private var leaveFooter: String {
+        if members.count <= 1 {
+            return String(localized: "Du bist die einzige Person in dieser Liste – sie wird damit gelöscht.")
         }
-        .pickerStyle(.segmented)
-        .disabled(isWorking)
-    }
-
-    private func loadInvite() async {
-        guard backend.isConfigured, isOwner else { return }
-        guard let loaded = try? await backend.invites.activeInvite(forList: list.id) else { return }
-        invite = loaded
-        role = loaded.role
-    }
-
-    private func updateRole(_ newRole: RemoteShoppingRole) async {
-        guard var current = invite else { return }
-        isWorking = true
-        defer { isWorking = false }
-
-        do {
-            try await backend.invites.setInviteRole(newRole, code: current.code)
-            current.role = newRole
-            invite = current
-        } catch {
-            errorMessage = error.localizedDescription
-            role = current.role
+        if isOwner {
+            return String(localized: "Die Liste bleibt bestehen. Ein Admin übernimmt sie, sonst jemand anderes aus der Liste.")
         }
+        return String(localized: "Du siehst die Liste danach nicht mehr. Für alle anderen bleibt sie unverändert.")
     }
 
-    private func revokeInvite() async {
-        guard let current = invite else { return }
-        isWorking = true
-        errorMessage = nil
-        defer { isWorking = false }
-
-        do {
-            try await backend.invites.revokeInvite(code: current.code)
-            invite = nil
-        } catch {
-            errorMessage = error.localizedDescription
+    private func leave() {
+        Task {
+            if let message = await ShoppingListRemoval.leave(list, in: modelContext) {
+                errorMessage = message
+                return
+            }
+            dismiss()
         }
     }
 
@@ -285,62 +280,8 @@ struct ShoppingInviteView: View {
         }
     }
 
-    private func createInvite() async {
-        isWorking = true
-        errorMessage = nil
-        defer { isWorking = false }
-
-        await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
-
-        do {
-            invite = try await backend.invites.createInvite(listID: list.id, role: role)
-        } catch let error as BackendError {
-            if case .forbidden = error {
-                // Der Abgleich weiss meist genauer, warum die Liste nicht dort ist.
-                errorMessage = ShoppingSyncEngine.shared.lastFailure
-                    ?? String(localized: "Diese Liste ist noch nicht beim Server angekommen. Versuch es gleich noch einmal.")
-            } else {
-                errorMessage = error.localizedDescription
-            }
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
 }
 
-// Ein Knopf, der kopiert, sah bisher genauso aus wie vorher -- man drueckt und glaubt, es sei
-// nichts passiert. Deshalb wechselt er kurz auf "Kopiert" und meldet sich zusaetzlich haptisch.
-private struct ShoppingCopyButton: View {
-    @Environment(\.appTheme) private var theme: AppTheme
-
-    let title: LocalizedStringResource
-    let systemImage: String
-    let value: String
-
-    @State private var didCopy = false
-
-    var body: some View {
-        Button {
-            UIPasteboard.general.string = value
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
-            withAnimation(.snappy) { didCopy = true }
-
-            Task {
-                try? await Task.sleep(for: .seconds(1.6))
-                withAnimation(.snappy) { didCopy = false }
-            }
-        } label: {
-            Label(
-                didCopy ? "Kopiert" : title,
-                systemImage: didCopy ? "checkmark.circle.fill" : systemImage
-            )
-            .foregroundStyle(didCopy ? Color.green : theme.primaryAccent)
-            .contentTransition(.symbolEffect(.replace))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(.isButton)
-    }
-}
 
 // Der Weg herein: angetippter Link oder abgetippter Code. Die Liste selbst kommt erst mit dem
 // naechsten Abgleich -- deshalb wird er hier sofort angestossen, sonst stuende der Nutzer vor

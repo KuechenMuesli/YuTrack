@@ -1,6 +1,127 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "Liste verwalten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage list"
+          }
+        }
+      }
+    },
+    "Verwalten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage"
+          }
+        }
+      }
+    },
+    "Einladungen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitations"
+          }
+        }
+      }
+    },
+    "Nur für dich" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Just for you"
+          }
+        }
+      }
+    },
+    "Standard-Layout" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default layout"
+          }
+        }
+      }
+    },
+    "Du bist die einzige Person in dieser Liste – sie wird damit gelöscht." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are the only person in this list — it will be deleted."
+          }
+        }
+      }
+    },
+    "Die Liste bleibt bestehen. Ein Admin übernimmt sie, sonst jemand anderes aus der Liste." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list stays. An admin takes it over, otherwise someone else from the list."
+          }
+        }
+      }
+    },
+    "Der Server hat das Verlassen nicht ausgeführt." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server did not carry out the leave."
+          }
+        }
+      }
+    },
+    "Legt fest, welche Kategorien und deren Reihenfolge diese Liste verwendet – für alle." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decides which categories this list uses and in which order — for everyone."
+          }
+        }
+      }
+    },
+    "Wird vorgeschlagen, wenn du nach einem Einkauf eine Buchung anlegst. Diese Wahl bleibt auf deinem Gerät." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggested when you record a transaction after shopping. This choice stays on your device."
+          }
+        }
+      }
+    },
+    "Gilt für alle, die ab jetzt beitreten. Wer schon dabei ist, behält seine Rechte – die lassen sich je Person ändern." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applies to everyone joining from now on. Anyone already in keeps their rights — those can be changed per person."
+          }
+        }
+      }
+    },
     "Der Server hat die Übergabe nicht ausgeführt." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3787,16 +3908,6 @@
         }
       }
     },
-    "Einladen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Invite"
-          }
-        }
-      }
-    },
     "Einladung" : {
       "localizations" : {
         "en" : {
@@ -4510,16 +4621,6 @@
         }
       }
     },
-    "Freigabe verwalten" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Manage share"
-          }
-        }
-      }
-    },
     "Freigabe wird geladen …" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4527,16 +4628,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Loading share …"
-          }
-        }
-      }
-    },
-    "Freigeben" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Share"
           }
         }
       }
@@ -4882,17 +4973,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Returns all finance categories as a list."
-          }
-        }
-      }
-    },
-    "Gilt für alle, die ab jetzt beitreten. Wer schon dabei ist, behält seine Rechte – die lassen sich unten je Person ändern." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Applies to everyone joining from now on. Anyone already in keeps their rights — those can be changed per person below."
           }
         }
       }

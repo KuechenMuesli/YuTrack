@@ -680,6 +680,15 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   **Wirksam werden sie nicht von selbst**: `config.toml` gilt fuer `supabase start`. Beim
   gehosteten Projekt muessen sie ueber `supabase config push` oder von Hand im Dashboard
   (Authentication -> Emails) hinterlegt werden.
+- **`supabase config push` schickt den ganzen `[auth]`-Block, nicht nur das Geaenderte.** Was in
+  `config.toml` auf der CLI-Voreinstellung steht, wird im Projekt damit auf die Voreinstellung
+  **zurueckgesetzt**. Genau das ist einmal passiert: `site_url` sprang auf `localhost:3000`
+  zurueck und `enable_confirmations` auf `false` -- danach wurde ein neuer Nutzer sofort
+  angemeldet und es ging gar keine Mail mehr raus. Die drei Werte, die nicht der Voreinstellung
+  entsprechen duerfen, sind deshalb im `config.toml` ausdruecklich gesetzt und kommentiert:
+  `site_url`, `additional_redirect_urls` und `enable_confirmations`. **Wer hier etwas
+  "aufraeumt", bricht die Anmeldung** -- und zwar erst beim naechsten `config push`, nicht beim
+  Bauen.
 - **Der Bestaetigungslink aus der Mail fuehrt zurueck in die App** (`yutrack://auth-callback`,
   eingetragen als Site URL und zusaetzlich bei jedem Versand als `redirect_to` mitgegeben).
   Supabases Voreinstellung ist `localhost:3000` und damit fuer eine App nutzlos. Die fertige

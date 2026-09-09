@@ -77,12 +77,19 @@ final class ShoppingSyncEngine {
     func syncIfPossible(in modelContext: ModelContext) async -> Bool {
         guard backend.isConfigured else { return true }
         guard !isRunning else { return false }
+
+        // **Vor** dem `await` gesetzt, nicht danach: `currentUserID()` haelt an, und in dieser
+        // Luecke kommt ein zweiter Aufrufer durch dieselbe Sperre. Beim Start gibt es genau zwei
+        // -- `ContentView.task` und der Wechsel nach `.active` --, beide lasen dann denselben
+        // lokalen Bestand, bevor einer von beiden etwas eingefuegt hatte, und legten fuer jeden
+        // empfangenen Datensatz ein eigenes Objekt an. Daher die kurz doppelten Artikel nach dem
+        // Start, waehrend der Server jeden nur einmal fuehrt.
+        isRunning = true
+        defer { isRunning = false }
+
         guard let sessions = backend.sessions,
               let userID = try? await sessions.currentUserID()
         else { return true }
-
-        isRunning = true
-        defer { isRunning = false }
 
         // Vor allem anderen: gehoert der lokale Bestand ueberhaupt zu diesem Konto?
         AccountScope.adopt(userID: userID, in: modelContext)
@@ -120,12 +127,19 @@ final class ShoppingSyncEngine {
     // Netz, und genau das soll er nie.
     func pushLocalChanges(in modelContext: ModelContext) async {
         guard backend.isConfigured, !isRunning else { return }
+
+        // **Vor** dem `await` gesetzt, nicht danach: `currentUserID()` haelt an, und in dieser
+        // Luecke kommt ein zweiter Aufrufer durch dieselbe Sperre. Beim Start gibt es genau zwei
+        // -- `ContentView.task` und der Wechsel nach `.active` --, beide lasen dann denselben
+        // lokalen Bestand, bevor einer von beiden etwas eingefuegt hatte, und legten fuer jeden
+        // empfangenen Datensatz ein eigenes Objekt an. Daher die kurz doppelten Artikel nach dem
+        // Start, waehrend der Server jeden nur einmal fuehrt.
+        isRunning = true
+        defer { isRunning = false }
+
         guard let sessions = backend.sessions,
               let userID = try? await sessions.currentUserID()
         else { return }
-
-        isRunning = true
-        defer { isRunning = false }
 
         var state = ShoppingSyncState.load(for: userID)
         tally = (0, 0)

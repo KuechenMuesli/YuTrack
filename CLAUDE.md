@@ -847,6 +847,15 @@ Anmeldung tut er nichts.
   Zeitstempel haengt an deren Uhren. Dieselbe Entscheidung wie im CloudKit-Abgleich.
 - **Ein hier geloeschter Eintrag wird dort zum Grabstein** (`deleted_at`), nicht zur entfernten
   Zeile. Sonst erfaehrt ein zweites Geraet nie davon und legt ihn beim naechsten Senden wieder an.
+- **Die Sperre gegen zwei gleichzeitige Abgleiche wird `vor` dem ersten `await` gesetzt.**
+  Zwischen `guard !isRunning` und `isRunning = true` lag ein `await sessions.currentUserID()`, und
+  in dieser Luecke kam ein zweiter Aufrufer durch dieselbe Sperre. Beim Start gibt es genau zwei
+  -- `ContentView.task` und der Wechsel nach `.active` --, beide lasen denselben lokalen Bestand,
+  bevor einer von beiden etwas eingefuegt hatte, und legten fuer jeden empfangenen Datensatz ein
+  eigenes Objekt an. So entstanden nach jedem Start kurz doppelte Artikel, obwohl der Server jeden
+  nur einmal fuehrt. `@MainActor` schuetzt davor **nicht**: es macht die Abschnitte zwischen den
+  `await`s atomar, nicht den ganzen Aufruf. Die Regel gilt fuer alle drei Abgleiche und fuer beide
+  Wege (`syncIfPossible`, `pushLocalChanges`).
 - **Speichern im Abgleich wird nicht verschluckt** (`persist`). Schlaegt es fehl, bleiben die
   gerade angelegten Artikel als unbestaetigte Einfuegungen liegen -- der naechste Durchgang findet
   sie nicht und legt sie ein zweites Mal an. Genau so entstehen Doppel, die ein Neustart wieder

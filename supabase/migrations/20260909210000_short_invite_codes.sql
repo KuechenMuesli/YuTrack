@@ -44,7 +44,7 @@ declare
     candidate text;
 begin
     if not public.is_list_owner(target_list) then
-        raise exception 'Nur der Eigentuemer kann einladen' using errcode = '42501';
+        raise exception 'Nur der Eigentümer kann einladen' using errcode = '42501';
     end if;
     if invite_role not in ('editor', 'viewer') then
         raise exception 'Unbekannte Rolle' using errcode = '22023';
@@ -76,7 +76,7 @@ begin
         end;
     end loop;
 
-    raise exception 'Es liess sich kein freier Code finden' using errcode = 'P0004';
+    raise exception 'Es ließ sich kein freier Code finden' using errcode = 'P0004';
 end;
 $$;
 

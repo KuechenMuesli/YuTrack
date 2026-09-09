@@ -3223,12 +3223,9 @@ struct ShoppingListEditorView: View {
 
                 if isEditing {
                     Section {
-                        Button(role: .destructive) {
+                        DestructiveRowButton(title: isGuestList ? "Liste verlassen" : "Liste löschen") {
                             showingDeleteConfirmation = true
-                        } label: {
-                            Text(isGuestList ? "Liste verlassen" : "Liste löschen")
                         }
-                        .destructiveTint()
                         .disabled(!isGuestList && isLastRemainingList)
                     } footer: {
                         if isGuestList {

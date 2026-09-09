@@ -82,36 +82,39 @@ enum AppTheme: String, CaseIterable, Codable, Identifiable {
     var destructiveColor: Color { .red }
 }
 
-// `role: .destructive` faerbt hier nichts rot, und `tint` und `foregroundStyle` reichen auch
-// nicht: `ContentView` legt den Theme-Akzent ueber die ganze Oberflaeche, und der Knopfstil einer
-// Formularzeile setzt die Farbe seines Labels danach selbst. Wer die Farbe sicher bestimmen will,
-// muss deshalb der Knopfstil sein -- er ist das letzte Wort ueber das Label.
-struct DestructiveButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        DestructiveLabel(configuration: configuration)
-    }
+// Ein zerstoerender Knopf in einer Formularzeile. `role: .destructive` faerbt hier nichts rot:
+// `ContentView` legt den Theme-Akzent ueber die ganze Oberflaeche, und ein `Button` faerbt sein
+// Label damit **selbst** ein -- was von aussen darueberliegt (`tint`, `foregroundStyle`, ein
+// eigener `ButtonStyle`) kommt dagegen nicht an, denn die innere Farbe gewinnt.
+//
+// Der Ausweg ist derselbe wie bei den Kategoriezeilen in den Einstellungen: `.buttonStyle(.plain)`
+// nimmt dem Knopf das Einfaerben ab, und die Farbe steht **im** Label. Deshalb ein eigener View
+// und kein Modifier -- ein Modifier kaeme an das Label nicht heran.
+struct DestructiveRowButton: View {
+    @Environment(\.isEnabled) private var isEnabled
 
-    // Ein eigener View, weil `isEnabled` aus der Umgebung kommt und `makeBody` sie nicht liest.
-    // Ohne das bliebe ein abgeschalteter Knopf kraeftig rot.
-    private struct DestructiveLabel: View {
-        @Environment(\.isEnabled) private var isEnabled
-        let configuration: DestructiveButtonStyle.Configuration
+    let title: LocalizedStringResource
+    var systemImage: String?
+    let action: () -> Void
 
-        var body: some View {
-            configuration.label
+    var body: some View {
+        Button(action: action) {
+            label
                 .foregroundStyle(isEnabled ? AppTheme.standard.destructiveColor : Color.secondary)
-                .opacity(configuration.isPressed ? 0.4 : 1)
-                // Ein eigener Knopfstil laesst das Label nicht mehr von selbst die Zeile
-                // ausfuellen -- ohne diese beiden Zeilen trifft nur noch der Text selbst.
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isButton)
     }
-}
 
-extension View {
-    func destructiveTint() -> some View {
-        buttonStyle(DestructiveButtonStyle())
+    @ViewBuilder
+    private var label: some View {
+        if let systemImage {
+            Label(title, systemImage: systemImage)
+        } else {
+            Text(title)
+        }
     }
 }
 

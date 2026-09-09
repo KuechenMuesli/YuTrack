@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "Der Server hat die Übergabe nicht ausgeführt." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server did not carry out the transfer."
+          }
+        }
+      }
+    },
     "Das hat nicht geklappt" : {
       "extractionState" : "manual",
       "localizations" : {

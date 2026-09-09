@@ -221,6 +221,9 @@ nonisolated struct SupabaseShoppingService: ShoppingSyncService {
         _ = try await transport.send(request)
     }
 
+    // Die Antwort ist der Eigentuemer, wie er danach in der Zeile steht -- nachgesehen und nicht
+    // geglaubt. Ohne diese Pruefung waere ein Aufruf, der nichts bewirkt, von einem gelungenen
+    // nicht zu unterscheiden.
     func transferOwnership(ofList listID: UUID, to userID: UUID) async throws {
         let request = try transport.rpcRequest(
             function: "transfer_shopping_list_ownership",
@@ -230,7 +233,15 @@ nonisolated struct SupabaseShoppingService: ShoppingSyncService {
                 "new_owner": userID.uuidString
             ]
         )
-        _ = try await transport.send(request)
+        let data = try await transport.send(request)
+        let resulting = try transport.decode(UUID?.self, from: data)
+
+        guard resulting == userID else {
+            throw BackendError.server(
+                status: 200,
+                message: String(localized: "Der Server hat die Übergabe nicht ausgeführt.")
+            )
+        }
     }
 
     func upsertOwnProfile(_ profile: RemoteProfile) async throws {

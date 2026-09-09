@@ -148,12 +148,9 @@ struct ShoppingInviteView: View {
                 }
                 .disabled(isWorking)
 
-                Button(role: .destructive) {
+                DestructiveRowButton(title: "Einladung zurückziehen", systemImage: "link.badge.plus") {
                     Task { await revokeInvite() }
-                } label: {
-                    Label("Einladung zurückziehen", systemImage: "link.badge.plus")
                 }
-                .destructiveTint()
                 .disabled(isWorking)
             } footer: {
                 Text("Ein zurückgezogener Code funktioniert sofort nicht mehr. Wer damit schon beigetreten ist, bleibt dabei. Ein neuer Code zieht den alten ebenfalls zurück.")
@@ -428,7 +425,7 @@ private struct ShoppingMemberRow: View {
                 Button(role: .destructive, action: onRemove) {
                     Label("Entfernen", systemImage: "trash")
                 }
-                .destructiveTint()
+                .tint(AppTheme.standard.destructiveColor)
             }
         }
     }
@@ -550,12 +547,9 @@ struct ShoppingMemberDetailView: View {
                 }
 
                 Section {
-                    Button(role: .destructive) {
+                    DestructiveRowButton(title: "Nutzer entfernen") {
                         showingRemovalConfirmation = true
-                    } label: {
-                        Text("Nutzer entfernen")
                     }
-                    .destructiveTint()
                     .disabled(isWorking)
                 } footer: {
                     Text("Die Liste verschwindet bei dieser Person. Ihre Kopie bleibt stehen, sie wird nur nicht mehr abgeglichen.")

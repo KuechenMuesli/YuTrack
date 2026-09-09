@@ -23,10 +23,15 @@ Konkret bedeutet das in diesem Projekt:
   Einkaufsliste wird beim Start direkt geöffnet).
 - **Die App lernt.** Manuelle Korrekturen werden als Regel gespeichert und beim nächsten Mal angewandt
   (`ShoppingCategoryRule`, `FoodIconRule`, `FoodServingRule`). Ein Fehler soll höchstens einmal passieren.
-- **Zerstörende Knöpfe brauchen `destructiveTint()`.** `role: .destructive` allein färbt nichts
-  rot: `ContentView` legt den Theme-Akzent als `tint` über die ganze Oberfläche, und der gewinnt
-  gegen die Rolle. Ein `foregroundStyle(.red)` am Label überschreibt der Knopfstil wieder – rot
-  muss ebenfalls als `tint` kommen.
+- **Zerstörende Knöpfe in einer Zeile sind `DestructiveRowButton`.** `role: .destructive` färbt
+  hier nichts rot: `ContentView` legt den Theme-Akzent über die ganze Oberfläche, und ein `Button`
+  färbt sein Label damit **selbst** ein. Was von außen darüberliegt – `tint`, `foregroundStyle`,
+  ein eigener `ButtonStyle` – kommt dagegen nicht an, denn die innere Farbe gewinnt. Es hilft nur
+  `.buttonStyle(.plain)` **und** die Farbe **im** Label; darum ein eigener View und kein Modifier.
+  In **Wisch-Aktionen** ist es umgekehrt: dort greift `.tint(theme.destructiveColor)`.
+- **Fehlermeldungen des Servers stehen in richtigem Deutsch**, mit Umlauten und ß. Die
+  ASCII-Schreibweise der Migrationen gilt für Kommentare, nicht für Text, den jemand liest –
+  einen technischen Grund gibt es nicht.
 - **Haptik auf Primäraktionen.** `UIImpactFeedbackGenerator` – `.soft`/`.light` für laufende Eingaben,
   `.medium` für Umsortieren, `.heavy` für abgeschlossene Aktionen (Buchung gespeichert, Essen getrackt,
   Barcode erkannt). Neue Primäraktionen sollen diesem Muster folgen.

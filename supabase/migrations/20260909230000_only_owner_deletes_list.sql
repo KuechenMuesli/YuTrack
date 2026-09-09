@@ -15,7 +15,7 @@ begin
     if new.deleted_at is distinct from old.deleted_at
        and new.deleted_at is not null
        and not public.is_list_owner(new.id) then
-        raise exception 'Nur der Eigentuemer kann eine Liste loeschen'
+        raise exception 'Nur der Eigentümer kann eine Liste löschen'
             using errcode = '42501';
     end if;
     return new;

@@ -60,14 +60,14 @@ begin
     if tg_op in ('INSERT', 'UPDATE') then
         -- Ohne diese Sperre setzt sich ein Admin selbst auf "owner", und die Liste hat zwei.
         if new.role = 'owner' and not public.is_list_owner(new.list_id) then
-            raise exception 'Den Eigentuemer bestimmt nur die Uebergabe' using errcode = '42501';
+            raise exception 'Den Eigentümer bestimmt nur die Übergabe' using errcode = '42501';
         end if;
     end if;
 
     if tg_op in ('UPDATE', 'DELETE') then
         -- Und ohne diese entzieht ein Admin dem Eigentuemer seine Liste.
         if old.role = 'owner' and not public.is_list_owner(old.list_id) then
-            raise exception 'Die Rolle des Eigentuemers aendert nur er selbst' using errcode = '42501';
+            raise exception 'Die Rolle des Eigentümers ändert nur er selbst' using errcode = '42501';
         end if;
     end if;
 
@@ -94,7 +94,7 @@ declare
     candidate text;
 begin
     if not public.is_list_admin(target_list) then
-        raise exception 'Dafuer fehlen dir die Rechte' using errcode = '42501';
+        raise exception 'Dafür fehlen dir die Rechte' using errcode = '42501';
     end if;
     if invite_role not in ('editor', 'viewer') then
         raise exception 'Unbekannte Rolle' using errcode = '22023';
@@ -120,7 +120,7 @@ begin
         end;
     end loop;
 
-    raise exception 'Es liess sich kein freier Code finden' using errcode = 'P0004';
+    raise exception 'Es ließ sich kein freier Code finden' using errcode = 'P0004';
 end;
 $$;
 
@@ -138,7 +138,7 @@ set search_path = public
 as $$
 begin
     if not public.is_list_owner(target_list) then
-        raise exception 'Nur der Eigentuemer kann uebergeben' using errcode = '42501';
+        raise exception 'Nur der Eigentümer kann übergeben' using errcode = '42501';
     end if;
     if new_owner = auth.uid() then
         return;
@@ -147,7 +147,7 @@ begin
         select 1 from public.shopping_list_members m
         where m.list_id = target_list and m.user_id = new_owner
     ) then
-        raise exception 'Diese Person gehoert nicht zur Liste' using errcode = 'P0002';
+        raise exception 'Diese Person gehört nicht zur Liste' using errcode = 'P0002';
     end if;
 
     update public.shopping_list_members

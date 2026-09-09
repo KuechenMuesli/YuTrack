@@ -630,11 +630,26 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   die Token bleiben auf dem Geraet. `AuthCallback.parse` liest sie; die Nutzerkennung steht nur im
   Token selbst und wird dort **gelesen, nicht geprueft** -- pruefen tut sie der Server bei jedem
   Zugriff, hier waere es Theater ohne Schluessel.
-- **Eingeladen wird ausschliesslich per Link** (`yutrack://invite?code=…`, sieben Tage gueltig,
+- **Eingeladen wird per Link oder Code** (`yutrack://invite?code=…`, sieben Tage gueltig,
   mehrfach einloesbar). `accept_shopping_invite` laeuft als `security definer`, weil der
   Eingeladene auf die Liste in diesem Moment noch kein Recht hat -- eine gewoehnliche Einfuegung
-  schluege an der Richtlinie fehl. Das Alphabet des Codes kennt kein `l`, `1`, `o` und `0`: er
-  wird vorgelesen und abgetippt, und genau die verwechselt man dabei.
+  schluege an der Richtlinie fehl.
+- **Der Code ist sechsstellig und besteht nur aus Ziffern.** Er wird vorgelesen und abgetippt;
+  ein Buchstabenalphabet muesste ohnehin die Verwechsler aussparen. Eine Million Moeglichkeiten
+  sind fuer sich genommen **zu wenig** -- durchprobiert sind sie in Minuten. Drei Dinge zusammen
+  machen sie tragfaehig: sieben Tage Gueltigkeit, das Zurueckziehen, und eine Bremse gegen Raten
+  (`shopping_invite_attempts`, zehn Fehlversuche je Konto in 15 Minuten). **Wer die Bremse
+  ausbaut, muss den Code verlaengern.**
+- **Ein ungueltiger Code liefert `null` statt einer Ausnahme.** Eine Ausnahme macht die ganze
+  Transaktion rueckgaengig -- samt dem gerade gezaehlten Fehlversuch. Die Bremse haette dann nie
+  gebremst. Nur der Fall, der selbst nichts schreibt (zu viele Versuche), darf abbrechen.
+- **Der Code entsteht im Server, nicht im Geraet.** Bei sechs Ziffern ist ein Zusammenstoss
+  moeglich, und nur der Server sieht, welche gerade vergeben sind; abgelaufene und
+  zurueckgezogene Codes werden dabei wieder frei.
+- **Je Liste gilt hoechstens ein Code.** Ein neuer zieht den alten zurueck -- sonst haette der
+  Eigentuemer eine Sammlung von Links, von denen er keinen mehr zuordnen kann. Die Rolle am Code
+  laesst sich nachtraeglich aendern; sie gilt fuer **kuenftige** Beitritte. Wer schon dabei ist,
+  behaelt seine Rolle: die steht in der Mitgliederliste, nicht am Code.
 - **Kein Leserecht auf fremde Profile**: sichtbar sind das eigene und die Profile von Leuten, mit
   denen man eine Liste teilt.
 - **Die lokalen Speicher gehoeren zum Konto, nicht zum Geraet.** Meldet sich jemand anderes an,

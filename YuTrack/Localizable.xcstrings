@@ -1,123 +1,112 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
-    "Code oder Link" : {
+    "Code kopieren" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Code or link"
+            "value" : "Copy code"
           }
         }
       }
     },
-    "Liste beitreten" : {
+    "Neuen Code erstellen" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Join list"
+            "value" : "Create a new code"
           }
         }
       }
     },
-    "Wer dir eine Liste freigibt, schickt dir einen Link oder einen Code. Beides gehört hier hinein." : {
+    "Einladung zurückziehen" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Whoever shares a list with you sends a link or a code. Either one belongs here."
+            "value" : "Withdraw invitation"
           }
         }
       }
     },
-    "Beitreten nicht möglich" : {
+    "Wer neu beitritt" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cannot join"
+            "value" : "Who joins from now on"
           }
         }
       }
     },
-    "Nur mit Beleg" : {
+    "Sechsstelliger Code" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Only with receipt"
+            "value" : "Six-digit code"
           }
         }
       }
     },
-    "Zeigt nur Buchungen, an denen ein Bon oder eine Rechnung hängt." : {
+    "Das ergibt keinen Code. Sechs Ziffern oder ein Einladungslink." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shows only transactions that have a receipt or invoice attached."
+            "value" : "That is not a code. Six digits, or an invitation link."
           }
         }
       }
     },
-    "Aus geteilten Listen" : {
+    "Gilt für alle, die ab jetzt beitreten. Wer schon dabei ist, behält seine Rechte – die lassen sich unten je Person ändern." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "From shared lists"
+            "value" : "Applies to everyone joining from now on. Anyone already in keeps their rights — those can be changed per person below."
           }
         }
       }
     },
-    "Aus „%@“" : {
+    "Ein zurückgezogener Code funktioniert sofort nicht mehr. Wer damit schon beigetreten ist, bleibt dabei. Ein neuer Code zieht den alten ebenfalls zurück." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "From “%@”"
+            "value" : "A withdrawn code stops working immediately. Anyone who already joined with it stays. Creating a new code withdraws the old one as well."
           }
         }
       }
     },
-    "Diese Layouts bestimmt der Eigentümer der Liste. Tippen legt eine eigene Kopie an, die du bearbeiten kannst." : {
+    "Diesen Code gibt es nicht oder er gilt nicht mehr." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The owner of the list decides these layouts. Tapping creates a copy of your own that you can edit."
+            "value" : "This code does not exist or is no longer valid."
           }
         }
       }
     },
-    "Kopiert" : {
+    "Wer dir eine Liste freigibt, schickt dir einen Link oder einen sechsstelligen Code. Beides gehört hier hinein." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Copied"
-          }
-        }
-      }
-    },
-    "„%@“ liegt jetzt als eigenes Layout bei dir und lässt sich bearbeiten." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” is now one of your own layouts and can be edited."
+            "value" : "Whoever shares a list with you sends a link or a six-digit code. Either one belongs here."
           }
         }
       }
@@ -134,6 +123,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” belongs to a different account on the server and is not being synced."
+          }
+        }
+      }
+    },
+    "„%@“ liegt jetzt als eigenes Layout bei dir und lässt sich bearbeiten." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is now one of your own layouts and can be edited."
           }
         }
       }
@@ -1605,6 +1605,17 @@
         }
       }
     },
+    "Aus „%@“" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From “%@”"
+          }
+        }
+      }
+    },
     "Aus Auswahl Rezept erstellen" : {
       "localizations" : {
         "en" : {
@@ -1632,6 +1643,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose from Photos"
+          }
+        }
+      }
+    },
+    "Aus geteilten Listen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From shared lists"
           }
         }
       }
@@ -1803,6 +1825,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign in to YuTrack"
+          }
+        }
+      }
+    },
+    "Beitreten nicht möglich" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot join"
           }
         }
       }
@@ -3046,6 +3079,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This action cannot be undone."
+          }
+        }
+      }
+    },
+    "Diese Layouts bestimmt der Eigentümer der Liste. Tippen legt eine eigene Kopie an, die du bearbeiten kannst." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The owner of the list decides these layouts. Tapping creates a copy of your own that you can edit."
           }
         }
       }
@@ -4618,7 +4662,6 @@
       }
     },
     "Geteilte Liste" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5422,6 +5465,17 @@
         }
       }
     },
+    "Kopiert" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied"
+          }
+        }
+      }
+    },
     "Körpergröße" : {
       "localizations" : {
         "en" : {
@@ -5818,6 +5872,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edit list"
+          }
+        }
+      }
+    },
+    "Liste beitreten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join list"
           }
         }
       }
@@ -6558,6 +6623,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Read only"
+          }
+        }
+      }
+    },
+    "Nur mit Beleg" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only with receipt"
           }
         }
       }
@@ -8165,16 +8241,6 @@
         }
       }
     },
-    "Wer den Code abtippt statt den Link zu öffnen, kommt genauso hinein." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Typing the code instead of opening the link works just as well."
-          }
-        }
-      }
-    },
     "Wer den Link öffnet" : {
       "localizations" : {
         "en" : {
@@ -8447,6 +8513,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Z to A"
+          }
+        }
+      }
+    },
+    "Zeigt nur Buchungen, an denen ein Bon oder eine Rechnung hängt." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows only transactions that have a receipt or invoice attached."
           }
         }
       }

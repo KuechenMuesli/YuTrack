@@ -8,6 +8,7 @@ struct ShoppingInviteView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(\.appTheme) private var theme: AppTheme
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
 
     let list: ShoppingList
 
@@ -23,55 +24,7 @@ struct ShoppingInviteView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Picker("Berechtigung", selection: $role) {
-                        Text("Darf ändern").tag(RemoteShoppingRole.editor)
-                        Text("Darf nur lesen").tag(RemoteShoppingRole.viewer)
-                    }
-                    .pickerStyle(.segmented)
-                    .disabled(invite != nil)
-                } header: {
-                    Text("Wer den Link öffnet")
-                } footer: {
-                    Text("Der Link gilt sieben Tage und kann von mehreren Personen benutzt werden.")
-                }
-
-                if let invite, let url = invite.url {
-                    Section {
-                        ShareLink(item: url) {
-                            Label("Link teilen", systemImage: "square.and.arrow.up")
-                        }
-
-                        Button {
-                            UIPasteboard.general.string = url.absoluteString
-                        } label: {
-                            Label("Link kopieren", systemImage: "doc.on.doc")
-                        }
-
-                        LabeledContent("Code") {
-                            Text(verbatim: invite.code)
-                                .monospaced()
-                                .textSelection(.enabled)
-                        }
-                    } header: {
-                        Text("Einladung")
-                    } footer: {
-                        Text("Wer den Code abtippt statt den Link zu öffnen, kommt genauso hinein.")
-                    }
-                } else {
-                    Section {
-                        Button {
-                            Task { await createInvite() }
-                        } label: {
-                            if isWorking {
-                                ProgressView()
-                            } else {
-                                Label("Einladungslink erstellen", systemImage: "link.badge.plus")
-                            }
-                        }
-                        .disabled(isWorking || !backend.isConfigured)
-                    }
-                }
+                inviteSection
 
                 if !members.isEmpty {
                     Section {
@@ -106,7 +59,16 @@ struct ShoppingInviteView: View {
                     }
                 }
             }
-            .task { await loadMembers() }
+            .task {
+                await loadMembers()
+                await loadInvite()
+            }
+            .onChange(of: role) { _, newRole in
+                // Beim Laden einer vorhandenen Einladung wird `role` auf ihren Wert gesetzt --
+                // ohne diesen Vergleich schickte allein das Anschauen eine Aenderung hinterher.
+                guard let invite, invite.role != newRole else { return }
+                Task { await updateRole(newRole) }
+            }
             .navigationTitle("Einladen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -114,6 +76,128 @@ struct ShoppingInviteView: View {
                     Button("Fertig") { dismiss() }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var inviteSection: some View {
+        if let invite, let url = invite.url {
+            Section {
+                Text(InviteCode.grouped(invite.code))
+                    .font(.system(.largeTitle, design: .rounded, weight: .semibold))
+                    .monospacedDigit()
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 4)
+                    .listRowBackground(Color.clear)
+
+                ShoppingCopyButton(title: "Link kopieren", systemImage: "link", value: url.absoluteString)
+                ShoppingCopyButton(title: "Code kopieren", systemImage: "number", value: invite.code)
+                ShareLink(item: url) {
+                    Label("Link teilen", systemImage: "square.and.arrow.up")
+                }
+            } header: {
+                Text("Einladung")
+            } footer: {
+                Text("Gültig bis \(invite.expiresAt.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat))). Wer den Code abtippt statt den Link zu öffnen, kommt genauso hinein.")
+            }
+
+            Section {
+                rolePicker
+            } header: {
+                Text("Wer neu beitritt")
+            } footer: {
+                Text("Gilt für alle, die ab jetzt beitreten. Wer schon dabei ist, behält seine Rechte – die lassen sich unten je Person ändern.")
+            }
+
+            Section {
+                Button {
+                    Task { await createInvite() }
+                } label: {
+                    if isWorking {
+                        ProgressView()
+                    } else {
+                        Label("Neuen Code erstellen", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                }
+                .disabled(isWorking)
+
+                Button(role: .destructive) {
+                    Task { await revokeInvite() }
+                } label: {
+                    Label("Einladung zurückziehen", systemImage: "link.badge.plus")
+                        .foregroundStyle(.red)
+                }
+                .disabled(isWorking)
+            } footer: {
+                Text("Ein zurückgezogener Code funktioniert sofort nicht mehr. Wer damit schon beigetreten ist, bleibt dabei. Ein neuer Code zieht den alten ebenfalls zurück.")
+            }
+        } else {
+            Section {
+                rolePicker
+            } header: {
+                Text("Wer den Link öffnet")
+            } footer: {
+                Text("Der Link gilt sieben Tage und kann von mehreren Personen benutzt werden.")
+            }
+
+            Section {
+                Button {
+                    Task { await createInvite() }
+                } label: {
+                    if isWorking {
+                        ProgressView()
+                    } else {
+                        Label("Einladungslink erstellen", systemImage: "link.badge.plus")
+                    }
+                }
+                .disabled(isWorking || !backend.isConfigured)
+            }
+        }
+    }
+
+    private var rolePicker: some View {
+        Picker("Berechtigung", selection: $role) {
+            Text("Darf ändern").tag(RemoteShoppingRole.editor)
+            Text("Darf nur lesen").tag(RemoteShoppingRole.viewer)
+        }
+        .pickerStyle(.segmented)
+        .disabled(isWorking)
+    }
+
+    private func loadInvite() async {
+        guard backend.isConfigured, isOwner else { return }
+        guard let loaded = try? await backend.invites.activeInvite(forList: list.id) else { return }
+        invite = loaded
+        role = loaded.role
+    }
+
+    private func updateRole(_ newRole: RemoteShoppingRole) async {
+        guard var current = invite else { return }
+        isWorking = true
+        defer { isWorking = false }
+
+        do {
+            try await backend.invites.setInviteRole(newRole, code: current.code)
+            current.role = newRole
+            invite = current
+        } catch {
+            errorMessage = error.localizedDescription
+            role = current.role
+        }
+    }
+
+    private func revokeInvite() async {
+        guard let current = invite else { return }
+        isWorking = true
+        errorMessage = nil
+        defer { isWorking = false }
+
+        do {
+            try await backend.invites.revokeInvite(code: current.code)
+            invite = nil
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 
@@ -180,6 +264,40 @@ struct ShoppingInviteView: View {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+}
+
+// Ein Knopf, der kopiert, sah bisher genauso aus wie vorher -- man drueckt und glaubt, es sei
+// nichts passiert. Deshalb wechselt er kurz auf "Kopiert" und meldet sich zusaetzlich haptisch.
+private struct ShoppingCopyButton: View {
+    @Environment(\.appTheme) private var theme: AppTheme
+
+    let title: LocalizedStringResource
+    let systemImage: String
+    let value: String
+
+    @State private var didCopy = false
+
+    var body: some View {
+        Button {
+            UIPasteboard.general.string = value
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            withAnimation(.snappy) { didCopy = true }
+
+            Task {
+                try? await Task.sleep(for: .seconds(1.6))
+                withAnimation(.snappy) { didCopy = false }
+            }
+        } label: {
+            Label(
+                didCopy ? "Kopiert" : title,
+                systemImage: didCopy ? "checkmark.circle.fill" : systemImage
+            )
+            .foregroundStyle(didCopy ? Color.green : theme.primaryAccent)
+            .contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isButton)
     }
 }
 

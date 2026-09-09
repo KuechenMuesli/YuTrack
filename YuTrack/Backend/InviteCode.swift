@@ -1,17 +1,22 @@
 import Foundation
 
-// Der Code entsteht im Geraet, nicht im Server: so bestimmt die App das Alphabet. Ohne `l`, `1`,
-// `o` und `0` -- ein Code wird vorgelesen und abgetippt, und genau diese vier verwechselt man dabei.
+// Sechs Ziffern. Der Code wird vorgelesen und abgetippt -- Ziffern sind dafuer die einfachste
+// Form, und ein Buchstabenalphabet muesste ohnehin die Verwechsler (l/1, o/0) aussparen.
+//
+// **Erzeugt wird er auf dem Server**, nicht hier: bei sechs Ziffern ist ein Zusammenstoss
+// moeglich, und nur der Server sieht, welche Codes gerade vergeben sind. Dass so wenige
+// Moeglichkeiten genuegen, haengt an drei Dingen zusammen -- sieben Tage Gueltigkeit, die
+// Moeglichkeit zurueckzuziehen, und eine Bremse gegen Raten in `accept_shopping_invite`.
 nonisolated enum InviteCode {
-    static let length = 10
-
-    static func random() -> String {
-        let alphabet = Array("abcdefghijkmnpqrstuvwxyz23456789")
-        return String((0..<length).map { _ in alphabet[Int.random(in: 0..<alphabet.count)] })
-    }
+    static let length = 6
 
     // Aus einem Link oder aus einer Eingabe: beide Wege muenden hier, damit ein eingetippter Code
-    // mit Leerzeichen oder Grossbuchstaben genauso trifft wie ein angetippter Link.
+    // mit Leerzeichen genauso trifft wie ein angetippter Link.
+    //
+    // Gefiltert wird auf Ziffern, und das ist bewusst grosszuegig: "483 920", "483-920" und ein
+    // beliebiger Text mit genau sechs Ziffern ergeben denselben Code. Etwas Falsches kann dabei
+    // nicht herauskommen -- ein Code, den es nicht gibt, wird vom Server abgewiesen, und das ist
+    // eine bessere Antwort als ein Feld, das grundlos nichts tut.
     static func extract(from text: String) -> String? {
         if let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)),
            url.scheme == "yutrack",
@@ -24,14 +29,18 @@ nonisolated enum InviteCode {
     }
 
     private static func normalize(_ text: String) -> String? {
-        let cleaned = text
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
-            .filter { $0.isLetter || $0.isNumber }
+        let cleaned = text.filter(\.isNumber)
         return cleaned.count == length ? cleaned : nil
     }
-}
 
+    // Zum Vorlesen in zwei Bloecken: sechs Ziffern am Stueck verliest man sich, drei und drei
+    // nicht. Nur die Anzeige -- eingegeben und gespeichert wird der Code ohne Luecke.
+    static func grouped(_ code: String) -> String {
+        guard code.count == length else { return code }
+        let middle = code.index(code.startIndex, offsetBy: length / 2)
+        return "\(code[code.startIndex..<middle]) \(code[middle...])"
+    }
+}
 
 // Apple liefert den Namen **nur bei der allerersten Anmeldung**. Wer sich schon einmal angemeldet
 // hatte, bekommt ihn nie wieder -- dann bleibt die Mailadresse als einziger Anhaltspunkt. Besser

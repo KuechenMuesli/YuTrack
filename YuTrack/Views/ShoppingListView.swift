@@ -3267,7 +3267,10 @@ struct ShoppingListEditorView: View {
     private var joinSection: some View {
         Section {
             HStack {
-                TextField("Code oder Link", text: $inviteInput)
+                // Zifferntastatur: der Code besteht aus sechs Ziffern, und ein Link kommt ueber
+                // den Einfuegen-Knopf herein, nicht ueber die Tastatur.
+                TextField("Sechsstelliger Code", text: $inviteInput)
+                    .keyboardType(.numberPad)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .onSubmit { join() }
@@ -3279,6 +3282,13 @@ struct ShoppingListEditorView: View {
                 }
                 .labelStyle(.iconOnly)
                 .buttonBorderShape(.capsule)
+            }
+
+            // Ohne diesen Hinweis tut ein Einfuegen, das keinen Code enthaelt, sichtbar gar nichts.
+            if !inviteInput.isEmpty, InviteCode.extract(from: inviteInput) == nil {
+                Label("Das ergibt keinen Code. Sechs Ziffern oder ein Einladungslink.", systemImage: "exclamationmark.circle")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
 
             Button {
@@ -3294,7 +3304,7 @@ struct ShoppingListEditorView: View {
         } header: {
             Text("Geteilte Liste")
         } footer: {
-            Text("Wer dir eine Liste freigibt, schickt dir einen Link oder einen Code. Beides gehört hier hinein.")
+            Text("Wer dir eine Liste freigibt, schickt dir einen Link oder einen sechsstelligen Code. Beides gehört hier hinein.")
         }
     }
 

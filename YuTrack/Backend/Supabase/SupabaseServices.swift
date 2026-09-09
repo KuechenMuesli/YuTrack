@@ -279,20 +279,18 @@ nonisolated struct SupabaseInviteService: ShoppingInviteService {
     let transport: SupabaseTransport
     let sessions: SupabaseSessionProviding
 
-    // Der Code entsteht im Geraet und nicht im Server: so bestimmt die App das Alphabet -- ohne
-    // Zeichen, die sich beim Vorlesen verwechseln lassen.
+    // Der Code entsteht im Server: bei sechs Ziffern ist ein Zusammenstoss moeglich, und nur er
+    // sieht, welche gerade vergeben sind. Zurueck kommt der vergebene Code.
     func createInvite(listID: UUID, role: RemoteShoppingRole) async throws -> ShoppingInvite {
-        let code = InviteCode.random()
         let request = try transport.rpcRequest(
             function: "create_shopping_invite",
             accessToken: try await sessions.accessToken(),
             arguments: [
                 "target_list": listID.uuidString,
-                "invite_role": role.rawValue,
-                "invite_code": code
+                "invite_role": role.rawValue
             ]
         )
-        _ = try await transport.send(request)
+        let code = try transport.decode(String.self, from: try await transport.send(request))
 
         return ShoppingInvite(
             code: code,
@@ -302,6 +300,55 @@ nonisolated struct SupabaseInviteService: ShoppingInviteService {
         )
     }
 
+    func activeInvite(forList listID: UUID) async throws -> ShoppingInvite? {
+        let request = try transport.restRequest(
+            table: "shopping_list_invites",
+            method: "GET",
+            query: [
+                URLQueryItem(name: "select", value: "code,list_id,role,expires_at"),
+                URLQueryItem(name: "list_id", value: "eq.\(listID.uuidString.lowercased())"),
+                URLQueryItem(name: "revoked_at", value: "is.null"),
+                URLQueryItem(name: "expires_at", value: "gt.\(SupabaseDate.string(from: Date()))"),
+                URLQueryItem(name: "order", value: "created_at.desc"),
+                URLQueryItem(name: "limit", value: "1")
+            ],
+            accessToken: try await sessions.accessToken()
+        )
+        let rows = try transport.decode([SupabaseInviteRow].self, from: try await transport.send(request))
+        return rows.first?.remote
+    }
+
+    func setInviteRole(_ role: RemoteShoppingRole, code: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["role": role.rawValue])
+        let request = try transport.restRequest(
+            table: "shopping_list_invites",
+            method: "PATCH",
+            query: [URLQueryItem(name: "code", value: "eq.\(code)")],
+            accessToken: try await sessions.accessToken(),
+            prefer: .minimal,
+            body: body
+        )
+        _ = try await transport.send(request)
+    }
+
+    // Zurueckgezogen, nicht geloescht: der Code bleibt vergeben, bis er ablaeuft, und kann bis
+    // dahin nicht versehentlich noch einmal an eine andere Liste gehen.
+    func revokeInvite(code: String) async throws {
+        let body = try SupabaseDate.encoder().encode(["revoked_at": Date()])
+        let request = try transport.restRequest(
+            table: "shopping_list_invites",
+            method: "PATCH",
+            query: [URLQueryItem(name: "code", value: "eq.\(code)")],
+            accessToken: try await sessions.accessToken(),
+            prefer: .minimal,
+            body: body
+        )
+        _ = try await transport.send(request)
+    }
+
+    // Ein ungueltiger Code kommt als `null` zurueck und nicht als Fehler: eine Ausnahme im Server
+    // machte die Transaktion rueckgaengig, samt dem gerade gezaehlten Fehlversuch. Die Bremse
+    // gegen Raten haette dann nie gebremst.
     func acceptInvite(code: String) async throws -> UUID {
         let request = try transport.rpcRequest(
             function: "accept_shopping_invite",
@@ -309,7 +356,10 @@ nonisolated struct SupabaseInviteService: ShoppingInviteService {
             arguments: ["invite_code": code]
         )
         let data = try await transport.send(request)
-        return try transport.decode(UUID.self, from: data)
+        guard let listID = try transport.decode(UUID?.self, from: data) else {
+            throw BackendError.forbidden(String(localized: "Diesen Code gibt es nicht oder er gilt nicht mehr."))
+        }
+        return listID
     }
 
 }

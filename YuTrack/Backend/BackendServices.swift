@@ -41,7 +41,14 @@ nonisolated protocol ShoppingImageService: Sendable {
 }
 
 nonisolated protocol ShoppingInviteService: Sendable {
+    // Je Liste gilt hoechstens ein Code. Ein neuer zieht den alten zurueck -- sonst haette der
+    // Eigentuemer eine Sammlung von Links, von denen er keinen mehr zuordnen kann.
     func createInvite(listID: UUID, role: RemoteShoppingRole) async throws -> ShoppingInvite
+    func activeInvite(forList listID: UUID) async throws -> ShoppingInvite?
+    // Aendert, was **kuenftige** Beitritte duerfen. Wer schon drin ist, behaelt seine Rolle --
+    // die steht in der Mitgliederliste und nicht am Code.
+    func setInviteRole(_ role: RemoteShoppingRole, code: String) async throws
+    func revokeInvite(code: String) async throws
     func acceptInvite(code: String) async throws -> UUID
 }
 
@@ -129,6 +136,9 @@ nonisolated struct UnconfiguredShoppingImageService: ShoppingImageService {
 
 nonisolated struct UnconfiguredShoppingInviteService: ShoppingInviteService {
     func createInvite(listID: UUID, role: RemoteShoppingRole) async throws -> ShoppingInvite { throw BackendError.notConfigured }
+    func activeInvite(forList listID: UUID) async throws -> ShoppingInvite? { throw BackendError.notConfigured }
+    func setInviteRole(_ role: RemoteShoppingRole, code: String) async throws { throw BackendError.notConfigured }
+    func revokeInvite(code: String) async throws { throw BackendError.notConfigured }
     func acceptInvite(code: String) async throws -> UUID { throw BackendError.notConfigured }
 }
 

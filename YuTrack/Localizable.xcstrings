@@ -1,222 +1,13 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
-    "Schritt %1$lld von %2$lld" : {
+    "Deine Änderungen werden hochgeladen …" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Step %1$lld of %2$lld"
-          }
-        }
-      }
-    },
-    "Wie heißt du?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What is your name?"
-          }
-        }
-      }
-    },
-    "E-Mail bestätigen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Confirm your email"
-          }
-        }
-      }
-    },
-    "Wir haben dir eine Mail geschickt. Öffne den Link darin, dann kannst du dich anmelden." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We sent you an email. Open the link in it, then you can sign in."
-          }
-        }
-      }
-    },
-    "Zur Anmeldung" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Go to sign in"
-          }
-        }
-      }
-    },
-    "Zurück" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Back"
-          }
-        }
-      }
-    },
-    "Löschen nicht möglich" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cannot delete"
-          }
-        }
-      }
-    },
-    "Der Account konnte nicht gelöscht werden." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The account could not be deleted."
-          }
-        }
-      }
-    },
-    "Passwort festlegen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose a password"
-          }
-        }
-      }
-    },
-    "Passwort wiederholen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Repeat password"
-          }
-        }
-      }
-    },
-    "Die beiden Passwörter sind nicht gleich." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The two passwords do not match."
-          }
-        }
-      }
-    },
-    "Jemand" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Someone"
-          }
-        }
-      }
-    },
-    "%1$@ und %2$@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ and %2$@"
-          }
-        }
-      }
-    },
-    "%1$@ und %2$lld weitere" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ and %2$lld others"
-          }
-        }
-      }
-    },
-    "%1$@ hat %2$@ hinzugefügt" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ added %2$@"
-          }
-        }
-      }
-    },
-    "%1$@ haben %2$@ hinzugefügt" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ added %2$@"
-          }
-        }
-      }
-    },
-    "Hinzugefügt von" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Added by"
-          }
-        }
-      }
-    },
-    "Artikel löschen?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete item?"
-          }
-        }
-      }
-    },
-    "Noch keine Tags vergeben. Sie entstehen beim Erfassen einer Buchung." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No tags yet. They are created when you record a transaction."
-          }
-        }
-      }
-    },
-    "Zusätzlich zählt jede Buchung, die einen dieser Tags trägt. Anders als beim Wortfilter zählt der ganze Tag – „Auto“ nimmt „Autobahn“ nicht mit." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Additionally, every transaction carrying one of these tags counts. Unlike the word filter, the whole tag counts — “Auto” does not pick up “Autobahn”."
+            "value" : "Uploading your changes …"
           }
         }
       }
@@ -552,6 +343,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%+.2f kg/week"
+          }
+        }
+      }
+    },
+    "%1$@ haben %2$@ hinzugefügt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ added %2$@"
+          }
+        }
+      }
+    },
+    "%1$@ hat %2$@ hinzugefügt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ added %2$@"
+          }
+        }
+      }
+    },
+    "%1$@ und %2$@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ and %2$@"
+          }
+        }
+      }
+    },
+    "%1$@ und %2$lld weitere" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ and %2$lld others"
           }
         }
       }
@@ -1680,6 +1515,17 @@
         }
       }
     },
+    "Artikel löschen?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete item?"
+          }
+        }
+      }
+    },
     "Artikel werden erkannt…" : {
       "localizations" : {
         "en" : {
@@ -2800,6 +2646,17 @@
         }
       }
     },
+    "Der Account konnte nicht gelöscht werden." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The account could not be deleted."
+          }
+        }
+      }
+    },
     "Der Barcode ist ungültig." : {
       "localizations" : {
         "en" : {
@@ -3055,6 +2912,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recording could not be started."
+          }
+        }
+      }
+    },
+    "Die beiden Passwörter sind nicht gleich." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The two passwords do not match."
           }
         }
       }
@@ -3609,6 +3477,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Email"
+          }
+        }
+      }
+    },
+    "E-Mail bestätigen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm your email"
           }
         }
       }
@@ -5180,6 +5059,17 @@
         }
       }
     },
+    "Hinzugefügt von" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added by"
+          }
+        }
+      }
+    },
     "Höchste Ausgabe zuerst" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5350,6 +5240,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Each period counts on its own: a daily amount applies to today, a monthly amount to the current month."
+          }
+        }
+      }
+    },
+    "Jemand" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Someone"
           }
         }
       }
@@ -6373,6 +6274,17 @@
         }
       }
     },
+    "Löschen nicht möglich" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot delete"
+          }
+        }
+      }
+    },
     "Mahlzeiten" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6899,6 +6811,17 @@
         }
       }
     },
+    "Noch keine Tags vergeben. Sie entstehen beim Erfassen einer Buchung." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tags yet. They are created when you record a transaction."
+          }
+        }
+      }
+    },
     "Noch keine Verbrauchsdaten" : {
       "localizations" : {
         "en" : {
@@ -7242,6 +7165,17 @@
         }
       }
     },
+    "Passwort festlegen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a password"
+          }
+        }
+      }
+    },
     "Passwort geändert." : {
       "localizations" : {
         "en" : {
@@ -7258,6 +7192,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Forgot password"
+          }
+        }
+      }
+    },
+    "Passwort wiederholen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repeat password"
           }
         }
       }
@@ -7568,6 +7513,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Writes all data as JSON. Use “Share” to store it in Files or iCloud Drive – a copy off the device is the whole point."
+          }
+        }
+      }
+    },
+    "Schritt %1$lld von %2$lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Step %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Schritt %lld von %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Schritt %1$lld von %2$lld"
           }
         }
       }
@@ -8789,6 +8755,17 @@
         }
       }
     },
+    "Wie heißt du?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What is your name?"
+          }
+        }
+      }
+    },
     "Wie soll die Buchung beschrieben werden?" : {
       "localizations" : {
         "en" : {
@@ -8845,6 +8822,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recurring transactions"
+          }
+        }
+      }
+    },
+    "Wir haben dir eine Mail geschickt. Öffne den Link darin, dann kannst du dich anmelden." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We sent you an email. Open the link in it, then you can sign in."
           }
         }
       }
@@ -9219,6 +9207,28 @@
         }
       }
     },
+    "Zur Anmeldung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go to sign in"
+          }
+        }
+      }
+    },
+    "Zurück" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        }
+      }
+    },
     "Zurück zum Einkauf" : {
       "localizations" : {
         "en" : {
@@ -9257,6 +9267,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In addition, every transaction whose description contains one of these words counts – case does not matter and partial words are enough. So “Ticket” also picks up “Konzerttickets”. A transaction counts at most once."
+          }
+        }
+      }
+    },
+    "Zusätzlich zählt jede Buchung, die einen dieser Tags trägt. Anders als beim Wortfilter zählt der ganze Tag – „Auto“ nimmt „Autobahn“ nicht mit." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Additionally, every transaction carrying one of these tags counts. Unlike the word filter, the whole tag counts — “Auto” does not pick up “Autobahn”."
           }
         }
       }

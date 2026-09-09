@@ -42,6 +42,7 @@ struct ProfileAccountView: View {
     @State private var pendingSignOutFailure: String?
     @State private var showingDeleteConfirmation = false
     @State private var deletionFailure: String?
+    @State private var isSigningOut = false
     @State private var photoError: String?
 
     private var effectiveSlot: Int {
@@ -88,8 +89,26 @@ struct ProfileAccountView: View {
             }
 
             Section {
-                Button("Abmelden", role: .destructive) {
+                // Vor dem Abmelden laufen drei vollstaendige Abgleiche -- das dauert, und ohne
+                // Anzeige sieht es aus, als sei der Druck ins Leere gegangen.
+                Button {
                     signOutAfterUploading()
+                } label: {
+                    HStack {
+                        Text("Abmelden")
+                            .foregroundStyle(isSigningOut ? Color.secondary : AppTheme.standard.destructiveColor)
+                        Spacer()
+                        if isSigningOut {
+                            ProgressView()
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(isSigningOut)
+            } footer: {
+                if isSigningOut {
+                    Text("Deine Änderungen werden hochgeladen …")
                 }
             }
 
@@ -282,6 +301,9 @@ struct ProfileAccountView: View {
     }
 
     private func signOutAfterUploading() {
+        guard !isSigningOut else { return }
+        isSigningOut = true
+
         Task {
             await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
             await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
@@ -294,9 +316,13 @@ struct ProfileAccountView: View {
             ].compactMap { $0 }
 
             guard let failure = failures.first else {
+                // Nicht zurueckgesetzt: die Anzeige laeuft weiter, bis der Anmeldeschirm
+                // uebernimmt -- ein Knopf, der zwischendurch wieder ansprechbar aussieht, laedt
+                // zu einem zweiten Druck ein.
                 controller.signOut()
                 return
             }
+            isSigningOut = false
             pendingSignOutFailure = failure
         }
     }

@@ -12,16 +12,21 @@ nonisolated enum ShoppingUnread {
 
     // Eigene Artikel zaehlen nie: man weiss, was man selbst aufgeschrieben hat. Abgehakte auch
     // nicht -- wer sie abhakt, hat sie gesehen, und ein Zaehler fuer Erledigtes verwirrt nur.
+    //
+    // Dieselbe Frage stellt die Liste selbst, um die neuen Artikel farblich abzusetzen. Sie steht
+    // deshalb einzeln hier: Zahl und Faerbung duerfen nie verschiedene Artikel meinen.
+    static func isUnread(_ entry: Entry, since: Date?, currentUserID: String?) -> Bool {
+        // Ohne eigene Kennung gilt nichts als ungelesen: sonst gaelten die eigenen Artikel als
+        // fremd, solange der erste Abgleich noch laeuft -- und man saehe eine Zahl fuer das, was
+        // man gerade selbst aufgeschrieben hat.
+        guard let since, let currentUserID else { return false }
+        guard !entry.isCompleted, entry.createdAt > since else { return false }
+        guard let createdBy = entry.createdBy else { return false }
+        return createdBy != currentUserID
+    }
+
     static func count(_ entries: [Entry], since: Date?, currentUserID: String?) -> Int {
-        // Ohne eigene Kennung wird nicht gezaehlt: sonst gaelten die eigenen Artikel als fremd,
-        // solange der erste Abgleich noch laeuft -- und man saehe eine Zahl fuer das, was man
-        // gerade selbst aufgeschrieben hat.
-        guard let since, let currentUserID else { return 0 }
-        return entries.count { entry in
-            guard !entry.isCompleted, entry.createdAt > since else { return false }
-            guard let createdBy = entry.createdBy else { return false }
-            return createdBy != currentUserID
-        }
+        entries.count { isUnread($0, since: since, currentUserID: currentUserID) }
     }
 }
 

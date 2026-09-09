@@ -236,6 +236,14 @@ In der Listenuebersicht traegt eine Liste eine Zahl, wenn seit dem letzten Hinsc
   Zahl.
 - Gesehen wird beim Oeffnen **und** nach dem Abgleich in der offenen Liste -- was er gerade
   hereingeholt hat, hat man beim Hinschauen ebenfalls gesehen.
+- **In der offenen Liste stehen genau diese Artikel leicht eingefaerbt.** Gefaerbt wird gegen den
+  Stand, mit dem der Bildschirm **geoeffnet** wurde (`unreadSince`), nicht gegen den laufenden --
+  der wird beim Hinschauen sofort fortgeschrieben, und die Faerbung waere im selben Moment wieder
+  weg. Beim naechsten Hinschauen ist sie es dann auch.
+  **Zahl und Faerbung fragen dieselbe Regel** (`ShoppingUnread.isUnread`): zwei Regeln, die
+  auseinanderlaufen koennen, waeren eine Zahl fuer Artikel, die nirgends hervorstechen.
+  Die Faerbung ist schwaecher als die fuer waehrend des Einkaufs nachgetragene Artikel und traegt
+  keinen Balken -- das bleibt das dringendere Signal.
 
 ### Neue Artikel im laufenden Einkauf
 

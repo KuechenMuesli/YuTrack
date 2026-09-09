@@ -96,6 +96,7 @@ struct ShoppingListView: View {
     @State private var photoForNewItem: ShoppingPhotoDraft?
     @State private var sharedImportText: String = ""
     @State private var editingItem: ShoppingListItem?
+    @State private var unreadSince: Date?
     @State private var previewedImageItem: ShoppingListItem?
     private let shoppingSession = ShoppingSessionStore.shared
 
@@ -250,6 +251,10 @@ struct ShoppingListView: View {
                 if isShoppingMode {
                     updateShoppingLiveActivity()
                 }
+                // Der Stand **vor** dem Abhaken: er faerbt die neuen Artikel, solange man auf
+                // diesem Bildschirm ist. Danach gilt alles als gesehen, und beim naechsten
+                // Hinschauen ist die Faerbung weg.
+                unreadSince = ShoppingUnreadStore.lastSeen(listID: list.id)
                 ShoppingUnreadStore.markSeen(listID: list.id)
                 await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                 // Ein zweites Mal nach dem Abgleich: was er gerade hereingeholt hat, hat man
@@ -309,6 +314,7 @@ struct ShoppingListView: View {
                             isAddedDuringShopping: isAddedDuringShopping,
                             onEdit: { editingItem = $0 },
                             onShowImage: { previewedImageItem = $0 },
+                            unreadSince: unreadSince,
                             onDelete: deleteItem,
                             onMoveStarted: startMovingItem,
                             onTargetingChanged: dragTargetingChanged,
@@ -1022,10 +1028,27 @@ private struct ShoppingCategorySection: View {
     let isAddedDuringShopping: (ShoppingListItem) -> Bool
     let onEdit: (ShoppingListItem) -> Void
     let onShowImage: (ShoppingListItem) -> Void
+    // Der Stand, mit dem dieser Bildschirm geoeffnet wurde -- nicht der laufende: der wird beim
+    // Hinschauen sofort fortgeschrieben, und die Faerbung waere im selben Moment wieder weg.
+    let unreadSince: Date?
     let onDelete: (ShoppingListItem) -> Void
     let onMoveStarted: () -> Void
     let onTargetingChanged: (Bool) -> Void
     let onDrop: ([String]) -> Bool
+
+    // Dieselbe Regel, die auch die Zahl in der Uebersicht zaehlt -- Zahl und Faerbung duerfen nie
+    // verschiedene Artikel meinen.
+    private func isNewSinceLastVisit(_ item: ShoppingListItem) -> Bool {
+        ShoppingUnread.isUnread(
+            ShoppingUnread.Entry(
+                createdAt: item.createdAt,
+                createdBy: item.addedByUserRecordName,
+                isCompleted: item.isCompleted
+            ),
+            since: unreadSince,
+            currentUserID: ShoppingMemberDirectory.shared.currentUserID?.uuidString
+        )
+    }
 
     private func extractID(from url: URL?) -> String? {
         guard let str = url?.absoluteString, str.hasPrefix("shoppingitem://") else { return nil }
@@ -1033,15 +1056,23 @@ private struct ShoppingCategorySection: View {
     }
 
     @ViewBuilder
+    // Drei Staerken, und die Reihenfolge ist Absicht: waehrend des Einkaufs nachgetragen ist das
+    // dringendste Signal und behaelt den Balken; neu seit dem letzten Hinschauen ist nur ein
+    // Hauch, damit die Liste nicht bunt wird.
     private func rowBackground(for item: ShoppingListItem) -> some View {
-        if isAddedDuringShopping(item) {
-            Color(uiColor: .secondarySystemGroupedBackground)
-                .overlay(theme.primaryAccent.opacity(0.16))
-                .overlay(alignment: .leading) {
-                    theme.primaryAccent.frame(width: 4)
-                }
-        } else {
-            Color(uiColor: .secondarySystemGroupedBackground)
+        Group {
+            if isAddedDuringShopping(item) {
+                Color(uiColor: .secondarySystemGroupedBackground)
+                    .overlay(theme.primaryAccent.opacity(0.16))
+                    .overlay(alignment: .leading) {
+                        theme.primaryAccent.frame(width: 4)
+                    }
+            } else if isNewSinceLastVisit(item) {
+                Color(uiColor: .secondarySystemGroupedBackground)
+                    .overlay(theme.primaryAccent.opacity(0.08))
+            } else {
+                Color(uiColor: .secondarySystemGroupedBackground)
+            }
         }
     }
 

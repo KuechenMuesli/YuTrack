@@ -121,6 +121,14 @@ Laeuft ueber das Konto und Supabase, siehe [Abgleich der Einkaufslisten mit dem
 Server](#abgleich-der-einkaufslisten-mit-dem-server). Freigegeben wird ueber einen Einladungslink
 im Titelmenue der Liste ("Freigabe verwalten"); dort stehen auch die Mitglieder samt Rolle.
 
+**Beigetreten wird beim Anlegen einer Liste**, nicht ueber einen eigenen Bildschirm: der Weg
+hinein ist derselbe Wunsch wie "neue Liste", und ein zweiter Knopf in der Uebersicht haette den
+haeufigen Fall um einen Tap verlaengert. Ob dort ein Code oder ein Link landet, ist egal --
+beides geht durch `InviteCode.extract` (rein und per `swift` pruefbar). Danach fuehrt der Weg
+direkt in die beigetretene Liste: `join` gibt ihre Kennung zurueck, und weil sie erst nach dem
+Abgleich im Speicher steht, merkt sich die Uebersicht sie so lange (`pendingSelectionID`) --
+`@Query` liefert sie nicht im selben Moment nach.
+
 **Die frühere Freigabe ueber CloudKit ist entfernt.** Sie lief auf rohem `CKShare` in einem
 eigenen iCloud-Container, weil SwiftData kein CloudKit-Sharing kann. Mit dem Umzug des Einkaufs
 auf den Server hatte sie keinen Zweck mehr: `ShoppingShare*.swift`, der `YuTrackSceneDelegate`,

@@ -3121,6 +3121,9 @@ struct ShoppingListEditorView: View {
     @State private var showingNewLayoutAlert = false
     @State private var newLayoutName = ""
     @State private var showingDeleteConfirmation = false
+    @State private var inviteInput = ""
+    @State private var isJoining = false
+    @State private var joinErrorMessage: String?
 
     init(mode: ShoppingListEditorMode, onSave: @escaping (UUID) -> Void = { _ in }) {
         self.mode = mode
@@ -3203,6 +3206,10 @@ struct ShoppingListEditorView: View {
                     Text("Wird vorgeschlagen, wenn du nach einem Einkauf eine Buchung anlegst.")
                 }
 
+                if !isEditing {
+                    joinSection
+                }
+
                 if isEditing {
                     Section {
                         Button("Liste löschen", role: .destructive) {
@@ -3237,6 +3244,11 @@ struct ShoppingListEditorView: View {
                 Button("Abbrechen", role: .cancel) { newLayoutName = "" }
                 Button("Erstellen") { createLayout() }
             }
+            .alert("Beitreten nicht möglich", isPresented: joinErrorBinding) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(joinErrorMessage ?? "")
+            }
             .confirmationDialog(
                 "Liste löschen?",
                 isPresented: $showingDeleteConfirmation,
@@ -3246,6 +3258,65 @@ struct ShoppingListEditorView: View {
                 Button("Abbrechen", role: .cancel) {}
             } message: {
                 Text("Alle Artikel dieser Liste werden ebenfalls gelöscht.")
+            }
+        }
+    }
+
+    // Ein Code wird vorgelesen und abgetippt, ein Link angetippt und eingefuegt -- beide Wege
+    // muenden in `InviteCode.extract`, damit es egal ist, was hier landet.
+    private var joinSection: some View {
+        Section {
+            HStack {
+                TextField("Code oder Link", text: $inviteInput)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .onSubmit { join() }
+
+                PasteButton(payloadType: String.self) { strings in
+                    guard let text = strings.first else { return }
+                    inviteInput = text
+                    join()
+                }
+                .labelStyle(.iconOnly)
+                .buttonBorderShape(.capsule)
+            }
+
+            Button {
+                join()
+            } label: {
+                if isJoining {
+                    ProgressView()
+                } else {
+                    Label("Liste beitreten", systemImage: "person.badge.plus")
+                }
+            }
+            .disabled(isJoining || InviteCode.extract(from: inviteInput) == nil)
+        } header: {
+            Text("Geteilte Liste")
+        } footer: {
+            Text("Wer dir eine Liste freigibt, schickt dir einen Link oder einen Code. Beides gehört hier hinein.")
+        }
+    }
+
+    private var joinErrorBinding: Binding<Bool> {
+        Binding(get: { joinErrorMessage != nil }, set: { if !$0 { joinErrorMessage = nil } })
+    }
+
+    private func join() {
+        guard let code = InviteCode.extract(from: inviteInput), !isJoining else { return }
+
+        isJoining = true
+        Task {
+            defer { isJoining = false }
+
+            switch await ShoppingInviteAcceptor.shared.join(code: code, in: modelContext) {
+            case let .failed(message):
+                joinErrorMessage = message
+            case let .joined(listID):
+                UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+                refreshSiriListVocabulary()
+                onSave(listID)
+                dismiss()
             }
         }
     }
@@ -3341,6 +3412,10 @@ struct ShoppingListsHomeView: View {
     @State private var sharingList: ShoppingList?
     @State private var showingNewListSheet = false
     @State private var blockedDeletionMessage: String?
+    // Eine beigetretene Liste steht erst nach dem Abgleich im Speicher, und `@Query` holt sie
+    // nicht im selben Moment nach. Ohne dieses Merken landet man nach dem Beitreten in der
+    // Uebersicht statt in der Liste, der man gerade beigetreten ist.
+    @State private var pendingSelectionID: UUID?
     // The auto-open must fire exactly once per app launch. `.task` on the root
     // also re-runs whenever the root reappears (i.e. every time you navigate
     // back), which used to re-push the last-used list -- so a subsequent tap on
@@ -3480,8 +3555,17 @@ struct ShoppingListsHomeView: View {
             ShoppingListEditorView(mode: .create) { newID in
                 if let newList = lists.first(where: { $0.id == newID }) {
                     selectedList = newList
+                } else {
+                    pendingSelectionID = newID
                 }
             }
+        }
+        .onChange(of: lists.map(\.id)) { _, _ in
+            guard let pendingSelectionID, let match = lists.first(where: { $0.id == pendingSelectionID }) else {
+                return
+            }
+            selectedList = match
+            self.pendingSelectionID = nil
         }
         .alert(
             "Liste kann nicht gelöscht werden",

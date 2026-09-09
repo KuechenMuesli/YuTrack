@@ -1,6 +1,50 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "Code oder Link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code or link"
+          }
+        }
+      }
+    },
+    "Liste beitreten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join list"
+          }
+        }
+      }
+    },
+    "Wer dir eine Liste freigibt, schickt dir einen Link oder einen Code. Beides gehört hier hinein." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whoever shares a list with you sends a link or a code. Either one belongs here."
+          }
+        }
+      }
+    },
+    "Beitreten nicht möglich" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot join"
+          }
+        }
+      }
+    },
     "Nur mit Beleg" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4023,7 +4067,14 @@
       }
     },
     "Fehler" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error"
+          }
+        }
+      }
     },
     "Fertig" : {
       "localizations" : {

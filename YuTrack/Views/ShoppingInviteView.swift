@@ -200,20 +200,30 @@ final class ShoppingInviteAcceptor {
         guard let code = InviteCode.extract(from: url.absoluteString) else {
             return String(localized: "Dieser Einladungslink ist unvollständig.")
         }
-        return await accept(code: code, in: modelContext)
+        guard case let .failed(message) = await join(code: code, in: modelContext) else { return nil }
+        return message
     }
 
-    func accept(code: String, in modelContext: ModelContext) async -> String? {
-        guard backend.isConfigured else { return BackendError.notConfigured.errorDescription }
+    // Gibt die Liste zurueck, der man beigetreten ist: der Weg ueber die Eingabe fuehrt danach
+    // direkt hinein, statt den Nutzer in der Uebersicht suchen zu lassen.
+    func join(code: String, in modelContext: ModelContext) async -> ShoppingInviteOutcome {
+        guard backend.isConfigured else {
+            return .failed(BackendError.notConfigured.errorDescription ?? "")
+        }
 
         do {
-            _ = try await backend.invites.acceptInvite(code: code)
+            let listID = try await backend.invites.acceptInvite(code: code)
             await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
-            return nil
+            return .joined(listID)
         } catch {
-            return error.localizedDescription
+            return .failed(error.localizedDescription)
         }
     }
+}
+
+nonisolated enum ShoppingInviteOutcome: Sendable {
+    case joined(UUID)
+    case failed(String)
 }
 
 

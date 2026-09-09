@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "Mitglieder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Members"
+          }
+        }
+      }
+    },
     "Liste verwalten" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8549,16 +8560,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anyone who already saved a copy keeps it."
-          }
-        }
-      }
-    },
-    "Wer Zugriff hat" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Who has access"
           }
         }
       }

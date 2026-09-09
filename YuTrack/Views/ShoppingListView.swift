@@ -3748,7 +3748,9 @@ struct ShoppingListsHomeView: View {
             }
             .onMove(perform: moveLists)
         }
+        // Eine leere Geste sah aus wie eine, die etwas tut.
         .refreshable {
+            await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
         }
         // In der Seitenleiste steht der Bereichsname schon in der Tab-Leiste, und die Ueberschrift
         // draengt die Listen nach unten. Auf dem iPhone ist sie dagegen die einzige Beschriftung

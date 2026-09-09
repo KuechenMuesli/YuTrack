@@ -162,7 +162,7 @@ struct ShoppingListManagementView: View {
                     }
                 }
             } header: {
-                Text("Wer Zugriff hat")
+                Text("Mitglieder")
             } footer: {
                 if canManage {
                     Text("Tippe auf eine Person, um ihre Rechte zu ändern.")

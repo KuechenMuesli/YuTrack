@@ -836,6 +836,15 @@ Anmeldung tut er nichts.
 - **Der geeinigte Stand liegt je Konto getrennt** (`ShoppingSyncState`, Schluessel mit der
   Nutzerkennung). Ohne diese Trennung hielte die App nach einem Kontowechsel die Listen des einen
   Kontos fuer den bekannten Stand des anderen und loeschte sie serverseitig weg.
+- **Der Takt wird als Erstes angestossen, nicht als Letztes.** Er stand am Ende einer Kette von
+  `await`s in `ContentView.task` -- und ein `.task` bricht ab, sobald seine Ansicht verschwindet.
+  Wer in dieser Zeit den Tab wechselte oder am Anmeldeschirm haengenblieb, bekam nie einen Takt,
+  und fremde Aenderungen kamen nur beim Herunterziehen an. `startLiveUpdates` ist absichtlich
+  mehrfach ungefaehrlich, damit es vor alles gezogen werden kann.
+  **Ein Tick, der auf einen laufenden Upload trifft, wird nachgeholt** und nicht verworfen: weil
+  jede Speicherung einen Upload anstoesst, traf das beim Tippen oft genug, um wie "kommt nicht
+  an" auszusehen. Fuenf Versuche im Sekundenabstand, dann der naechste Tick -- unbegrenzt zu
+  warten begruebe die Finanzen und Kalorien darunter.
 - **Der Takt holt nur, er schickt nichts.** Solange die App vorn ist, laeuft der volle Abgleich
   alle acht Sekunden (`startLiveUpdates`), im Hintergrund gar nicht -- fremde Aenderungen kommen
   ueber dieses Intervall, nicht ueber einen Draht. Supabase Realtime waere die naechste Stufe.

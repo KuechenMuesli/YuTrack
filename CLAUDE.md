@@ -441,6 +441,28 @@ kennen. Die Schwellen unterscheiden sich dabei bewusst (`requiredDistance(hasLea
 Wortvektoren liegen enger beieinander, mit den Satz-Schwellen käme nie etwas durch. Ohne diese
 Stufe fiel auf Geräten ohne Apple Intelligence **jeder** Artikel sofort auf „Sonstiges“.
 
+**Eine einmal getroffene Zuordnung gehoert zum Layout und bleibt dort.** Wechselt eine Liste ihr
+Layout, ordnet `ShoppingLayoutRefiler` neu ein -- aber nur, was dieses Layout noch nicht kennt.
+Drei Dinge halten das zusammen:
+
+- **Gemerkt wird jede Einordnung, nicht nur eine sichere.** Frueher hing das an
+  `resolution.shouldRemember`; kam die Antwort aus der Aehnlichkeitssuche oder war sie unsicher,
+  blieb nichts stehen -- und der naechste Wechsel ordnete alles wieder neu ein, womoeglich anders
+  als beim letzten Mal. Ausgenommen bleibt allein der Rueckfall („Sonstiges"): festgeschrieben
+  verhinderte er jede spaetere bessere Zuordnung. Eine Zuordnung **von Hand** geht nicht durch
+  diese Pruefung, die zaehlt immer.
+- **Gemerkt wird per Upsert, nie per Einfuegen** (`ShoppingCategoryRuleStore.remember`). Zwei
+  Regeln fuer dasselbe Layout und denselben Artikel widersprechen sich, und beim Nachschlagen
+  gewann die zufaellig neuere -- ein von Hand einsortierter Artikel lag nach einem Wechsel hin und
+  zurueck ploetzlich woanders. Gesucht wird dabei ueber einen frischen `fetch` und **nicht** ueber
+  ein `@Query`: eine eben eingefuegte Regel steht dort noch nicht, und genau dann entstuende das
+  Doppel. `ShoppingDataMigrations.deduplicateCategoryRules` raeumt weg, was so schon entstanden
+  ist -- bei jedem Start, nicht in einem einmaligen Zweig.
+- **Nachgeschlagen wird an einer Stelle** (`ShoppingLayoutMemory`, rein und per `swift` pruefbar):
+  die zuletzt geschriebene Regel gewinnt, und nur eine, deren Kategorie es im Layout noch gibt --
+  eine geloeschte oder umbenannte waere ein Name, unter dem nichts erscheint. Refiler, `ShoppingItemMover`
+  und die Eingabe in der Liste gehen alle durch sie.
+
 `ShoppingCategoryDiagnostics` meldet einmal je Programmlauf, welche Stufe überhaupt zur
 Verfügung steht (`[YuTrack] Kategorie: …`), samt Grund aus `SystemLanguageModel.availability`.
 Das ist der einzige Weg, „die Heuristik greift nicht“ von „das Gerät kann sie nicht“ zu

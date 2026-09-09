@@ -143,10 +143,14 @@ struct ShoppingListView: View {
         shoppingSession.isRunning(for: list.id)
     }
 
+    // `categoryRules` steht absteigend nach `updatedAt`: der erste Treffer ist die zuletzt
+    // geschriebene Regel, und die gilt. Ueberschreiben liesse die aelteste gewinnen.
     private var learnedCategoryByItemName: [String: String] {
         var rulesByName: [String: String] = [:]
         for rule in categoryRules where categoryNames.contains(rule.categoryName) {
-            rulesByName[rule.normalizedItemName] = rule.categoryName
+            if rulesByName[rule.normalizedItemName] == nil {
+                rulesByName[rule.normalizedItemName] = rule.categoryName
+            }
         }
         return rulesByName
     }
@@ -619,8 +623,17 @@ struct ShoppingListView: View {
         )
         modelContext.insert(newItem)
         UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.75)
-        if resolution.shouldRemember {
+        // Der Rueckfall wird nicht gemerkt -- festgeschrieben verhinderte er jede spaetere bessere
+        // Zuordnung. Alles andere schon, damit ein Layoutwechsel es wiederfindet.
+        if ShoppingLayoutMemory.shouldRemember(
+            resolution.categoryName,
+            fallbackName: ShoppingCategoryDefaults.fallbackName
+        ) {
             rememberCategory(resolution.categoryName, for: name)
+        }
+        // Der Toast bleibt an `shouldRemember` gebunden: er kuendigt eine Entscheidung an, bei der
+        // sich das Modell festgelegt hat. Gemerkt wird trotzdem jede -- siehe `ShoppingLayoutMemory`.
+        if resolution.shouldRemember {
             showCategoryToast(for: resolution.categoryName, itemID: newItem.id)
         }
         rememberPreferredUnit(unit, for: name, categoryName: resolution.categoryName)
@@ -1009,25 +1022,13 @@ struct ShoppingListView: View {
     }
 
     private func rememberCategory(_ categoryName: String, for itemName: String) {
-        let normalizedName = ShoppingCategoryDefaults.normalized(itemName)
-        guard !normalizedName.isEmpty else { return }
-
-        let trimmedItemName = itemName.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        if let existingRule = categoryRules.first(where: { $0.normalizedItemName == normalizedName }) {
-            existingRule.categoryName = categoryName
-            existingRule.displayName = trimmedItemName
-            existingRule.updatedAt = Date()
-        } else if let layout = selectedLayout {
-            modelContext.insert(
-                ShoppingCategoryRule(
-                    normalizedItemName: normalizedName,
-                    displayName: trimmedItemName,
-                    categoryName: categoryName,
-                    layout: layout
-                )
-            )
-        }
+        guard let layout = selectedLayout else { return }
+        ShoppingCategoryRuleStore.remember(
+            categoryName: categoryName,
+            itemName: itemName,
+            layout: layout,
+            in: modelContext
+        )
     }
 }
 
@@ -2435,12 +2436,15 @@ enum ShoppingLayoutRefiler {
         // gets from the existing list contents.
         var placedItems: [ShoppingListItem] = []
 
-        for item in itemsToRefile {
-            let normalizedName = ShoppingCategoryDefaults.normalized(item.name)
+        let fallbackName = targetNames.first { $0 == ShoppingCategoryDefaults.fallbackName }
+            ?? ShoppingCategoryDefaults.fallbackName
 
-            if let learned = rules.first(where: {
-                $0.normalizedItemName == normalizedName && targetNames.contains($0.categoryName)
-            })?.categoryName {
+        for item in itemsToRefile {
+            if let learned = ShoppingCategoryRuleStore.learnedCategoryName(
+                for: item.name,
+                availableCategories: targetNames,
+                rules: rules
+            ) {
                 item.categoryName = learned
                 placedItems.append(item)
                 continue
@@ -2455,16 +2459,18 @@ enum ShoppingLayoutRefiler {
             item.categoryName = resolution.categoryName
             placedItems.append(item)
 
-            if resolution.shouldRemember, !normalizedName.isEmpty {
-                context.insert(
-                    ShoppingCategoryRule(
-                        normalizedItemName: normalizedName,
-                        displayName: item.name.trimmingCharacters(in: .whitespacesAndNewlines),
-                        categoryName: resolution.categoryName,
-                        layout: layout
-                    )
-                )
+            // Nicht an `shouldRemember` gebunden: was in diesem Layout einmal irgendwo gelandet
+            // ist, soll dort bleiben. Sonst ordnet jeder Wechsel alles neu ein -- und womoeglich
+            // anders als beim letzten Mal.
+            guard ShoppingLayoutMemory.shouldRemember(resolution.categoryName, fallbackName: fallbackName) else {
+                continue
             }
+            ShoppingCategoryRuleStore.remember(
+                categoryName: resolution.categoryName,
+                itemName: item.name,
+                layout: layout,
+                in: context
+            )
         }
 
         try? context.save()

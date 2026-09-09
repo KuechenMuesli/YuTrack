@@ -179,7 +179,10 @@ alter table public.apns_provider_token enable row level security;
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
--- Der Schluessel steht im Vault und nicht hier: eine Migration liegt im Repo. Angelegt wird er
+-- Der Ausweis des Taktes steht im Vault und nicht hier: eine Migration liegt im Repo. Er ist ein
+-- eigenes Geheimnis und ausdruecklich nicht der Projektschluessel -- was den Aufruf erlaubt und
+-- was die Datenbank oeffnet, sind zwei verschiedene Dinge, und der Wechsel auf die neuen
+-- Schluessel (`sb_publishable_…`, `sb_secret_…`) geht den Takt damit nichts an. Angelegt wird er
 -- einmal von Hand, siehe supabase/functions/shopping-push/README.md.
 do $$
 begin
@@ -197,8 +200,8 @@ select cron.schedule(
         url := 'https://ofeldknwelqlfqlooiii.supabase.co/functions/v1/shopping-push',
         headers := jsonb_build_object(
             'Content-Type', 'application/json',
-            'Authorization', 'Bearer ' || (
-                select decrypted_secret from vault.decrypted_secrets where name = 'service_role_key'
+            'x-yutrack-cron', (
+                select decrypted_secret from vault.decrypted_secrets where name = 'push_cron_secret'
             )
         ),
         body := '{}'::jsonb,

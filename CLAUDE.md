@@ -251,8 +251,17 @@ Der Weg ist bewusst der andere als bei allem sonst hier: Trigger auf `shopping_i
   auf die man gerade schaut. Getippt fuehrt sie ueber denselben Deep Link wie die Widgets in die
   Liste -- die beiden Schluessel dafuer stehen in `NotificationPayload` **und** in den Nutzdaten
   der Edge Function; wer einen umbenennt, muss ihn dort mit umbenennen.
-- **Der Schluessel fuer den Takt steht im Vault**, nicht in der Migration -- die liegt im Repo.
-  Er muss einmal von Hand angelegt werden, siehe die README der Funktion.
+- **Der Ausweis des Taktes ist ein eigenes Geheimnis**, nicht der Projektschluessel: was den
+  Aufruf der Funktion erlaubt und was die Datenbank oeffnet, sind zwei verschiedene Dinge -- so
+  geht ein Wechsel des Schluessel-Schemas den Takt nichts an. Er steht im Vault
+  (`push_cron_secret`) und nicht in der Migration, denn die liegt im Repo, und daneben als Secret
+  der Funktion; beide muessen denselben Wert tragen.
+- **Die Funktion nimmt einen selbst gesetzten Schluessel** (`YUTRACK_SUPABASE_SECRET_KEY`) und
+  nicht das eingespritzte `SUPABASE_SERVICE_ROLE_KEY`. Das Projekt benutzt die neuen Schluessel
+  (`sb_publishable_…` in der App, `sb_secret_…` hier); unter dem alten Namen hinterlegt die
+  Plattform den abgeloesten Legacy-Schluessel -- vorhanden, solange er nicht abgeschaltet ist, und
+  danach still wertlos. Ein Secret-Name, der mit `SUPABASE_` beginnt, laesst sich ohnehin nicht
+  setzen.
 
 ### Apple Health
 

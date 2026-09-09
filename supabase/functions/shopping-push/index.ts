@@ -28,18 +28,25 @@ interface DeviceRow {
     locale: string | null;
 }
 
-const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+// Ausdruecklich der eigene Schluessel und **nicht** das eingespritzte
+// `SUPABASE_SERVICE_ROLE_KEY`: dieses Projekt benutzt die neuen Schluessel (`sb_publishable_…`,
+// `sb_secret_…`), und was die Plattform unter dem alten Namen hinterlegt, ist der abgeloeste
+// Legacy-Schluessel -- vorhanden, solange er nicht abgeschaltet ist, und danach still wertlos.
+// Ein Name, der mit `SUPABASE_` beginnt, laesst sich ausserdem gar nicht als Secret setzen.
+const secretKey = Deno.env.get("YUTRACK_SUPABASE_SECRET_KEY") ?? "";
+const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
 const maximumRowsPerRun = 1000;
 
-const supabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceRoleKey, {
+const supabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
 });
 
-// Nur der Takt darf hier hinein. `verify_jwt` allein genuegt nicht -- es liesse jedes gueltige
-// Token durch, auch das oeffentliche.
+// Nur der Takt darf hier hinein. `verify_jwt` steht auf `false` -- es liesse ohnehin jedes
+// gueltige Token durch, auch das oeffentliche. Der Ausweis ist deshalb ein eigenes Geheimnis und
+// nicht der Projektschluessel: was den Aufruf erlaubt und was die Datenbank oeffnet, sind zwei
+// verschiedene Dinge, und ein Wechsel des Schluessel-Schemas geht den Takt nichts an.
 function authorized(request: Request): boolean {
-    const header = request.headers.get("authorization") ?? "";
-    return serviceRoleKey.length > 0 && header === `Bearer ${serviceRoleKey}`;
+    return cronSecret.length > 0 && request.headers.get("x-yutrack-cron") === cronSecret;
 }
 
 async function providerToken(): Promise<string> {

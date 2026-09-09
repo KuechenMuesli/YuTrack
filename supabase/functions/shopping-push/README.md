@@ -23,18 +23,45 @@ node text.test.ts && node batch.test.ts
 
 ## Einmalige Einrichtung
 
-Die Umgebungswerte sind bereits gesetzt (`supabase secrets list`):
+Vier Werte fuer APNs sind bereits gesetzt (`supabase secrets list`):
 `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID`, `APNS_PRIVATE_KEY_BASE64`.
 
-Der Takt ruft die Funktion mit dem Service-Role-Schluessel auf. Der darf nicht in einer Migration
-stehen -- die liegt im Repo -- und kommt deshalb in den Vault. Einmal im SQL-Editor des Projekts
-(Schluessel unter Project Settings -> API keys -> `service_role`):
+Zwei fehlen noch.
+
+**1. Der Zugang zur Datenbank.** Die Funktion nimmt ausdruecklich einen selbst gesetzten
+Schluessel und nicht das eingespritzte `SUPABASE_SERVICE_ROLE_KEY`: dieses Projekt benutzt die
+neuen Schluessel (`sb_publishable_…` fuer die App, `sb_secret_…` hier), und was die Plattform
+unter dem alten Namen hinterlegt, ist der abgeloeste Legacy-Schluessel -- vorhanden, solange er
+nicht abgeschaltet ist, und danach still wertlos. Ein Secret-Name, der mit `SUPABASE_` beginnt,
+laesst sich ohnehin nicht setzen. Der Schluessel steht unter Project Settings -> API keys ->
+Secret keys:
+
+```bash
+supabase secrets set YUTRACK_SUPABASE_SECRET_KEY=sb_secret_...
+```
+
+**2. Der Ausweis des Taktes.** Er ist ein eigenes Geheimnis und ausdruecklich nicht der
+Projektschluessel: was den Aufruf erlaubt und was die Datenbank oeffnet, sind zwei verschiedene
+Dinge -- so geht ein Wechsel des Schluessel-Schemas den Takt nichts an. Einen zufaelligen Wert
+erzeugen:
+
+```bash
+openssl rand -hex 32
+```
+
+Denselben Wert an zwei Stellen hinterlegen. Erst als Secret der Funktion:
+
+```bash
+supabase secrets set PUSH_CRON_SECRET=<der-zufallswert>
+```
+
+Und dann im Vault, damit `pg_cron` ihn mitschicken kann -- einmal im SQL-Editor des Projekts:
 
 ```sql
 select vault.create_secret(
-    '<service-role-key>',
-    'service_role_key',
-    'Ruft shopping-push aus pg_cron auf'
+    '<derselbe-zufallswert>',
+    'push_cron_secret',
+    'Ausweis fuer den Takt, der shopping-push aufruft'
 );
 ```
 
@@ -58,6 +85,9 @@ select * from public.shopping_push_queue order by created_at desc limit 20;
 ```
 
 Eine Antwort `{"faellig":0,"gesendet":0}` heisst: der Takt laeuft, es war nur nichts faellig.
+`401 unauthorized` heisst: `PUSH_CRON_SECRET` und der Vault-Eintrag `push_cron_secret` sind nicht
+derselbe Wert. Ein Fehler beim Lesen der Tabellen heisst: `YUTRACK_SUPABASE_SECRET_KEY` fehlt oder
+ist kein Secret-Key.
 
 ## Sandbox und Produktion
 

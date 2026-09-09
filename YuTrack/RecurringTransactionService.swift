@@ -6,6 +6,11 @@ struct RecurringTransactionService {
     private let calendar = Calendar.current
     private let notificationPrefix = "recurring-transaction-reminder"
     private let scheduledOccurrenceCount = 12
+
+    // Eine Buchung ist auf den Tag datiert, nicht auf die Minute. Die Erinnerung lief deshalb
+    // gegen Mitternacht -- zugestellt, bevor jemand sie lesen kann. Sie haengt jetzt an einer
+    // eingestellten Uhrzeit dieses Tages; die Vorlaufzeit zaehlt von dort rueckwaerts.
+    var reminderTimeMinutes: Int = NotificationPreferences.current.recurringTransactionMinutes
     
     func materializeDueTransactions(
         recurringTransactions: [RecurringTransaction],
@@ -61,7 +66,13 @@ struct RecurringTransactionService {
         return nextDate
     }
 
-    func scheduleReminderNotifications(for recurringTransaction: RecurringTransaction) async {
+    // `requestingAuthorization` steht dort, wo der Nutzer gerade selbst eine Erinnerung anlegt.
+    // Das Neuplanen beim Start geht ohne: eine Systemabfrage, die aus dem Start heraus
+    // aufspringt, kommt aus dem Nichts.
+    func scheduleReminderNotifications(
+        for recurringTransaction: RecurringTransaction,
+        requestingAuthorization: Bool = true
+    ) async {
         await removeReminderNotifications(for: recurringTransaction)
 
         let leadTimes = recurringTransaction.reminderLeadTimes
@@ -69,7 +80,9 @@ struct RecurringTransactionService {
 
         let center = UNUserNotificationCenter.current()
         do {
-            let granted = try await center.requestAuthorization(options: [.alert, .sound])
+            let granted = requestingAuthorization
+                ? await NotificationAuthorization.request()
+                : await NotificationAuthorization.isAuthorized()
             guard granted else { return }
 
             for reminder in pendingReminders(for: recurringTransaction, leadTimes: leadTimes) {
@@ -112,8 +125,9 @@ struct RecurringTransactionService {
         var reminders: [(occurrenceDate: Date, leadTime: RecurringTransactionReminderLeadTime, notificationDate: Date)] = []
 
         for _ in 0..<scheduledOccurrenceCount {
+            let anchor = NotificationTimeOfDay.anchored(occurrenceDate, atMinutes: reminderTimeMinutes, calendar: calendar)
             for leadTime in leadTimes {
-                let notificationDate = occurrenceDate.addingTimeInterval(TimeInterval(-leadTime.rawValue * 60))
+                let notificationDate = anchor.addingTimeInterval(TimeInterval(-leadTime.rawValue * 60))
                 guard notificationDate > now else { continue }
                 reminders.append((occurrenceDate, leadTime, notificationDate))
             }

@@ -263,6 +263,44 @@ nonisolated struct SupabaseShoppingService: ShoppingSyncService {
         try await upsert(rows: [SupabaseProfileRow(profile)], into: "profiles")
     }
 
+    // Ueber eine Funktion und nicht als Upsert: dasselbe Geraetetoken kann das Konto wechseln,
+    // und die alte Zeile gehoert dann noch dem vorigen -- eine gewoehnliche Richtlinie liesse das
+    // Ueberschreiben nicht zu.
+    func registerPushToken(_ token: RemotePushToken) async throws {
+        let request = try transport.rpcRequest(
+            function: "register_push_token",
+            accessToken: try await sessions.accessToken(),
+            arguments: [
+                "device_token": token.token,
+                "apns_environment": token.environment,
+                "device_locale": token.locale,
+                "shopping_enabled": token.shoppingItemsEnabled
+            ]
+        )
+        _ = try await transport.send(request)
+    }
+
+    func forgetPushToken(_ token: String) async throws {
+        let request = try transport.rpcRequest(
+            function: "forget_push_token",
+            accessToken: try await sessions.accessToken(),
+            arguments: ["device_token": token]
+        )
+        _ = try await transport.send(request)
+    }
+
+    func setNotifications(_ enabled: Bool, forList listID: UUID) async throws {
+        let request = try transport.rpcRequest(
+            function: "set_shopping_list_notifications",
+            accessToken: try await sessions.accessToken(),
+            arguments: [
+                "target_list": listID.uuidString,
+                "enabled": enabled
+            ]
+        )
+        _ = try await transport.send(request)
+    }
+
     func markDeleted(_ ids: [UUID], of kind: ShoppingRecordKind) async throws {
         let table = kind == .lists ? "shopping_lists" : "shopping_items"
         try await transport.markDeleted(ids, in: table, accessToken: try await sessions.accessToken())

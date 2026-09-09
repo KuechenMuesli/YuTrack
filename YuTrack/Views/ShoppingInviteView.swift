@@ -19,6 +19,11 @@ struct ShoppingListManagementView: View {
     @State private var members: [RemoteShoppingMember] = []
     @State private var names: [UUID: String] = [:]
     @State private var showingLeaveConfirmation = false
+    // An der eigenen Mitgliedszeile auf dem Server, nicht am Geraet: der Server entscheidet, an
+    // wen er ueberhaupt schickt -- ein Geraet, das erst beim Empfangen schweigt, ist zu spaet.
+    // Hier steht nur die Anzeige; ohne sie spraenge der Schalter zurueck, bis die Mitglieder neu
+    // geladen sind.
+    @State private var itemNotificationsEnabled = true
 
     private var backend: BackendEnvironment { .shared }
 
@@ -46,8 +51,18 @@ struct ShoppingListManagementView: View {
                             Text("\(category.emoji) \(category.name)").tag(Optional(category.name))
                         }
                     }
+
+                    Toggle("Mitteilung bei neuen Artikeln", isOn: Binding(
+                        get: { itemNotificationsEnabled },
+                        set: { isEnabled in
+                            itemNotificationsEnabled = isEnabled
+                            setItemNotifications(isEnabled)
+                        }
+                    ))
                 } header: {
                     Text("Nur für dich")
+                } footer: {
+                    Text("Meldet, wenn jemand anderes etwas auf diese Liste setzt. Unter Einstellungen → Mitteilungen für alle Listen zugleich abschaltbar.")
                 }
 
                 if canManage {
@@ -171,6 +186,20 @@ struct ShoppingListManagementView: View {
         }
     }
 
+    private func setItemNotifications(_ isEnabled: Bool) {
+        if !isEnabled { ShoppingPushNotifications.clearDelivered(listID: list.id) }
+        Task {
+            do {
+                try await backend.shopping.setNotifications(isEnabled, forList: list.id)
+            } catch {
+                // Zurueck auf den Stand, den der Server kennt -- ein Schalter, der steht, ohne
+                // etwas geaendert zu haben, ist schlimmer als einer, der zurueckspringt.
+                itemNotificationsEnabled = !isEnabled
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
     private var canManage: Bool {
         ShoppingListRemoval.canManageList(list)
     }
@@ -261,6 +290,9 @@ struct ShoppingListManagementView: View {
                 profiles.compactMap { profile in profile.displayName.map { (profile.userID, $0) } },
                 uniquingKeysWith: { first, _ in first }
             )
+            if let own = loaded.first(where: { $0.userID == ShoppingMemberDirectory.shared.currentUserID }) {
+                itemNotificationsEnabled = own.notifiesNewItems
+            }
         } catch {
             errorMessage = error.localizedDescription
         }

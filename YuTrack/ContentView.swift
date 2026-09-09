@@ -86,6 +86,9 @@ struct ContentView: View {
                     await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
                     await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
                     await appleSignIn.refreshAccountDetails()
+                    // Das Geraetetoken gehoert jetzt zu diesem Konto -- ohne diesen Schritt
+                    // bekaeme der Vorige die Mitteilungen.
+                    await PushRegistration.shared.syncIfPossible()
                 }
             }
             // Vom Server herein: auf einem neuen Geraet steht lokal noch nichts, das Profil aber
@@ -112,6 +115,17 @@ struct ContentView: View {
             }
             .onChange(of: settings.dateDisplayFormat, initial: true) { _, newFormat in
                 DateDisplayFormat.current = newFormat
+            }
+            // Ein Beobachter fuer alle vier Werte: der Abzug in den `UserDefaults` ist das, woran
+            // Abgleich und Erinnerungsplanung haengen, und geplante Termine stehen im System --
+            // eine geaenderte Uhrzeit erreicht sie nur, wenn sie neu geplant werden.
+            .onChange(of: settings.notificationPreferences, initial: true) { _, preferences in
+                NotificationPreferences.current = preferences
+                NotificationScheduler.scheduleRefresh(in: modelContext)
+                // Der globale Schalter fuer neue Artikel steht am Geraetetoken: der Server
+                // entscheidet, an wen er schickt, und ein Geraet, das erst beim Empfangen
+                // schweigt, ist zu spaet.
+                Task { await PushRegistration.shared.syncIfPossible() }
             }
             .task {
                 // Zuerst der Takt, dann alles andere: das Health-Auslesen darunter dauert, und ein

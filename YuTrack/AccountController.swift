@@ -114,7 +114,12 @@ final class AccountController {
 
     func signOut() {
         let sessions = backend.sessions
-        Task { await sessions?.discard() }
+        // Das Geraetetoken zuerst, danach die Sitzung: ohne sie liesse sich die Zeile nicht mehr
+        // entfernen, und der Vorige bekaeme weiter Mitteilungen auf ein fremdes Geraet.
+        Task {
+            await PushRegistration.shared.forget()
+            await sessions?.discard()
+        }
 
         AppleAccountStore.clear()
         state = .signedOut

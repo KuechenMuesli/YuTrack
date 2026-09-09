@@ -43,6 +43,7 @@ enum ShoppingListRemoval {
         await ShoppingSyncEngine.shared.forgetSyncState(listID: listID, itemIDs: itemIDs)
         ShoppingPurchaseHistory.deleteEvents(forListID: listID, in: context)
         ShoppingUnreadStore.forget(listID: listID)
+        ShoppingPushNotifications.clearDelivered(listID: listID)
         context.delete(list)
         try? context.save()
         return nil

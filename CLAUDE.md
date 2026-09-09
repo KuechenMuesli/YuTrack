@@ -176,6 +176,101 @@ Bewusst **nicht** umgerechnet werden **Nährwerte**: Protein/Fett/Kohlenhydrate,
 `gramEquivalent` bleiben in Gramm. Die Nährwertdaten (OpenFoodFacts, Rezepte) rechnen pro 100 g, und
 Nährwertangaben sind auch im imperialen Raum in Gramm ausgezeichnet.
 
+### Mitteilungen
+
+Alles an einer Stelle: Einstellungen -> Mitteilungen (`NotificationSettingsView`). Drei Arten --
+neue Artikel in einer geteilten Liste, die taegliche Buchungserinnerung, und die Erinnerungen an
+wiederkehrende Buchungen.
+
+- **Uhrzeiten stehen als Minuten seit Mitternacht** in `UserSettings`. Ein `Date` traegt ein
+  Datum mit, das niemand meint, und waere am naechsten Tag wieder falsch.
+- **Der Abzug liegt in den `UserDefaults`** (`NotificationPreferences.current`), geschrieben von
+  `ContentView` -- dasselbe Muster wie `MeasurementSystem.current`. Ohne ihn kaeme Code ohne View
+  (Abgleich, Erinnerungsplanung) gar nicht an die Einstellung heran.
+- **Geplante Termine stehen im System, nicht in der App.** Eine geaenderte Uhrzeit erreicht sie
+  nur, wenn sie neu geplant werden -- deshalb laeuft `NotificationScheduler.refresh` beim Start
+  **und** nach jeder Aenderung. Angestossen wird es ueber `scheduleRefresh` mit kurzer Ruhe: der
+  Zeitwaehler meldet jede Minute, an der man vorbeidreht, und jede davon plante sonst alles neu.
+- **Wiederkehrende Buchungen haengen an einer Uhrzeit** (Standard 09:00), nicht mehr an
+  Mitternacht: eine Buchung ist auf den Tag datiert, und `startOfDay` stellte die Erinnerung zu,
+  bevor sie jemand lesen konnte. Der eingestellte Vorlauf zaehlt von dieser Uhrzeit rueckwaerts.
+- **Die taegliche Buchungserinnerung ist genau *ein* wiederholender Termin** (Standard 20:00),
+  nicht einer je Tag: iOS stellt nur 64 offene Mitteilungen je App zu, und die wiederkehrenden
+  Buchungen belegen davon schon bis zu zwoelf je Vorlage.
+- **Gefragt wird nur, wo der Nutzer gerade selbst ueber Mitteilungen entscheidet**: auf diesem
+  Bildschirm und beim Anlegen einer Erinnerung (`NotificationAuthorization.request`). Start und
+  Abgleich planen still (`isAuthorized`) -- eine Systemabfrage, die aus einem Hintergrundvorgang
+  aufspringt, kommt aus dem Nichts.
+
+**Neue Artikel schickt der Server, nicht die App** ([supabase/functions/shopping-push](supabase/functions/shopping-push)).
+Der Weg ist bewusst der andere als bei allem sonst hier: Trigger auf `shopping_items` ->
+`shopping_push_queue` -> `pg_cron` alle 30 Sekunden -> Edge Function -> APNs.
+
+- **Lokal zuzustellen ging nicht.** Der Abgleich laeuft nur, solange die App vorn ist -- ein
+  Geraet mit dunklem Bildschirm erfaehrt nie, dass es etwas zu melden gaebe. Genau dann ist eine
+  Mitteilung aber ueberhaupt etwas wert. Es gibt deshalb **keinen** lokalen Weg mehr daneben:
+  zwei Wege, die dieselbe Sache melden, sind zwei Mitteilungen.
+- **Die Ruhezeit steckt in der Funktion, nicht im Takt**: eine Liste wird erst genommen, wenn ihr
+  **juengster** Artikel 60 Sekunden alt ist. Ein Zeitgeber je Liste, den jeder weitere Artikel
+  nach hinten schiebt -- nicht einer je Artikel. Der Takt ist mit 30 Sekunden kuerzer als die
+  Ruhezeit, sonst kaeme die Mitteilung bis zu einer Minute zu spaet.
+- **Vermerkt wird immer, auch wenn der Versand scheitert.** Sonst liefe ein dauerhaft kaputtes
+  Geraetetoken alle 30 Sekunden erneut durch und schickte allen anderen dieselbe Mitteilung noch
+  einmal. Die Liste selbst bleibt ohnehin die vollstaendige Wahrheit.
+- **Und vermerkt wird ueber die Kennungen der Zeilen, nicht ueber "alles bis zum juengsten
+  Zeitpunkt".** `created_at` hat in Postgres Mikrosekunden, `Date.parse` schneidet auf
+  Millisekunden ab -- der so gebildete Grenzwert liegt **vor** der juengsten Zeile, und genau die
+  blieb offen: sie ging bei jedem Takt erneut hinaus und stand im naechsten Stapel noch einmal
+  mit drin ("Brot, Kuchen, Gurken und weitere", obwohl Brot laengst gemeldet war). Die Kennungen
+  gehen in Haeppchen von 100 hinaus, sonst wird die URL zu lang. Was dabei nicht vermerkt werden
+  konnte, steht als Zahl in der Antwort -- eine offene Zeile meldet sich sonst nur beim Nutzer
+  und nirgends im Log.
+- **Der Trigger haengt am `insert`**, nicht am `update`: ein Upsert, der eine vorhandene Zeile
+  trifft, ist ein Update -- sonst meldete jedes Abhaken den Artikel noch einmal.
+- **Eigene Artikel meldet niemand zurueck**, dieselbe Regel wie bei den ungelesenen Artikeln --
+  hier je Empfaenger ausgewertet: wer zu zweit gleichzeitig schreibt, hoert nur vom anderen.
+  `batch.ts` und `text.ts` sind rein und ohne Netz, `node` fuehrt sie direkt aus.
+- **Der Satz entsteht auf dem Server**, samt seinen beiden Sprachen -- die App ist in diesem
+  Moment zu und kann nichts uebersetzen. Deshalb liegt das Sprachpaar in `text.ts`; es muss zum
+  String-Katalog passen, ist aber nicht dasselbe. Mehr als drei Artikel werden nicht aufgezaehlt
+  ("Brot, Äpfel, Eier und weitere").
+- **Der Schalter je Liste steht an `shopping_list_members`**, nicht am Geraet: der Server
+  entscheidet, an wen er schickt, und ein Geraet, das erst beim Empfangen schweigt, ist zu spaet.
+  Geschrieben wird er ueber `set_shopping_list_notifications` und nicht ueber eine Richtlinie --
+  an dieser Tabelle darf sonst nur ein Admin schreiben, und ein zweiter Schreibweg fuer die eigene
+  Zeile waere zugleich ein Weg, sich selbst eine andere Rolle zu geben. Der **globale** Schalter
+  haengt dagegen am Geraetetoken: welche Mitteilungen hier ankommen, entscheidet man auf diesem
+  Geraet.
+- **Ein Geraetetoken gilt nur in einer Umgebung**: aus Xcode die Sandbox, aus TestFlight und App
+  Store die Produktion. Am falschen Host antwortet APNs mit `BadDeviceToken` und sonst nichts.
+  Die App liest die Umgebung aus dem eingebetteten Provisioning-Profil -- dieselbe Quelle wie
+  `SiriEntitlement`.
+- **Das Provider-Token liegt in der Datenbank** (`apns_provider_token`). Apple weist ein zu
+  haeufig erneuertes mit `TooManyProviderTokenUpdates` ab; die Funktion laeuft in kurzlebigen
+  Isolaten, ein Zwischenspeicher im Prozess erzeugte bei jedem kalten Start ein neues. Erzeugt
+  wird es ausserdem erst, wenn wirklich etwas zu senden ist.
+- **Das Token wird beim Abmelden entfernt** (`forget_push_token`, **vor** dem Beenden der
+  Sitzung): danach gibt es keins mehr, mit dem sich die Zeile noch loeschen liesse -- und der
+  Vorige bekaeme weiter Mitteilungen auf ein Geraet, das ihm nicht mehr gehoert. Registriert wird
+  ueber `register_push_token`, weil dasselbe Token das Konto wechseln kann und die alte Zeile dann
+  noch dem vorigen gehoert.
+- **Ohne `UNUserNotificationCenterDelegate` zeigt iOS eine Mitteilung nicht an, solange die App
+  vorn ist.** `YuTrackNotificationPresenter` gibt sie frei; still bleibt sie nur fuer die Liste,
+  auf die man gerade schaut. Getippt fuehrt sie ueber denselben Deep Link wie die Widgets in die
+  Liste -- die beiden Schluessel dafuer stehen in `NotificationPayload` **und** in den Nutzdaten
+  der Edge Function; wer einen umbenennt, muss ihn dort mit umbenennen.
+- **Der Ausweis des Taktes ist ein eigenes Geheimnis**, nicht der Projektschluessel: was den
+  Aufruf der Funktion erlaubt und was die Datenbank oeffnet, sind zwei verschiedene Dinge -- so
+  geht ein Wechsel des Schluessel-Schemas den Takt nichts an. Er steht im Vault
+  (`push_cron_secret`) und nicht in der Migration, denn die liegt im Repo, und daneben als Secret
+  der Funktion; beide muessen denselben Wert tragen.
+- **Die Funktion nimmt einen selbst gesetzten Schluessel** (`YUTRACK_SUPABASE_SECRET_KEY`) und
+  nicht das eingespritzte `SUPABASE_SERVICE_ROLE_KEY`. Das Projekt benutzt die neuen Schluessel
+  (`sb_publishable_…` in der App, `sb_secret_…` hier); unter dem alten Namen hinterlegt die
+  Plattform den abgeloesten Legacy-Schluessel -- vorhanden, solange er nicht abgeschaltet ist, und
+  danach still wertlos. Ein Secret-Name, der mit `SUPABASE_` beginnt, laesst sich ohnehin nicht
+  setzen.
+
 ### Apple Health
 
 Zwei Richtungen, zwei Zustaendige: `HealthProfileService` **liest** (Gewicht, Groesse, Alter,
@@ -213,6 +308,7 @@ in `InfoPlist.xcstrings`, sonst fehlt der Text im Bundle.
 | Kalorien | `CalorieView` → `MealJournalView` → `FoodMacroDetailView` | `FoodProductLookup`, `NutritionTargets`, `NutritionImportService` |
 | Einstellungen | `SettingsView` | Import, Kategorien, wiederkehrende Buchungen, Design |
 | Sperre Finanzen | `FinanceLockGate` | `FinanceLockController`, `FinanceLockMethod` |
+| Mitteilungen | `SettingsView` → `NotificationSettingsView` | `NotificationPreferences`, `NotificationScheduler`, `PushRegistration`, `supabase/functions/shopping-push` |
 | System-Integration | `AddShoppingListItemIntent.swift`, `FinanceShortcutIntents.swift`, `ShoppingLiveActivity*.swift`, `YuTrackWidgets/` | |
 | Homescreen-Widgets | `YuTrackWidgets/CalorieWidget.swift`, `ShoppingWidget.swift` | `WidgetSnapshot.swift` (je Target einmal) |
 

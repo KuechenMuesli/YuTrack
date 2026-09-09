@@ -63,6 +63,19 @@ nonisolated struct RemoteShoppingMember: Codable, Equatable, Sendable {
     var userID: UUID
     var role: RemoteShoppingRole
     var displayName: String?
+    // Ob **diese Person** ueber neue Artikel dieser Liste etwas hoeren will. Der Schalter steht
+    // hier und nicht am Geraet, weil der Server entscheidet, an wen er ueberhaupt schickt -- ein
+    // Geraet, das dabei schweigt, ist zu spaet.
+    var notifiesNewItems: Bool = true
+}
+
+// Was ein Geraet braucht, um erreichbar zu sein. Die Umgebung reist mit, weil ein Token nur in
+// der gilt, in der es entstanden ist: aus Xcode ist es die Sandbox, aus TestFlight die Produktion.
+nonisolated struct RemotePushToken: Codable, Equatable, Sendable {
+    var token: String
+    var environment: String
+    var locale: String
+    var shoppingItemsEnabled: Bool
 }
 
 nonisolated struct RemoteProfile: Codable, Equatable, Sendable {

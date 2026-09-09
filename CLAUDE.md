@@ -1245,6 +1245,11 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   **Wer den Fingerabdruck einer Buchung anfasst, muss beide Seiten anfassen** -- lokal und
   Server. Nennen sie verschiedene Felder, gilt jede Buchung als beidseitig geaendert, und das
   heisst: der Server gewinnt.
+- **Budgets zaehlen nach Kategorie *oder* Wortfilter *oder* Tag** -- gleichwertig, und eine
+  Buchung zaehlt trotzdem hoechstens einmal, weil die Entscheidung je Buchung genau einmal faellt
+  (`FinanceBudgetMatcher`). Der Unterschied zwischen Wortfilter und Tag ist nicht kosmetisch: ein
+  Wortfilter trifft **Teile** ("Ticket" nimmt "Konzerttickets" mit), ein Tag zaehlt **ganz**
+  ("Auto" nimmt "Autobahn" nicht mit). Ein Tag ist ein gewaehltes Wort, kein Suchbegriff.
 - **Die Suche steht nicht im Praedikat.** Sie trifft Titel, Kategorie, Notizen *und* Tags -- das
   waeren vier Terme statt einem, und ab sieben bricht der Typechecker ab. Sie laeuft deshalb wie
   der Beleg-Filter daneben (`FinanceTransactionSearch`, rein und per `swift` pruefbar). Ob

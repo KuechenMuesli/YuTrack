@@ -57,23 +57,33 @@ nonisolated struct BudgetHistorySection: Identifiable, Equatable, Sendable {
 // Ob eine Buchung in ein Budget faellt, entscheidet **nur** diese Regel -- Rechner, Verlauf und
 // Buchungsliste fragen dieselbe, sonst zeigt die Liste andere Buchungen, als die Summe zaehlt.
 //
-// Kategorie **oder** Titeltreffer: die Entscheidung faellt je Buchung einmal, deshalb kann eine
-// Buchung, auf die beides zutrifft, nicht doppelt zaehlen.
+// Kategorie **oder** Titeltreffer **oder** Tag: die Entscheidung faellt je Buchung einmal, deshalb
+// kann eine Buchung, auf die mehreres zutrifft, nicht doppelt zaehlen.
 nonisolated struct FinanceBudgetMatcher: Sendable {
     private let categoryKeys: Set<String>
     private let titleNeedles: [String]
+    private let tagKeys: Set<String>
 
-    init(categoryNames: [String], titleFilters: [String]) {
+    init(categoryNames: [String], titleFilters: [String], tagFilters: [String] = []) {
         categoryKeys = Set(categoryNames.map(FinanceBudgetMatcher.normalized))
         titleNeedles = titleFilters
             .map(FinanceBudgetMatcher.normalized)
             .filter { !$0.isEmpty }
+        tagKeys = Set(tagFilters.map(FinanceBudgetMatcher.normalized).filter { !$0.isEmpty })
     }
 
-    var isEmpty: Bool { categoryKeys.isEmpty && titleNeedles.isEmpty }
+    var isEmpty: Bool { categoryKeys.isEmpty && titleNeedles.isEmpty && tagKeys.isEmpty }
 
-    func matches(categoryName: String, title: String) -> Bool {
+    // Tags werden **ganz** verglichen und nicht als Teiltreffer wie der Titel: ein Tag ist ein
+    // gewaehltes Wort, kein Suchbegriff -- "Auto" soll nicht "Autobahn" mitnehmen.
+    func matches(categoryName: String, title: String, tags: [String] = []) -> Bool {
         if categoryKeys.contains(FinanceBudgetMatcher.normalized(categoryName)) { return true }
+
+        if !tagKeys.isEmpty,
+           tags.contains(where: { tagKeys.contains(FinanceBudgetMatcher.normalized($0)) }) {
+            return true
+        }
+
         guard !titleNeedles.isEmpty else { return false }
 
         let haystack = FinanceBudgetMatcher.normalized(title)
@@ -98,6 +108,7 @@ nonisolated enum FinanceBudgetCalculator {
         let name: String
         let categoryNames: [String]
         let titleFilters: [String]
+        let tagFilters: [String]
         let limits: [FinanceBudgetLimit]
         let sortOrder: Int
 
@@ -106,6 +117,7 @@ nonisolated enum FinanceBudgetCalculator {
             name: String,
             categoryNames: [String],
             titleFilters: [String] = [],
+            tagFilters: [String] = [],
             limits: [FinanceBudgetLimit],
             sortOrder: Int = 0
         ) {
@@ -113,25 +125,38 @@ nonisolated enum FinanceBudgetCalculator {
             self.name = name
             self.categoryNames = categoryNames
             self.titleFilters = titleFilters
+            self.tagFilters = tagFilters
             self.limits = limits
             self.sortOrder = sortOrder
         }
 
         var matcher: FinanceBudgetMatcher {
-            FinanceBudgetMatcher(categoryNames: categoryNames, titleFilters: titleFilters)
+            FinanceBudgetMatcher(
+                categoryNames: categoryNames,
+                titleFilters: titleFilters,
+                tagFilters: tagFilters
+            )
         }
     }
 
     struct Expense: Equatable, Sendable {
         let categoryName: String
         let title: String
+        var tags: [String] = []
         // Vorzeichen wie in `Transaction`: negativ ist eine Ausgabe.
         let amount: Double
         let date: Date
 
-        init(categoryName: String, title: String = "", amount: Double, date: Date) {
+        init(
+            categoryName: String,
+            title: String = "",
+            tags: [String] = [],
+            amount: Double,
+            date: Date
+        ) {
             self.categoryName = categoryName
             self.title = title
+            self.tags = tags
             self.amount = amount
             self.date = date
         }
@@ -154,7 +179,7 @@ nonisolated enum FinanceBudgetCalculator {
             .map { budget in
                 let matcher = budget.matcher
                 let relevant = expenses.filter {
-                    $0.amount < 0 && matcher.matches(categoryName: $0.categoryName, title: $0.title)
+                    $0.amount < 0 && matcher.matches(categoryName: $0.categoryName, title: $0.title, tags: $0.tags)
                 }
 
                 let periods = budget.limits
@@ -211,7 +236,7 @@ nonisolated enum FinanceBudgetCalculator {
 
         let matcher = budget.matcher
         let relevant = expenses.filter {
-            $0.amount < 0 && matcher.matches(categoryName: $0.categoryName, title: $0.title)
+            $0.amount < 0 && matcher.matches(categoryName: $0.categoryName, title: $0.title, tags: $0.tags)
         }
 
         return (0..<sectionCount).reversed().compactMap { offset in

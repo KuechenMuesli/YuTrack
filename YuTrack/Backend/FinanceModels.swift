@@ -60,6 +60,7 @@ nonisolated struct RemoteFinanceBudget: Codable, Equatable, Sendable, Identifiab
     var sortOrder: Int
     var categoryNames: String
     var titleFilters: String
+    var tagFilters: String
     var limits: String
     var selectedPeriod: String
     var createdAt: Date

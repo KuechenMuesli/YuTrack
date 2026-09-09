@@ -365,6 +365,7 @@ final class FinanceSyncEngine {
             budget.sortOrder = payload.sortOrder
             budget.categoryNamesRaw = payload.categoryNames
             budget.titleFiltersRaw = payload.titleFilters
+            budget.tagFiltersRaw = payload.tagFilters
             budget.limitsRaw = payload.limits
             budget.selectedPeriodRaw = payload.selectedPeriod
             state.budgets[id] = Self.fingerprint(of: payload)
@@ -449,14 +450,14 @@ final class FinanceSyncEngine {
     private static func fingerprint(of budget: FinanceBudget) -> String {
         digest([
             budget.name, String(budget.sortOrder), budget.categoryNamesRaw,
-            budget.titleFiltersRaw, budget.limitsRaw, budget.selectedPeriodRaw
+            budget.titleFiltersRaw, budget.tagFiltersRaw, budget.limitsRaw, budget.selectedPeriodRaw
         ])
     }
 
     private static func fingerprint(of payload: RemoteFinanceBudget) -> String {
         digest([
             payload.name, String(payload.sortOrder), payload.categoryNames,
-            payload.titleFilters, payload.limits, payload.selectedPeriod
+            payload.titleFilters, payload.tagFilters, payload.limits, payload.selectedPeriod
         ])
     }
 
@@ -491,6 +492,7 @@ final class FinanceSyncEngine {
         RemoteFinanceBudget(
             id: budget.id, ownerID: ownerID, name: budget.name, sortOrder: budget.sortOrder,
             categoryNames: budget.categoryNamesRaw, titleFilters: budget.titleFiltersRaw,
+            tagFilters: budget.tagFiltersRaw,
             limits: budget.limitsRaw, selectedPeriod: budget.selectedPeriodRaw,
             createdAt: budget.createdAt, updatedAt: Date(), deletedAt: nil
         )

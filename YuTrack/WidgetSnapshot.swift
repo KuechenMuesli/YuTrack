@@ -243,6 +243,7 @@ enum YuTrackWidgetSnapshotWriter {
             FinanceBudgetCalculator.Expense(
                 categoryName: $0.category,
                 title: $0.title,
+                tags: $0.tags,
                 amount: $0.amount,
                 date: $0.date
             )
@@ -260,6 +261,7 @@ enum YuTrackWidgetSnapshotWriter {
                               name: budget.name,
                               categoryNames: budget.categoryNames,
                               titleFilters: budget.titleFilters,
+                              tagFilters: budget.tagFilters,
                               limits: budget.limits,
                               sortOrder: budget.sortOrder
                           ),

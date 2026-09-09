@@ -1,354 +1,13 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
-    "Tags" : {
+    "Zusätzlich zählt jede Buchung, die einen dieser Tags trägt. Anders als beim Wortfilter zählt der ganze Tag – „Auto“ nimmt „Autobahn“ nicht mit." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tags"
-          }
-        }
-      }
-    },
-    "Tag hinzufügen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add tag"
-          }
-        }
-      }
-    },
-    "Profilbilder in der Liste" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Profile pictures in the list"
-          }
-        }
-      }
-    },
-    "Zeigt am Ende jeder Zeile, wer den Artikel aufgeschrieben hat. Nur in geteilten Listen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shows at the end of each row who wrote the item down. Shared lists only."
-          }
-        }
-      }
-    },
-    "Mitglieder" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Members"
-          }
-        }
-      }
-    },
-    "Liste verwalten" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Manage list"
-          }
-        }
-      }
-    },
-    "Verwalten" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Manage"
-          }
-        }
-      }
-    },
-    "Einladungen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Invitations"
-          }
-        }
-      }
-    },
-    "Nur für dich" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Just for you"
-          }
-        }
-      }
-    },
-    "Standard-Layout" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Default layout"
-          }
-        }
-      }
-    },
-    "Du bist die einzige Person in dieser Liste – sie wird damit gelöscht." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You are the only person in this list — it will be deleted."
-          }
-        }
-      }
-    },
-    "Die Liste bleibt bestehen. Ein Admin übernimmt sie, sonst jemand anderes aus der Liste." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The list stays. An admin takes it over, otherwise someone else from the list."
-          }
-        }
-      }
-    },
-    "Der Server hat das Verlassen nicht ausgeführt." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The server did not carry out the leave."
-          }
-        }
-      }
-    },
-    "Legt fest, welche Kategorien und deren Reihenfolge diese Liste verwendet – für alle." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Decides which categories this list uses and in which order — for everyone."
-          }
-        }
-      }
-    },
-    "Gilt für alle, die ab jetzt beitreten. Wer schon dabei ist, behält seine Rechte – die lassen sich je Person ändern." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Applies to everyone joining from now on. Anyone already in keeps their rights — those can be changed per person."
-          }
-        }
-      }
-    },
-    "Der Server hat die Übergabe nicht ausgeführt." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The server did not carry out the transfer."
-          }
-        }
-      }
-    },
-    "Das hat nicht geklappt" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "That did not work"
-          }
-        }
-      }
-    },
-    "Liste übergeben?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hand on the list?"
-          }
-        }
-      }
-    },
-    "Person entfernen?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove this person?"
-          }
-        }
-      }
-    },
-    "Admin" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Admin"
-          }
-        }
-      }
-    },
-    "Bearbeitungsrechte" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Editing rights"
-          }
-        }
-      }
-    },
-    "Zugriffsrechte" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Access rights"
-          }
-        }
-      }
-    },
-    "Nutzer entfernen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove person"
-          }
-        }
-      }
-    },
-    "Eigentum übertragen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transfer ownership"
-          }
-        }
-      }
-    },
-    "Übertragen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transfer"
-          }
-        }
-      }
-    },
-    "Ein Admin darf ohnehin ändern." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "An admin may edit anyway."
-          }
-        }
-      }
-    },
-    "Tippe auf eine Person, um ihre Rechte zu ändern." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap a person to change their rights."
-          }
-        }
-      }
-    },
-    "%@ sieht die Liste danach nicht mehr." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ will no longer see the list."
-          }
-        }
-      }
-    },
-    "%@ wird Eigentümer der Liste. Du wirst Admin und kannst die Liste danach weder löschen noch weitergeben." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ becomes the owner of the list. You become an admin and can then neither delete nor hand on the list."
-          }
-        }
-      }
-    },
-    "Die Liste verschwindet bei dieser Person. Ihre Kopie bleibt stehen, sie wird nur nicht mehr abgeglichen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The list disappears for this person. Their copy stays, it is just no longer synced."
-          }
-        }
-      }
-    },
-    "Ein Admin darf einladen, Mitglieder verwalten und das Layout ändern – das gilt dann auf allen Geräten. Löschen und Übergeben bleiben beim Eigentümer." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "An admin may invite people, manage members and change the layout — that then applies on every device. Deleting and handing on stay with the owner."
-          }
-        }
-      }
-    },
-    "Gültig bis %@." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valid until %@."
+            "value" : "Additionally, every transaction carrying one of these tags counts. Unlike the word filter, the whole tag counts — “Auto” does not pick up “Autobahn”."
           }
         }
       }
@@ -522,6 +181,17 @@
         }
       }
     },
+    "%@ sieht die Liste danach nicht mehr." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ will no longer see the list."
+          }
+        }
+      }
+    },
     "%@ Trend faellt nicht, daher -150 kcal." : {
       "localizations" : {
         "en" : {
@@ -602,6 +272,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ will be booked on %@."
+          }
+        }
+      }
+    },
+    "%@ wird Eigentümer der Liste. Du wirst Admin und kannst die Liste danach weder löschen noch weitergeben." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ becomes the owner of the list. You become an admin and can then neither delete nor hand on the list."
           }
         }
       }
@@ -1124,6 +805,9 @@
         }
       }
     },
+    "+%lld" : {
+
+    },
     "+%lld weitere" : {
       "localizations" : {
         "en" : {
@@ -1365,6 +1049,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Really delete this account?"
+          }
+        }
+      }
+    },
+    "Admin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Admin"
           }
         }
       }
@@ -2060,6 +1755,17 @@
         }
       }
     },
+    "Bearbeitungsrechte" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editing rights"
+          }
+        }
+      }
+    },
     "Bei YuTrack anmelden" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2721,6 +2427,17 @@
         }
       }
     },
+    "Das hat nicht geklappt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That did not work"
+          }
+        }
+      }
+    },
     "Das lässt sich nicht rückgängig machen." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2930,6 +2647,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The item name must not be empty."
+          }
+        }
+      }
+    },
+    "Der Server hat das Verlassen nicht ausgeführt." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server did not carry out the leave."
+          }
+        }
+      }
+    },
+    "Der Server hat die Übergabe nicht ausgeführt." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server did not carry out the transfer."
           }
         }
       }
@@ -3285,6 +3024,17 @@
         }
       }
     },
+    "Die Liste bleibt bestehen. Ein Admin übernimmt sie, sonst jemand anderes aus der Liste." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list stays. An admin takes it over, otherwise someone else from the list."
+          }
+        }
+      }
+    },
     "Die Liste gehört jemand anderem. Sie verschwindet nur bei dir – für alle anderen bleibt sie stehen." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3303,6 +3053,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This list is open to anyone with the link. Per-person permissions and removing people are available again once the share is set to \"Only invited people\"."
+          }
+        }
+      }
+    },
+    "Die Liste verschwindet bei dieser Person. Ihre Kopie bleibt stehen, sie wird nur nicht mehr abgeglichen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list disappears for this person. Their copy stays, it is just no longer synced."
           }
         }
       }
@@ -3579,6 +3340,17 @@
         }
       }
     },
+    "Du bist die einzige Person in dieser Liste – sie wird damit gelöscht." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are the only person in this list — it will be deleted."
+          }
+        }
+      }
+    },
     "Du siehst die Liste danach nicht mehr. Für alle anderen bleibt sie unverändert." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3703,12 +3475,45 @@
         }
       }
     },
+    "Eigentum übertragen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transfer ownership"
+          }
+        }
+      }
+    },
     "Eigentümer" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Owner"
+          }
+        }
+      }
+    },
+    "Ein Admin darf einladen, Mitglieder verwalten und das Layout ändern – das gilt dann auf allen Geräten. Löschen und Übergeben bleiben beim Eigentümer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An admin may invite people, manage members and change the layout — that then applies on every device. Deleting and handing on stay with the owner."
+          }
+        }
+      }
+    },
+    "Ein Admin darf ohnehin ändern." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An admin may edit anyway."
           }
         }
       }
@@ -3979,6 +3784,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Withdraw invitation"
+          }
+        }
+      }
+    },
+    "Einladungen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitations"
           }
         }
       }
@@ -5021,6 +4837,17 @@
         }
       }
     },
+    "Gilt für alle, die ab jetzt beitreten. Wer schon dabei ist, behält seine Rechte – die lassen sich je Person ändern." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applies to everyone joining from now on. Anyone already in keeps their rights — those can be changed per person."
+          }
+        }
+      }
+    },
     "Gilt für Gewicht, Körpergröße und die Mengen auf der Einkaufsliste. Bereits erfasste Werte werden umgerechnet, nicht überschrieben. Nährwerte bleiben in Gramm." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5048,6 +4875,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Largest expense"
+          }
+        }
+      }
+    },
+    "Gültig bis %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valid until %@."
           }
         }
       }
@@ -5988,6 +5826,17 @@
         }
       }
     },
+    "Legt fest, welche Kategorien und deren Reihenfolge diese Liste verwendet – für alle." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decides which categories this list uses and in which order — for everyone."
+          }
+        }
+      }
+    },
     "Legt fest, welche Kategorien und deren Reihenfolge diese Liste verwendet." : {
       "localizations" : {
         "en" : {
@@ -6209,6 +6058,17 @@
         }
       }
     },
+    "Liste übergeben?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hand on the list?"
+          }
+        }
+      }
+    },
     "Liste verlassen" : {
       "localizations" : {
         "en" : {
@@ -6226,6 +6086,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Leave list?"
+          }
+        }
+      }
+    },
+    "Liste verwalten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage list"
           }
         }
       }
@@ -6480,6 +6351,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continue with email"
+          }
+        }
+      }
+    },
+    "Mitglieder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Members"
           }
         }
       }
@@ -6878,6 +6760,17 @@
         }
       }
     },
+    "Nur für dich" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Just for you"
+          }
+        }
+      }
+    },
     "Nur Kategorien: %@" : {
       "localizations" : {
         "en" : {
@@ -6905,6 +6798,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Only with receipt"
+          }
+        }
+      }
+    },
+    "Nutzer entfernen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove person"
           }
         }
       }
@@ -7181,6 +7085,17 @@
         }
       }
     },
+    "Person entfernen?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove this person?"
+          }
+        }
+      }
+    },
     "Personen" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7281,6 +7196,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profile photo"
+          }
+        }
+      }
+    },
+    "Profilbilder in der Liste" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile pictures in the list"
           }
         }
       }
@@ -7691,6 +7617,17 @@
         }
       }
     },
+    "Standard-Layout" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default layout"
+          }
+        }
+      }
+    },
     "Standardziel, bis Profil und Gewichtshistorie gepflegt sind." : {
       "localizations" : {
         "en" : {
@@ -7844,6 +7781,17 @@
         }
       }
     },
+    "Tag hinzufügen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add tag"
+          }
+        }
+      }
+    },
     "Tag vollständig geloggt" : {
       "localizations" : {
         "en" : {
@@ -7885,6 +7833,17 @@
         }
       }
     },
+    "Tags" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tags"
+          }
+        }
+      }
+    },
     "Teilnimmt" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7902,6 +7861,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plate"
+          }
+        }
+      }
+    },
+    "Tippe auf eine Person, um ihre Rechte zu ändern." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap a person to change their rights."
           }
         }
       }
@@ -8068,6 +8038,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "About YuTrack"
+          }
+        }
+      }
+    },
+    "Übertragen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transfer"
           }
         }
       }
@@ -8306,6 +8287,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Version"
+          }
+        }
+      }
+    },
+    "Verwalten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage"
           }
         }
       }
@@ -8833,6 +8825,17 @@
         }
       }
     },
+    "Zeigt am Ende jeder Zeile, wer den Artikel aufgeschrieben hat. Nur in geteilten Listen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows at the end of each row who wrote the item down. Shared lists only."
+          }
+        }
+      }
+    },
     "Zeigt nur Buchungen, an denen ein Bon oder eine Rechnung hängt." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8981,6 +8984,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Move to time"
+          }
+        }
+      }
+    },
+    "Zugriffsrechte" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Access rights"
           }
         }
       }

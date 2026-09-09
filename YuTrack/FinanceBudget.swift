@@ -132,6 +132,8 @@ final class FinanceBudget {
     // "Konzerttickets" mit. Wie die Kategorienamen zeilenweise abgelegt, damit ein Filter ein
     // Komma enthalten darf.
     var titleFiltersRaw: String = ""
+    // Tags zaehlen ganz, nicht als Teiltreffer -- siehe `FinanceBudgetMatcher`.
+    var tagFiltersRaw: String = ""
     var limitsRaw: String = ""
     // Welcher Zeitraum angezeigt wird, gehoert zum Budget und nicht zur Sitzung: gewaehlt wird er
     // in der Detailansicht, die Uebersicht zeigt danach denselben Stand -- auch nach einem Neustart.
@@ -142,6 +144,7 @@ final class FinanceBudget {
         name: String,
         categoryNames: [String] = [],
         titleFilters: [String] = [],
+        tagFilters: [String] = [],
         limits: [FinanceBudgetLimit] = [],
         sortOrder: Int = 0,
         createdAt: Date = Date()
@@ -149,6 +152,7 @@ final class FinanceBudget {
         self.name = name
         self.categoryNamesRaw = FinanceBudget.encode(categoryNames: categoryNames)
         self.titleFiltersRaw = FinanceBudget.encode(categoryNames: titleFilters)
+        self.tagFiltersRaw = FinanceBudget.encode(categoryNames: tagFilters)
         self.limitsRaw = FinanceBudgetLimit.encode(limits)
         self.sortOrder = sortOrder
         self.createdAt = createdAt
@@ -162,6 +166,11 @@ final class FinanceBudget {
     var titleFilters: [String] {
         get { FinanceBudget.decode(categoryNames: titleFiltersRaw) }
         set { titleFiltersRaw = FinanceBudget.encode(categoryNames: newValue) }
+    }
+
+    var tagFilters: [String] {
+        get { FinanceBudget.decode(categoryNames: tagFiltersRaw) }
+        set { tagFiltersRaw = FinanceBudget.encode(categoryNames: newValue) }
     }
 
     var limits: [FinanceBudgetLimit] {

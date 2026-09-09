@@ -87,12 +87,13 @@ struct FinanceBudgetDetailView: View {
                 name: budget.name,
                 categoryNames: budget.categoryNames,
                     titleFilters: budget.titleFilters,
+                    tagFilters: budget.tagFilters,
                 limits: budget.limits,
                 sortOrder: budget.sortOrder
             ),
             period: activePeriod,
             expenses: expenses.map {
-                FinanceBudgetCalculator.Expense(categoryName: $0.category, title: $0.title, amount: $0.amount, date: $0.date)
+                FinanceBudgetCalculator.Expense(categoryName: $0.category, title: $0.title, tags: $0.tags, amount: $0.amount, date: $0.date)
             },
             sectionCount: activePeriod.maximumHistorySectionCount,
             notBefore: firstTransaction.first?.date
@@ -246,10 +247,11 @@ struct FinanceBudgetDetailView: View {
 
         let matcher = FinanceBudgetMatcher(
             categoryNames: budget.categoryNames,
-            titleFilters: budget.titleFilters
+            titleFilters: budget.titleFilters,
+            tagFilters: budget.tagFilters
         )
         let matching = expenses
-            .filter { interval.contains($0.date) && matcher.matches(categoryName: $0.category, title: $0.title) }
+            .filter { interval.contains($0.date) && matcher.matches(categoryName: $0.category, title: $0.title, tags: $0.tags) }
         return transactionSort.sorted(matching)
     }
 

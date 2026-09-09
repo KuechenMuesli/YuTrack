@@ -974,26 +974,9 @@ private struct FinanceTagEditor: View {
     var body: some View {
         Section {
             if !tags.isEmpty {
-                FinanceTagFlow(spacing: 6) {
-                    ForEach(tags, id: \.self) { tag in
-                        Button {
-                            tags = FinanceTagList.removing(tag, from: tags)
-                        } label: {
-                            HStack(spacing: 4) {
-                                Text(tag)
-                                Image(systemName: "xmark")
-                                    .font(.caption2.weight(.semibold))
-                            }
-                            .font(.subheadline)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(accent.opacity(0.16), in: Capsule())
-                            .foregroundStyle(accent)
-                        }
-                        .buttonStyle(.plain)
-                    }
+                FinanceTagChips(tags: tags, accent: accent) { tag in
+                    tags = FinanceTagList.removing(tag, from: tags)
                 }
-                .padding(.vertical, 2)
             }
 
             HStack {
@@ -1044,9 +1027,40 @@ private struct FinanceTagEditor: View {
     }
 }
 
+// Gewaehlte Tags, jeder einzeln wieder wegtippbar. Steht an zwei Stellen -- an der Buchung und am
+// Budget -- und ist deshalb ein eigener View.
+struct FinanceTagChips: View {
+    let tags: [String]
+    let accent: Color
+    let onRemove: (String) -> Void
+
+    var body: some View {
+        FinanceTagFlow(spacing: 6) {
+            ForEach(tags, id: \.self) { tag in
+                Button {
+                    onRemove(tag)
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(tag)
+                        Image(systemName: "xmark")
+                            .font(.caption2.weight(.semibold))
+                    }
+                    .font(.subheadline)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(accent.opacity(0.16), in: Capsule())
+                    .foregroundStyle(accent)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
 // Tags sind verschieden lang und sollen umbrechen statt zu scrollen -- ein `HStack` schiebt sie
 // sonst aus der Zeile heraus.
-private struct FinanceTagFlow: Layout {
+struct FinanceTagFlow: Layout {
     var spacing: CGFloat = 6
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

@@ -7,4 +7,10 @@
 alter table public.transactions
     add column if not exists tags text not null default '';
 
+
+-- Ein Budget kann zusaetzlich nach Tags zaehlen. Wie die Kategorien und die Wortfilter als eine
+-- Zeichenkette -- die App fuehrt sie ebenso, und der Abgleich reicht das Feld durch.
+alter table public.finance_budgets
+    add column if not exists tag_filters text not null default '';
+
 notify pgrst, 'reload schema';

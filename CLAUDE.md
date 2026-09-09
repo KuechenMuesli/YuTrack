@@ -661,6 +661,34 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   Namen -- dort greift `DisplayNameSuggestion.fromEmail` als Rueckfall, besser ein abgeleiteter
   Name als "Nicht gesetzt". Der Name liegt im Profil auf dem Server und wird beim Start geladen;
   ohne dieses Laden stuende nach jedem Neustart wieder "Nicht gesetzt" da.
+- **Die Mails haben eigene Vorlagen** (`supabase/templates/`, eingetragen in `config.toml`).
+  Nur die beiden, die die App wirklich ausloest: Registrieren mit E-Mail (`confirmation`) und
+  Passwort zuruecksetzen (`recovery`). Fuer Einladungen, Magic Link und Adresswechsel gibt es
+  keine -- die Wege kommen hier nicht vor, und eine Vorlage fuer etwas Ungenutztes veraltet still.
+  **Der Aufbau steht in beiden Dateien doppelt**: E-Mail-Clients kennen kein Include, und ein
+  Baukasten waere ein Werkzeug fuer zwei Dateien. Wer den Aufbau aendert, aendert beide.
+  Gebaut ist es nach den Regeln, die in Mail-Clients gelten und sonst nirgends: Layout ueber
+  Tabellen, Styles **inline** (ein `<style>`-Block wird vielfach entfernt), keine externen Bilder,
+  und die Adresse steht zusaetzlich als Text da -- wo der Knopf herausgefiltert wird, bleibt sie
+  der einzige Weg hinein.
+  **Das Logo liegt in einem oeffentlichen Eimer** (`branding`, angelegt in der Migration) und
+  nicht als `data:`-Bild in der Mail: Gmail und Outlook entfernen eingebettete Bilder, dort stuende
+  dann ein kaputtes Bild statt eines Logos. Der Eimer enthaelt genau das Logo -- nichts, was zu
+  einem Konto gehoert, gehoert dort hinein. Wird das Bild geblockt, traegt das `alt` den Namen.
+  **Die Datei muss einmal von Hand hochgeladen werden** (`supabase/templates/assets/logo.png`);
+  eine Migration kann keine Datei in Storage legen.
+  **Wirksam werden sie nicht von selbst**: `config.toml` gilt fuer `supabase start`. Beim
+  gehosteten Projekt muessen sie ueber `supabase config push` oder von Hand im Dashboard
+  (Authentication -> Emails) hinterlegt werden.
+- **`supabase config push` schickt den ganzen `[auth]`-Block, nicht nur das Geaenderte.** Was in
+  `config.toml` auf der CLI-Voreinstellung steht, wird im Projekt damit auf die Voreinstellung
+  **zurueckgesetzt**. Genau das ist einmal passiert: `site_url` sprang auf `localhost:3000`
+  zurueck und `enable_confirmations` auf `false` -- danach wurde ein neuer Nutzer sofort
+  angemeldet und es ging gar keine Mail mehr raus. Die drei Werte, die nicht der Voreinstellung
+  entsprechen duerfen, sind deshalb im `config.toml` ausdruecklich gesetzt und kommentiert:
+  `site_url`, `additional_redirect_urls` und `enable_confirmations`. **Wer hier etwas
+  "aufraeumt", bricht die Anmeldung** -- und zwar erst beim naechsten `config push`, nicht beim
+  Bauen.
 - **Der Bestaetigungslink aus der Mail fuehrt zurueck in die App** (`yutrack://auth-callback`,
   eingetragen als Site URL und zusaetzlich bei jedem Versand als `redirect_to` mitgegeben).
   Supabases Voreinstellung ist `localhost:3000` und damit fuer eine App nutzlos. Die fertige

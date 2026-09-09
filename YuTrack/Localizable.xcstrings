@@ -5395,26 +5395,6 @@
         }
       }
     },
-    "Kategorien (vom Eigentümer)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Categories (owner's)"
-          }
-        }
-      }
-    },
-    "Kategorien bearbeiten" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit categories"
-          }
-        }
-      }
-    },
     "Kein Beleg" : {
       "localizations" : {
         "en" : {

@@ -66,10 +66,6 @@ struct ShoppingListView: View {
         allLayouts.filter { !$0.isGuestLayout || $0.sharedFromListID == list.id }
     }
 
-    private var isEditingGuestLayout: Bool {
-        selectedLayout?.isGuestLayout == true
-    }
-
     // `navigationTitle` nimmt nur schmucklosen Text -- ein Symbol darin quittiert SwiftUI mit
     // "Only unstyled text can be used with navigationTitle(_:)". Der Hinweis, dass das Layout
     // dem Eigentuemer gehoert, steht deshalb im Untertitel.
@@ -94,7 +90,6 @@ struct ShoppingListView: View {
     @State private var itemName = ""
     @State private var quantity: Double? = 1
     @State private var selectedUnit = ShoppingUnit.defaultUnit
-    @State private var showingCategoryEditor = false
     @State private var showingImportSheet = false
     @State private var showingVoiceInput = false
     @State private var showingPhotoCapture = false
@@ -221,11 +216,6 @@ struct ShoppingListView: View {
             }
             .safeAreaInset(edge: .bottom) { bottomBar.disabled(!canEdit) }
             .receiptCapture(requestedSource: $requestedReceiptSource, pendingBooking: $pendingBooking)
-            .sheet(isPresented: $showingCategoryEditor) {
-                if let layout = selectedLayout, !layout.isGuestLayout {
-                    ShoppingCategoryEditor(layout: layout)
-                }
-            }
             .sheet(isPresented: $showingLayoutsSheet) {
                 ShoppingLayoutsView()
             }
@@ -372,20 +362,19 @@ struct ShoppingListView: View {
                 }
     }
 
+    // Die Kategorien haben hier keinen eigenen Eintrag mehr: sie gehoeren zum Layout und werden
+    // dort verwaltet.
     @ViewBuilder
     private var overflowMenu: some View {
-        Button {
-            showingCategoryEditor = true
-        } label: {
-            if isEditingGuestLayout {
-                Label("Kategorien (vom Eigentümer)", systemImage: "lock")
-            } else {
-                Label("Kategorien bearbeiten", systemImage: "folder.badge.gearshape")
+        if BackendEnvironment.shared.isConfigured {
+            Button {
+                showingInviteSheet = true
+            } label: {
+                Label("Liste verwalten", systemImage: "slider.horizontal.3")
             }
-        }
-        .disabled(isEditingGuestLayout)
 
-        Divider()
+            Divider()
+        }
 
         Button {
             showingImportSheet = true
@@ -396,16 +385,6 @@ struct ShoppingListView: View {
         if !items.isEmpty {
             ShareLink(item: exportText) {
                 Label("Liste als Text teilen", systemImage: "square.and.arrow.up")
-            }
-        }
-
-        Divider()
-
-        if BackendEnvironment.shared.isConfigured {
-            Button {
-                showingInviteSheet = true
-            } label: {
-                Label("Liste verwalten", systemImage: "person.2")
             }
         }
     }
@@ -2006,40 +1985,10 @@ private struct SelectAllShoppingDecimalField: UIViewRepresentable {
     }
 }
 
-private struct ShoppingCategoryEditor: View {
-    @Environment(\.dismiss) private var dismiss
-    @Bindable var layout: ShoppingLayout
-    // Delete/reorder controls are always visible -- no separate "Bearbeiten"
-    // mode to activate first. This used to conflict with a row Button that
-    // opened a rename sheet/alert on tap (see ShoppingCategoryListEditor),
-    // but renaming is now inline editing with no modal presentation at all,
-    // so there's nothing left for the always-on edit affordances to collide
-    // with. Kept as a real @State (not `.constant()`) purely for stability.
-    @State private var editMode: EditMode = .active
-
-    var body: some View {
-        NavigationStack {
-            List {
-                ShoppingCategoryListEditor(layout: layout)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Kategorien")
-            .navigationBarTitleDisplayMode(.inline)
-            .environment(\.editMode, $editMode)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }
-                }
-            }
-        }
-    }
-}
-
 /// Full add/rename/reorder/delete UI for a single layout's categories.
-/// Embedded both in the `ShoppingCategoryEditor` sheet (reached from the
-/// currently active list) and in `ShoppingLayoutDetailView` (reached from
-/// "Layouts verwalten"), so a layout's categories can be managed even
-/// without first assigning it to a list.
+/// Embedded in `ShoppingLayoutDetailView` (reached from "Layouts verwalten"),
+/// so a layout's categories can be managed even without first assigning it to
+/// a list -- and so they are managed in exactly one place.
 private struct ShoppingCategoryListEditor: View {
     @Environment(\.modelContext) private var modelContext
     @Bindable var layout: ShoppingLayout
@@ -3059,8 +3008,12 @@ struct ShoppingLayoutsView: View {
 
 private struct ShoppingLayoutDetailView: View {
     @Bindable var layout: ShoppingLayout
-    // See the comment in ShoppingCategoryEditor: delete/reorder controls are
-    // always visible, no "Bearbeiten" toggle needed.
+    // Delete/reorder controls are always visible -- no separate "Bearbeiten"
+    // mode to activate first. This used to conflict with a row Button that
+    // opened a rename sheet/alert on tap (see ShoppingCategoryListEditor),
+    // but renaming is now inline editing with no modal presentation at all,
+    // so there's nothing left for the always-on edit affordances to collide
+    // with. Kept as a real @State (not `.constant()`) purely for stability.
     @State private var editMode: EditMode = .active
 
     var body: some View {

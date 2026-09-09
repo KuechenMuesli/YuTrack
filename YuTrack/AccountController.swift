@@ -199,7 +199,26 @@ final class AccountController {
         return try? await backend.account.accountExists(email: email)
     }
 
-    func deleteAccount() async -> Bool {
+    // Die Dateien zuerst und einzeln: Storage laesst kein Loeschen ueber die Datenbank mehr zu,
+    // und nach dem Konto gaebe es kein Token mehr, mit dem sich die API noch aufrufen liesse.
+    // Eine Datei, die dabei nicht weggeht, haelt das Loeschen nicht auf -- ein Konto, das wegen
+    // eines liegengebliebenen Bildes bestehen bleibt, waere das schlechtere Ergebnis.
+    func deleteAccount(removing files: [AccountFileCleanup.File]) async -> Bool {
+        for file in files {
+            do {
+                switch file {
+                case let .profilePhoto(path):
+                    try await backend.images.deleteProfilePhoto(path: path)
+                case let .shoppingImage(path):
+                    try await backend.images.delete(path: path)
+                case let .financeAttachment(path):
+                    try await backend.finance.deleteAttachment(path: path)
+                }
+            } catch {
+                ShoppingSyncLog.failure(error)
+            }
+        }
+
         var deleted = false
         await run { [self] in
             try await backend.account.deleteAccount()

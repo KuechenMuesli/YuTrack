@@ -179,7 +179,11 @@ struct ProfileAccountView: View {
         .alert("Account wirklich löschen?", isPresented: $showingDeleteConfirmation) {
             Button("Account löschen", role: .destructive) {
                 Task {
-                    guard await controller.deleteAccount() else {
+                    let files = AccountFileCleanup.files(
+                        in: modelContext,
+                        userID: ShoppingMemberDirectory.shared.currentUserID
+                    )
+                    guard await controller.deleteAccount(removing: files) else {
                         // Ohne diesen Weg bliebe ein gescheitertes Loeschen stumm: die Meldung
                         // steht weiter unten im Formular, wo nach dem Dialog niemand hinsieht.
                         deletionFailure = controller.errorMessage

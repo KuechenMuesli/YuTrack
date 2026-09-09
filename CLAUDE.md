@@ -817,9 +817,14 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   Sitzung durchschlagen.
 - **Ein Konto laesst sich in der App loeschen** (`delete_own_account()`, `security definer`):
   `auth.uid()` verschwindet aus `auth.users`, alles andere haengt per `on delete cascade` daran.
-  **Die Dateien in Storage nicht** -- sie haengen an keinem Fremdschluessel und werden in
-  derselben Funktion von Hand geloescht, sonst bliebe das Profilbild eines geloeschten Kontos
-  fuer immer liegen. Lokal raeumt `AccountScope.clearAfterAccountDeletion` hinterher.
+  **Die Dateien in Storage raeumt die App weg, nicht die Datenbank** (`AccountFileCleanup`):
+  Storage laesst kein `delete` auf `storage.objects` mehr zu und verweist auf die API
+  ("Direct deletion from storage tables is not allowed"). Geloescht wird deshalb **vor** dem
+  Konto -- danach gaebe es kein Token mehr, mit dem sich die API noch aufrufen liesse -- und
+  einzeln: eine Datei, die nicht weggeht, haelt das Loeschen nicht auf. Ein Konto, das wegen
+  eines liegengebliebenen Bildes bestehen bleibt, waere das schlechtere Ergebnis.
+  Gesammelt wird aus dem lokalen Bestand; der Pfad des Profilbildes ergibt sich aus der
+  Nutzerkennung wie beim Hochladen. Lokal raeumt `AccountScope.clearAfterAccountDeletion` hinterher.
 - Der Name fuellt `UserSettings.shareDisplayName`, **wenn dort noch nichts steht** -- das ist die
   einzige Quelle, aus der die App den eigenen Apple-ID-Namen ueberhaupt erfaehrt (CloudKit gibt
   ihn nie heraus). Ein selbst eingetragener Name bleibt unangetastet.

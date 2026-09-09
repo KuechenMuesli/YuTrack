@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "Das hat nicht geklappt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That did not work"
+          }
+        }
+      }
+    },
     "Liste übergeben?" : {
       "extractionState" : "manual",
       "localizations" : {

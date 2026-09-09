@@ -38,13 +38,13 @@ struct ShoppingInviteView: View {
                                     canManage: canManageMembers,
                                     canTransferOwnership: isOwner,
                                     onChangeRole: { newRole in
-                                        Task { await change(member, to: newRole) }
+                                        await change(member, to: newRole)
                                     },
                                     onTransferOwnership: {
-                                        Task { await transferOwnership(to: member) }
+                                        await transferOwnership(to: member)
                                     },
                                     onRemove: {
-                                        Task { await remove(member) }
+                                        await remove(member)
                                     }
                                 )
                             } label: {
@@ -53,7 +53,7 @@ struct ShoppingInviteView: View {
                                     name: names[member.userID],
                                     isMe: isMe,
                                     canManage: canManage,
-                                    onRemove: { Task { await remove(member) } }
+                                    onRemove: { Task { _ = await remove(member) } }
                                 )
                             }
                         }
@@ -238,12 +238,13 @@ struct ShoppingInviteView: View {
         ShoppingMemberDirectory.shared.canManageMembers(of: list.id)
     }
 
-    private func transferOwnership(to member: RemoteShoppingMember) async {
+    private func transferOwnership(to member: RemoteShoppingMember) async -> String? {
         do {
             try await backend.shopping.transferOwnership(ofList: list.id, to: member.userID)
             await loadMembers()
+            return nil
         } catch {
-            errorMessage = error.localizedDescription
+            return error.localizedDescription
         }
     }
 
@@ -263,23 +264,27 @@ struct ShoppingInviteView: View {
         }
     }
 
-    private func change(_ member: RemoteShoppingMember, to newRole: RemoteShoppingRole) async {
+    // Geben die Meldung zurueck, statt sie selbst anzuzeigen: gezeigt wird sie dort, wo gedrueckt
+    // wurde. Am Fuss dieses Formulars stuende sie ausserhalb des Blickfelds.
+    private func change(_ member: RemoteShoppingMember, to newRole: RemoteShoppingRole) async -> String? {
         var updated = member
         updated.role = newRole
         do {
             try await backend.shopping.setMember(updated)
             await loadMembers()
+            return nil
         } catch {
-            errorMessage = error.localizedDescription
+            return error.localizedDescription
         }
     }
 
-    private func remove(_ member: RemoteShoppingMember) async {
+    private func remove(_ member: RemoteShoppingMember) async -> String? {
         do {
             try await backend.shopping.removeMember(userID: member.userID, fromList: list.id)
             await loadMembers()
+            return nil
         } catch {
-            errorMessage = error.localizedDescription
+            return error.localizedDescription
         }
     }
 
@@ -439,19 +444,48 @@ struct ShoppingMemberDetailView: View {
     let isMe: Bool
     let canManage: Bool
     let canTransferOwnership: Bool
-    let onChangeRole: (RemoteShoppingRole) -> Void
-    let onTransferOwnership: () -> Void
-    let onRemove: () -> Void
+    // Melden zurueck, was schiefging -- nil heisst: hat geklappt. Ohne diese Antwort stuende die
+    // Anzeige auf einem Wert, den der Server nie angenommen hat.
+    let onChangeRole: (RemoteShoppingRole) async -> String?
+    let onTransferOwnership: () async -> String?
+    let onRemove: () async -> String?
 
+    // Die Rolle liegt hier und nicht in `member`: dieser Wert wurde beim Aufschlagen der Seite
+    // kopiert und aendert sich nie wieder. Ohne eigenen Zustand sprang jeder Schalter sofort
+    // zurueck, und es sah aus, als passiere nichts.
+    @State private var role: RemoteShoppingRole
+    @State private var isWorking = false
+    @State private var errorMessage: String?
     @State private var showingTransferConfirmation = false
     @State private var showingRemovalConfirmation = false
+
+    init(
+        member: RemoteShoppingMember,
+        name: String?,
+        isMe: Bool,
+        canManage: Bool,
+        canTransferOwnership: Bool,
+        onChangeRole: @escaping (RemoteShoppingRole) async -> String?,
+        onTransferOwnership: @escaping () async -> String?,
+        onRemove: @escaping () async -> String?
+    ) {
+        self.member = member
+        self.name = name
+        self.isMe = isMe
+        self.canManage = canManage
+        self.canTransferOwnership = canTransferOwnership
+        self.onChangeRole = onChangeRole
+        self.onTransferOwnership = onTransferOwnership
+        self.onRemove = onRemove
+        _role = State(initialValue: member.role)
+    }
 
     private var displayName: String {
         if let name, !name.isEmpty { return name }
         return isMe ? String(localized: "Du") : String(localized: "Unbekannt")
     }
 
-    private var isOwner: Bool { member.role == .owner }
+    private var isOwner: Bool { role == .owner }
 
     // Am eigenen Eintrag gibt es nichts einzustellen: sich selbst zu entfernen heisst, die Liste
     // zu verlassen, und das steht dort, wo die Listen stehen.
@@ -471,7 +505,7 @@ struct ShoppingMemberDetailView: View {
                     VStack(spacing: 2) {
                         Text(verbatim: displayName)
                             .font(.title2.weight(.semibold))
-                        Text(member.role.displayName)
+                        Text(role.displayName)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -490,22 +524,24 @@ struct ShoppingMemberDetailView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .disabled(member.role == .admin)
+                    .disabled(isWorking || role == .admin)
                 } header: {
                     Text("Bearbeitungsrechte")
                 } footer: {
-                    if member.role == .admin {
+                    if role == .admin {
                         Text("Ein Admin darf ohnehin ändern.")
                     }
                 }
 
                 Section {
                     Toggle("Admin", isOn: adminBinding)
+                        .disabled(isWorking)
 
                     if canTransferOwnership {
                         Button("Eigentum übertragen") {
                             showingTransferConfirmation = true
                         }
+                        .disabled(isWorking)
                     }
                 } header: {
                     Text("Zugriffsrechte")
@@ -520,6 +556,7 @@ struct ShoppingMemberDetailView: View {
                         Text("Nutzer entfernen")
                     }
                     .destructiveTint()
+                    .disabled(isWorking)
                 } footer: {
                     Text("Die Liste verschwindet bei dieser Person. Ihre Kopie bleibt stehen, sie wird nur nicht mehr abgeglichen.")
                 }
@@ -527,10 +564,14 @@ struct ShoppingMemberDetailView: View {
         }
         .navigationTitle(Text(verbatim: displayName))
         .navigationBarTitleDisplayMode(.inline)
+        .alert("Das hat nicht geklappt", isPresented: errorBinding) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage ?? "")
+        }
         .alert("Liste übergeben?", isPresented: $showingTransferConfirmation) {
             Button("Übertragen", role: .destructive) {
-                onTransferOwnership()
-                dismiss()
+                perform { await onTransferOwnership() } onSuccess: { dismiss() }
             }
             Button("Abbrechen", role: .cancel) {}
         } message: {
@@ -538,8 +579,7 @@ struct ShoppingMemberDetailView: View {
         }
         .alert("Person entfernen?", isPresented: $showingRemovalConfirmation) {
             Button("Entfernen", role: .destructive) {
-                onRemove()
-                dismiss()
+                perform { await onRemove() } onSuccess: { dismiss() }
             }
             Button("Abbrechen", role: .cancel) {}
         } message: {
@@ -547,10 +587,14 @@ struct ShoppingMemberDetailView: View {
         }
     }
 
+    private var errorBinding: Binding<Bool> {
+        Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
+    }
+
     private var editingRole: Binding<RemoteShoppingRole> {
         Binding(
-            get: { member.role == .viewer ? .viewer : .editor },
-            set: { onChangeRole($0) }
+            get: { role == .viewer ? .viewer : .editor },
+            set: { change(to: $0) }
         )
     }
 
@@ -558,8 +602,36 @@ struct ShoppingMemberDetailView: View {
     // Nur-Leser werden.
     private var adminBinding: Binding<Bool> {
         Binding(
-            get: { member.role == .admin },
-            set: { onChangeRole($0 ? .admin : .editor) }
+            get: { role == .admin },
+            set: { change(to: $0 ? .admin : .editor) }
         )
+    }
+
+    // Die Anzeige springt sofort um und faellt zurueck, wenn der Server ablehnt. Andersherum --
+    // erst fragen, dann anzeigen -- haenge jeder Schalter am Netz.
+    private func change(to newRole: RemoteShoppingRole) {
+        let previous = role
+        role = newRole
+
+        perform { await onChangeRole(newRole) } onFailure: {
+            role = previous
+        }
+    }
+
+    private func perform(
+        _ action: @escaping () async -> String?,
+        onSuccess: @escaping () -> Void = {},
+        onFailure: @escaping () -> Void = {}
+    ) {
+        isWorking = true
+        Task {
+            defer { isWorking = false }
+            guard let message = await action() else {
+                onSuccess()
+                return
+            }
+            onFailure()
+            errorMessage = message
+        }
     }
 }

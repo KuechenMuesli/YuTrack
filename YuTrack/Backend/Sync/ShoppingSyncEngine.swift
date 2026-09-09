@@ -382,7 +382,12 @@ final class ShoppingSyncEngine {
             }
         }
 
+        // Das eigene Bild liegt in den Einstellungen und nicht im Verzeichnis -- ohne diese Zeile
+        // sieht man in der Mitgliederliste ueberall ein Gesicht, nur bei sich selbst nicht.
         var photos: [UUID: Data] = [:]
+        if let own = settings?.shareAvatarPhotoData {
+            photos[userID] = own
+        }
         for profile in profiles where profile.userID != userID {
             guard let path = profile.avatarPath else { continue }
             guard let data = try? await backend.images.downloadProfilePhoto(path: path) else { continue }

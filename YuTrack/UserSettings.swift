@@ -82,12 +82,36 @@ enum AppTheme: String, CaseIterable, Codable, Identifiable {
     var destructiveColor: Color { .red }
 }
 
-// `role: .destructive` allein faerbt hier nichts rot: `ContentView` legt den Theme-Akzent als
-// `tint` ueber die ganze Oberflaeche, und der gewinnt gegen die Rolle. Rot muss deshalb ebenfalls
-// als `tint` kommen -- ein `foregroundStyle` am Label ueberschreibt der Knopfstil wieder.
+// `role: .destructive` faerbt hier nichts rot, und `tint` und `foregroundStyle` reichen auch
+// nicht: `ContentView` legt den Theme-Akzent ueber die ganze Oberflaeche, und der Knopfstil einer
+// Formularzeile setzt die Farbe seines Labels danach selbst. Wer die Farbe sicher bestimmen will,
+// muss deshalb der Knopfstil sein -- er ist das letzte Wort ueber das Label.
+struct DestructiveButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        DestructiveLabel(configuration: configuration)
+    }
+
+    // Ein eigener View, weil `isEnabled` aus der Umgebung kommt und `makeBody` sie nicht liest.
+    // Ohne das bliebe ein abgeschalteter Knopf kraeftig rot.
+    private struct DestructiveLabel: View {
+        @Environment(\.isEnabled) private var isEnabled
+        let configuration: DestructiveButtonStyle.Configuration
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(isEnabled ? AppTheme.standard.destructiveColor : Color.secondary)
+                .opacity(configuration.isPressed ? 0.4 : 1)
+                // Ein eigener Knopfstil laesst das Label nicht mehr von selbst die Zeile
+                // ausfuellen -- ohne diese beiden Zeilen trifft nur noch der Text selbst.
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+    }
+}
+
 extension View {
     func destructiveTint() -> some View {
-        tint(AppTheme.standard.destructiveColor)
+        buttonStyle(DestructiveButtonStyle())
     }
 }
 

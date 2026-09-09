@@ -671,6 +671,12 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   Tabellen, Styles **inline** (ein `<style>`-Block wird vielfach entfernt), keine externen Bilder,
   und die Adresse steht zusaetzlich als Text da -- wo der Knopf herausgefiltert wird, bleibt sie
   der einzige Weg hinein.
+  **Das Logo liegt in einem oeffentlichen Eimer** (`branding`, angelegt in der Migration) und
+  nicht als `data:`-Bild in der Mail: Gmail und Outlook entfernen eingebettete Bilder, dort stuende
+  dann ein kaputtes Bild statt eines Logos. Der Eimer enthaelt genau das Logo -- nichts, was zu
+  einem Konto gehoert, gehoert dort hinein. Wird das Bild geblockt, traegt das `alt` den Namen.
+  **Die Datei muss einmal von Hand hochgeladen werden** (`supabase/templates/assets/logo.png`);
+  eine Migration kann keine Datei in Storage legen.
   **Wirksam werden sie nicht von selbst**: `config.toml` gilt fuer `supabase start`. Beim
   gehosteten Projekt muessen sie ueber `supabase config push` oder von Hand im Dashboard
   (Authentication -> Emails) hinterlegt werden.

@@ -82,6 +82,42 @@ enum AppTheme: String, CaseIterable, Codable, Identifiable {
     var destructiveColor: Color { .red }
 }
 
+// Ein zerstoerender Knopf in einer Formularzeile. `role: .destructive` faerbt hier nichts rot:
+// `ContentView` legt den Theme-Akzent ueber die ganze Oberflaeche, und ein `Button` faerbt sein
+// Label damit **selbst** ein -- was von aussen darueberliegt (`tint`, `foregroundStyle`, ein
+// eigener `ButtonStyle`) kommt dagegen nicht an, denn die innere Farbe gewinnt.
+//
+// Der Ausweg ist derselbe wie bei den Kategoriezeilen in den Einstellungen: `.buttonStyle(.plain)`
+// nimmt dem Knopf das Einfaerben ab, und die Farbe steht **im** Label. Deshalb ein eigener View
+// und kein Modifier -- ein Modifier kaeme an das Label nicht heran.
+struct DestructiveRowButton: View {
+    @Environment(\.isEnabled) private var isEnabled
+
+    let title: LocalizedStringResource
+    var systemImage: String?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            label
+                .foregroundStyle(isEnabled ? AppTheme.standard.destructiveColor : Color.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    @ViewBuilder
+    private var label: some View {
+        if let systemImage {
+            Label(title, systemImage: systemImage)
+        } else {
+            Text(title)
+        }
+    }
+}
+
 // Das Theme kommt einmal aus `ContentView` in die Umgebung, statt dass jede Zeile den Singleton
 // selbst abfragt: eine `@Query` je Zeile heisst eine Abfrage je Zeile und ein Neuzeichnen aller
 // Zeilen bei jedem Sichern -- genau der Ruckler beim Scrollen. Dasselbe Muster wie
@@ -157,6 +193,9 @@ class UserSettings {
     // Fuer die eigenen Initialen im Avatar muss er deshalb einmal selbst eingetragen werden.
     var shareDisplayName: String?
     var shareAvatarColorSlot: Int?
+    // Wer einen Artikel aufgeschrieben hat, steht als Bild am Zeilenende. In einer Liste, die man
+    // allein fuehrt, sagt es nichts -- abschaltbar, standardmaessig an.
+    var showsShoppingParticipantAvatars: Bool = true
     var shareAvatarPhotoData: Data?
     // Der zuletzt hochgeladene Stand des eigenen Bildes. Ohne ihn liefe es bei jedem Abgleich
     // erneut hoch -- und ein ausgetauschtes Bild fiele nicht auf.

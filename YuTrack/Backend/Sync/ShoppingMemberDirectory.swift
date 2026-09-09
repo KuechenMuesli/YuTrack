@@ -87,6 +87,13 @@ final class ShoppingMemberDirectory {
         return membersByList[listID]?[currentUserID] == .owner
     }
 
+    // Ein Admin darf alles ausser uebergeben und loeschen -- fuer die Oberflaeche zaehlt er
+    // deshalb ueberall dort wie der Eigentuemer, wo es ums Verwalten geht.
+    func canManageMembers(of listID: UUID) -> Bool {
+        guard let currentUserID else { return false }
+        return membersByList[listID]?[currentUserID]?.canManageMembers ?? false
+    }
+
     func isReadOnly(listID: UUID) -> Bool {
         guard let currentUserID else { return false }
         return membersByList[listID]?[currentUserID] == .viewer

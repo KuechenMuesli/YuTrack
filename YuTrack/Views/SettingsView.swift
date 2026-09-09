@@ -307,6 +307,7 @@ struct SettingsView: View {
         case .profile: profileDestination
         case .app: appDestination
         case .nutrition: nutritionDestination
+        case .shopping: shoppingDestination
         case .finance: financeDestination
         }
     }
@@ -319,6 +320,21 @@ struct SettingsView: View {
                 settings: userSettings,
                 pendingCrop: $pendingProfileCrop
             )
+        }
+    }
+
+    @ViewBuilder
+    private var shoppingDestination: some View {
+        if let userSettings {
+            @Bindable var bindableSettings = userSettings
+            Form {
+                Section {
+                    Toggle("Profilbilder in der Liste", isOn: $bindableSettings.showsShoppingParticipantAvatars)
+                } footer: {
+                    Text("Zeigt am Ende jeder Zeile, wer den Artikel aufgeschrieben hat. Nur in geteilten Listen.")
+                }
+            }
+            .navigationTitle("Einkauf")
         }
     }
 
@@ -1015,18 +1031,20 @@ nonisolated enum SettingsPage: String, Identifiable, CaseIterable {
     case profile
     case app
     case nutrition
+    case shopping
     case finance
 
     var id: Self { self }
 
     // Alles ausser dem Profil: das steht als eigene Zeile mit Bild und Namen darueber.
-    static var pushablePages: [SettingsPage] { [.app, .nutrition, .finance] }
+    static var pushablePages: [SettingsPage] { [.app, .nutrition, .shopping, .finance] }
 
     var title: LocalizedStringKey {
         switch self {
         case .profile: "Profil & Account"
         case .app: "App"
         case .nutrition: "Ernährung & Ziele"
+        case .shopping: "Einkauf"
         case .finance: "Finanzen"
         }
     }
@@ -1036,6 +1054,7 @@ nonisolated enum SettingsPage: String, Identifiable, CaseIterable {
         case .profile: "person.crop.circle"
         case .app: "app"
         case .nutrition: "flame"
+        case .shopping: "cart"
         case .finance: "chart.pie"
         }
     }

@@ -19,6 +19,8 @@ final class ShoppingSyncEngine {
     // Wie oft nachgesehen wird, solange die App vorn ist. Fremde Aenderungen kommen sonst gar
     // nicht an: der eigene Abgleich laeuft nur, wenn man selbst etwas tut.
     static let liveInterval: Duration = .seconds(8)
+    static let busyRetryInterval: Duration = .seconds(1)
+    static let busyRetries = 5
 
     init(backend: BackendEnvironment = .shared) {
         self.backend = backend
@@ -29,14 +31,32 @@ final class ShoppingSyncEngine {
     // kurzes Intervall -- fuer eine Einkaufsliste zu zweit reicht das, und es haelt die
     // Abhaengigkeiten klein. Ein echter Draht (Supabase Realtime, WebSocket) waere die naechste
     // Stufe; er lohnt sich, sobald mehr Bereiche als der Einkauf daran haengen.
+    // Angestossen wird er **vor** allem, was warten kann: frueher stand der Aufruf am Ende einer
+    // Kette von `await`s in einem `.task`, und `.task` bricht ab, sobald seine Ansicht
+    // verschwindet -- wer in dieser Zeit den Tab wechselte, bekam nie einen Takt. Der Aufruf ist
+    // absichtlich mehrfach ungefaehrlich.
     func startLiveUpdates(in modelContext: ModelContext) {
         guard liveUpdates == nil else { return }
 
         liveUpdates = Task { [weak self] in
+            defer { self?.liveUpdates = nil }
+
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.liveInterval)
                 guard !Task.isCancelled else { return }
-                await self?.syncIfPossible(in: modelContext)
+
+                // Ein Tick, der auf einen laufenden Upload trifft, faellt sonst ganz aus, und die
+                // naechste Gelegenheit kaeme erst acht Sekunden spaeter. Weil jede Speicherung
+                // einen Upload anstoesst, traf das beim Tippen oft genug, um wie "kommt nicht an"
+                // auszusehen. Deshalb kurz warten statt das Intervall zu verschenken.
+                // Begrenzt, damit ein Abgleich, der aus welchem Grund auch immer nicht
+                // zurueckkehrt, nicht die Finanzen und Kalorien unter sich begraebt.
+                for _ in 0..<Self.busyRetries {
+                    if await self?.syncIfPossible(in: modelContext) != false { break }
+                    guard !Task.isCancelled else { return }
+                    try? await Task.sleep(for: Self.busyRetryInterval)
+                }
+
                 // Die Finanzen laufen mit: sonst kommt eine Buchung vom anderen Geraet erst beim
                 // naechsten Wechsel in den Vordergrund an -- auf einem offen liegenden Geraet also
                 // gar nicht.
@@ -51,11 +71,15 @@ final class ShoppingSyncEngine {
         liveUpdates = nil
     }
 
-    func syncIfPossible(in modelContext: ModelContext) async {
-        guard backend.isConfigured, !isRunning else { return }
+    // Gibt zurueck, ob der Abgleich wirklich lief. `false` heisst "gerade beschaeftigt" -- der
+    // Takt wartet dann kurz und versucht es noch einmal, statt das Intervall zu verschenken.
+    @discardableResult
+    func syncIfPossible(in modelContext: ModelContext) async -> Bool {
+        guard backend.isConfigured else { return true }
+        guard !isRunning else { return false }
         guard let sessions = backend.sessions,
               let userID = try? await sessions.currentUserID()
-        else { return }
+        else { return true }
 
         isRunning = true
         defer { isRunning = false }
@@ -70,6 +94,24 @@ final class ShoppingSyncEngine {
             lastFailure = (error as? BackendError)?.errorDescription ?? error.localizedDescription
             ShoppingSyncLog.failure(error)
         }
+        return true
+    }
+
+    // Nach dem Verlassen einer fremden Liste: der zuletzt geeinigte Stand muss mit weg. Sonst
+    // liest der Planer beim naechsten Durchgang "hier weg, aber bekannt" als Loeschung und
+    // schickt Grabsteine fuer eine Liste, die jemand anderem gehoert.
+    func forgetSyncState(listID: UUID, itemIDs: [UUID]) async {
+        guard let sessions = backend.sessions,
+              let userID = try? await sessions.currentUserID()
+        else { return }
+
+        var state = ShoppingSyncState.load(for: userID)
+        state.lists[listID] = nil
+        for id in itemIDs {
+            state.items[id] = nil
+            state.images[id] = nil
+        }
+        state.save(for: userID)
     }
 
     // Hochgeladen wird sofort, wenn sich hier etwas aendert -- der Takt fragt nur noch nach, was
@@ -365,7 +407,12 @@ final class ShoppingSyncEngine {
             }
         }
 
+        // Das eigene Bild liegt in den Einstellungen und nicht im Verzeichnis -- ohne diese Zeile
+        // sieht man in der Mitgliederliste ueberall ein Gesicht, nur bei sich selbst nicht.
         var photos: [UUID: Data] = [:]
+        if let own = settings?.shareAvatarPhotoData {
+            photos[userID] = own
+        }
         for profile in profiles where profile.userID != userID {
             guard let path = profile.avatarPath else { continue }
             guard let data = try? await backend.images.downloadProfilePhoto(path: path) else { continue }

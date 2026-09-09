@@ -66,10 +66,6 @@ struct ShoppingListView: View {
         allLayouts.filter { !$0.isGuestLayout || $0.sharedFromListID == list.id }
     }
 
-    private var isEditingGuestLayout: Bool {
-        selectedLayout?.isGuestLayout == true
-    }
-
     // `navigationTitle` nimmt nur schmucklosen Text -- ein Symbol darin quittiert SwiftUI mit
     // "Only unstyled text can be used with navigationTitle(_:)". Der Hinweis, dass das Layout
     // dem Eigentuemer gehoert, steht deshalb im Untertitel.
@@ -94,7 +90,6 @@ struct ShoppingListView: View {
     @State private var itemName = ""
     @State private var quantity: Double? = 1
     @State private var selectedUnit = ShoppingUnit.defaultUnit
-    @State private var showingCategoryEditor = false
     @State private var showingImportSheet = false
     @State private var showingVoiceInput = false
     @State private var showingPhotoCapture = false
@@ -221,16 +216,11 @@ struct ShoppingListView: View {
             }
             .safeAreaInset(edge: .bottom) { bottomBar.disabled(!canEdit) }
             .receiptCapture(requestedSource: $requestedReceiptSource, pendingBooking: $pendingBooking)
-            .sheet(isPresented: $showingCategoryEditor) {
-                if let layout = selectedLayout, !layout.isGuestLayout {
-                    ShoppingCategoryEditor(layout: layout)
-                }
-            }
             .sheet(isPresented: $showingLayoutsSheet) {
                 ShoppingLayoutsView()
             }
             .sheet(isPresented: $showingInviteSheet) {
-                ShoppingInviteView(list: list)
+                ShoppingListManagementView(list: list)
             }
             .sheet(isPresented: $showingImportSheet) {
                 ShoppingListImportView(initialText: sharedImportText) { text in
@@ -372,20 +362,19 @@ struct ShoppingListView: View {
                 }
     }
 
+    // Die Kategorien haben hier keinen eigenen Eintrag mehr: sie gehoeren zum Layout und werden
+    // dort verwaltet.
     @ViewBuilder
     private var overflowMenu: some View {
-        Button {
-            showingCategoryEditor = true
-        } label: {
-            if isEditingGuestLayout {
-                Label("Kategorien (vom Eigentümer)", systemImage: "lock")
-            } else {
-                Label("Kategorien bearbeiten", systemImage: "folder.badge.gearshape")
+        if BackendEnvironment.shared.isConfigured {
+            Button {
+                showingInviteSheet = true
+            } label: {
+                Label("Liste verwalten", systemImage: "slider.horizontal.3")
             }
-        }
-        .disabled(isEditingGuestLayout)
 
-        Divider()
+            Divider()
+        }
 
         Button {
             showingImportSheet = true
@@ -396,16 +385,6 @@ struct ShoppingListView: View {
         if !items.isEmpty {
             ShareLink(item: exportText) {
                 Label("Liste als Text teilen", systemImage: "square.and.arrow.up")
-            }
-        }
-
-        Divider()
-
-        if BackendEnvironment.shared.isConfigured {
-            Button {
-                showingInviteSheet = true
-            } label: {
-                Label("Freigabe verwalten", systemImage: "person.2")
             }
         }
     }
@@ -513,7 +492,8 @@ struct ShoppingListView: View {
     // Nicht in einer `@State`-Kopie festhalten: die wurde nur einmal beim Erscheinen der View
     // gesetzt und blieb `nil` stehen, wenn genau dieser eine Aufloesungsversuch scheiterte
     private func participantInfo(for item: ShoppingListItem) -> ShoppingItemParticipantInfo? {
-        serverParticipantInfo(for: item)
+        guard settings.first?.showsShoppingParticipantAvatars ?? true else { return nil }
+        return serverParticipantInfo(for: item)
     }
 
     // Waehrend des Einkaufs steht man im Laden und liest die Liste von oben nach unten. Traegt
@@ -2006,40 +1986,10 @@ private struct SelectAllShoppingDecimalField: UIViewRepresentable {
     }
 }
 
-private struct ShoppingCategoryEditor: View {
-    @Environment(\.dismiss) private var dismiss
-    @Bindable var layout: ShoppingLayout
-    // Delete/reorder controls are always visible -- no separate "Bearbeiten"
-    // mode to activate first. This used to conflict with a row Button that
-    // opened a rename sheet/alert on tap (see ShoppingCategoryListEditor),
-    // but renaming is now inline editing with no modal presentation at all,
-    // so there's nothing left for the always-on edit affordances to collide
-    // with. Kept as a real @State (not `.constant()`) purely for stability.
-    @State private var editMode: EditMode = .active
-
-    var body: some View {
-        NavigationStack {
-            List {
-                ShoppingCategoryListEditor(layout: layout)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Kategorien")
-            .navigationBarTitleDisplayMode(.inline)
-            .environment(\.editMode, $editMode)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }
-                }
-            }
-        }
-    }
-}
-
 /// Full add/rename/reorder/delete UI for a single layout's categories.
-/// Embedded both in the `ShoppingCategoryEditor` sheet (reached from the
-/// currently active list) and in `ShoppingLayoutDetailView` (reached from
-/// "Layouts verwalten"), so a layout's categories can be managed even
-/// without first assigning it to a list.
+/// Embedded in `ShoppingLayoutDetailView` (reached from "Layouts verwalten"),
+/// so a layout's categories can be managed even without first assigning it to
+/// a list -- and so they are managed in exactly one place.
 private struct ShoppingCategoryListEditor: View {
     @Environment(\.modelContext) private var modelContext
     @Bindable var layout: ShoppingLayout
@@ -3059,8 +3009,12 @@ struct ShoppingLayoutsView: View {
 
 private struct ShoppingLayoutDetailView: View {
     @Bindable var layout: ShoppingLayout
-    // See the comment in ShoppingCategoryEditor: delete/reorder controls are
-    // always visible, no "Bearbeiten" toggle needed.
+    // Delete/reorder controls are always visible -- no separate "Bearbeiten"
+    // mode to activate first. This used to conflict with a row Button that
+    // opened a rename sheet/alert on tap (see ShoppingCategoryListEditor),
+    // but renaming is now inline editing with no modal presentation at all,
+    // so there's nothing left for the always-on edit affordances to collide
+    // with. Kept as a real @State (not `.constant()`) purely for stability.
     @State private var editMode: EditMode = .active
 
     var body: some View {
@@ -3121,6 +3075,15 @@ struct ShoppingListEditorView: View {
     @State private var showingNewLayoutAlert = false
     @State private var newLayoutName = ""
     @State private var showingDeleteConfirmation = false
+    // Nur Ziffern, hoechstens sechs. Die Luecke ist Anzeige und steht in `inviteFieldText`.
+    @State private var inviteInput = ""
+    @State private var isJoining = false
+    @State private var joinErrorMessage: String?
+    @State private var leaveErrorMessage: String?
+    @State private var pasteFailed = false
+    // Ein Fehlversuch zaehlt beim Server gegen die Bremse. Derselbe Code wird deshalb nicht
+    // zweimal von selbst probiert -- nur auf ausdruecklichen Druck.
+    @State private var autoAttemptedCode: String?
 
     init(mode: ShoppingListEditorMode, onSave: @escaping (UUID) -> Void = { _ in }) {
         self.mode = mode
@@ -3154,7 +3117,12 @@ struct ShoppingListEditorView: View {
 
     private var isGuestShare: Bool {
         guard case .edit(let list) = mode else { return false }
-        return list.isShared && !list.isSharedByMe
+        return !ShoppingListRemoval.canManageList(list)
+    }
+
+    private var isGuestList: Bool {
+        guard case .edit(let list) = mode else { return false }
+        return ShoppingListRemoval.leavesInsteadOfDeleting(list)
     }
 
     private var isLastRemainingList: Bool {
@@ -3203,14 +3171,20 @@ struct ShoppingListEditorView: View {
                     Text("Wird vorgeschlagen, wenn du nach einem Einkauf eine Buchung anlegst.")
                 }
 
+                if !isEditing {
+                    joinSection
+                }
+
                 if isEditing {
                     Section {
-                        Button("Liste löschen", role: .destructive) {
+                        DestructiveRowButton(title: isGuestList ? "Liste verlassen" : "Liste löschen") {
                             showingDeleteConfirmation = true
                         }
-                        .disabled(isLastRemainingList)
+                        .disabled(!isGuestList && isLastRemainingList)
                     } footer: {
-                        if isLastRemainingList {
+                        if isGuestList {
+                            Text("Die Liste gehört jemand anderem. Sie verschwindet nur bei dir – für alle anderen bleibt sie stehen.")
+                        } else if isLastRemainingList {
                             Text("Die letzte verbleibende Liste kann nicht gelöscht werden.")
                         }
                     }
@@ -3237,15 +3211,130 @@ struct ShoppingListEditorView: View {
                 Button("Abbrechen", role: .cancel) { newLayoutName = "" }
                 Button("Erstellen") { createLayout() }
             }
-            .confirmationDialog(
-                "Liste löschen?",
-                isPresented: $showingDeleteConfirmation,
-                titleVisibility: .visible
+            .alert("Beitreten nicht möglich", isPresented: joinErrorBinding) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(joinErrorMessage ?? "")
+            }
+            .alert("Verlassen nicht möglich", isPresented: leaveErrorBinding) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(leaveErrorMessage ?? "")
+            }
+            .alert(
+                isGuestList ? "Liste verlassen?" : "Liste löschen?",
+                isPresented: $showingDeleteConfirmation
             ) {
-                Button("Löschen", role: .destructive) { deleteList() }
+                if isGuestList {
+                    Button("Verlassen", role: .destructive) { leaveList() }
+                } else {
+                    Button("Löschen", role: .destructive) { deleteList() }
+                }
                 Button("Abbrechen", role: .cancel) {}
             } message: {
-                Text("Alle Artikel dieser Liste werden ebenfalls gelöscht.")
+                Text(isGuestList
+                     ? "Du siehst die Liste danach nicht mehr. Für alle anderen bleibt sie unverändert."
+                     : "Alle Artikel dieser Liste werden ebenfalls gelöscht.")
+            }
+        }
+    }
+
+    // Ein Code wird vorgelesen und abgetippt, ein Link angetippt und eingefuegt -- beide Wege
+    // muenden in `InviteCode.extract`, damit es egal ist, was hier landet.
+    private var joinSection: some View {
+        Section {
+            HStack {
+                // Zifferntastatur: der Code besteht aus sechs Ziffern, und ein Link kommt ueber
+                // den Einfuegen-Knopf herein, nicht ueber die Tastatur.
+                TextField("Sechsstelliger Code", text: inviteFieldText)
+                    .keyboardType(.numberPad)
+                    .font(.system(.body, design: .rounded))
+                    .monospacedDigit()
+                    .onSubmit { join(silently: false) }
+
+                PasteButton(payloadType: String.self) { strings in
+                    paste(strings.first)
+                }
+                .labelStyle(.iconOnly)
+                .buttonBorderShape(.capsule)
+            }
+
+            // Ohne diesen Hinweis tut ein Einfuegen, das keinen Code enthaelt, sichtbar gar nichts.
+            // Beim Tippen steht er nicht da: eine halb eingegebene Zahl ist kein Fehler.
+            if pasteFailed {
+                Label("Das ergibt keinen Code. Sechs Ziffern oder ein Einladungslink.", systemImage: "exclamationmark.circle")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Button {
+                join(silently: false)
+            } label: {
+                if isJoining {
+                    ProgressView()
+                } else {
+                    Label("Liste beitreten", systemImage: "person.badge.plus")
+                }
+            }
+            .disabled(isJoining || InviteCode.extract(from: inviteInput) == nil)
+        } header: {
+            Text("Geteilte Liste")
+        } footer: {
+            Text("Wer dir eine Liste freigibt, schickt dir einen Link oder einen sechsstelligen Code. Beides gehört hier hinein.")
+        }
+        // Sobald die sechste Ziffer steht, wird es versucht -- ohne dass jemand noch einen Knopf
+        // sucht. Geht es schief, bleibt die Maske stehen und sagt nichts: wer gerade tippt, hat
+        // sich vielleicht nur vertippt, und ein Fehler mitten in der Eingabe waere im Weg.
+        .onChange(of: inviteInput) { _, _ in
+            pasteFailed = false
+            guard let code = InviteCode.extract(from: inviteInput), code != autoAttemptedCode else { return }
+            autoAttemptedCode = code
+            join(silently: true)
+        }
+    }
+
+    // Ziffern hinein, Luecke heraus: gespeichert wird der Code ohne Luecke, im Feld steht er mit.
+    private var inviteFieldText: Binding<String> {
+        Binding(
+            get: { InviteCode.spaced(inviteInput) },
+            set: { inviteInput = InviteCode.digits(from: $0) }
+        )
+    }
+
+    // Eingefuegt wird meist ein Link, nicht eine Zahl -- deshalb erst herausloesen, dann ins Feld.
+    private func paste(_ text: String?) {
+        guard let text, let code = InviteCode.extract(from: text) else {
+            pasteFailed = true
+            return
+        }
+        pasteFailed = false
+        inviteInput = code
+    }
+
+    private var joinErrorBinding: Binding<Bool> {
+        Binding(get: { joinErrorMessage != nil }, set: { if !$0 { joinErrorMessage = nil } })
+    }
+
+    private var leaveErrorBinding: Binding<Bool> {
+        Binding(get: { leaveErrorMessage != nil }, set: { if !$0 { leaveErrorMessage = nil } })
+    }
+
+    private func join(silently: Bool) {
+        guard let code = InviteCode.extract(from: inviteInput), !isJoining else { return }
+
+        isJoining = true
+        Task {
+            defer { isJoining = false }
+
+            switch await ShoppingInviteAcceptor.shared.join(code: code, in: modelContext) {
+            case let .failed(message):
+                guard !silently else { return }
+                joinErrorMessage = message
+            case let .joined(listID):
+                UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+                refreshSiriListVocabulary()
+                onSave(listID)
+                dismiss()
             }
         }
     }
@@ -3302,6 +3391,21 @@ struct ShoppingListEditorView: View {
         dismiss()
     }
 
+    private func leaveList() {
+        guard case .edit(let list) = mode else { return }
+        let remainingList = allLists.first { $0.id != list.id }
+
+        Task {
+            if let message = await ShoppingListRemoval.leave(list, in: modelContext) {
+                leaveErrorMessage = message
+                return
+            }
+            refreshSiriListVocabulary()
+            if let remainingList { onSave(remainingList.id) }
+            dismiss()
+        }
+    }
+
     private func deleteList() {
         guard case .edit(let list) = mode, !isLastRemainingList else { return }
         let remainingList = allLists.first { $0.id != list.id }
@@ -3341,6 +3445,10 @@ struct ShoppingListsHomeView: View {
     @State private var sharingList: ShoppingList?
     @State private var showingNewListSheet = false
     @State private var blockedDeletionMessage: String?
+    // Eine beigetretene Liste steht erst nach dem Abgleich im Speicher, und `@Query` holt sie
+    // nicht im selben Moment nach. Ohne dieses Merken landet man nach dem Beitreten in der
+    // Uebersicht statt in der Liste, der man gerade beigetreten ist.
+    @State private var pendingSelectionID: UUID?
     // The auto-open must fire exactly once per app launch. `.task` on the root
     // also re-runs whenever the root reappears (i.e. every time you navigate
     // back), which used to re-push the last-used list -- so a subsequent tap on
@@ -3474,14 +3582,23 @@ struct ShoppingListsHomeView: View {
             }
         }
         .sheet(item: $sharingList) { list in
-            ShoppingInviteView(list: list)
+            ShoppingListManagementView(list: list)
         }
         .sheet(isPresented: $showingNewListSheet) {
             ShoppingListEditorView(mode: .create) { newID in
                 if let newList = lists.first(where: { $0.id == newID }) {
                     selectedList = newList
+                } else {
+                    pendingSelectionID = newID
                 }
             }
+        }
+        .onChange(of: lists.map(\.id)) { _, _ in
+            guard let pendingSelectionID, let match = lists.first(where: { $0.id == pendingSelectionID }) else {
+                return
+            }
+            selectedList = match
+            self.pendingSelectionID = nil
         }
         .alert(
             "Liste kann nicht gelöscht werden",
@@ -3547,25 +3664,47 @@ struct ShoppingListsHomeView: View {
                 }
                 .listRowBackground(dropHighlight(for: list))
                 .swipeActions(edge: .leading) {
-                    Button {
-                        editingList = list
-                    } label: {
-                        Label("Bearbeiten", systemImage: "pencil")
+                    // Nicht fuer Gaeste: Name, Symbol und Layout bestimmen Eigentuemer und
+                    // Admins. Der Weg hinaus liegt in der Wischgeste nach links.
+                    if ShoppingListRemoval.canManageList(list) {
+                        Button {
+                            editingList = list
+                        } label: {
+                            Label("Bearbeiten", systemImage: "pencil")
+                        }
+                        .tint(.orange)
                     }
-                    .tint(.orange)
 
                     Button {
                         sharingList = list
                     } label: {
-                        Label("Freigeben", systemImage: "person.2")
+                        Label("Verwalten", systemImage: "person.2")
                     }
                     .tint(.blue)
                 }
+                // Ausdruecklich statt der Standardgeste von `onDelete`: die heisst immer
+                // "Löschen", und bei einer fremden Liste waere das das falsche Wort fuer das,
+                // was passiert.
+                .swipeActions(edge: .trailing) {
+                    let isGuest = ShoppingListRemoval.leavesInsteadOfDeleting(list)
+                    Button(role: .destructive) {
+                        remove(list)
+                    } label: {
+                        Label(
+                            isGuest ? "Verlassen" : "Löschen",
+                            systemImage: isGuest ? "rectangle.portrait.and.arrow.right" : "trash"
+                        )
+                    }
+                    // Ohne diese Zeile schlaegt der Akzent aus `ContentView` bis hierher durch
+                    // und faerbt die Wisch-Aktion orange statt rot.
+                    .tint(AppTheme.standard.destructiveColor)
+                }
             }
             .onMove(perform: moveLists)
-            .onDelete(perform: deleteLists)
         }
+        // Eine leere Geste sah aus wie eine, die etwas tut.
         .refreshable {
+            await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
         }
         // In der Seitenleiste steht der Bereichsname schon in der Tab-Leiste, und die Ueberschrift
         // draengt die Listen nach unten. Auf dem iPhone ist sie dagegen die einzige Beschriftung
@@ -3674,13 +3813,27 @@ struct ShoppingListsHomeView: View {
     // auch bei den Eingeladenen -- dafuer braucht es hier nichts weiter.
     private func endSharingBeforeDeleting(_ list: ShoppingList) {}
 
+    private func remove(_ list: ShoppingList) {
+        guard let index = lists.firstIndex(where: { $0.id == list.id }) else { return }
+        deleteLists(offsets: IndexSet(integer: index))
+    }
+
     private func deleteLists(offsets: IndexSet) {
         for index in offsets {
+            let list = lists[index]
+
+            // Eine fremde Liste wird verlassen, nicht geloescht -- und das darf auch die letzte
+            // sein: sonst sitzt man in der Liste eines anderen fest. Fehlt danach jede, legt
+            // `ShoppingDefaultsResolver` eine neue an.
+            if ShoppingListRemoval.leavesInsteadOfDeleting(list) {
+                leave(list)
+                continue
+            }
+
             guard lists.count > 1 else {
                 blockedDeletionMessage = String(localized: "Es muss mindestens eine Liste vorhanden sein.")
                 continue
             }
-            let list = lists[index]
             let wasSelected = selectedList?.id == list.id
             shoppingSession.endIfRunning(for: list.id)
             endSharingBeforeDeleting(list)
@@ -3697,6 +3850,26 @@ struct ShoppingListsHomeView: View {
         }
         try? modelContext.save()
         refreshSiriListVocabulary()
+    }
+
+    private func leave(_ list: ShoppingList) {
+        let listID = list.id
+        let wasSelected = selectedList?.id == listID
+        shoppingSession.endIfRunning(for: listID)
+
+        Task {
+            if let message = await ShoppingListRemoval.leave(list, in: modelContext) {
+                blockedDeletionMessage = message
+                return
+            }
+
+            if lastUsedListIDString == listID.uuidString { lastUsedListIDString = "" }
+            if selectedList?.id == listID { selectedList = nil }
+            if wasSelected, selectedList == nil {
+                selectedList = lists.first { $0.id != listID }
+            }
+            refreshSiriListVocabulary()
+        }
     }
 }
 

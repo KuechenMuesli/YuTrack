@@ -41,7 +41,14 @@ nonisolated protocol ShoppingImageService: Sendable {
 }
 
 nonisolated protocol ShoppingInviteService: Sendable {
+    // Je Liste gilt hoechstens ein Code. Ein neuer zieht den alten zurueck -- sonst haette der
+    // Eigentuemer eine Sammlung von Links, von denen er keinen mehr zuordnen kann.
     func createInvite(listID: UUID, role: RemoteShoppingRole) async throws -> ShoppingInvite
+    func activeInvite(forList listID: UUID) async throws -> ShoppingInvite?
+    // Aendert, was **kuenftige** Beitritte duerfen. Wer schon drin ist, behaelt seine Rolle --
+    // die steht in der Mitgliederliste und nicht am Code.
+    func setInviteRole(_ role: RemoteShoppingRole, code: String) async throws
+    func revokeInvite(code: String) async throws
     func acceptInvite(code: String) async throws -> UUID
 }
 
@@ -62,6 +69,13 @@ nonisolated protocol ShoppingSyncService: Sendable {
     func profiles(ids: [UUID]) async throws -> [RemoteProfile]
     func setMember(_ member: RemoteShoppingMember) async throws
     func removeMember(userID: UUID, fromList listID: UUID) async throws
+    // Eigentum wechselt als **eine** Funktion: die Spalte an der Liste und die Rollen der beiden
+    // Beteiligten muessen zusammen umspringen, sonst hat die Liste zwischendrin zwei
+    // Eigentuemer oder keinen.
+    func transferOwnership(ofList listID: UUID, to userID: UUID) async throws
+    // Verlassen ist kein gewoehnliches Loeschen der eigenen Mitgliedszeile: die Richtlinie laesst
+    // das gar nicht zu, und es haengt die Nachfolge daran. Beides regelt der Server.
+    func leaveList(_ listID: UUID) async throws
     func upsertOwnProfile(_ profile: RemoteProfile) async throws
     // Ein Grabstein braucht die alte Zeile nicht: gesetzt wird eine einzige Spalte. Das ist der
     // Unterschied, der das sofortige Hochladen ohne vorheriges Holen ueberhaupt erlaubt.
@@ -129,6 +143,9 @@ nonisolated struct UnconfiguredShoppingImageService: ShoppingImageService {
 
 nonisolated struct UnconfiguredShoppingInviteService: ShoppingInviteService {
     func createInvite(listID: UUID, role: RemoteShoppingRole) async throws -> ShoppingInvite { throw BackendError.notConfigured }
+    func activeInvite(forList listID: UUID) async throws -> ShoppingInvite? { throw BackendError.notConfigured }
+    func setInviteRole(_ role: RemoteShoppingRole, code: String) async throws { throw BackendError.notConfigured }
+    func revokeInvite(code: String) async throws { throw BackendError.notConfigured }
     func acceptInvite(code: String) async throws -> UUID { throw BackendError.notConfigured }
 }
 
@@ -142,6 +159,8 @@ nonisolated struct UnconfiguredShoppingSyncService: ShoppingSyncService {
     func profiles(ids: [UUID]) async throws -> [RemoteProfile] { throw BackendError.notConfigured }
     func setMember(_ member: RemoteShoppingMember) async throws { throw BackendError.notConfigured }
     func removeMember(userID: UUID, fromList listID: UUID) async throws { throw BackendError.notConfigured }
+    func transferOwnership(ofList listID: UUID, to userID: UUID) async throws { throw BackendError.notConfigured }
+    func leaveList(_ listID: UUID) async throws { throw BackendError.notConfigured }
     func upsertOwnProfile(_ profile: RemoteProfile) async throws { throw BackendError.notConfigured }
     func markDeleted(_ ids: [UUID], of kind: ShoppingRecordKind) async throws { throw BackendError.notConfigured }
 }

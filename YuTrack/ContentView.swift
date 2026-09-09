@@ -114,14 +114,17 @@ struct ContentView: View {
                 DateDisplayFormat.current = newFormat
             }
             .task {
+                // Zuerst der Takt, dann alles andere: das Health-Auslesen darunter dauert, und ein
+                // `.task` wird abgebrochen, sobald seine Ansicht verschwindet. Stand der Start am
+                // Ende, lief der Abgleich danach gar nicht mehr von selbst.
+                ShoppingSyncEngine.shared.startLiveUpdates(in: modelContext)
                 YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
-                await syncHealthDataIfPossible(settings: settings)
-                await HealthExportService.shared.exportIfEnabled(in: modelContext, verifyingHealthContents: true)
                 await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                 await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
                 await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
+                await syncHealthDataIfPossible(settings: settings)
+                await HealthExportService.shared.exportIfEnabled(in: modelContext, verifyingHealthContents: true)
                 await appleSignIn.refreshAccountDetails()
-                ShoppingSyncEngine.shared.startLiveUpdates(in: modelContext)
             }
             // Jede Speicherung geht sofort hinaus. Der Takt weiter unten holt nur noch, was von
             // anderswo kam -- Hochladen an ihn zu haengen hiess, dass ein Essen, eine Buchung oder
@@ -159,15 +162,15 @@ struct ContentView: View {
                 // Der Abgleich liefert Doppel auch dann, wenn die App schon laeuft -- beim Start
                 // allein aufzuraeumen liesse sie bis zum naechsten Kaltstart stehen.
                 ShoppingDataMigrations.deduplicateCategories(in: modelContext)
+                ShoppingSyncEngine.shared.startLiveUpdates(in: modelContext)
                 Task {
+                    await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
+                    await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
+                    await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
                     await syncHealthDataIfPossible(settings: settings)
                     // Beim Wechsel in den Hintergrund bleibt der App oft keine Zeit mehr dafuer --
                     // der Weg nach vorn ist der verlaessliche.
                     await HealthExportService.shared.exportIfEnabled(in: modelContext)
-                    await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
-                    await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
-                    await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
-                    ShoppingSyncEngine.shared.startLiveUpdates(in: modelContext)
                 }
             }
             .onAppear {

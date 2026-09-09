@@ -23,6 +23,17 @@ Konkret bedeutet das in diesem Projekt:
   Einkaufsliste wird beim Start direkt geöffnet).
 - **Die App lernt.** Manuelle Korrekturen werden als Regel gespeichert und beim nächsten Mal angewandt
   (`ShoppingCategoryRule`, `FoodIconRule`, `FoodServingRule`). Ein Fehler soll höchstens einmal passieren.
+- **Zerstörende Knöpfe in einer Zeile sind `DestructiveRowButton`.** `role: .destructive` färbt
+  hier nichts rot: `ContentView` legt den Theme-Akzent über die ganze Oberfläche, und ein `Button`
+  färbt sein Label damit **selbst** ein. Was von außen darüberliegt – `tint`, `foregroundStyle`,
+  ein eigener `ButtonStyle` – kommt dagegen nicht an, denn die innere Farbe gewinnt. Es hilft nur
+  `.buttonStyle(.plain)` **und** die Farbe **im** Label; darum ein eigener View und kein Modifier.
+  In **Wisch-Aktionen** ist es umgekehrt: dort greift `.tint(theme.destructiveColor)` -- und sie
+  ist dort **Pflicht**, denn ohne sie schlaegt der Akzent bis in die Wischgeste durch und faerbt
+  auch eine destruktive Aktion orange.
+- **Fehlermeldungen des Servers stehen in richtigem Deutsch**, mit Umlauten und ß. Die
+  ASCII-Schreibweise der Migrationen gilt für Kommentare, nicht für Text, den jemand liest –
+  einen technischen Grund gibt es nicht.
 - **Haptik auf Primäraktionen.** `UIImpactFeedbackGenerator` – `.soft`/`.light` für laufende Eingaben,
   `.medium` für Umsortieren, `.heavy` für abgeschlossene Aktionen (Buchung gespeichert, Essen getrackt,
   Barcode erkannt). Neue Primäraktionen sollen diesem Muster folgen.
@@ -120,6 +131,19 @@ gegen echte Eingaben laufen – das ist der bevorzugte Weg für Parser, Formatie
 Laeuft ueber das Konto und Supabase, siehe [Abgleich der Einkaufslisten mit dem
 Server](#abgleich-der-einkaufslisten-mit-dem-server). Freigegeben wird ueber einen Einladungslink
 im Titelmenue der Liste ("Freigabe verwalten"); dort stehen auch die Mitglieder samt Rolle.
+
+**Alles zu einer Liste steht in `ShoppingListManagementView`** ("Liste verwalten"): Emoji und Name
+oben, darunter das Layout (beides nur fuer Eigentuemer und Admins), die eigene Finanzkategorie
+(die haengt am Geraet und reist nicht mit), die Einladungen als **Unterseite** -- sie werden selten
+gebraucht, wer dabei ist viel oefter -- die Mitglieder, und ganz unten der Weg hinaus.
+
+**Beigetreten wird beim Anlegen einer Liste**, nicht ueber einen eigenen Bildschirm: der Weg
+hinein ist derselbe Wunsch wie "neue Liste", und ein zweiter Knopf in der Uebersicht haette den
+haeufigen Fall um einen Tap verlaengert. Ob dort ein Code oder ein Link landet, ist egal --
+beides geht durch `InviteCode.extract` (rein und per `swift` pruefbar). Danach fuehrt der Weg
+direkt in die beigetretene Liste: `join` gibt ihre Kennung zurueck, und weil sie erst nach dem
+Abgleich im Speicher steht, merkt sich die Uebersicht sie so lange (`pendingSelectionID`) --
+`@Query` liefert sie nicht im selben Moment nach.
 
 **Die frühere Freigabe ueber CloudKit ist entfernt.** Sie lief auf rohem `CKShare` in einem
 eigenen iCloud-Container, weil SwiftData kein CloudKit-Sharing kann. Mit dem Umzug des Einkaufs
@@ -622,11 +646,69 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   die Token bleiben auf dem Geraet. `AuthCallback.parse` liest sie; die Nutzerkennung steht nur im
   Token selbst und wird dort **gelesen, nicht geprueft** -- pruefen tut sie der Server bei jedem
   Zugriff, hier waere es Theater ohne Schluessel.
-- **Eingeladen wird ausschliesslich per Link** (`yutrack://invite?code=…`, sieben Tage gueltig,
+- **Eingeladen wird per Link oder Code** (`yutrack://invite?code=…`, sieben Tage gueltig,
   mehrfach einloesbar). `accept_shopping_invite` laeuft als `security definer`, weil der
   Eingeladene auf die Liste in diesem Moment noch kein Recht hat -- eine gewoehnliche Einfuegung
-  schluege an der Richtlinie fehl. Das Alphabet des Codes kennt kein `l`, `1`, `o` und `0`: er
-  wird vorgelesen und abgetippt, und genau die verwechselt man dabei.
+  schluege an der Richtlinie fehl.
+- **Der Code ist sechsstellig und besteht nur aus Ziffern.** Er wird vorgelesen und abgetippt;
+  ein Buchstabenalphabet muesste ohnehin die Verwechsler aussparen. Eine Million Moeglichkeiten
+  sind fuer sich genommen **zu wenig** -- durchprobiert sind sie in Minuten. Drei Dinge zusammen
+  machen sie tragfaehig: sieben Tage Gueltigkeit, das Zurueckziehen, und eine Bremse gegen Raten
+  (`shopping_invite_attempts`, zehn Fehlversuche je Konto in 15 Minuten). **Wer die Bremse
+  ausbaut, muss den Code verlaengern.**
+- **Derselbe Code wird nur einmal von selbst probiert** (`autoAttemptedCode`): sobald die sechste
+  Ziffer steht, laeuft der Beitritt los, und jeder Fehlversuch zaehlt gegen die Bremse. Er bleibt
+  dabei stumm -- wer gerade tippt, hat sich vielleicht nur vertippt, und ein Fehler mitten in der
+  Eingabe waere im Weg. Nur der ausdrueckliche Druck auf den Knopf meldet, was schiefging.
+- **Ein ungueltiger Code liefert `null` statt einer Ausnahme.** Eine Ausnahme macht die ganze
+  Transaktion rueckgaengig -- samt dem gerade gezaehlten Fehlversuch. Die Bremse haette dann nie
+  gebremst. Nur der Fall, der selbst nichts schreibt (zu viele Versuche), darf abbrechen.
+- **Der Code entsteht im Server, nicht im Geraet.** Bei sechs Ziffern ist ein Zusammenstoss
+  moeglich, und nur der Server sieht, welche gerade vergeben sind; abgelaufene und
+  zurueckgezogene Codes werden dabei wieder frei.
+- **Je Liste gilt hoechstens ein Code.** Ein neuer zieht den alten zurueck -- sonst haette der
+  Eigentuemer eine Sammlung von Links, von denen er keinen mehr zuordnen kann. Die Rolle am Code
+  laesst sich nachtraeglich aendern; sie gilt fuer **kuenftige** Beitritte. Wer schon dabei ist,
+  behaelt seine Rolle: die steht in der Mitgliederliste, nicht am Code.
+- **Eine geteilte Liste wird immer verlassen, nie geloescht** -- auch vom Eigentuemer. Geloescht
+  wird sie erst, wenn der Letzte gegangen ist; alles andere hiesse, dass einer den anderen ihre
+  Liste unter den Fuessen wegzieht. Geht der Eigentuemer, uebernimmt ein Admin, sonst irgendwer.
+  Das regelt `leave_shopping_list` auf dem Server -- **nicht** ein Loeschen der eigenen
+  Mitgliedszeile: seit den Admin-Rollen darf nur ein Admin an `shopping_list_members` schreiben,
+  ein Bearbeiter kaeme also nicht einmal an die eigene Zeile. Die Richtlinie filtert das **still**
+  weg: die Anfrage kommt als Erfolg zurueck und hat nichts getan.
+- **Eine fremde Liste wird verlassen, nicht geloescht** (`ShoppingListRemoval`). Beides sah
+  vorher gleich aus, und das Ergebnis war fatal: der Abgleich trug einen Grabstein ein, und die
+  Liste war fuer **alle** weg -- auch fuer den Eigentuemer. Zwei Seiten sichern das:
+  `guard_shopping_list_deletion` weist auf dem Server jedes `deleted_at` ab, das nicht vom
+  Eigentuemer kommt (die Richtlinie allein kann das nicht -- sie kennt keine Spalten, und ein
+  Bearbeiter muss Name und Kategorien aendern duerfen), und die App versucht es gar nicht erst.
+  **Die Reihenfolge beim Verlassen ist die Sache**: erst die Mitgliedschaft auf dem Server, dann
+  der zuletzt geeinigte Stand (`forgetSyncState`), dann der lokale Bestand. Umgekehrt speichert
+  das Loeschen, `didSave` stoesst das Hochladen an, und der Planer sieht "hier weg, dort
+  bekannt" -- genau der Grabstein, der vermieden werden soll. Verlassen darf auch die letzte
+  Liste sein, sonst sitzt man in der Liste eines anderen fest.
+- **Vier Rollen, nicht drei**: Eigentuemer, **Admin**, Bearbeiter, Leser. Ein Admin darf alles
+  ausser der Liste ihren Eigentuemer nehmen -- einladen, Mitglieder verwalten, Name, Symbol und
+  Layout aendern; Loeschen und Uebergeben bleiben beim Eigentuemer. Die Rangfolge steht an einer
+  Stelle (`is_list_member`), und eine unbekannte Rolle faellt nach unten durch, nie nach oben:
+  eine aeltere App-Fassung liest `admin` als `viewer` und gibt damit zu wenig Rechte statt zu
+  viel.
+  **Zwei Sperren haengen daran** (`guard_shopping_member_roles`): die Rolle `owner` laesst sich
+  ueberhaupt nur ueber die Uebergabe vergeben, und an der Zeile des Eigentuemers aendert nur er
+  selbst etwas -- sonst setzt sich ein Admin selbst zum Eigentuemer oder entzieht ihm die Liste.
+- **Eigentum wechselt als eine Funktion** (`transfer_shopping_list_ownership`): die Spalte
+  `owner_id` an der Liste und die Rollen der beiden Beteiligten muessen zusammen umspringen,
+  sonst hat die Liste zwischendrin zwei Eigentuemer oder keinen.
+  **Die Reihenfolge darin ist der ganze Trick**, weil zwei Sperren gegenlaeufig sind:
+  `protect_list_owner` verbietet, der Zeile des Eigentuemers (also dem, der in `owner_id` steht)
+  eine andere Rolle zu geben; `guard_shopping_member_roles` verbietet, "owner" zu vergeben, wenn
+  man nicht selbst Eigentuemer ist. Richtig ist deshalb: **erst `owner_id`**, dann die Zeile des
+  Neuen auf "owner", **zuletzt** die eigene auf "admin". Dass die beiden letzten Schritte
+  trotzdem durchkommen, liegt daran, dass `is_list_owner` auch die Mitgliedszeile prueft -- der
+  Aufrufer gilt bis zum letzten Schritt noch als Eigentuemer. Wer die Reihenfolge umstellt,
+  bricht eine der beiden Sperren; die andere Richtung meldet
+  "Der Eigentümer behält seine Rolle".
 - **Kein Leserecht auf fremde Profile**: sichtbar sind das eigene und die Profile von Leuten, mit
   denen man eine Liste teilt.
 - **Die lokalen Speicher gehoeren zum Konto, nicht zum Geraet.** Meldet sich jemand anderes an,
@@ -754,6 +836,15 @@ Anmeldung tut er nichts.
 - **Der geeinigte Stand liegt je Konto getrennt** (`ShoppingSyncState`, Schluessel mit der
   Nutzerkennung). Ohne diese Trennung hielte die App nach einem Kontowechsel die Listen des einen
   Kontos fuer den bekannten Stand des anderen und loeschte sie serverseitig weg.
+- **Der Takt wird als Erstes angestossen, nicht als Letztes.** Er stand am Ende einer Kette von
+  `await`s in `ContentView.task` -- und ein `.task` bricht ab, sobald seine Ansicht verschwindet.
+  Wer in dieser Zeit den Tab wechselte oder am Anmeldeschirm haengenblieb, bekam nie einen Takt,
+  und fremde Aenderungen kamen nur beim Herunterziehen an. `startLiveUpdates` ist absichtlich
+  mehrfach ungefaehrlich, damit es vor alles gezogen werden kann.
+  **Ein Tick, der auf einen laufenden Upload trifft, wird nachgeholt** und nicht verworfen: weil
+  jede Speicherung einen Upload anstoesst, traf das beim Tippen oft genug, um wie "kommt nicht
+  an" auszusehen. Fuenf Versuche im Sekundenabstand, dann der naechste Tick -- unbegrenzt zu
+  warten begruebe die Finanzen und Kalorien darunter.
 - **Der Takt holt nur, er schickt nichts.** Solange die App vorn ist, laeuft der volle Abgleich
   alle acht Sekunden (`startLiveUpdates`), im Hintergrund gar nicht -- fremde Aenderungen kommen
   ueber dieses Intervall, nicht ueber einen Draht. Supabase Realtime waere die naechste Stufe.

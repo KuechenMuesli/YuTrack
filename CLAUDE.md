@@ -841,9 +841,17 @@ Suche, Sortierung (Beliebt / Neu / Aelteste) und Likes.
 - **Sichtbar sind nur die eigenen Likes**, die Zahl steht an der Zeile. Wer wen mag, geht
   niemanden etwas an -- und nach `count(*)` je Zeile liesse sich nicht sortieren.
 - **Der Haken sitzt sofort, gesendet wird danach.** Scheitert es, faellt die Anzeige zurueck.
-- Die Suche laeuft ueber `ilike` und einen in Anfuehrungszeichen gesetzten Begriff
-  (`CommunityLayoutSearchFilter`, rein und per `swift` pruefbar): PostgREST liest den Wert eines
-  Filters selbst, Komma und Klammer trennen dort Argumente.
+- **Der Suchbegriff darf nicht in Anfuehrungszeichen stehen.** PostgREST setzt bei `ilike` den
+  Stern in ein Prozent um -- aber nicht in einem gequoteten Wert: dort steht der Stern fuer sich
+  selbst, und die Suche fand nur Namen, die wirklich einen Stern enthalten (also keine). Deshalb
+  ohne Anfuehrungszeichen, und stattdessen faellt vorher heraus, was PostgREST als Struktur liest
+  oder das Muster veraendern wuerde (`CommunityLayoutSearchFilter`, rein und per `swift`
+  pruefbar).
+- **Ein Layout aus einer geteilten Liste laesst sich ebenso uebernehmen.** Es steht in der
+  Layout-Uebersicht in einem eigenen Abschnitt; Tippen legt eine eigene Kopie an. Beide Wege --
+  Community und geteilte Liste -- gehen durch `ShoppingLayoutDuplicator`. Beim Layout einer
+  geteilten Liste fahren die **gelernten Regeln mit**: sie zeigen auf Kategorienamen, und die
+  sind in der Kopie dieselben; ohne sie faengt die Kopie beim Einordnen wieder bei null an.
 
 ### Abgleich der Finanzen mit dem Server
 
@@ -1116,6 +1124,17 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   laedt sonst in einem Rutsch den ganzen Zeitraum nach.
   Der Filter selbst bleibt unangetastet – `FinanceTransactionFilter.predicate` steht schon dicht an
   der Grenze des Typecheckers (siehe Kommentar dort), ein weiterer Term gehoert da nicht hinein.
+- **Der Beleg-Filter ("Nur mit Beleg") laeuft neben dem Praedikat, nicht darin** – aus genau dem
+  Grund darueber: der groesste Zweig liegt bei sechs Termen, ab sieben bricht der Typechecker ab.
+  Die Regel steht an einer Stelle (`FinanceTransactionFilter.includes`), angewandt wird sie von
+  jedem, der die Buchungen des Filters durchgeht: Liste, Fixkosten-Gruppen, Aggregate, Anzahl in
+  der Kopfzeile und Export. Wer einen weiteren Weg baut, der `descriptor()` benutzt, ruft sie mit
+  auf – sonst zeigt er Buchungen ohne Beleg.
+  **Daran haengt eine zweite Sache**: ein Filter neben der Abfrage kann eine ganze Seite
+  wegfiltern, dann traegt keine Zeile den Nachlade-Ausloeser und die Liste stuende leer, obwohl es
+  weitergeht. `FinancePaginationBackstop` laedt in diesem Fall von selbst weiter, bis etwas
+  sichtbar ist oder die Abfrage nichts mehr nachliefert. Ohne ihn sieht ein seltener Beleg in
+  einem langen Zeitraum wie "keine Buchungen" aus.
 - **`ProfileSex.male` hat den rawValue `"Maennlich"`** und dieser rawValue wird im Geschlechts-Picker
   direkt angezeigt ([SettingsView.swift](YuTrack/Views/SettingsView.swift:153)) – sichtbarer ASCII-Ersatz
   in der UI, noch nicht behoben.

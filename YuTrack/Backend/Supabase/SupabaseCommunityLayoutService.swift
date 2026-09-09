@@ -198,19 +198,18 @@ nonisolated struct SupabaseCommunityLayoutService: CommunityLayoutService {
     }
 }
 
-// PostgREST liest den Wert eines Filters selbst: Komma und Klammer trennen dort Argumente. Der
-// Suchbegriff steht deshalb in Anfuehrungszeichen, und was das Muster selbst veraendern wuerde --
-// Stern, Prozent, Anfuehrungszeichen, Rueckstrich -- faellt vorher heraus. Rein und deshalb
-// isoliert pruefbar.
+// PostgREST setzt bei `ilike` den Stern in ein Prozent um -- aber **nicht** in einem Wert in
+// Anfuehrungszeichen: dort steht der Stern fuer sich selbst, und die Suche fand nur Namen, die
+// wirklich einen Stern enthalten. Deshalb ohne Anfuehrungszeichen, und stattdessen faellt vorher
+// heraus, was PostgREST als Struktur liest (Komma, Klammern, Anfuehrungszeichen, Rueckstrich)
+// oder das Muster selbst veraendern wuerde (Stern, Prozent). Rein und deshalb isoliert pruefbar.
 nonisolated enum CommunityLayoutSearchFilter {
+    private static let removed: Set<Character> = [",", "(", ")", "\"", "\\", "*", "%"]
+
     static func value(for term: String) -> String? {
-        let cleaned = term
+        let cleaned = String(term.filter { !removed.contains($0) })
             .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "\"", with: "")
-            .replacingOccurrences(of: "\\", with: "")
-            .replacingOccurrences(of: "*", with: "")
-            .replacingOccurrences(of: "%", with: "")
         guard !cleaned.isEmpty else { return nil }
-        return "ilike.\"*\(cleaned)*\""
+        return "ilike.*\(cleaned)*"
     }
 }

@@ -185,7 +185,7 @@ nonisolated private struct FinanceExportPayload: Encodable {
 enum FinanceExportLoader {
     static func transactions(for filter: FinanceTransactionFilter) -> [FinanceExportTransaction] {
         let context = ModelContext(YuTrackModelContainer.shared)
-        let fetched = (try? context.fetch(filter.descriptor())) ?? []
+        let fetched = ((try? context.fetch(filter.descriptor())) ?? []).filter(filter.includes)
         return fetched.map { transaction in
             FinanceExportTransaction(
                 title: transaction.title,

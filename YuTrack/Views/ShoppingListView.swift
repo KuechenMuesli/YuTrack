@@ -2900,10 +2900,15 @@ struct ShoppingLayoutsView: View {
     @Query(sort: \ShoppingLayout.createdAt) private var allLayouts: [ShoppingLayout]
     @State private var newLayoutName = ""
     @State private var blockedDeletionMessage: String?
+    @State private var copiedLayoutName: String?
 
     // Gast-Layouts gehoeren einer geteilten Liste und werden nicht hier verwaltet.
     private var layouts: [ShoppingLayout] {
         allLayouts.filter { !$0.isGuestLayout }
+    }
+
+    private var guestLayouts: [ShoppingLayout] {
+        allLayouts.filter(\.isGuestLayout)
     }
 
     var body: some View {
@@ -2945,12 +2950,46 @@ struct ShoppingLayoutsView: View {
                     }
                     .onDelete(perform: deleteLayouts)
                 }
+
+                if !guestLayouts.isEmpty {
+                    Section {
+                        ForEach(guestLayouts) { layout in
+                            Button {
+                                copy(layout)
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(layout.name)
+                                        if let listName = layout.lists.first?.name {
+                                            Text("Aus „\(listName)“")
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    Spacer()
+                                    Image(systemName: "square.and.arrow.down")
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    } header: {
+                        Text("Aus geteilten Listen")
+                    } footer: {
+                        Text("Diese Layouts bestimmt der Eigentümer der Liste. Tippen legt eine eigene Kopie an, die du bearbeiten kannst.")
+                    }
+                }
             }
             .navigationTitle("Layouts verwalten")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") { dismiss() }
                 }
+            }
+            .alert("Kopiert", isPresented: copyAlertBinding) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("„\(copiedLayoutName ?? "")“ liegt jetzt als eigenes Layout bei dir und lässt sich bearbeiten.")
             }
             .alert(
                 "Layout kann nicht gelöscht werden",
@@ -2964,6 +3003,16 @@ struct ShoppingLayoutsView: View {
                 Text(blockedDeletionMessage ?? "")
             }
         }
+    }
+
+    private var copyAlertBinding: Binding<Bool> {
+        Binding(get: { copiedLayoutName != nil }, set: { if !$0 { copiedLayoutName = nil } })
+    }
+
+    private func copy(_ layout: ShoppingLayout) {
+        let copy = ShoppingLayoutDuplicator.copy(layout, in: modelContext)
+        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        copiedLayoutName = copy.name
     }
 
     private func addLayout() {

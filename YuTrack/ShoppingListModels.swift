@@ -8,8 +8,9 @@ class ShoppingLayout {
     var createdAt: Date = Date()
 
     // Gesetzt, wenn dieses Layout ueber eine geteilte Liste hereinkam. Es gehoert dann nur
-    // zu dieser einen Liste: es taucht in keiner Layout-Uebersicht auf und laesst sich hier
-    // nicht bearbeiten -- der Eigentuemer der Liste bestimmt seinen Inhalt.
+    // zu dieser einen Liste und laesst sich nicht bearbeiten -- der Eigentuemer der Liste
+    // bestimmt seinen Inhalt. In der Layout-Uebersicht steht es deshalb nicht bei den eigenen,
+    // sondern in einem eigenen Abschnitt, aus dem sich eine eigene Kopie anlegen laesst.
     var sharedFromListID: UUID?
 
     var isGuestLayout: Bool {
@@ -446,6 +447,53 @@ class ShoppingCategoryRule {
         self.usageCount = usageCount
         self.layout = layout
         self.updatedAt = updatedAt
+    }
+}
+
+// Ein Layout kopieren heisst: eigene Kennung, eigene Kategorien, eigene Regeln. Danach verbindet
+// die Kopie nichts mehr mit ihrer Vorlage -- genau das ist der Zweck, sowohl bei einem Community-
+// Layout als auch bei einem, das ueber eine geteilte Liste hereinkam.
+@MainActor
+enum ShoppingLayoutDuplicator {
+    @discardableResult
+    static func copy(name: String, categoryNames: [String], in context: ModelContext) -> ShoppingLayout {
+        let copy = ShoppingLayout(name: name)
+        context.insert(copy)
+
+        for (index, categoryName) in categoryNames.enumerated() {
+            context.insert(ShoppingCategory(name: categoryName, sortOrder: index, layout: copy))
+        }
+
+        try? context.save()
+        return copy
+    }
+
+    // Die gelernten Regeln fahren mit: sie zeigen auf Kategorienamen, und die sind in der Kopie
+    // dieselben. Ohne sie faengt die Kopie beim Einordnen wieder bei null an.
+    @discardableResult
+    static func copy(_ layout: ShoppingLayout, in context: ModelContext) -> ShoppingLayout {
+        let categoryNames = layout.categories
+            .sorted { $0.sortOrder < $1.sortOrder }
+            .map(\.name)
+        let copy = copy(name: layout.name, categoryNames: categoryNames, in: context)
+
+        for rule in layout.rules {
+            context.insert(
+                ShoppingCategoryRule(
+                    normalizedItemName: rule.normalizedItemName,
+                    displayName: rule.displayName,
+                    categoryName: rule.categoryName,
+                    preferredUnit: rule.preferredUnit,
+                    preferredQuantity: rule.preferredQuantity,
+                    usageCount: rule.usageCount,
+                    layout: copy,
+                    updatedAt: rule.updatedAt
+                )
+            )
+        }
+
+        try? context.save()
+        return copy
     }
 }
 

@@ -548,12 +548,6 @@ struct SettingsView: View {
                         }
 
                         NavigationLink {
-                            FinanceReceiptsOverviewView()
-                        } label: {
-                            Label("Belege", systemImage: "doc.text.image")
-                        }
-
-                        NavigationLink {
                             FinanceDuplicateCleanupView()
                         } label: {
                             Label("Doppelte Buchungen", systemImage: "doc.on.doc")

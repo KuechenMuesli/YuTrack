@@ -313,14 +313,11 @@ struct CommunityLayoutDetailView: View {
     // Die Kopie ist ein gewoehnliches eigenes Layout: eigene Kennung, eigene Kategorien. Nichts
     // verbindet sie danach noch mit dem Original -- genau das ist der Sinn des Speicherns.
     private func save() {
-        let copy = ShoppingLayout(name: layout.name)
-        modelContext.insert(copy)
-
-        for (index, name) in layout.categoryNames.enumerated() {
-            modelContext.insert(ShoppingCategory(name: name, sortOrder: index, layout: copy))
-        }
-
-        try? modelContext.save()
+        ShoppingLayoutDuplicator.copy(
+            name: layout.name,
+            categoryNames: layout.categoryNames,
+            in: modelContext
+        )
         isSaved = true
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
         onSaved()

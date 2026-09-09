@@ -448,6 +448,7 @@ nonisolated struct FinanceTransactionFilter: Hashable, Sendable {
     var excludedCategories: [String] = []
     var selectedCategory: String?
     var selectedInterval: DateInterval?
+    var requiresReceipt = false
 
     // Die Diagramme laufen über diesen Filter. Was der Nutzer *im* Diagramm auswählt, darf hier
     // nicht ankommen -- sonst schrumpft die Datenquelle auf die eigene Auswahl zusammen.
@@ -529,6 +530,16 @@ nonisolated struct FinanceTransactionFilter: Hashable, Sendable {
         }
     }
 
+    // Der Beleg-Filter steht bewusst **neben** dem Praedikat und nicht darin: dessen groesster
+    // Zweig liegt schon bei sechs Termen, und ab sieben bricht der Typechecker ab. Wer die
+    // Buchungen dieses Filters durchgeht, fragt deshalb zusaetzlich hier nach -- die Regel steht
+    // an einer Stelle, auch wenn sie an zwei Stellen angewandt wird.
+    @MainActor
+    func includes(_ transaction: Transaction) -> Bool {
+        guard requiresReceipt else { return true }
+        return !(transaction.attachmentsValue?.isEmpty ?? true)
+    }
+
     @MainActor
     func descriptor(limit: Int? = nil, sort: FinanceTransactionSort = .default) -> FetchDescriptor<Transaction> {
         var descriptor = FetchDescriptor<Transaction>(
@@ -563,7 +574,16 @@ final class FinanceAggregateStore {
         guard countedFilter != filter || countedRevision != revision else { return }
         countedFilter = filter
         countedRevision = revision
-        matchingTransactionCount = (try? context.fetchCount(filter.descriptor())) ?? 0
+        guard filter.requiresReceipt else {
+            matchingTransactionCount = (try? context.fetchCount(filter.descriptor())) ?? 0
+            return
+        }
+
+        var count = 0
+        try? context.enumerate(filter.descriptor(), batchSize: 2000) { transaction in
+            if filter.includes(transaction) { count += 1 }
+        }
+        matchingTransactionCount = count
     }
 
     func refreshEarliestTransactionDate(revision: Int, context: ModelContext) {
@@ -585,6 +605,7 @@ final class FinanceAggregateStore {
 
         do {
             try context.enumerate(filter.descriptor(), batchSize: 2000) { transaction in
+                guard filter.includes(transaction) else { return }
                 builder.add(
                     amount: transaction.amount,
                     date: transaction.date,

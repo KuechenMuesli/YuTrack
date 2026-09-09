@@ -660,6 +660,10 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   **Gewarnt wird erst bei echter Abweichung**, nicht solange die Wiederholung nur noch nicht
   fertig ist: waehrend des richtigen Tippens ist sie immer ein Anfang des Passworts, und eine
   Warnung bei jedem Zeichen ist ein Vorwurf statt einer Hilfe.
+  **Ein Balken oben zeigt, wie weit es noch ist** -- vier Marken (Passwort, Wiederholung, Name,
+  fertig), und er beginnt nicht bei null: die Adresse liegt schon dahinter. Er haengt ueber dem
+  Inhalt (`safeAreaInset`) und nicht darin, sonst waere er mit offener Tastatur weggescrollt --
+  und gerade dann will man wissen, wie viel noch kommt.
   **Verlangt der Server eine Bestaetigung, steht dort nur die Nachricht** -- kein Passwortfeld:
   auf diesem Schirm ist nichts mehr einzugeben. `signUp` gibt dafuer zurueck, wie es ausgegangen
   ist, statt nur eine Meldung zu setzen.

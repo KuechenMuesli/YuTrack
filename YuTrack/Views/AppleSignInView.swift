@@ -249,6 +249,14 @@ private struct EmailPasswordView: View {
         SignUpForm.credentialsStage(password: password, repeatPassword: repeatPassword)
     }
 
+    private var signUpStep: SignUpForm.Step {
+        switch page {
+        case .confirmation: .done
+        case .name: .name
+        case .credentials: SignUpForm.showsRepeatPassword(credentialsStage) ? .repeatPassword : .password
+        }
+    }
+
     private var canContinue: Bool {
         guard !controller.isWorking else { return false }
         switch page {
@@ -284,10 +292,28 @@ private struct EmailPasswordView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
+        // Ueber dem Inhalt und nicht darin: mit offener Tastatur waere sie sonst weggescrollt,
+        // und gerade dann will man wissen, wie viel noch kommt.
+        .safeAreaInset(edge: .top, spacing: 0) { progressBar }
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { focus = .password }
+    }
+
+    @ViewBuilder
+    private var progressBar: some View {
+        if isRegistering {
+            ProgressView(value: SignUpForm.progress(signUpStep))
+                .progressViewStyle(.linear)
+                .tint(accent)
+                .animation(.easeInOut(duration: 0.25), value: signUpStep)
+                .padding(.horizontal, 24)
+                .padding(.top, 8)
+                .padding(.bottom, 10)
+                .background(.bar)
+                .accessibilityLabel(Text("Schritt \(signUpStep.rawValue) von \(SignUpForm.Step.allCases.count)"))
+        }
     }
 
     private var title: LocalizedStringKey {

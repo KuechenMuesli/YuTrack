@@ -29,6 +29,19 @@ nonisolated enum SignUpForm {
         stage != .password
     }
 
+    // Wie weit der Weg zum Konto ist. Vier Marken: Passwort, Wiederholung, Name, fertig -- die
+    // Adresse liegt bereits hinter dem Nutzer, wenn dieser Weg beginnt.
+    enum Step: Int, CaseIterable {
+        case password = 1
+        case repeatPassword = 2
+        case name = 3
+        case done = 4
+    }
+
+    static func progress(_ step: Step) -> Double {
+        Double(step.rawValue) / Double(Step.allCases.count)
+    }
+
     static func isNameValid(_ name: String) -> Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }

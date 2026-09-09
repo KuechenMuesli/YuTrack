@@ -248,6 +248,16 @@ otp_expiry = 3600
 # subject = "You have been invited"
 # content_path = "./supabase/templates/invite.html"
 
+# Eigene Vorlagen statt der Standardmails. Nur die beiden, die die App wirklich ausloest:
+# Registrieren mit E-Mail und Passwort zuruecksetzen. Der Rest kommt bei uns nicht vor.
+[auth.email.template.confirmation]
+subject = "Bestätige deine E-Mail-Adresse"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Neues Passwort für YuTrack"
+content_path = "./supabase/templates/recovery.html"
+
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
 # enabled = true

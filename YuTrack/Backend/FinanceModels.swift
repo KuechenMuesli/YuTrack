@@ -11,6 +11,8 @@ nonisolated struct RemoteTransaction: Codable, Equatable, Sendable, Identifiable
     var date: Date
     var category: String
     var notes: String
+    // So, wie sie lokal liegen: zerlegt wird nur einmal, in `FinanceTagList`.
+    var tagsRaw: String
     var recurrenceID: UUID?
     var updatedAt: Date
     var deletedAt: Date?
@@ -58,6 +60,7 @@ nonisolated struct RemoteFinanceBudget: Codable, Equatable, Sendable, Identifiab
     var sortOrder: Int
     var categoryNames: String
     var titleFilters: String
+    var tagFilters: String
     var limits: String
     var selectedPeriod: String
     var createdAt: Date

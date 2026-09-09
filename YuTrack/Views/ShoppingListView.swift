@@ -1082,7 +1082,7 @@ private struct ShoppingCategorySection: View {
                 } else {
                     ForEach(items) { item in
                         if let itemURL = URL(string: "shoppingitem://\(item.id.uuidString)") {
-                            SwipeToDeleteView(isEnabled: !isShoppingMode, action: {
+                            SwipeToDeleteView(isEnabled: !isShoppingMode, name: item.name, action: {
                                 onDelete(item)
                             }) {
                                 ShoppingItemRow(
@@ -1665,7 +1665,7 @@ private struct ShoppingCompletedSection: View {
     }
 
     private func row(for item: ShoppingListItem) -> some View {
-        SwipeToDeleteView(action: { onDelete(item) }) {
+        SwipeToDeleteView(name: item.name, action: { onDelete(item) }) {
             ShoppingItemRow(
                 item: item,
                 isShoppingMode: true,
@@ -2736,13 +2736,18 @@ private extension Double {
 private func dismissShoppingKeyboard() {
     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
+// Geloescht wird erst nach einer Rueckfrage. Ohne sie reichte ein Wischen -- und beim Scrollen
+// driftet der Finger fast immer ein Stueck zur Seite, sodass unbemerkt etwas vom Zettel
+// verschwand. Der Weg bleibt derselbe kurze; nur das Ende ist jetzt eine Frage.
 private struct SwipeToDeleteView<Content: View>: View {
     let isEnabled: Bool
+    let name: String?
     let action: () -> Void
     let content: Content
 
     @State private var offset: CGFloat = 0
     @State private var didTriggerDeleteFeedback = false
+    @State private var isConfirmingDelete = false
 
     private let deleteThreshold: CGFloat = 80
 
@@ -2753,8 +2758,14 @@ private struct SwipeToDeleteView<Content: View>: View {
         return 500 // fallback
     }
 
-    init(isEnabled: Bool = true, action: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+    init(
+        isEnabled: Bool = true,
+        name: String? = nil,
+        action: @escaping () -> Void,
+        @ViewBuilder content: () -> Content
+    ) {
         self.isEnabled = isEnabled
+        self.name = name
         self.action = action
         self.content = content()
     }
@@ -2788,23 +2799,43 @@ private struct SwipeToDeleteView<Content: View>: View {
                         .onEnded { value in
                             didTriggerDeleteFeedback = false
 
-                            if value.translation.width < -deleteThreshold {
-                                withAnimation(.easeOut(duration: 0.2)) {
-                                    offset = -screenWidth
-                                }
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                                    action()
-                                    offset = 0
-                                }
-                            } else {
-                                withAnimation(.spring()) {
-                                    offset = 0
-                                }
+                            guard value.translation.width < -deleteThreshold else {
+                                withAnimation(.spring()) { offset = 0 }
+                                return
                             }
+
+                            // Die Zeile bleibt stehen, wo der Finger sie gelassen hat. Faehrt sie
+                            // fuer die Rueckfrage zurueck und danach noch einmal hinaus, sieht
+                            // dieselbe Geste zweimal aus -- so haelt sie an und laeuft von dort
+                            // weiter oder zurueck.
+                            offset = value.translation.width
+                            isConfirmingDelete = true
                         } : nil
                 )
         }
         .clipped()
+        .alert(confirmationTitle, isPresented: $isConfirmingDelete) {
+            Button("Löschen", role: .destructive, action: confirmDeletion)
+            Button("Abbrechen", role: .cancel) {
+                withAnimation(.spring()) { offset = 0 }
+            }
+        }
+    }
+
+    private var confirmationTitle: String {
+        guard let name, !name.isEmpty else { return String(localized: "Artikel löschen?") }
+        return String(format: String(localized: "„%@“ löschen?"), name)
+    }
+
+    // Weiter von dort, wo die Zeile haengengeblieben ist -- nicht von vorn.
+    private func confirmDeletion() {
+        withAnimation(.easeOut(duration: 0.2)) {
+            offset = -screenWidth
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            action()
+            offset = 0
+        }
     }
 }
 

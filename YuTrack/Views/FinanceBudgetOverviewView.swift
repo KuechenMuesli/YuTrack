@@ -24,14 +24,14 @@ struct FinanceBudgetOverviewView: View {
 
     private var recomputeKey: String {
         let periods = budgets
-            .map { "\($0.id)\($0.selectedPeriodRaw)\($0.limitsRaw)\($0.categoryNamesRaw)\($0.titleFiltersRaw)" }
+            .map { "\($0.id)\($0.selectedPeriodRaw)\($0.limitsRaw)\($0.categoryNamesRaw)\($0.titleFiltersRaw)\($0.tagFiltersRaw)" }
             .joined()
         return "\(expenses.count)|\(periods)"
     }
 
     private func recomputeSections() -> [UUID: BudgetHistorySection] {
         let calculatorExpenses = expenses.map {
-            FinanceBudgetCalculator.Expense(categoryName: $0.category, title: $0.title, amount: $0.amount, date: $0.date)
+            FinanceBudgetCalculator.Expense(categoryName: $0.category, title: $0.title, tags: $0.tags, amount: $0.amount, date: $0.date)
         }
 
         var result: [UUID: BudgetHistorySection] = [:]
@@ -44,6 +44,7 @@ struct FinanceBudgetOverviewView: View {
                     name: budget.name,
                     categoryNames: budget.categoryNames,
                     titleFilters: budget.titleFilters,
+                    tagFilters: budget.tagFilters,
                     limits: budget.limits,
                     sortOrder: budget.sortOrder
                 ),
@@ -220,7 +221,7 @@ struct FinanceBudgetLink: View {
                 )
             },
             expenses: expenses.map {
-                FinanceBudgetCalculator.Expense(categoryName: $0.category, title: $0.title, amount: $0.amount, date: $0.date)
+                FinanceBudgetCalculator.Expense(categoryName: $0.category, title: $0.title, tags: $0.tags, amount: $0.amount, date: $0.date)
             }
         )
     }

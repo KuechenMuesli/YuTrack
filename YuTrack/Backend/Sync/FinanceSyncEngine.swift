@@ -236,6 +236,7 @@ final class FinanceSyncEngine {
             transaction.date = payload.date
             transaction.category = payload.category
             transaction.notes = payload.notes
+            transaction.tagsRaw = payload.tagsRaw
             transaction.recurrenceID = payload.recurrenceID
             state.transactions[id] = Self.fingerprint(of: payload)
         }
@@ -364,6 +365,7 @@ final class FinanceSyncEngine {
             budget.sortOrder = payload.sortOrder
             budget.categoryNamesRaw = payload.categoryNames
             budget.titleFiltersRaw = payload.titleFilters
+            budget.tagFiltersRaw = payload.tagFilters
             budget.limitsRaw = payload.limits
             budget.selectedPeriodRaw = payload.selectedPeriod
             state.budgets[id] = Self.fingerprint(of: payload)
@@ -411,17 +413,21 @@ final class FinanceSyncEngine {
         digest([payload.name, payload.emoji, String(payload.sortOrder), money(payload.monthlyBudget)])
     }
 
+    // Beide Seiten muessen dieselben Felder in derselben Reihenfolge nennen -- sonst gilt jede
+    // Buchung als beidseitig geaendert, und das heisst: der Server gewinnt.
     private static func fingerprint(of transaction: Transaction) -> String {
         digest([
             transaction.title, money(transaction.amount), moment(transaction.date),
-            transaction.category, transaction.notes, transaction.recurrenceID?.uuidString ?? ""
+            transaction.category, transaction.notes, transaction.tagsRaw,
+            transaction.recurrenceID?.uuidString ?? ""
         ])
     }
 
     private static func fingerprint(of payload: RemoteTransaction) -> String {
         digest([
             payload.title, money(payload.amount), moment(payload.date),
-            payload.category, payload.notes, payload.recurrenceID?.uuidString ?? ""
+            payload.category, payload.notes, payload.tagsRaw,
+            payload.recurrenceID?.uuidString ?? ""
         ])
     }
 
@@ -444,14 +450,14 @@ final class FinanceSyncEngine {
     private static func fingerprint(of budget: FinanceBudget) -> String {
         digest([
             budget.name, String(budget.sortOrder), budget.categoryNamesRaw,
-            budget.titleFiltersRaw, budget.limitsRaw, budget.selectedPeriodRaw
+            budget.titleFiltersRaw, budget.tagFiltersRaw, budget.limitsRaw, budget.selectedPeriodRaw
         ])
     }
 
     private static func fingerprint(of payload: RemoteFinanceBudget) -> String {
         digest([
             payload.name, String(payload.sortOrder), payload.categoryNames,
-            payload.titleFilters, payload.limits, payload.selectedPeriod
+            payload.titleFilters, payload.tagFilters, payload.limits, payload.selectedPeriod
         ])
     }
 
@@ -467,7 +473,8 @@ final class FinanceSyncEngine {
         RemoteTransaction(
             id: transaction.id, ownerID: ownerID, title: transaction.title, amount: transaction.amount,
             date: transaction.date, category: transaction.category, notes: transaction.notes,
-            recurrenceID: transaction.recurrenceID, updatedAt: Date(), deletedAt: nil
+            tagsRaw: transaction.tagsRaw, recurrenceID: transaction.recurrenceID,
+            updatedAt: Date(), deletedAt: nil
         )
     }
 
@@ -485,6 +492,7 @@ final class FinanceSyncEngine {
         RemoteFinanceBudget(
             id: budget.id, ownerID: ownerID, name: budget.name, sortOrder: budget.sortOrder,
             categoryNames: budget.categoryNamesRaw, titleFilters: budget.titleFiltersRaw,
+            tagFilters: budget.tagFiltersRaw,
             limits: budget.limitsRaw, selectedPeriod: budget.selectedPeriodRaw,
             createdAt: budget.createdAt, updatedAt: Date(), deletedAt: nil
         )

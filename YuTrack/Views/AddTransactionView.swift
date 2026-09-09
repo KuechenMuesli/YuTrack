@@ -27,6 +27,9 @@ struct AddTransactionView: View {
     @State private var reminderLeadTimes: [RecurringTransactionReminderLeadTime] = []
     @State private var titleHistory: [FinanceTitleSuggestion] = []
     @State private var notes: String
+    @State private var tags: [String]
+    @State private var tagInput = ""
+    @State private var tagDistances: [String: Double] = [:]
     @State private var pendingAttachments: [PendingReceiptAttachment]
     @State private var showingScanner = false
     @State private var showingFileImporter = false
@@ -65,6 +68,7 @@ struct AddTransactionView: View {
         _transactionType = State(initialValue: (transaction?.amount ?? -1) >= 0 ? .income : .expense)
         _isRecurring = State(initialValue: false)
         _notes = State(initialValue: transaction?.notes ?? "")
+        _tags = State(initialValue: transaction?.tags ?? [])
         _pendingAttachments = State(
             initialValue: receipt.map {
                 [PendingReceiptAttachment(data: $0.data, fileName: $0.fileName, typeIdentifier: $0.typeIdentifier)]
@@ -87,6 +91,59 @@ struct AddTransactionView: View {
     
     private var accent: Color {
         theme.primaryAccent
+    }
+
+    // Was beim Sichern wirklich drankommt: ein angefangener, aber nicht bestaetigter Tag zaehlt
+    // mit -- sonst tippt man ihn und er ist beim Speichern weg.
+    private var pendingTags: [String] {
+        FinanceTagList.adding(tagInput, to: tags)
+    }
+
+    // Alle schon vergebenen Tags mit ihrer Haeufigkeit, ohne die bereits gewaehlten.
+    private var tagSuggestions: [String] {
+        var counts: [String: (tag: String, count: Int)] = [:]
+        for transaction in transactions {
+            for tag in transaction.tags {
+                let key = FinanceTagList.comparisonKey(tag)
+                counts[key, default: (tag, 0)].count += 1
+            }
+        }
+
+        let candidates = counts.values
+            .filter { entry in !tags.contains { FinanceTagList.matches($0, entry.tag) } }
+            .map { entry in
+                FinanceTagSuggestionRanker.Candidate(
+                    tag: entry.tag,
+                    usageCount: entry.count,
+                    distance: tagDistances[FinanceTagList.comparisonKey(entry.tag)]
+                )
+            }
+
+        return FinanceTagSuggestionRanker.ranked(candidates, query: tagInput, limit: 8)
+    }
+
+    // Der Abstand wird im Hintergrund gerechnet und nicht bei jedem Tastendruck: das Modell
+    // braucht ein paar Millisekunden je Tag, und der Titel aendert sich waehrend des Tippens
+    // staendig.
+    private func refreshTagDistances() async {
+        try? await Task.sleep(for: .milliseconds(400))
+        guard !Task.isCancelled else { return }
+
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmedTitle.count >= 3 else {
+            tagDistances = [:]
+            return
+        }
+
+        let knownTags = Array(Set(transactions.flatMap(\.tags)))
+        guard !knownTags.isEmpty else { return }
+
+        let computed = await Task.detached(priority: .utility) {
+            FinanceTagSemantics.distances(from: trimmedTitle, to: knownTags)
+        }.value
+
+        guard !Task.isCancelled else { return }
+        tagDistances = computed
     }
 
     private var matchedTitleSuggestions: [InputSuggestion] {
@@ -164,6 +221,14 @@ struct AddTransactionView: View {
                         TextField("Notizen", text: $notes, axis: .vertical)
                             .lineLimit(1...4)
                     }
+
+                    FinanceTagEditor(
+                        tags: $tags,
+                        input: $tagInput,
+                        suggestions: tagSuggestions,
+                        accent: accent
+                    )
+                    .task(id: title) { await refreshTagDistances() }
 
                     ReceiptAttachmentsSection(
                         existing: existingAttachments,
@@ -478,6 +543,7 @@ struct AddTransactionView: View {
             transaction.date = date
             transaction.category = categoryName
             transaction.notes = trimmedNotes
+            transaction.tags = pendingTags
             attachPending(to: transaction)
             rememberMerchant(categoryName: categoryName)
         } else {
@@ -490,6 +556,7 @@ struct AddTransactionView: View {
                 recurrenceID: recurrenceID
             )
             transaction.notes = trimmedNotes
+            transaction.tags = pendingTags
             modelContext.insert(transaction)
             attachPending(to: transaction)
             rememberMerchant(categoryName: categoryName)
@@ -889,6 +956,162 @@ private struct ReceiptKeyboardButton: View {
                 Label(source.displayName, systemImage: source.systemImageName)
             }
         }
+    }
+}
+
+// Tags ohne Auswahlschritt: was schon vergeben wurde, steht als Vorschlag daneben und ist einen
+// Tipp entfernt. Ein neuer Tag entsteht durch Tippen und Return -- kein Blatt, kein Dialog.
+private struct FinanceTagEditor: View {
+    @Binding var tags: [String]
+    @Binding var input: String
+    let suggestions: [String]
+    let accent: Color
+
+    private var canCommit: Bool {
+        FinanceTagList.normalized(input) != nil
+    }
+
+    var body: some View {
+        Section {
+            if !tags.isEmpty {
+                FinanceTagChips(tags: tags, accent: accent) { tag in
+                    tags = FinanceTagList.removing(tag, from: tags)
+                }
+            }
+
+            HStack {
+                TextField("Tag hinzufügen", text: $input)
+                    .autocorrectionDisabled()
+                    .onSubmit(commit)
+                    .submitLabel(.done)
+
+                if canCommit {
+                    Button(action: commit) {
+                        Image(systemName: "plus.circle.fill")
+                            .foregroundStyle(accent)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if !suggestions.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(suggestions, id: \.self) { suggestion in
+                            Button {
+                                tags = FinanceTagList.adding(suggestion, to: tags)
+                                input = ""
+                            } label: {
+                                Text(suggestion)
+                                    .font(.subheadline)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .background(Color.secondary.opacity(0.14), in: Capsule())
+                                    .foregroundStyle(.primary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .scrollClipDisabled()
+            }
+        } header: {
+            Text("Tags")
+        }
+    }
+
+    private func commit() {
+        tags = FinanceTagList.adding(input, to: tags)
+        input = ""
+    }
+}
+
+// Gewaehlte Tags, jeder einzeln wieder wegtippbar. Steht an zwei Stellen -- an der Buchung und am
+// Budget -- und ist deshalb ein eigener View.
+struct FinanceTagChips: View {
+    let tags: [String]
+    let accent: Color
+    let onRemove: (String) -> Void
+
+    var body: some View {
+        FinanceTagFlow(spacing: 6) {
+            ForEach(tags, id: \.self) { tag in
+                Button {
+                    onRemove(tag)
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(tag)
+                        Image(systemName: "xmark")
+                            .font(.caption2.weight(.semibold))
+                    }
+                    .font(.subheadline)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(accent.opacity(0.16), in: Capsule())
+                    .foregroundStyle(accent)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+// Tags sind verschieden lang und sollen umbrechen statt zu scrollen -- ein `HStack` schiebt sie
+// sonst aus der Zeile heraus.
+struct FinanceTagFlow: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let rows = arrange(subviews: subviews, in: width)
+        let height = rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(0, rows.count - 1))
+        return CGSize(width: proposal.width ?? rows.map(\.width).max() ?? 0, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(subviews: subviews, in: bounds.width) {
+            var x = bounds.minX
+            for index in row.indices {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private struct Row {
+        var indices: [Int] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func arrange(subviews: Subviews, in width: CGFloat) -> [Row] {
+        var rows: [Row] = []
+        var current = Row()
+
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            let needed = current.indices.isEmpty ? size.width : current.width + spacing + size.width
+
+            if needed > width, !current.indices.isEmpty {
+                rows.append(current)
+                current = Row()
+                current.indices = [index]
+                current.width = size.width
+                current.height = size.height
+            } else {
+                current.indices.append(index)
+                current.width = needed
+                current.height = max(current.height, size.height)
+            }
+        }
+
+        if !current.indices.isEmpty { rows.append(current) }
+        return rows
     }
 }
 

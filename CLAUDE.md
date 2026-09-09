@@ -1237,6 +1237,24 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   laedt sonst in einem Rutsch den ganzen Zeitraum nach.
   Der Filter selbst bleibt unangetastet – `FinanceTransactionFilter.predicate` steht schon dicht an
   der Grenze des Typecheckers (siehe Kommentar dort), ein weiterer Term gehoert da nicht hinein.
+- **Tags an Buchungen liegen als eine Zeichenkette** (`Transaction.tagsRaw`, zerlegt in
+  `FinanceTagList`), nicht als eigene Tabelle mit Beziehung -- dieselbe Entscheidung wie bei
+  `reminderLeadTimesRaw`: der Abgleich reicht solche Felder unveraendert durch, und eine zweite
+  Art von Datensatz haette eine eigene Richtlinie und einen eigenen Grabstein gebraucht.
+  Getrennt wird mit **Zeilenumbruch**, nicht mit Komma: "Urlaub, Spanien" ist ein Tag.
+  **Wer den Fingerabdruck einer Buchung anfasst, muss beide Seiten anfassen** -- lokal und
+  Server. Nennen sie verschiedene Felder, gilt jede Buchung als beidseitig geaendert, und das
+  heisst: der Server gewinnt.
+- **Budgets zaehlen nach Kategorie *oder* Wortfilter *oder* Tag** -- gleichwertig, und eine
+  Buchung zaehlt trotzdem hoechstens einmal, weil die Entscheidung je Buchung genau einmal faellt
+  (`FinanceBudgetMatcher`). Der Unterschied zwischen Wortfilter und Tag ist nicht kosmetisch: ein
+  Wortfilter trifft **Teile** ("Ticket" nimmt "Konzerttickets" mit), ein Tag zaehlt **ganz**
+  ("Auto" nimmt "Autobahn" nicht mit). Ein Tag ist ein gewaehltes Wort, kein Suchbegriff.
+- **Die Suche steht nicht im Praedikat.** Sie trifft Titel, Kategorie, Notizen *und* Tags -- das
+  waeren vier Terme statt einem, und ab sieben bricht der Typechecker ab. Sie laeuft deshalb wie
+  der Beleg-Filter daneben (`FinanceTransactionSearch`, rein und per `swift` pruefbar). Ob
+  ueberhaupt nachgefiltert werden muss, sagt `needsPostFilter` -- ohne Suche und ohne
+  Beleg-Filter beantwortet die Abfrage allein schon alles.
 - **Der Beleg-Filter ("Nur mit Beleg") laeuft neben dem Praedikat, nicht darin** – aus genau dem
   Grund darueber: der groesste Zweig liegt bei sechs Termen, ab sieben bricht der Typechecker ab.
   Die Regel steht an einer Stelle (`FinanceTransactionFilter.includes`), angewandt wird sie von
@@ -1248,6 +1266,10 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   weitergeht. `FinancePaginationBackstop` laedt in diesem Fall von selbst weiter, bis etwas
   sichtbar ist oder die Abfrage nichts mehr nachliefert. Ohne ihn sieht ein seltener Beleg in
   einem langen Zeitraum wie "keine Buchungen" aus.
+  **Und eine dritte**: `showMoreTransactions` darf nicht gegen die Zahl der *passenden* Buchungen
+  pruefen, sondern nur dagegen, ob die letzte Abfrage voll war. Die beiden Zahlen sind bei einem
+  Filter neben der Abfrage voellig verschiedene Groessenordnungen -- 3 Treffer unter 500 geholten
+  Zeilen -- und die Liste hoerte auf zu laden, waehrend oben die richtige Anzahl stand.
 - **`ProfileSex.male` hat den rawValue `"Maennlich"`** und dieser rawValue wird im Geschlechts-Picker
   direkt angezeigt ([SettingsView.swift](YuTrack/Views/SettingsView.swift:153)) – sichtbarer ASCII-Ersatz
   in der UI, noch nicht behoben.
@@ -1294,6 +1316,12 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   **Nicht auf eine laufende Frist während des Ziehens umbauen**: `isTargeted` feuert nur an den
   Grenzen, nicht fortlaufend – wer über einer Kategorie überlegt, bekäme die Kategorien mitten im
   Zug weggeklappt. Der lange Rückfall bleibt als letzte Sicherung.
+- **`SwipeToDeleteView` fragt nach, bevor es löscht.** Ohne Rückfrage genügte ein Wischen – und
+  beim Scrollen driftet der Finger fast immer ein Stück zur Seite, sodass unbemerkt etwas vom
+  Zettel verschwand. Der Wischweg bleibt der kurze (80 pt). **Die Zeile hält dort an, wo der
+  Finger sie gelassen hat**, und läuft von dort weiter (bestätigt) oder zurück (abgelehnt) –
+  fährt sie erst zurück und nach der Bestätigung noch einmal hinaus, sieht dieselbe Geste zweimal
+  aus.
 - **Die rote Lösch-Fläche in `SwipeToDeleteView` wird nur gezeichnet, solange gewischt wird.**
   Lag sie dauerhaft unter der Zeile, blitzte sie bei jedem Ein- und Ausblenden auf – beim Abhaken,
   beim Enthaken, beim Umsortieren. Die Zeile verdeckt sie im Ruhezustand nur zufällig; sobald eine

@@ -445,8 +445,12 @@ struct FinanceView: View {
         shownReceipts = ReceiptViewerRequest(documents: documents)
     }
 
-    private func showMoreTransactions() {
-        guard visibleLimit < displayedCount else { return }
+    // Nicht gegen die Zahl der **passenden** Buchungen pruefen: laeuft ein Filter neben der
+    // Abfrage (Suche, "nur mit Beleg"), ist die viel kleiner als die Zahl der geholten Zeilen --
+    // die Liste hoerte dann auf zu laden, obwohl die Treffer erst weiter hinten kommen. Genau
+    // deshalb stand bei einer Suche die richtige Anzahl oben und darunter nichts.
+    private func showMoreTransactions(fetchedCount: Int) {
+        guard fetchedCount >= visibleLimit else { return }
         visibleLimit += Self.pageSize
     }
 
@@ -674,7 +678,7 @@ struct FinanceView: View {
                 onSelect: { editingTransaction = $0 },
                 onOpenReceipts: showReceipts(for:),
                 onDelete: deleteTransactions,
-                onReachEnd: showMoreTransactions
+                onReachEnd: showMoreTransactions(fetchedCount:)
             )
         } else {
             FinanceTransactionRows(
@@ -685,7 +689,7 @@ struct FinanceView: View {
                 onSelect: { editingTransaction = $0 },
                 onOpenReceipts: showReceipts(for:),
                 onDelete: deleteTransactions,
-                onReachEnd: showMoreTransactions
+                onReachEnd: showMoreTransactions(fetchedCount:)
             ) { month in
                 FinanceTransactionsHeader(
                     month: month,
@@ -1898,7 +1902,7 @@ private struct FinanceTransactionRows<Header: View>: View {
     let onSelect: (Transaction) -> Void
     let onOpenReceipts: (Transaction) -> Void
     let onDelete: ([Transaction]) -> Void
-    let onReachEnd: () -> Void
+    let onReachEnd: (Int) -> Void
     // Bekommt den Monatstitel, sobald die Liste geteilt ist -- sonst nil.
     let header: (String?) -> Header
 
@@ -1910,7 +1914,7 @@ private struct FinanceTransactionRows<Header: View>: View {
         onSelect: @escaping (Transaction) -> Void,
         onOpenReceipts: @escaping (Transaction) -> Void,
         onDelete: @escaping ([Transaction]) -> Void,
-        onReachEnd: @escaping () -> Void,
+        onReachEnd: @escaping (Int) -> Void,
         @ViewBuilder header: @escaping (String?) -> Header
     ) {
         _transactions = Query(filter.descriptor(limit: limit, sort: sort))
@@ -1925,9 +1929,10 @@ private struct FinanceTransactionRows<Header: View>: View {
         self.header = header
     }
 
-    // Der Beleg-Filter laeuft neben der Abfrage, nicht in ihr -- siehe `FinanceTransactionFilter`.
+    // Beleg-Filter und Suche laufen neben der Abfrage, nicht in ihr -- siehe
+    // `FinanceTransactionFilter`.
     private var visibleTransactions: [Transaction] {
-        guard filter.requiresReceipt else { return transactions }
+        guard filter.needsPostFilter else { return transactions }
         return transactions.filter(filter.includes)
     }
 
@@ -1994,7 +1999,7 @@ private struct FinanceTransactionRows<Header: View>: View {
             .buttonStyle(.plain)
             .onAppear {
                 if transaction.persistentModelID == lastVisible?.persistentModelID {
-                    onReachEnd()
+                    onReachEnd(transactions.count)
                 }
             }
         }
@@ -2011,12 +2016,15 @@ private struct FinancePaginationBackstop: ViewModifier {
     let visibleCount: Int
     let fetchedCount: Int
     let limit: Int
-    let onReachEnd: () -> Void
+    let onReachEnd: (Int) -> Void
 
+    // Die Kennung nennt **beide** Zahlen. Nur die geholte reichte nicht: aendert sich der
+    // Suchbegriff, holt die Abfrage womoeglich genauso viele Zeilen wie zuvor, und der Schritt
+    // lief nie wieder an -- die Liste blieb leer, obwohl die Treffer weiter hinten lagen.
     func body(content: Content) -> some View {
-        content.task(id: fetchedCount) {
+        content.task(id: "\(fetchedCount)|\(visibleCount)") {
             guard visibleCount == 0, fetchedCount >= limit else { return }
-            onReachEnd()
+            onReachEnd(fetchedCount)
         }
     }
 }
@@ -2044,7 +2052,7 @@ private struct FinanceFixedVariableSections: View {
     let onSelect: (Transaction) -> Void
     let onOpenReceipts: (Transaction) -> Void
     let onDelete: ([Transaction]) -> Void
-    let onReachEnd: () -> Void
+    let onReachEnd: (Int) -> Void
 
     init(
         filter: FinanceTransactionFilter,
@@ -2057,7 +2065,7 @@ private struct FinanceFixedVariableSections: View {
         onSelect: @escaping (Transaction) -> Void,
         onOpenReceipts: @escaping (Transaction) -> Void,
         onDelete: @escaping ([Transaction]) -> Void,
-        onReachEnd: @escaping () -> Void
+        onReachEnd: @escaping (Int) -> Void
     ) {
         _transactions = Query(filter.descriptor(limit: limit, sort: sort.wrappedValue))
         self.filter = filter
@@ -2171,7 +2179,7 @@ private struct FinanceFixedVariableSections: View {
                 .buttonStyle(.plain)
                 .onAppear {
                     if transaction.persistentModelID == paginationTriggerID {
-                        onReachEnd()
+                        onReachEnd(transactions.count)
                     }
                 }
             }
@@ -2299,6 +2307,10 @@ struct FinanceTransactionRow: View {
     private var receiptCount: Int {
         transaction.attachments.count
     }
+
+    private var trimmedNotes: String {
+        transaction.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
     
     var body: some View {
         HStack(spacing: 12) {
@@ -2313,6 +2325,17 @@ struct FinanceTransactionRow: View {
                 Text(transaction.date.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat)))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+
+                if !trimmedNotes.isEmpty {
+                    Text(trimmedNotes)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+
+                if !transaction.tags.isEmpty {
+                    FinanceTagStrip(tags: transaction.tags)
+                }
             }
             
             Spacer()
@@ -2342,6 +2365,34 @@ struct FinanceTransactionRow: View {
                 .foregroundStyle(transaction.amount < 0 ? Color.primary : theme.incomeColor)
         }
         .padding(.vertical, 4)
+    }
+}
+
+// Tags in einer Zeile: klein, gedeckt und in einer Reihe. Sie sollen die Zeile ergaenzen und
+// nicht mit dem Titel um Aufmerksamkeit streiten.
+struct FinanceTagStrip: View {
+    @Environment(\.appTheme) private var theme: AppTheme
+
+    let tags: [String]
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(tags.prefix(3), id: \.self) { tag in
+                Text(tag)
+                    .font(.caption2)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(theme.primaryAccent.opacity(0.14), in: Capsule())
+                    .foregroundStyle(theme.primaryAccent)
+            }
+
+            if tags.count > 3 {
+                Text("+\(tags.count - 3)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .lineLimit(1)
     }
 }
 

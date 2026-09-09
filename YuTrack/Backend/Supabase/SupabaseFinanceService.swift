@@ -15,6 +15,7 @@ nonisolated struct SupabaseTransactionRow: Codable, Sendable {
         try container.encode(date, forKey: .date)
         try container.encode(category, forKey: .category)
         try container.encode(notes, forKey: .notes)
+        try container.encode(tags, forKey: .tags)
         try container.encode(recurrence_id, forKey: .recurrence_id)
         try container.encode(deleted_at, forKey: .deleted_at)
     }
@@ -26,6 +27,7 @@ nonisolated struct SupabaseTransactionRow: Codable, Sendable {
     var date: Date
     var category: String
     var notes: String
+    var tags: String
     var recurrence_id: UUID?
     var deleted_at: Date?
 
@@ -37,6 +39,7 @@ nonisolated struct SupabaseTransactionRow: Codable, Sendable {
         date = value.date
         category = value.category
         notes = value.notes
+        tags = value.tagsRaw
         recurrence_id = value.recurrenceID
         deleted_at = value.deletedAt
     }
@@ -44,7 +47,7 @@ nonisolated struct SupabaseTransactionRow: Codable, Sendable {
     var remote: RemoteTransaction {
         RemoteTransaction(
             id: id, ownerID: owner_id, title: title, amount: amount, date: date,
-            category: category, notes: notes, recurrenceID: recurrence_id,
+            category: category, notes: notes, tagsRaw: tags, recurrenceID: recurrence_id,
             updatedAt: updated_at ?? Date.distantPast, deletedAt: deleted_at
         )
     }
@@ -165,6 +168,7 @@ nonisolated struct SupabaseFinanceBudgetRow: Codable, Sendable {
         try container.encode(sort_order, forKey: .sort_order)
         try container.encode(category_names, forKey: .category_names)
         try container.encode(title_filters, forKey: .title_filters)
+        try container.encode(tag_filters, forKey: .tag_filters)
         try container.encode(limits, forKey: .limits)
         try container.encode(selected_period, forKey: .selected_period)
         try container.encode(created_at, forKey: .created_at)
@@ -177,6 +181,7 @@ nonisolated struct SupabaseFinanceBudgetRow: Codable, Sendable {
     var sort_order: Int
     var category_names: String
     var title_filters: String
+    var tag_filters: String
     var limits: String
     var selected_period: String
     var created_at: Date
@@ -190,6 +195,7 @@ nonisolated struct SupabaseFinanceBudgetRow: Codable, Sendable {
         sort_order = value.sortOrder
         category_names = value.categoryNames
         title_filters = value.titleFilters
+        tag_filters = value.tagFilters
         limits = value.limits
         selected_period = value.selectedPeriod
         created_at = value.createdAt
@@ -200,7 +206,8 @@ nonisolated struct SupabaseFinanceBudgetRow: Codable, Sendable {
     var remote: RemoteFinanceBudget {
         RemoteFinanceBudget(
             id: id, ownerID: owner_id, name: name, sortOrder: sort_order,
-            categoryNames: category_names, titleFilters: title_filters, limits: limits,
+            categoryNames: category_names, titleFilters: title_filters,
+            tagFilters: tag_filters, limits: limits,
             selectedPeriod: selected_period, createdAt: created_at,
             updatedAt: updated_at ?? Date.distantPast, deletedAt: deleted_at
         )

@@ -12,7 +12,10 @@ struct FinanceBudgetEditorView: View {
     @State private var name: String
     @State private var selectedCategoryNames: Set<String>
     @State private var titleFilters: [String]
+    @Environment(\.appTheme) private var theme: AppTheme
     @State private var limits: [FinanceBudgetLimit]
+    @State private var tagFilters: [String]
+    @Query private var transactions: [Transaction]
 
     private let budget: FinanceBudget?
 
@@ -22,6 +25,7 @@ struct FinanceBudgetEditorView: View {
         _selectedCategoryNames = State(initialValue: Set(budget?.categoryNames ?? []))
         _titleFilters = State(initialValue: budget?.titleFilters ?? [])
         _limits = State(initialValue: budget?.limits ?? [])
+        _tagFilters = State(initialValue: budget?.tagFilters ?? [])
     }
 
     private var trimmedName: String {
@@ -39,8 +43,28 @@ struct FinanceBudgetEditorView: View {
     // sind gleichwertig: eines von beiden genuegt.
     private var canSave: Bool {
         !trimmedName.isEmpty
-            && !(selectedCategoryNames.isEmpty && cleanedTitleFilters.isEmpty)
+            && !(selectedCategoryNames.isEmpty && cleanedTitleFilters.isEmpty && cleanedTagFilters.isEmpty)
             && limits.contains { $0.amount > 0 }
+    }
+
+    private var cleanedTagFilters: [String] {
+        FinanceTagList.decode(FinanceTagList.encode(tagFilters))
+    }
+
+    // Hier wird nichts Neues erfunden: ein Budget auf einen Tag, den keine Buchung traegt, zaehlte
+    // nie etwas. Angeboten wird deshalb genau das, was schon vergeben ist -- haeufigste zuerst.
+    private var availableTags: [String] {
+        var counts: [String: (tag: String, count: Int)] = [:]
+        for transaction in transactions {
+            for tag in transaction.tags {
+                counts[FinanceTagList.comparisonKey(tag), default: (tag, 0)].count += 1
+            }
+        }
+
+        let candidates = counts.values.map {
+            FinanceTagSuggestionRanker.Candidate(tag: $0.tag, usageCount: $0.count)
+        }
+        return FinanceTagSuggestionRanker.ranked(candidates, query: "", limit: 100)
     }
 
     var body: some View {
@@ -65,6 +89,12 @@ struct FinanceBudgetEditorView: View {
                 } footer: {
                     Text("Zusätzlich zählt jede Buchung, deren Beschreibung eines dieser Wörter enthält – Groß- und Kleinschreibung egal, Wortteile genügen. „Ticket“ nimmt also auch „Konzerttickets“ mit. Eine Buchung zählt höchstens einmal.")
                 }
+
+                FinanceTagFilterSection(
+                    selected: $tagFilters,
+                    available: availableTags,
+                    accent: theme.primaryAccent
+                )
 
                 Section {
                     ForEach(categories) { category in
@@ -130,6 +160,7 @@ struct FinanceBudgetEditorView: View {
             budget.name = trimmedName
             budget.categoryNames = orderedSelection
             budget.titleFilters = cleanedTitleFilters
+            budget.tagFilters = cleanedTagFilters
             budget.limits = limits
         } else {
             let nextSortOrder = (budgets.map(\.sortOrder).max() ?? -1) + 1
@@ -138,6 +169,7 @@ struct FinanceBudgetEditorView: View {
                     name: trimmedName,
                     categoryNames: orderedSelection,
                     titleFilters: cleanedTitleFilters,
+                    tagFilters: cleanedTagFilters,
                     limits: limits,
                     sortOrder: nextSortOrder
                 )
@@ -309,6 +341,53 @@ private struct FinanceBudgetTitleFilterEditor: View {
         guard filters.indices.contains(index) else { return }
         withAnimation(.easeInOut(duration: 0.2)) {
             filters.remove(at: index)
+        }
+    }
+}
+
+
+// Kein Eingabefeld: hier wird ausgewaehlt, nicht erfunden. Ein Tag, den keine Buchung traegt,
+// waere ein Filter, der nie etwas zaehlt.
+private struct FinanceTagFilterSection: View {
+    @Binding var selected: [String]
+    let available: [String]
+    let accent: Color
+
+    var body: some View {
+        Section {
+            if available.isEmpty {
+                Text("Noch keine Tags vergeben. Sie entstehen beim Erfassen einer Buchung.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                FinanceTagFlow(spacing: 6) {
+                    ForEach(available, id: \.self) { tag in
+                        let isSelected = selected.contains { FinanceTagList.matches($0, tag) }
+
+                        Button {
+                            selected = isSelected
+                                ? FinanceTagList.removing(tag, from: selected)
+                                : FinanceTagList.adding(tag, to: selected)
+                        } label: {
+                            Text(tag)
+                                .font(.subheadline)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(
+                                    isSelected ? accent.opacity(0.16) : Color.secondary.opacity(0.14),
+                                    in: Capsule()
+                                )
+                                .foregroundStyle(isSelected ? accent : .primary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+        } header: {
+            Text("Tags")
+        } footer: {
+            Text("Zusätzlich zählt jede Buchung, die einen dieser Tags trägt. Anders als beim Wortfilter zählt der ganze Tag – „Auto“ nimmt „Autobahn“ nicht mit.")
         }
     }
 }

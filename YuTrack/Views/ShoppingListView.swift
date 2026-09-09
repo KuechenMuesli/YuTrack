@@ -1082,7 +1082,7 @@ private struct ShoppingCategorySection: View {
                 } else {
                     ForEach(items) { item in
                         if let itemURL = URL(string: "shoppingitem://\(item.id.uuidString)") {
-                            SwipeToDeleteView(isEnabled: !isShoppingMode, action: {
+                            SwipeToDeleteView(isEnabled: !isShoppingMode, name: item.name, action: {
                                 onDelete(item)
                             }) {
                                 ShoppingItemRow(
@@ -1665,7 +1665,7 @@ private struct ShoppingCompletedSection: View {
     }
 
     private func row(for item: ShoppingListItem) -> some View {
-        SwipeToDeleteView(action: { onDelete(item) }) {
+        SwipeToDeleteView(name: item.name, action: { onDelete(item) }) {
             ShoppingItemRow(
                 item: item,
                 isShoppingMode: true,
@@ -2736,17 +2736,20 @@ private extension Double {
 private func dismissShoppingKeyboard() {
     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
+// Geloescht wird erst nach einer Rueckfrage. Ohne sie reichte ein Wischen -- und beim Scrollen
+// driftet der Finger fast immer ein Stueck zur Seite, sodass unbemerkt etwas vom Zettel
+// verschwand. Der Weg bleibt derselbe kurze; nur das Ende ist jetzt eine Frage.
 private struct SwipeToDeleteView<Content: View>: View {
     let isEnabled: Bool
+    let name: String?
     let action: () -> Void
     let content: Content
 
     @State private var offset: CGFloat = 0
     @State private var didTriggerDeleteFeedback = false
+    @State private var isConfirmingDelete = false
 
-    // Weiter als frueher (80): geloescht wird ohne Rueckfrage, und ein Zettel, von dem beim
-    // Scrollen etwas verschwindet, ist schlimmer als einer, der ein Stueck mehr Wischen verlangt.
-    private let deleteThreshold: CGFloat = 130
+    private let deleteThreshold: CGFloat = 80
 
     private var screenWidth: CGFloat {
         if let windowScene = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene {
@@ -2755,17 +2758,16 @@ private struct SwipeToDeleteView<Content: View>: View {
         return 500 // fallback
     }
 
-    init(isEnabled: Bool = true, action: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+    init(
+        isEnabled: Bool = true,
+        name: String? = nil,
+        action: @escaping () -> Void,
+        @ViewBuilder content: () -> Content
+    ) {
         self.isEnabled = isEnabled
+        self.name = name
         self.action = action
         self.content = content()
-    }
-
-    // Beim Scrollen driftet der Finger fast immer ein Stueck zur Seite. Ohne diese Bedingung
-    // reichte diese Drift zum Loeschen -- die Geste fragte nur nach der Breite, nie danach, ob
-    // ueberhaupt zur Seite gewischt wurde.
-    private func isHorizontal(_ translation: CGSize) -> Bool {
-        abs(translation.width) > abs(translation.height) * 1.5
     }
 
     var body: some View {
@@ -2785,7 +2787,6 @@ private struct SwipeToDeleteView<Content: View>: View {
                 .gesture(
                     isEnabled ? DragGesture(minimumDistance: 30, coordinateSpace: .local)
                         .onChanged { value in
-                            guard isHorizontal(value.translation) else { return }
                             if value.translation.width < 0 {
                                 offset = value.translation.width
 
@@ -2798,23 +2799,38 @@ private struct SwipeToDeleteView<Content: View>: View {
                         .onEnded { value in
                             didTriggerDeleteFeedback = false
 
-                            if isHorizontal(value.translation), value.translation.width < -deleteThreshold {
-                                withAnimation(.easeOut(duration: 0.2)) {
-                                    offset = -screenWidth
-                                }
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                                    action()
-                                    offset = 0
-                                }
-                            } else {
-                                withAnimation(.spring()) {
-                                    offset = 0
-                                }
+                            // Die Zeile faehrt in jedem Fall zurueck: gefragt wird ueber der
+                            // vollstaendigen Liste, nicht ueber einer halb weggeschobenen Zeile.
+                            withAnimation(.spring()) {
+                                offset = 0
+                            }
+
+                            if value.translation.width < -deleteThreshold {
+                                isConfirmingDelete = true
                             }
                         } : nil
                 )
         }
         .clipped()
+        .alert(confirmationTitle, isPresented: $isConfirmingDelete) {
+            Button("Löschen", role: .destructive, action: confirmDeletion)
+            Button("Abbrechen", role: .cancel) {}
+        }
+    }
+
+    private var confirmationTitle: String {
+        guard let name, !name.isEmpty else { return String(localized: "Artikel löschen?") }
+        return String(format: String(localized: "„%@“ löschen?"), name)
+    }
+
+    private func confirmDeletion() {
+        withAnimation(.easeOut(duration: 0.2)) {
+            offset = -screenWidth
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            action()
+            offset = 0
+        }
     }
 }
 

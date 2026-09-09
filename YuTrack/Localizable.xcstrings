@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "Noch keine Tags vergeben. Sie entstehen beim Erfassen einer Buchung." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tags yet. They are created when you record a transaction."
+          }
+        }
+      }
+    },
     "Zusätzlich zählt jede Buchung, die einen dieser Tags trägt. Anders als beim Wortfilter zählt der ganze Tag – „Auto“ nimmt „Autobahn“ nicht mit." : {
       "extractionState" : "manual",
       "localizations" : {

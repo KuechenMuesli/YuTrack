@@ -1266,6 +1266,10 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   weitergeht. `FinancePaginationBackstop` laedt in diesem Fall von selbst weiter, bis etwas
   sichtbar ist oder die Abfrage nichts mehr nachliefert. Ohne ihn sieht ein seltener Beleg in
   einem langen Zeitraum wie "keine Buchungen" aus.
+  **Und eine dritte**: `showMoreTransactions` darf nicht gegen die Zahl der *passenden* Buchungen
+  pruefen, sondern nur dagegen, ob die letzte Abfrage voll war. Die beiden Zahlen sind bei einem
+  Filter neben der Abfrage voellig verschiedene Groessenordnungen -- 3 Treffer unter 500 geholten
+  Zeilen -- und die Liste hoerte auf zu laden, waehrend oben die richtige Anzahl stand.
 - **`ProfileSex.male` hat den rawValue `"Maennlich"`** und dieser rawValue wird im Geschlechts-Picker
   direkt angezeigt ([SettingsView.swift](YuTrack/Views/SettingsView.swift:153)) – sichtbarer ASCII-Ersatz
   in der UI, noch nicht behoben.

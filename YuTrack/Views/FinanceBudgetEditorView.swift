@@ -15,7 +15,6 @@ struct FinanceBudgetEditorView: View {
     @Environment(\.appTheme) private var theme: AppTheme
     @State private var limits: [FinanceBudgetLimit]
     @State private var tagFilters: [String]
-    @State private var tagInput = ""
     @Query private var transactions: [Transaction]
 
     private let budget: FinanceBudget?
@@ -49,12 +48,12 @@ struct FinanceBudgetEditorView: View {
     }
 
     private var cleanedTagFilters: [String] {
-        FinanceTagList.decode(FinanceTagList.encode(FinanceTagList.adding(tagInput, to: tagFilters)))
+        FinanceTagList.decode(FinanceTagList.encode(tagFilters))
     }
 
-    // Vorgeschlagen wird, was schon an Buchungen haengt -- ein Budget auf einen Tag, den es nicht
-    // gibt, zaehlt nie etwas.
-    private var tagSuggestions: [String] {
+    // Hier wird nichts Neues erfunden: ein Budget auf einen Tag, den keine Buchung traegt, zaehlte
+    // nie etwas. Angeboten wird deshalb genau das, was schon vergeben ist -- haeufigste zuerst.
+    private var availableTags: [String] {
         var counts: [String: (tag: String, count: Int)] = [:]
         for transaction in transactions {
             for tag in transaction.tags {
@@ -62,11 +61,10 @@ struct FinanceBudgetEditorView: View {
             }
         }
 
-        let candidates = counts.values
-            .filter { entry in !tagFilters.contains { FinanceTagList.matches($0, entry.tag) } }
-            .map { FinanceTagSuggestionRanker.Candidate(tag: $0.tag, usageCount: $0.count) }
-
-        return FinanceTagSuggestionRanker.ranked(candidates, query: tagInput, limit: 8)
+        let candidates = counts.values.map {
+            FinanceTagSuggestionRanker.Candidate(tag: $0.tag, usageCount: $0.count)
+        }
+        return FinanceTagSuggestionRanker.ranked(candidates, query: "", limit: 100)
     }
 
     var body: some View {
@@ -93,9 +91,8 @@ struct FinanceBudgetEditorView: View {
                 }
 
                 FinanceTagFilterSection(
-                    tags: $tagFilters,
-                    input: $tagInput,
-                    suggestions: tagSuggestions,
+                    selected: $tagFilters,
+                    available: availableTags,
                     accent: theme.primaryAccent
                 )
 
@@ -349,73 +346,48 @@ private struct FinanceBudgetTitleFilterEditor: View {
 }
 
 
-// Dieselbe Bedienung wie beim Erfassen einer Buchung: vorhandene Tags stehen daneben und sind
-// einen Tipp entfernt. Ein Budget auf einen Tag, den es nirgends gibt, zaehlte nie etwas --
-// deshalb kommen die Vorschlaege aus den Buchungen und nicht aus einer eigenen Liste.
+// Kein Eingabefeld: hier wird ausgewaehlt, nicht erfunden. Ein Tag, den keine Buchung traegt,
+// waere ein Filter, der nie etwas zaehlt.
 private struct FinanceTagFilterSection: View {
-    @Binding var tags: [String]
-    @Binding var input: String
-    let suggestions: [String]
+    @Binding var selected: [String]
+    let available: [String]
     let accent: Color
-
-    private var canCommit: Bool {
-        FinanceTagList.normalized(input) != nil
-    }
 
     var body: some View {
         Section {
-            if !tags.isEmpty {
-                FinanceTagChips(tags: tags, accent: accent) { tag in
-                    tags = FinanceTagList.removing(tag, from: tags)
-                }
-            }
+            if available.isEmpty {
+                Text("Noch keine Tags vergeben. Sie entstehen beim Erfassen einer Buchung.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                FinanceTagFlow(spacing: 6) {
+                    ForEach(available, id: \.self) { tag in
+                        let isSelected = selected.contains { FinanceTagList.matches($0, tag) }
 
-            HStack {
-                TextField("Tag hinzufügen", text: $input)
-                    .autocorrectionDisabled()
-                    .onSubmit(commit)
-                    .submitLabel(.done)
-
-                if canCommit {
-                    Button(action: commit) {
-                        Image(systemName: "plus.circle.fill")
-                            .foregroundStyle(accent)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-
-            if !suggestions.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(suggestions, id: \.self) { suggestion in
-                            Button {
-                                tags = FinanceTagList.adding(suggestion, to: tags)
-                                input = ""
-                            } label: {
-                                Text(suggestion)
-                                    .font(.subheadline)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(Color.secondary.opacity(0.14), in: Capsule())
-                                    .foregroundStyle(.primary)
-                            }
-                            .buttonStyle(.plain)
+                        Button {
+                            selected = isSelected
+                                ? FinanceTagList.removing(tag, from: selected)
+                                : FinanceTagList.adding(tag, to: selected)
+                        } label: {
+                            Text(tag)
+                                .font(.subheadline)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(
+                                    isSelected ? accent.opacity(0.16) : Color.secondary.opacity(0.14),
+                                    in: Capsule()
+                                )
+                                .foregroundStyle(isSelected ? accent : .primary)
                         }
+                        .buttonStyle(.plain)
                     }
-                    .padding(.vertical, 2)
                 }
-                .scrollClipDisabled()
+                .padding(.vertical, 2)
             }
         } header: {
             Text("Tags")
         } footer: {
             Text("Zusätzlich zählt jede Buchung, die einen dieser Tags trägt. Anders als beim Wortfilter zählt der ganze Tag – „Auto“ nimmt „Autobahn“ nicht mit.")
         }
-    }
-
-    private func commit() {
-        tags = FinanceTagList.adding(input, to: tags)
-        input = ""
     }
 }

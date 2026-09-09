@@ -2744,7 +2744,9 @@ private struct SwipeToDeleteView<Content: View>: View {
     @State private var offset: CGFloat = 0
     @State private var didTriggerDeleteFeedback = false
 
-    private let deleteThreshold: CGFloat = 80
+    // Weiter als frueher (80): geloescht wird ohne Rueckfrage, und ein Zettel, von dem beim
+    // Scrollen etwas verschwindet, ist schlimmer als einer, der ein Stueck mehr Wischen verlangt.
+    private let deleteThreshold: CGFloat = 130
 
     private var screenWidth: CGFloat {
         if let windowScene = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene {
@@ -2757,6 +2759,13 @@ private struct SwipeToDeleteView<Content: View>: View {
         self.isEnabled = isEnabled
         self.action = action
         self.content = content()
+    }
+
+    // Beim Scrollen driftet der Finger fast immer ein Stueck zur Seite. Ohne diese Bedingung
+    // reichte diese Drift zum Loeschen -- die Geste fragte nur nach der Breite, nie danach, ob
+    // ueberhaupt zur Seite gewischt wurde.
+    private func isHorizontal(_ translation: CGSize) -> Bool {
+        abs(translation.width) > abs(translation.height) * 1.5
     }
 
     var body: some View {
@@ -2776,6 +2785,7 @@ private struct SwipeToDeleteView<Content: View>: View {
                 .gesture(
                     isEnabled ? DragGesture(minimumDistance: 30, coordinateSpace: .local)
                         .onChanged { value in
+                            guard isHorizontal(value.translation) else { return }
                             if value.translation.width < 0 {
                                 offset = value.translation.width
 
@@ -2788,7 +2798,7 @@ private struct SwipeToDeleteView<Content: View>: View {
                         .onEnded { value in
                             didTriggerDeleteFeedback = false
 
-                            if value.translation.width < -deleteThreshold {
+                            if isHorizontal(value.translation), value.translation.width < -deleteThreshold {
                                 withAnimation(.easeOut(duration: 0.2)) {
                                     offset = -screenWidth
                                 }

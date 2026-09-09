@@ -234,6 +234,13 @@ final class YuTrackAppDelegate: NSObject, UIApplicationDelegate {
 
     func application(
         _ application: UIApplication,
+        didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+    ) {
+        PushRegistration.shared.apply(deviceToken: deviceToken)
+    }
+
+    func application(
+        _ application: UIApplication,
         didFailToRegisterForRemoteNotificationsWithError error: any Error
     ) {
         print("[YuTrack] Freigabe: Push-Registrierung fehlgeschlagen: \(error.localizedDescription)")

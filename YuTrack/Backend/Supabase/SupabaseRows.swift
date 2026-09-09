@@ -124,11 +124,24 @@ nonisolated struct SupabaseMemberRow: Codable, Equatable, Sendable {
     var list_id: UUID
     var user_id: UUID
     var role: String
+    // Aeltere Zeilen kennen die Spalte nicht -- optional gelesen, und ohne Angabe gilt "an".
+    var notify_new_items: Bool?
 
     init(_ member: RemoteShoppingMember) {
         list_id = member.listID
         user_id = member.userID
         role = member.role.rawValue
+        notify_new_items = nil
+    }
+
+    // Die Spalte gehoert der eigenen Zeile und wird ueber `set_shopping_list_notifications`
+    // geaendert -- ein Upsert der ganzen Zeile schriebe sie hier mit, und ein Admin setzte damit
+    // beim Aendern einer Rolle nebenbei fremde Mitteilungen zurueck.
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(list_id, forKey: .list_id)
+        try container.encode(user_id, forKey: .user_id)
+        try container.encode(role, forKey: .role)
     }
 
     var remote: RemoteShoppingMember {
@@ -136,7 +149,8 @@ nonisolated struct SupabaseMemberRow: Codable, Equatable, Sendable {
             listID: list_id,
             userID: user_id,
             role: RemoteShoppingRole(rawValue: role) ?? .viewer,
-            displayName: nil
+            displayName: nil,
+            notifiesNewItems: notify_new_items ?? true
         )
     }
 }

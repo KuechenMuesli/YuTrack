@@ -77,6 +77,12 @@ nonisolated protocol ShoppingSyncService: Sendable {
     // das gar nicht zu, und es haengt die Nachfolge daran. Beides regelt der Server.
     func leaveList(_ listID: UUID) async throws
     func upsertOwnProfile(_ profile: RemoteProfile) async throws
+    // Ohne hinterlegtes Geraetetoken erreicht den Nutzer nichts, solange die App zu ist.
+    func registerPushToken(_ token: RemotePushToken) async throws
+    func forgetPushToken(_ token: String) async throws
+    // Der Schalter je Liste steht an der eigenen Mitgliedszeile. Ueber eine eigene Funktion, weil
+    // an `shopping_list_members` sonst nur ein Admin schreiben darf.
+    func setNotifications(_ enabled: Bool, forList listID: UUID) async throws
     // Ein Grabstein braucht die alte Zeile nicht: gesetzt wird eine einzige Spalte. Das ist der
     // Unterschied, der das sofortige Hochladen ohne vorheriges Holen ueberhaupt erlaubt.
     func markDeleted(_ ids: [UUID], of kind: ShoppingRecordKind) async throws
@@ -162,5 +168,8 @@ nonisolated struct UnconfiguredShoppingSyncService: ShoppingSyncService {
     func transferOwnership(ofList listID: UUID, to userID: UUID) async throws { throw BackendError.notConfigured }
     func leaveList(_ listID: UUID) async throws { throw BackendError.notConfigured }
     func upsertOwnProfile(_ profile: RemoteProfile) async throws { throw BackendError.notConfigured }
+    func registerPushToken(_ token: RemotePushToken) async throws { throw BackendError.notConfigured }
+    func forgetPushToken(_ token: String) async throws { throw BackendError.notConfigured }
+    func setNotifications(_ enabled: Bool, forList listID: UUID) async throws { throw BackendError.notConfigured }
     func markDeleted(_ ids: [UUID], of kind: ShoppingRecordKind) async throws { throw BackendError.notConfigured }
 }

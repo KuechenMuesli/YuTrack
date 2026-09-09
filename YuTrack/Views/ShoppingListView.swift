@@ -256,18 +256,18 @@ struct ShoppingListView: View {
                 // Hinschauen ist die Faerbung weg.
                 unreadSince = ShoppingUnreadStore.lastSeen(listID: list.id)
                 ShoppingUnreadStore.markSeen(listID: list.id)
-                // Gesehen heisst auch: die noch nicht zugestellte Mitteilung ueber genau diese
-                // Artikel hat sich erledigt.
-                ShoppingItemNotifier.clear(listID: list.id)
+                // Gesehen heisst auch: die Mitteilungen ueber genau diese Artikel haben sich
+                // erledigt.
+                ShoppingPushNotifications.clearDelivered(listID: list.id)
                 await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                 // Ein zweites Mal nach dem Abgleich: was er gerade hereingeholt hat, hat man
                 // beim Hinschauen ebenfalls gesehen.
                 ShoppingUnreadStore.markSeen(listID: list.id)
-                ShoppingItemNotifier.clear(listID: list.id)
+                ShoppingPushNotifications.clearDelivered(listID: list.id)
             }
             .onDisappear {
                 ShoppingUnreadStore.markSeen(listID: list.id)
-                ShoppingItemNotifier.clear(listID: list.id)
+                ShoppingPushNotifications.clearDelivered(listID: list.id)
             }
             .onChange(of: liveActivitySnapshot) { _, _ in
                 guard isShoppingMode else { return }
@@ -3528,8 +3528,7 @@ struct ShoppingListEditorView: View {
         let remainingList = allLists.first { $0.id != list.id }
         ShoppingPurchaseHistory.deleteEvents(forListID: list.id, in: modelContext)
         ShoppingUnreadStore.forget(listID: list.id)
-        ShoppingItemNotifier.clear(listID: list.id)
-        ShoppingItemNotificationStore.forget(listID: list.id)
+        ShoppingPushNotifications.clearDelivered(listID: list.id)
         modelContext.delete(list)
         try? modelContext.save()
         refreshSiriListVocabulary()
@@ -3984,8 +3983,7 @@ struct ShoppingListsHomeView: View {
             endSharingBeforeDeleting(list)
             ShoppingPurchaseHistory.deleteEvents(forListID: list.id, in: modelContext)
         ShoppingUnreadStore.forget(listID: list.id)
-            ShoppingItemNotifier.clear(listID: list.id)
-            ShoppingItemNotificationStore.forget(listID: list.id)
+            ShoppingPushNotifications.clearDelivered(listID: list.id)
             modelContext.delete(list)
             if selectedList?.id == list.id { selectedList = nil }
             if lastUsedListIDString == list.id.uuidString {

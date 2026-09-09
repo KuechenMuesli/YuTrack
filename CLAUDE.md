@@ -202,38 +202,57 @@ wiederkehrende Buchungen.
   Abgleich planen still (`isAuthorized`) -- eine Systemabfrage, die aus einem Hintergrundvorgang
   aufspringt, kommt aus dem Nichts.
 
-**Neue Artikel meldet der Abgleich, nicht ein Push.** Wenn er fremde Artikel hereinholt, sammelt
-`ShoppingItemNotifier` sie und stellt sie lokal zu.
+**Neue Artikel schickt der Server, nicht die App** ([supabase/functions/shopping-push](supabase/functions/shopping-push)).
+Der Weg ist bewusst der andere als bei allem sonst hier: Trigger auf `shopping_items` ->
+`shopping_push_queue` -> `pg_cron` alle 30 Sekunden -> Edge Function -> APNs.
 
-- **Gefragt wird dieselbe Regel wie bei den ungelesenen Artikeln** (`ShoppingUnread.isUnread`):
-  eigene und abgehakte zaehlen nie, und eine Liste, die dieses Geraet noch nie gesehen hat, ist
-  nicht voller Neuem -- sonst meldete der erste Abgleich einer geteilten Liste jeden Artikel
-  darin. Drei Regeln, die auseinanderlaufen koennen, waeren eine Mitteilung ueber Artikel, die
-  nirgends hervorstechen.
-- **Die Ruhezeit von 60 Sekunden ist die Zustellung selbst**: dieselbe Kennung ersetzt die noch
-  nicht zugestellte Mitteilung, jeder weitere Artikel schiebt sie um volle 60 Sekunden nach
-  hinten. Ein eigener Timer waere ein zweiter, der beim Beenden der App verschwindet.
-- **Ein bereits zugestellter Stapel faengt von vorn an** (`ShoppingItemNotificationBatcher`, rein
-  und per `swift` pruefbar): sonst stuende der eben verschickte Artikel in der naechsten
-  Mitteilung noch einmal. Der Satz selbst steht daneben (`ShoppingItemNotificationText`) -- dort
-  gehen Einzahl und Mehrzahl gleich an zwei Stellen auseinander, bei den Personen und bei den
-  Artikeln. Mehr als drei Artikel werden nicht aufgezaehlt ("Brot, Äpfel, Eier und weitere").
-- **Zugestellt wird erst nach `refreshDirectory`**, nicht schon beim Anwenden: der Name des
-  Urhebers steht im Verzeichnis, und das wird erst danach gefuellt. Davor stuende dort "Jemand".
-- **Der Schalter je Liste gehoert zum Geraet** (`ShoppingItemNotificationStore`), nicht zur
-  Liste: die Liste gehoert allen Mitgliedern, die Entscheidung "hier will ich das hoeren" nur
-  einem. Dasselbe Argument wie beim Ungelesen-Stand. Er steht unter "Liste verwalten" im
-  Abschnitt "Nur fuer dich".
-- **Ohne `UNUserNotificationCenterDelegate` zeigt iOS eine eigene Mitteilung nicht an, solange
-  die App vorn ist** -- und vorn ist sie hier fast immer, denn der Abgleich, der die Artikel
-  ueberhaupt hereinholt, laeuft nur dann. `YuTrackNotificationPresenter` gibt sie deshalb frei;
-  still bleibt sie nur fuer die Liste, auf die man gerade schaut. Getippt fuehrt sie ueber
-  denselben Deep Link wie die Widgets in die Liste.
-
-**Offen bleibt der echte Push.** Solange die App zu ist, laeuft kein Abgleich und es kommt nichts
-an. Dafuer braucht es einen APNs-Schluessel, die Push-Berechtigung im Provisioning-Profil und
-einen Weg auf dem Server, der die Mitteilung verschickt -- dann wandert auch der Schalter je
-Liste an `shopping_list_members`, weil der Server wissen muss, an wen er schicken darf.
+- **Lokal zuzustellen ging nicht.** Der Abgleich laeuft nur, solange die App vorn ist -- ein
+  Geraet mit dunklem Bildschirm erfaehrt nie, dass es etwas zu melden gaebe. Genau dann ist eine
+  Mitteilung aber ueberhaupt etwas wert. Es gibt deshalb **keinen** lokalen Weg mehr daneben:
+  zwei Wege, die dieselbe Sache melden, sind zwei Mitteilungen.
+- **Die Ruhezeit steckt in der Funktion, nicht im Takt**: eine Liste wird erst genommen, wenn ihr
+  **juengster** Artikel 60 Sekunden alt ist. Ein Zeitgeber je Liste, den jeder weitere Artikel
+  nach hinten schiebt -- nicht einer je Artikel. Der Takt ist mit 30 Sekunden kuerzer als die
+  Ruhezeit, sonst kaeme die Mitteilung bis zu einer Minute zu spaet.
+- **Vermerkt wird immer, auch wenn der Versand scheitert.** Sonst liefe ein dauerhaft kaputtes
+  Geraetetoken alle 30 Sekunden erneut durch und schickte allen anderen dieselbe Mitteilung noch
+  einmal. Die Liste selbst bleibt ohnehin die vollstaendige Wahrheit.
+- **Der Trigger haengt am `insert`**, nicht am `update`: ein Upsert, der eine vorhandene Zeile
+  trifft, ist ein Update -- sonst meldete jedes Abhaken den Artikel noch einmal.
+- **Eigene Artikel meldet niemand zurueck**, dieselbe Regel wie bei den ungelesenen Artikeln --
+  hier je Empfaenger ausgewertet: wer zu zweit gleichzeitig schreibt, hoert nur vom anderen.
+  `batch.ts` und `text.ts` sind rein und ohne Netz, `node` fuehrt sie direkt aus.
+- **Der Satz entsteht auf dem Server**, samt seinen beiden Sprachen -- die App ist in diesem
+  Moment zu und kann nichts uebersetzen. Deshalb liegt das Sprachpaar in `text.ts`; es muss zum
+  String-Katalog passen, ist aber nicht dasselbe. Mehr als drei Artikel werden nicht aufgezaehlt
+  ("Brot, Äpfel, Eier und weitere").
+- **Der Schalter je Liste steht an `shopping_list_members`**, nicht am Geraet: der Server
+  entscheidet, an wen er schickt, und ein Geraet, das erst beim Empfangen schweigt, ist zu spaet.
+  Geschrieben wird er ueber `set_shopping_list_notifications` und nicht ueber eine Richtlinie --
+  an dieser Tabelle darf sonst nur ein Admin schreiben, und ein zweiter Schreibweg fuer die eigene
+  Zeile waere zugleich ein Weg, sich selbst eine andere Rolle zu geben. Der **globale** Schalter
+  haengt dagegen am Geraetetoken: welche Mitteilungen hier ankommen, entscheidet man auf diesem
+  Geraet.
+- **Ein Geraetetoken gilt nur in einer Umgebung**: aus Xcode die Sandbox, aus TestFlight und App
+  Store die Produktion. Am falschen Host antwortet APNs mit `BadDeviceToken` und sonst nichts.
+  Die App liest die Umgebung aus dem eingebetteten Provisioning-Profil -- dieselbe Quelle wie
+  `SiriEntitlement`.
+- **Das Provider-Token liegt in der Datenbank** (`apns_provider_token`). Apple weist ein zu
+  haeufig erneuertes mit `TooManyProviderTokenUpdates` ab; die Funktion laeuft in kurzlebigen
+  Isolaten, ein Zwischenspeicher im Prozess erzeugte bei jedem kalten Start ein neues. Erzeugt
+  wird es ausserdem erst, wenn wirklich etwas zu senden ist.
+- **Das Token wird beim Abmelden entfernt** (`forget_push_token`, **vor** dem Beenden der
+  Sitzung): danach gibt es keins mehr, mit dem sich die Zeile noch loeschen liesse -- und der
+  Vorige bekaeme weiter Mitteilungen auf ein Geraet, das ihm nicht mehr gehoert. Registriert wird
+  ueber `register_push_token`, weil dasselbe Token das Konto wechseln kann und die alte Zeile dann
+  noch dem vorigen gehoert.
+- **Ohne `UNUserNotificationCenterDelegate` zeigt iOS eine Mitteilung nicht an, solange die App
+  vorn ist.** `YuTrackNotificationPresenter` gibt sie frei; still bleibt sie nur fuer die Liste,
+  auf die man gerade schaut. Getippt fuehrt sie ueber denselben Deep Link wie die Widgets in die
+  Liste -- die beiden Schluessel dafuer stehen in `NotificationPayload` **und** in den Nutzdaten
+  der Edge Function; wer einen umbenennt, muss ihn dort mit umbenennen.
+- **Der Schluessel fuer den Takt steht im Vault**, nicht in der Migration -- die liegt im Repo.
+  Er muss einmal von Hand angelegt werden, siehe die README der Funktion.
 
 ### Apple Health
 
@@ -272,7 +291,7 @@ in `InfoPlist.xcstrings`, sonst fehlt der Text im Bundle.
 | Kalorien | `CalorieView` → `MealJournalView` → `FoodMacroDetailView` | `FoodProductLookup`, `NutritionTargets`, `NutritionImportService` |
 | Einstellungen | `SettingsView` | Import, Kategorien, wiederkehrende Buchungen, Design |
 | Sperre Finanzen | `FinanceLockGate` | `FinanceLockController`, `FinanceLockMethod` |
-| Mitteilungen | `SettingsView` → `NotificationSettingsView` | `NotificationPreferences`, `NotificationScheduler`, `ShoppingItemNotifications` |
+| Mitteilungen | `SettingsView` → `NotificationSettingsView` | `NotificationPreferences`, `NotificationScheduler`, `PushRegistration`, `supabase/functions/shopping-push` |
 | System-Integration | `AddShoppingListItemIntent.swift`, `FinanceShortcutIntents.swift`, `ShoppingLiveActivity*.swift`, `YuTrackWidgets/` | |
 | Homescreen-Widgets | `YuTrackWidgets/CalorieWidget.swift`, `ShoppingWidget.swift` | `WidgetSnapshot.swift` (je Target einmal) |
 

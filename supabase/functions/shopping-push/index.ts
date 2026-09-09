@@ -1,0 +1,195 @@
+// Leert die Warteschlange und schickt, was faellig ist. Aufgerufen vom Takt (pg_cron, alle 30
+// Sekunden); die Ruhezeit von 60 Sekunden steckt in `dueListIDs`, nicht im Takt.
+//
+// Vermerkt wird **immer**, auch wenn ein Versand fehlschlaegt. Sonst liefe ein dauerhaft kaputtes
+// Geraetetoken alle 30 Sekunden erneut durch und schickte allen anderen dieselbe Mitteilung noch
+// einmal. Die Liste selbst bleibt ohnehin die vollstaendige Wahrheit.
+
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { deliveries, dueListIDs, type Member, type QueueRow } from "./batch.ts";
+import { body } from "./text.ts";
+import {
+    type ApnsEnvironment,
+    configFromEnv,
+    createProviderToken,
+    isDeadToken,
+    providerTokenMaxAgeMs,
+    send,
+} from "./apns.ts";
+
+function environment(device: DeviceRow): ApnsEnvironment {
+    return device.environment === "production" ? "production" : "sandbox";
+}
+
+interface DeviceRow {
+    token: string;
+    user_id: string;
+    environment: string;
+    locale: string | null;
+}
+
+const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const maximumRowsPerRun = 1000;
+
+const supabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+});
+
+// Nur der Takt darf hier hinein. `verify_jwt` allein genuegt nicht -- es liesse jedes gueltige
+// Token durch, auch das oeffentliche.
+function authorized(request: Request): boolean {
+    const header = request.headers.get("authorization") ?? "";
+    return serviceRoleKey.length > 0 && header === `Bearer ${serviceRoleKey}`;
+}
+
+async function providerToken(): Promise<string> {
+    const { data: stored } = await supabase
+        .from("apns_provider_token")
+        .select("token, created_at")
+        .eq("id", true)
+        .maybeSingle();
+
+    if (stored && Date.now() - Date.parse(stored.created_at) < providerTokenMaxAgeMs) {
+        return stored.token as string;
+    }
+
+    const token = await createProviderToken(configFromEnv());
+    await supabase
+        .from("apns_provider_token")
+        .upsert({ id: true, token, created_at: new Date().toISOString() });
+    return token;
+}
+
+async function deliver(dueRows: QueueRow[], listIDs: string[]): Promise<number> {
+    const [lists, members] = await Promise.all([
+        supabase.from("shopping_lists").select("id, name").in("id", listIDs).is("deleted_at", null),
+        supabase.from("shopping_list_members").select("list_id, user_id, notify_new_items").in("list_id", listIDs),
+    ]);
+
+    const listNames = new Map<string, string>(
+        (lists.data ?? []).map((list) => [list.id as string, (list.name as string) ?? ""]),
+    );
+    const plan = deliveries(dueRows, (members.data ?? []) as Member[])
+        .filter((delivery) => listNames.has(delivery.listID));
+    if (plan.length === 0) return 0;
+
+    const actorIDs = [...new Set(plan.flatMap((delivery) => delivery.actorIDs))];
+    const recipients = [...new Set(plan.map((delivery) => delivery.userID))];
+
+    const tokens = await supabase
+        .from("push_tokens")
+        .select("token, user_id, environment, locale")
+        .in("user_id", recipients)
+        .eq("shopping_items_enabled", true);
+
+    const devicesByUser = new Map<string, DeviceRow[]>();
+    for (const device of (tokens.data ?? []) as DeviceRow[]) {
+        const existing = devicesByUser.get(device.user_id);
+        if (existing) existing.push(device);
+        else devicesByUser.set(device.user_id, [device]);
+    }
+    if (devicesByUser.size === 0) return 0;
+
+    const names = new Map<string, string | null>();
+    if (actorIDs.length > 0) {
+        const profiles = await supabase.from("profiles").select("id, display_name").in("id", actorIDs);
+        for (const profile of profiles.data ?? []) {
+            names.set(profile.id as string, profile.display_name as string | null);
+        }
+    }
+
+    // Erst hier, nicht davor: solange nichts zu senden ist, wird kein Provider-Token gebraucht --
+    // und jedes erzeugte zaehlt gegen Apples Grenze.
+    const config = configFromEnv();
+    const jwt = await providerToken();
+
+    let sent = 0;
+    for (const delivery of plan) {
+        const devices = devicesByUser.get(delivery.userID) ?? [];
+        if (devices.length === 0) continue;
+
+        const listName = listNames.get(delivery.listID) ?? "";
+        const actorNames = delivery.actorIDs
+            .map((id) => names.get(id))
+            .filter((name): name is string => typeof name === "string" && name.trim().length > 0);
+
+        for (const device of devices) {
+            const text = body(actorNames, delivery.itemNames, listName, device.locale);
+            if (!text) continue;
+
+            const result = await send(
+                config,
+                jwt,
+                device.token,
+                environment(device),
+                { title: listName, body: text, listID: delivery.listID },
+            );
+
+            if (result.status === 200) {
+                sent += 1;
+            } else if (isDeadToken(result)) {
+                // Ein Token, das Apple nicht mehr kennt, kommt nie wieder zurueck.
+                await supabase.from("push_tokens").delete().eq("token", device.token);
+            } else {
+                console.error(`[shopping-push] APNs ${result.status}: ${result.reason ?? "?"}`);
+            }
+        }
+    }
+    return sent;
+}
+
+async function flush(): Promise<Record<string, number>> {
+    const { data: pending, error } = await supabase
+        .from("shopping_push_queue")
+        .select("item_id, list_id, actor_id, item_name, created_at")
+        .is("sent_at", null)
+        .order("created_at", { ascending: true })
+        .limit(maximumRowsPerRun);
+    if (error) throw error;
+
+    const rows = (pending ?? []) as QueueRow[];
+    if (rows.length === maximumRowsPerRun) {
+        console.warn("[shopping-push] Warteschlange am Limit -- es koennen Artikel unerwaehnt bleiben");
+    }
+    if (rows.length === 0) return { faellig: 0, gesendet: 0 };
+
+    const due = new Set(dueListIDs(rows, Date.now()));
+    const dueRows = rows.filter((row) => due.has(row.list_id));
+    if (dueRows.length === 0) return { faellig: 0, gesendet: 0 };
+
+    const listIDs = [...due];
+    const sent = await deliver(dueRows, listIDs);
+
+    // Abgehakt wird ueber Liste und Zeitpunkt, nicht ueber die einzelnen Kennungen: tausend
+    // Kennungen in einer Abfrage ergeben eine URL, die kein Server mehr annimmt. Neuere Zeilen
+    // koennen dabei nicht mitgenommen werden -- sie tragen einen spaeteren Zeitpunkt als der
+    // juengste, der eben faellig war.
+    const cutoff = new Date(Math.max(...dueRows.map((row) => Date.parse(row.created_at)))).toISOString();
+    await supabase
+        .from("shopping_push_queue")
+        .update({ sent_at: new Date().toISOString() })
+        .in("list_id", listIDs)
+        .lte("created_at", cutoff)
+        .is("sent_at", null);
+
+    // Aufgeraeumt wird nebenbei: die erledigten Zeilen werden sonst nie wieder angesehen.
+    await supabase
+        .from("shopping_push_queue")
+        .delete()
+        .lt("sent_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+
+    return { faellig: dueRows.length, gesendet: sent };
+}
+
+Deno.serve(async (request) => {
+    if (!authorized(request)) {
+        return new Response("unauthorized", { status: 401 });
+    }
+
+    try {
+        return Response.json(await flush());
+    } catch (error) {
+        console.error("[shopping-push]", error);
+        return Response.json({ fehler: String(error) }, { status: 500 });
+    }
+});

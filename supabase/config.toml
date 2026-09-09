@@ -391,6 +391,13 @@ authorization_url_path = "/oauth/consent"
 # Allow dynamic client registration
 allow_dynamic_registration = false
 
+# Der Takt ruft die Funktion mit dem Service-Role-Schluessel auf. `verify_jwt` liesse jedes
+# gueltige Token durch -- auch das oeffentliche --, und mit den neuen Schluesseln (`sb_secret_…`)
+# ist der Service-Role-Schluessel ohnehin kein JWT mehr. Geprueft wird deshalb in der Funktion
+# selbst, indem sie den Kopf mit dem Schluessel vergleicht.
+[functions.shopping-push]
+verify_jwt = false
+
 [edge_runtime]
 enabled = true
 # Supported request policies: `oneshot`, `per_worker`.

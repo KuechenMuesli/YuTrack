@@ -1318,9 +1318,10 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   Zug weggeklappt. Der lange Rückfall bleibt als letzte Sicherung.
 - **`SwipeToDeleteView` fragt nach, bevor es löscht.** Ohne Rückfrage genügte ein Wischen – und
   beim Scrollen driftet der Finger fast immer ein Stück zur Seite, sodass unbemerkt etwas vom
-  Zettel verschwand. Der Wischweg bleibt der kurze (80 pt); die Zeile fährt danach **immer**
-  zurück, und gefragt wird über der vollständigen Liste, nicht über einer halb weggeschobenen
-  Zeile. Erst die Bestätigung schiebt sie hinaus.
+  Zettel verschwand. Der Wischweg bleibt der kurze (80 pt). **Die Zeile hält dort an, wo der
+  Finger sie gelassen hat**, und läuft von dort weiter (bestätigt) oder zurück (abgelehnt) –
+  fährt sie erst zurück und nach der Bestätigung noch einmal hinaus, sieht dieselbe Geste zweimal
+  aus.
 - **Die rote Lösch-Fläche in `SwipeToDeleteView` wird nur gezeichnet, solange gewischt wird.**
   Lag sie dauerhaft unter der Zeile, blitzte sie bei jedem Ein- und Ausblenden auf – beim Abhaken,
   beim Enthaken, beim Umsortieren. Die Zeile verdeckt sie im Ruhezustand nur zufällig; sobald eine

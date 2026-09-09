@@ -2799,22 +2799,26 @@ private struct SwipeToDeleteView<Content: View>: View {
                         .onEnded { value in
                             didTriggerDeleteFeedback = false
 
-                            // Die Zeile faehrt in jedem Fall zurueck: gefragt wird ueber der
-                            // vollstaendigen Liste, nicht ueber einer halb weggeschobenen Zeile.
-                            withAnimation(.spring()) {
-                                offset = 0
+                            guard value.translation.width < -deleteThreshold else {
+                                withAnimation(.spring()) { offset = 0 }
+                                return
                             }
 
-                            if value.translation.width < -deleteThreshold {
-                                isConfirmingDelete = true
-                            }
+                            // Die Zeile bleibt stehen, wo der Finger sie gelassen hat. Faehrt sie
+                            // fuer die Rueckfrage zurueck und danach noch einmal hinaus, sieht
+                            // dieselbe Geste zweimal aus -- so haelt sie an und laeuft von dort
+                            // weiter oder zurueck.
+                            offset = value.translation.width
+                            isConfirmingDelete = true
                         } : nil
                 )
         }
         .clipped()
         .alert(confirmationTitle, isPresented: $isConfirmingDelete) {
             Button("Löschen", role: .destructive, action: confirmDeletion)
-            Button("Abbrechen", role: .cancel) {}
+            Button("Abbrechen", role: .cancel) {
+                withAnimation(.spring()) { offset = 0 }
+            }
         }
     }
 
@@ -2823,6 +2827,7 @@ private struct SwipeToDeleteView<Content: View>: View {
         return String(format: String(localized: "„%@“ löschen?"), name)
     }
 
+    // Weiter von dort, wo die Zeile haengengeblieben ist -- nicht von vorn.
     private func confirmDeletion() {
         withAnimation(.easeOut(duration: 0.2)) {
             offset = -screenWidth

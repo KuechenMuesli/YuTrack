@@ -176,6 +176,65 @@ Bewusst **nicht** umgerechnet werden **Nährwerte**: Protein/Fett/Kohlenhydrate,
 `gramEquivalent` bleiben in Gramm. Die Nährwertdaten (OpenFoodFacts, Rezepte) rechnen pro 100 g, und
 Nährwertangaben sind auch im imperialen Raum in Gramm ausgezeichnet.
 
+### Mitteilungen
+
+Alles an einer Stelle: Einstellungen -> Mitteilungen (`NotificationSettingsView`). Drei Arten --
+neue Artikel in einer geteilten Liste, die taegliche Buchungserinnerung, und die Erinnerungen an
+wiederkehrende Buchungen.
+
+- **Uhrzeiten stehen als Minuten seit Mitternacht** in `UserSettings`. Ein `Date` traegt ein
+  Datum mit, das niemand meint, und waere am naechsten Tag wieder falsch.
+- **Der Abzug liegt in den `UserDefaults`** (`NotificationPreferences.current`), geschrieben von
+  `ContentView` -- dasselbe Muster wie `MeasurementSystem.current`. Ohne ihn kaeme Code ohne View
+  (Abgleich, Erinnerungsplanung) gar nicht an die Einstellung heran.
+- **Geplante Termine stehen im System, nicht in der App.** Eine geaenderte Uhrzeit erreicht sie
+  nur, wenn sie neu geplant werden -- deshalb laeuft `NotificationScheduler.refresh` beim Start
+  **und** nach jeder Aenderung. Angestossen wird es ueber `scheduleRefresh` mit kurzer Ruhe: der
+  Zeitwaehler meldet jede Minute, an der man vorbeidreht, und jede davon plante sonst alles neu.
+- **Wiederkehrende Buchungen haengen an einer Uhrzeit** (Standard 09:00), nicht mehr an
+  Mitternacht: eine Buchung ist auf den Tag datiert, und `startOfDay` stellte die Erinnerung zu,
+  bevor sie jemand lesen konnte. Der eingestellte Vorlauf zaehlt von dieser Uhrzeit rueckwaerts.
+- **Die taegliche Buchungserinnerung ist genau *ein* wiederholender Termin** (Standard 20:00),
+  nicht einer je Tag: iOS stellt nur 64 offene Mitteilungen je App zu, und die wiederkehrenden
+  Buchungen belegen davon schon bis zu zwoelf je Vorlage.
+- **Gefragt wird nur, wo der Nutzer gerade selbst ueber Mitteilungen entscheidet**: auf diesem
+  Bildschirm und beim Anlegen einer Erinnerung (`NotificationAuthorization.request`). Start und
+  Abgleich planen still (`isAuthorized`) -- eine Systemabfrage, die aus einem Hintergrundvorgang
+  aufspringt, kommt aus dem Nichts.
+
+**Neue Artikel meldet der Abgleich, nicht ein Push.** Wenn er fremde Artikel hereinholt, sammelt
+`ShoppingItemNotifier` sie und stellt sie lokal zu.
+
+- **Gefragt wird dieselbe Regel wie bei den ungelesenen Artikeln** (`ShoppingUnread.isUnread`):
+  eigene und abgehakte zaehlen nie, und eine Liste, die dieses Geraet noch nie gesehen hat, ist
+  nicht voller Neuem -- sonst meldete der erste Abgleich einer geteilten Liste jeden Artikel
+  darin. Drei Regeln, die auseinanderlaufen koennen, waeren eine Mitteilung ueber Artikel, die
+  nirgends hervorstechen.
+- **Die Ruhezeit von 60 Sekunden ist die Zustellung selbst**: dieselbe Kennung ersetzt die noch
+  nicht zugestellte Mitteilung, jeder weitere Artikel schiebt sie um volle 60 Sekunden nach
+  hinten. Ein eigener Timer waere ein zweiter, der beim Beenden der App verschwindet.
+- **Ein bereits zugestellter Stapel faengt von vorn an** (`ShoppingItemNotificationBatcher`, rein
+  und per `swift` pruefbar): sonst stuende der eben verschickte Artikel in der naechsten
+  Mitteilung noch einmal. Der Satz selbst steht daneben (`ShoppingItemNotificationText`) -- dort
+  gehen Einzahl und Mehrzahl gleich an zwei Stellen auseinander, bei den Personen und bei den
+  Artikeln. Mehr als drei Artikel werden nicht aufgezaehlt ("Brot, Äpfel, Eier und weitere").
+- **Zugestellt wird erst nach `refreshDirectory`**, nicht schon beim Anwenden: der Name des
+  Urhebers steht im Verzeichnis, und das wird erst danach gefuellt. Davor stuende dort "Jemand".
+- **Der Schalter je Liste gehoert zum Geraet** (`ShoppingItemNotificationStore`), nicht zur
+  Liste: die Liste gehoert allen Mitgliedern, die Entscheidung "hier will ich das hoeren" nur
+  einem. Dasselbe Argument wie beim Ungelesen-Stand. Er steht unter "Liste verwalten" im
+  Abschnitt "Nur fuer dich".
+- **Ohne `UNUserNotificationCenterDelegate` zeigt iOS eine eigene Mitteilung nicht an, solange
+  die App vorn ist** -- und vorn ist sie hier fast immer, denn der Abgleich, der die Artikel
+  ueberhaupt hereinholt, laeuft nur dann. `YuTrackNotificationPresenter` gibt sie deshalb frei;
+  still bleibt sie nur fuer die Liste, auf die man gerade schaut. Getippt fuehrt sie ueber
+  denselben Deep Link wie die Widgets in die Liste.
+
+**Offen bleibt der echte Push.** Solange die App zu ist, laeuft kein Abgleich und es kommt nichts
+an. Dafuer braucht es einen APNs-Schluessel, die Push-Berechtigung im Provisioning-Profil und
+einen Weg auf dem Server, der die Mitteilung verschickt -- dann wandert auch der Schalter je
+Liste an `shopping_list_members`, weil der Server wissen muss, an wen er schicken darf.
+
 ### Apple Health
 
 Zwei Richtungen, zwei Zustaendige: `HealthProfileService` **liest** (Gewicht, Groesse, Alter,
@@ -213,6 +272,7 @@ in `InfoPlist.xcstrings`, sonst fehlt der Text im Bundle.
 | Kalorien | `CalorieView` → `MealJournalView` → `FoodMacroDetailView` | `FoodProductLookup`, `NutritionTargets`, `NutritionImportService` |
 | Einstellungen | `SettingsView` | Import, Kategorien, wiederkehrende Buchungen, Design |
 | Sperre Finanzen | `FinanceLockGate` | `FinanceLockController`, `FinanceLockMethod` |
+| Mitteilungen | `SettingsView` → `NotificationSettingsView` | `NotificationPreferences`, `NotificationScheduler`, `ShoppingItemNotifications` |
 | System-Integration | `AddShoppingListItemIntent.swift`, `FinanceShortcutIntents.swift`, `ShoppingLiveActivity*.swift`, `YuTrackWidgets/` | |
 | Homescreen-Widgets | `YuTrackWidgets/CalorieWidget.swift`, `ShoppingWidget.swift` | `WidgetSnapshot.swift` (je Target einmal) |
 

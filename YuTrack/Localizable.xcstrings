@@ -9291,6 +9291,182 @@
           }
         }
       }
+    },
+    "Mitteilungen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications"
+          }
+        }
+      }
+    },
+    "Uhrzeit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time"
+          }
+        }
+      }
+    },
+    "Neue Artikel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New items"
+          }
+        }
+      }
+    },
+    "In den iOS-Einstellungen erlauben" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow in iOS Settings"
+          }
+        }
+      }
+    },
+    "Mitteilungen sind für YuTrack ausgeschaltet. Die Einstellungen hier wirken erst, wenn du sie wieder erlaubst." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications are turned off for YuTrack. The settings here only take effect once you allow them again."
+          }
+        }
+      }
+    },
+    "Meldet, wenn jemand anderes etwas auf eine geteilte Liste setzt. Mehrere Artikel kurz nacheinander kommen als eine Mitteilung. Für einzelne Listen abschaltbar unter „Liste verwalten“." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifies you when someone else puts something on a shared list. Several items in quick succession arrive as a single notification. Can be turned off for individual lists under “Manage list”."
+          }
+        }
+      }
+    },
+    "Tägliche Buchungserinnerung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily expense reminder"
+          }
+        }
+      }
+    },
+    "Erinnert einmal am Tag daran, die Ausgaben des Tages einzutragen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reminds you once a day to enter the day’s expenses."
+          }
+        }
+      }
+    },
+    "Eine wiederkehrende Buchung gilt für einen Tag, nicht für eine Uhrzeit. Die Erinnerungen kommen deshalb zu dieser Uhrzeit; ein eingestellter Vorlauf zählt von hier zurück." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A recurring transaction is set for a day, not for a time. Reminders therefore arrive at this time; any lead time counts back from here."
+          }
+        }
+      }
+    },
+    "Ausgaben eintragen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter expenses"
+          }
+        }
+      }
+    },
+    "Hast du heute etwas ausgegeben? Trag es kurz nach." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Did you spend anything today? Add it now."
+          }
+        }
+      }
+    },
+    "%1$@ hat %2$@ zu %3$@ hinzugefügt." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ added %2$@ to %3$@."
+          }
+        }
+      }
+    },
+    "%1$@ haben %2$@ zu %3$@ hinzugefügt." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ added %2$@ to %3$@."
+          }
+        }
+      }
+    },
+    "%1$@ und weitere" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ and more"
+          }
+        }
+      }
+    },
+    "Mitteilung bei neuen Artikeln" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notify about new items"
+          }
+        }
+      }
+    },
+    "Meldet, wenn jemand anderes etwas auf diese Liste setzt. Unter Einstellungen → Mitteilungen für alle Listen zugleich abschaltbar." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifies you when someone else puts something on this list. Can be turned off for all lists under Settings → Notifications."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -175,6 +175,14 @@ class UserSettings {
     var activityFactor: Double = 1.35
     var financeRequiresBiometrics: Bool = false
     var healthExportEnabled: Bool = false
+
+    // Welche Mitteilungen ankommen und wann. Die Uhrzeiten stehen als Minuten seit Mitternacht --
+    // ein `Date` traegt hier ein Datum mit, das niemand meint, und waere beim naechsten Tag
+    // wieder falsch.
+    var recurringReminderMinutes: Int = 9 * 60
+    var expenseReminderEnabled: Bool = true
+    var expenseReminderMinutes: Int = 20 * 60
+    var shoppingItemNotificationsEnabled: Bool = true
     
     // Make these optional to handle migration from old records smoothly
     var appearanceValue: AppAppearance? = AppAppearance.system
@@ -237,6 +245,26 @@ class UserSettings {
         set {
             measurementSystemValue = newValue
             MeasurementSystem.current = newValue
+        }
+    }
+
+    // Der Abzug fuer alles ohne View. Als ein Wert, damit `ContentView` ihn mit einem einzigen
+    // `onChange` mitschreiben kann -- vier einzelne Beobachter waeren vier Stellen, an denen einer
+    // fehlen kann.
+    var notificationPreferences: NotificationPreferences {
+        get {
+            NotificationPreferences(
+                recurringTransactionMinutes: recurringReminderMinutes,
+                expenseReminderEnabled: expenseReminderEnabled,
+                expenseReminderMinutes: expenseReminderMinutes,
+                shoppingItemsEnabled: shoppingItemNotificationsEnabled
+            )
+        }
+        set {
+            recurringReminderMinutes = NotificationTimeOfDay.clamped(newValue.recurringTransactionMinutes)
+            expenseReminderEnabled = newValue.expenseReminderEnabled
+            expenseReminderMinutes = NotificationTimeOfDay.clamped(newValue.expenseReminderMinutes)
+            shoppingItemNotificationsEnabled = newValue.shoppingItemsEnabled
         }
     }
 

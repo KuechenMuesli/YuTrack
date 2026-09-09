@@ -240,7 +240,7 @@ final class ShoppingSyncEngine {
         // Liste hat nirgends hin.
         let survivingLists = (try? modelContext.fetch(FetchDescriptor<ShoppingList>())) ?? []
         let survivingByID = Dictionary(survivingLists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        try await syncItems(lists: survivingByID, userID: userID, state: &state, in: modelContext)
+        let arrivals = try await syncItems(lists: survivingByID, userID: userID, state: &state, in: modelContext)
 
         await syncImages(lists: survivingByID, state: &state, in: modelContext)
         await refreshDirectory(userID: userID, listIDs: Array(survivingByID.keys), in: modelContext)
@@ -253,6 +253,10 @@ final class ShoppingSyncEngine {
         // Aufgeraeumt wurde das bisher nur beim Start und beim Wechsel nach vorn; entsteht ein
         // Doppel waehrend der Abgleich laeuft, blieb es bis zum naechsten Start stehen.
         ShoppingDataMigrations.deduplicateShoppingListsAndItems(in: modelContext)
+
+        // Erst hier, nicht schon beim Anwenden: der Name des Urhebers steht im Verzeichnis, und
+        // das wird eine Zeile weiter oben gefuellt. Davor stuende in der Mitteilung "Jemand".
+        await ShoppingItemNotifier.record(arrivals)
     }
 
     // Nicht `try?`: schlaegt das Speichern fehl, bleiben die gerade angelegten Artikel als
@@ -519,13 +523,17 @@ final class ShoppingSyncEngine {
         }
     }
 
+    // Was fremd hereinkam, wird nebenbei mitgenommen: nur beim Anwenden ist ueberhaupt bekannt,
+    // welcher Artikel neu ist -- danach sieht er aus wie jeder andere.
     private func syncItems(
         lists: [UUID: ShoppingList],
         userID: UUID,
         state: inout ShoppingSyncState,
         in modelContext: ModelContext
-    ) async throws {
-        guard !lists.isEmpty else { return }
+    ) async throws -> [ShoppingItemArrival] {
+        guard !lists.isEmpty else { return [] }
+
+        var arrivals: [ShoppingItemArrival] = []
 
         let allItems = (try? modelContext.fetch(FetchDescriptor<ShoppingListItem>())) ?? []
         let localItems = allItems.filter { $0.list.map { lists[$0.id] != nil } ?? false }
@@ -552,7 +560,7 @@ final class ShoppingSyncEngine {
 
         guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: itemsByID.count, remoteCount: remoteByID.count) else {
             print("[YuTrack] Abgleich Einkauf angehalten: haette alle Artikel geloescht")
-            return
+            return arrivals
         }
 
         for id in plan.apply {
@@ -573,6 +581,29 @@ final class ShoppingSyncEngine {
                 // dieselbe Kennung darf kein zweites Objekt ergeben.
                 knownByID[id] = created
                 item = created
+
+                // Dieselbe Regel wie fuer die Zahl in der Uebersicht und die Faerbung in der
+                // Liste: eigene und abgehakte Artikel zaehlen nie, und eine Liste, die dieses
+                // Geraet noch nie gesehen hat, ist nicht voller Neuem -- sonst meldete der erste
+                // Abgleich einer geteilten Liste jeden Artikel darin.
+                if ShoppingUnread.isUnread(
+                    ShoppingUnread.Entry(
+                        createdAt: payload.createdAt,
+                        createdBy: payload.createdByUserID?.uuidString,
+                        isCompleted: payload.isCompleted
+                    ),
+                    since: ShoppingUnreadStore.lastSeen(listID: payload.listID),
+                    currentUserID: userID.uuidString
+                ) {
+                    arrivals.append(
+                        ShoppingItemArrival(
+                            listID: payload.listID,
+                            listName: list.name,
+                            itemName: payload.name,
+                            createdBy: payload.createdByUserID
+                        )
+                    )
+                }
             }
             item.name = payload.name
             item.quantity = payload.quantity
@@ -635,6 +666,8 @@ final class ShoppingSyncEngine {
             try await backend.shopping.upsert(items: tombstones)
             for payload in tombstones { state.items[payload.id] = nil }
         }
+
+        return arrivals
     }
 
     // Das Layout des Eigentuemers reist als Namensliste mit -- dieselbe Loesung wie beim

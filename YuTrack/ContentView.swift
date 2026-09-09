@@ -113,6 +113,13 @@ struct ContentView: View {
             .onChange(of: settings.dateDisplayFormat, initial: true) { _, newFormat in
                 DateDisplayFormat.current = newFormat
             }
+            // Ein Beobachter fuer alle vier Werte: der Abzug in den `UserDefaults` ist das, woran
+            // Abgleich und Erinnerungsplanung haengen, und geplante Termine stehen im System --
+            // eine geaenderte Uhrzeit erreicht sie nur, wenn sie neu geplant werden.
+            .onChange(of: settings.notificationPreferences, initial: true) { _, preferences in
+                NotificationPreferences.current = preferences
+                NotificationScheduler.scheduleRefresh(in: modelContext)
+            }
             .task {
                 // Zuerst der Takt, dann alles andere: das Health-Auslesen darunter dauert, und ein
                 // `.task` wird abgebrochen, sobald seine Ansicht verschwindet. Stand der Start am

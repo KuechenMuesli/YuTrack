@@ -19,6 +19,11 @@ struct ShoppingListManagementView: View {
     @State private var members: [RemoteShoppingMember] = []
     @State private var names: [UUID: String] = [:]
     @State private var showingLeaveConfirmation = false
+    // Am Geraet, nicht an der Liste: die Liste gehoert allen Mitgliedern, die Entscheidung "hier
+    // will ich das hoeren" nur einem. Dasselbe Argument wie beim Ungelesen-Stand -- und ein
+    // `Binding` direkt auf die `UserDefaults` zeichnet sich nicht neu, der Schalter spraenge
+    // zurueck.
+    @State private var itemNotificationsEnabled = true
 
     private var backend: BackendEnvironment { .shared }
 
@@ -46,8 +51,12 @@ struct ShoppingListManagementView: View {
                             Text("\(category.emoji) \(category.name)").tag(Optional(category.name))
                         }
                     }
+
+                    Toggle("Mitteilung bei neuen Artikeln", isOn: $itemNotificationsEnabled)
                 } header: {
                     Text("Nur für dich")
+                } footer: {
+                    Text("Meldet, wenn jemand anderes etwas auf diese Liste setzt. Unter Einstellungen → Mitteilungen für alle Listen zugleich abschaltbar.")
                 }
 
                 if canManage {
@@ -82,7 +91,12 @@ struct ShoppingListManagementView: View {
             // Taste dafuer.
             .scrollDismissesKeyboard(.interactively)
             .task {
+                itemNotificationsEnabled = ShoppingItemNotificationStore.isEnabled(listID: list.id)
                 await loadMembers()
+            }
+            .onChange(of: itemNotificationsEnabled) { _, isEnabled in
+                ShoppingItemNotificationStore.setEnabled(isEnabled, listID: list.id)
+                if !isEnabled { ShoppingItemNotifier.clear(listID: list.id) }
             }
             .navigationTitle("Liste verwalten")
             .navigationBarTitleDisplayMode(.inline)

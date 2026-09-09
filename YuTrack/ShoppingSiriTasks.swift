@@ -2,6 +2,7 @@ import Foundation
 import Intents
 import SwiftData
 import UIKit
+import UserNotifications
 
 // App Intents verlangen den App-Namen in der Phrase und koennen Freitext nicht als Slot fuehren.
 // Die SiriKit-Domaene fuer Listen kann beides: "Setz Gurken und Kaffee auf die Einkaufsliste"
@@ -226,6 +227,8 @@ final class YuTrackAppDelegate: NSObject, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         application.registerForRemoteNotifications()
+        // Ohne Delegate zeigt iOS eine eigene Mitteilung nicht an, solange die App vorn ist.
+        UNUserNotificationCenter.current().delegate = YuTrackNotificationPresenter.shared
         return true
     }
 

@@ -306,6 +306,7 @@ struct SettingsView: View {
         switch page {
         case .profile: profileDestination
         case .app: appDestination
+        case .notifications: notificationsDestination
         case .nutrition: nutritionDestination
         case .shopping: shoppingDestination
         case .finance: financeDestination
@@ -320,6 +321,13 @@ struct SettingsView: View {
                 settings: userSettings,
                 pendingCrop: $pendingProfileCrop
             )
+        }
+    }
+
+    @ViewBuilder
+    private var notificationsDestination: some View {
+        if let userSettings {
+            NotificationSettingsView(settings: userSettings)
         }
     }
 
@@ -1030,6 +1038,7 @@ private struct HeightInputRow: View {
 nonisolated enum SettingsPage: String, Identifiable, CaseIterable {
     case profile
     case app
+    case notifications
     case nutrition
     case shopping
     case finance
@@ -1037,12 +1046,13 @@ nonisolated enum SettingsPage: String, Identifiable, CaseIterable {
     var id: Self { self }
 
     // Alles ausser dem Profil: das steht als eigene Zeile mit Bild und Namen darueber.
-    static var pushablePages: [SettingsPage] { [.app, .nutrition, .shopping, .finance] }
+    static var pushablePages: [SettingsPage] { [.app, .notifications, .nutrition, .shopping, .finance] }
 
     var title: LocalizedStringKey {
         switch self {
         case .profile: "Profil & Account"
         case .app: "App"
+        case .notifications: "Mitteilungen"
         case .nutrition: "Ernährung & Ziele"
         case .shopping: "Einkauf"
         case .finance: "Finanzen"
@@ -1053,6 +1063,7 @@ nonisolated enum SettingsPage: String, Identifiable, CaseIterable {
         switch self {
         case .profile: "person.crop.circle"
         case .app: "app"
+        case .notifications: "bell.badge"
         case .nutrition: "flame"
         case .shopping: "cart"
         case .finance: "chart.pie"

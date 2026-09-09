@@ -1,0 +1,40 @@
+---
+// Kein Foto, sondern die Oberflaeche als Markup: sie skaliert mit, bleibt im Dunkelmodus richtig
+// und laesst sich aendern, ohne dass jemand ein neues Bild exportieren muss.
+// Vor dem Release durch echte Screenshots ersetzen -- was hier steht, ist nachgebaut.
+interface Props {
+    label: string;
+}
+const { label } = Astro.props;
+---
+
+<div class="phone" role="img" aria-label={label}>
+    <div class="screen">
+        <slot />
+    </div>
+</div>
+
+<style>
+    .phone {
+        width: min(100%, 17.5rem);
+        aspect-ratio: 9 / 18.5;
+        padding: 0.55rem;
+        border: 1px solid var(--line);
+        border-radius: 2.6rem;
+        background: var(--paper-raised);
+    }
+
+    .screen {
+        height: 100%;
+        overflow: hidden;
+        border-radius: 2.1rem;
+        background: var(--paper);
+        padding: 1.4rem 1rem 1rem;
+        font-size: 0.8rem;
+        line-height: 1.35;
+        /* Der Rahmen hat feste Proportionen, der Inhalt nicht. Ohne diese Spalte steht der
+           Bildschirm zu drei Vierteln leer und sieht aus wie ein Fehler. */
+        display: flex;
+        flex-direction: column;
+    }
+</style>

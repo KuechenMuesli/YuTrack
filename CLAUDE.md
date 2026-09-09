@@ -1226,6 +1226,29 @@ Portionen wieder bei null an.
 Einzige Netzwerkabhängigkeit: **OpenFoodFacts** in [FoodProductLookup.swift](YuTrack/FoodProductLookup.swift).
 Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
 
+## Website
+
+Die oeffentliche Seite liegt unter [web/](web/) im selben Repo: Astro, statisch, gehostet auf
+Cloudflare Pages. Xcode sieht den Ordner nicht -- die synchronisierten Gruppen des Projekts
+umfassen nur `YuTrack*`, alles andere im Wurzelverzeichnis bleibt fuer den App-Build unsichtbar.
+
+- **Zusammen mit der App im Repo, weil die Datenschutzerklaerung an der App haengt.** Aendert
+  sich, welche Daten die App verarbeitet, steht die Aenderung im selben Commit.
+- **Beitraege sind Markdown-Dateien** (`web/src/content/news/`), keine Datenbank -- ein Beitrag
+  ist damit ein Commit und braucht keinen zweiten Dienst, der laufen und bezahlt werden muss.
+  `draft: true` haelt ihn zurueck.
+- **Keine Schrift von einem fremden Server.** Fraunces wird mitgeliefert (`@fontsource-variable`);
+  Google Fonts per CDN uebertruege die IP-Adresse jedes Besuchers an Google. Ebenso: keine Cookies,
+  keine Analyse, keine Einbettungen -- deshalb braucht die Seite kein Einwilligungsbanner.
+- **`.page` zentriert sich selbst** (`margin-inline: auto`). Eine schmale Textspalte gehoert
+  deshalb **in** eine `.page`, nicht als zusaetzliche `max-width` auf dieselbe Box -- sonst rutscht
+  sie in die Mitte statt an den linken Rand.
+- **Die Oberflaechen in den `Screen*.astro` sind nachgebaut, keine Fotos.** Sie skalieren mit und
+  bleiben im Dunkelmodus richtig; vor dem Release gehoeren echte Screenshots dorthin.
+- **Impressum und Datenschutz tragen Platzhalter in eckigen Klammern.** Sie sind bewusst nicht
+  ausgefuellt -- persoenliche Angaben gehoeren nicht geraten, und der Datenschutztext ist ein
+  Entwurf, der geprueft werden muss. Die offene Liste steht in [web/README.md](web/README.md).
+
 ## Code-Konventionen
 
 - **UI-Strings deutsch**, Bezeichner englisch. Deutsch ist zugleich der Katalog-Key, die

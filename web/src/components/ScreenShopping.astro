@@ -1,0 +1,70 @@
+<div class="wrap">
+    <p class="title">🛒 Wocheneinkauf</p>
+    <p class="sub">Geteilt mit 1 Person</p>
+
+    <p class="cat">Obst &amp; Gemüse</p>
+    <div class="row"><span class="box"></span><span>Tomaten</span><span class="qty">500 g</span></div>
+    <div class="row new"><span class="box"></span><span>Gurke</span><span class="who">A</span></div>
+
+    <p class="cat">Backwaren</p>
+    <div class="row done"><span class="box on">✓</span><span>Brot</span></div>
+
+    <p class="cat">Getränke</p>
+    <div class="row"><span class="box"></span><span>Milch</span><span class="qty">2 l</span></div>
+    <div class="row"><span class="box"></span><span>Kaffee</span></div>
+
+    <div class="bar">
+        <span class="field">Artikel hinzufügen</span>
+        <span class="mic">●</span>
+    </div>
+</div>
+
+<style>
+    .wrap { display: flex; flex-direction: column; gap: 0.15rem; flex: 1; }
+    .title { font-weight: 600; font-size: 0.95rem; }
+    .sub { color: var(--ink-soft); font-size: 0.7rem; margin-bottom: 0.6rem; }
+    .cat {
+        margin: 0.7rem 0 0.3rem;
+        font-size: 0.65rem;
+        font-weight: 600;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+    }
+    .row { display: flex; align-items: center; gap: 0.5rem; padding: 0.32rem 0.3rem; border-radius: 7px; }
+    .row.new { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+    .row.done { color: var(--ink-soft); text-decoration: line-through; }
+    .box { width: 0.85rem; height: 0.85rem; border: 1.5px solid var(--line); border-radius: 4px; flex: none; }
+    .box.on { border-color: var(--accent); background: var(--accent); color: #fff; font-size: 0.55rem; display: grid; place-items: center; }
+    .qty { margin-left: auto; color: var(--ink-soft); font-size: 0.7rem; }
+    .bar {
+        margin-top: auto;
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.45rem 0.5rem 0.45rem 0.7rem;
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        background: var(--paper-raised);
+        font-size: 0.72rem;
+        color: var(--ink-soft);
+    }
+    .mic {
+        margin-left: auto;
+        width: 1.35rem; height: 1.35rem;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+        font-size: 0.5rem;
+        display: grid; place-items: center;
+    }
+    .who {
+        margin-left: auto;
+        width: 1.05rem; height: 1.05rem;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+        font-size: 0.6rem;
+        display: grid; place-items: center;
+    }
+</style>

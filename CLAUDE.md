@@ -809,6 +809,12 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   (`requiresNewPassword`, das Blatt haengt an `ContentView`, weil der Link die App in jedem
   Bereich oeffnen kann). Wer an einem offenen Geraet sitzt, soll das Passwort nicht im
   Vorbeigehen austauschen koennen.
+- **Beim Loeschen des Kontos schweigen die Sperren** (`is_deleting_account`). `delete from
+  auth.users` kaskadiert in `shopping_list_members`, und dort verbietet `protect_list_owner`, den
+  Eigentuemer aus seiner Liste zu nehmen -- beim Loeschen des Kontos ist das aber die Absicht, die
+  Liste geht ohnehin mit. Daran scheiterte das Loeschen vollstaendig. Die Kennzeichnung setzt
+  `set_config(..., true)`: sie gilt nur bis zum Ende der Transaktion und kann nicht in eine andere
+  Sitzung durchschlagen.
 - **Ein Konto laesst sich in der App loeschen** (`delete_own_account()`, `security definer`):
   `auth.uid()` verschwindet aus `auth.users`, alles andere haengt per `on delete cascade` daran.
   **Die Dateien in Storage nicht** -- sie haengen an keinem Fremdschluessel und werden in

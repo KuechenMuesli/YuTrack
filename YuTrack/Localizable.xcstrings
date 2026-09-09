@@ -1,6 +1,28 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "Löschen nicht möglich" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot delete"
+          }
+        }
+      }
+    },
+    "Der Account konnte nicht gelöscht werden." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The account could not be deleted."
+          }
+        }
+      }
+    },
     "Passwort festlegen" : {
       "extractionState" : "manual",
       "localizations" : {

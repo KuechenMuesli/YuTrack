@@ -41,6 +41,7 @@ struct ProfileAccountView: View {
     @State private var isPreparingPhoto = false
     @State private var pendingSignOutFailure: String?
     @State private var showingDeleteConfirmation = false
+    @State private var deletionFailure: String?
     @State private var photoError: String?
 
     private var effectiveSlot: Int {
@@ -175,10 +176,16 @@ struct ProfileAccountView: View {
         } message: {
             Text("\(pendingSignOutFailure ?? "")\n\nÄnderungen, die noch nicht auf dem Server stehen, gehen verloren, sobald sich jemand anderes anmeldet.")
         }
-        .confirmationDialog("Account wirklich löschen?", isPresented: $showingDeleteConfirmation, titleVisibility: .visible) {
+        .alert("Account wirklich löschen?", isPresented: $showingDeleteConfirmation) {
             Button("Account löschen", role: .destructive) {
                 Task {
-                    guard await controller.deleteAccount() else { return }
+                    guard await controller.deleteAccount() else {
+                        // Ohne diesen Weg bliebe ein gescheitertes Loeschen stumm: die Meldung
+                        // steht weiter unten im Formular, wo nach dem Dialog niemand hinsieht.
+                        deletionFailure = controller.errorMessage
+                            ?? String(localized: "Der Account konnte nicht gelöscht werden.")
+                        return
+                    }
                     AccountScope.clearAfterAccountDeletion(in: modelContext)
                     controller.signOut()
                 }
@@ -187,6 +194,15 @@ struct ProfileAccountView: View {
         } message: {
             Text("Listen, Buchungen, Belege und Mahlzeiten werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.")
         }
+        .alert("Löschen nicht möglich", isPresented: deletionFailureBinding) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(deletionFailure ?? "")
+        }
+    }
+
+    private var deletionFailureBinding: Binding<Bool> {
+        Binding(get: { deletionFailure != nil }, set: { if !$0 { deletionFailure = nil } })
     }
 
     private var photoHeader: some View {

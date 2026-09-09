@@ -319,6 +319,29 @@ nonisolated struct SupabaseShoppingService: ShoppingSyncService {
     }
 }
 
+nonisolated struct SupabaseEntitlementService: EntitlementService {
+    let transport: SupabaseTransport
+    let sessions: SupabaseSessionProviding
+
+    private struct Row: Decodable {
+        var enforced: Bool
+        var is_pro: Bool
+    }
+
+    func entitlement() async throws -> RemoteEntitlement {
+        let request = try transport.rpcRequest(
+            function: "own_entitlement",
+            accessToken: try await sessions.accessToken(),
+            arguments: [:]
+        )
+        let data = try await transport.send(request)
+        guard let row = try transport.decode([Row].self, from: data).first else {
+            return .unrestricted
+        }
+        return RemoteEntitlement(isEnforced: row.enforced, isPro: row.is_pro)
+    }
+}
+
 nonisolated struct SupabaseProfileService: ProfileService {
     let transport: SupabaseTransport
     let sessions: SupabaseSessionProviding

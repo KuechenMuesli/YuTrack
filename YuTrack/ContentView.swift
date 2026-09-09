@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var incomingReceipt: ReceiptFileRequest?
     @State private var pendingFinanceAddTransaction = false
     @State private var financeLock = FinanceLockController()
+    @State private var entitlement = EntitlementController()
     @State private var appleSignIn = AccountController()
     @State private var inviteMessage: String?
 
@@ -25,8 +26,10 @@ struct ContentView: View {
         SettingsProvider { settings in
             TabView(selection: tabSelection(for: settings)) {
                 Tab("Kalorien", systemImage: "flame.fill", value: AppTab.calories) {
-                    CalorieView { itemID in
-                        openShoppingList(scrollingTo: itemID)
+                    ProGate(feature: .calories, accent: settings.theme.primaryAccent) {
+                        CalorieView { itemID in
+                            openShoppingList(scrollingTo: itemID)
+                        }
                     }
                 }
 
@@ -38,14 +41,12 @@ struct ContentView: View {
                 }
 
                 Tab("Finanzen", systemImage: "eurosign.circle.fill", value: AppTab.finance) {
-                    FinanceLockGate(
-                        isEnabled: settings.financeRequiresBiometrics,
+                    FinanceTab(
+                        settings: settings,
                         isActive: selectedTab == .finance,
-                        accent: settings.theme.primaryAccent,
-                        lock: financeLock
-                    ) {
-                        FinanceView(requestsAddTransaction: gatedAddTransaction(for: settings))
-                    }
+                        lock: financeLock,
+                        requestsAddTransaction: gatedAddTransaction(for: settings)
+                    )
                 }
 
                 Tab("Einstellungen", systemImage: "gearshape.fill", value: AppTab.settings) {
@@ -85,6 +86,7 @@ struct ContentView: View {
                     await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                     await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
                     await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
+                    await entitlement.refresh()
                     await appleSignIn.refreshAccountDetails()
                     // Das Geraetetoken gehoert jetzt zu diesem Konto -- ohne diesen Schritt
                     // bekaeme der Vorige die Mitteilungen.
@@ -106,6 +108,7 @@ struct ContentView: View {
                 Task { await appleSignIn.publishProfile(preferredName: name) }
             }
             .environment(financeLock)
+            .environment(entitlement)
             .environment(appleSignIn)
             .environment(\.appTheme, settings.theme)
             .environment(\.measurementSystem, settings.measurementSystem)
@@ -133,6 +136,7 @@ struct ContentView: View {
                 // Ende, lief der Abgleich danach gar nicht mehr von selbst.
                 ShoppingSyncEngine.shared.startLiveUpdates(in: modelContext)
                 YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
+                await entitlement.refresh()
                 await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                 await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
                 await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
@@ -343,6 +347,33 @@ struct ContentView: View {
         }
         if let sex = imported.sex {
             settings.profileSex = sex.rawValue
+        }
+    }
+}
+
+// Zwei Schranken uebereinander, und die Reihenfolge ist keine Geschmacksfrage: die Pro-Schranke
+// liegt **aussen**, sonst fragt die Finanzsperre nach Face ID, bevor ueberhaupt feststeht, dass
+// der Bereich zu sehen ist.
+//
+// Als eigener View und nicht inline: `ContentView.body` steht mit der `TabView` schon dicht an
+// der Grenze des Typecheckers, und eine weitere Verschachtelungsebene meldet er als "Cannot find
+// X in scope" an voellig gesunden Stellen.
+private struct FinanceTab: View {
+    let settings: UserSettings
+    let isActive: Bool
+    let lock: FinanceLockController
+    @Binding var requestsAddTransaction: Bool
+
+    var body: some View {
+        ProGate(feature: .finance, accent: settings.theme.primaryAccent) {
+            FinanceLockGate(
+                isEnabled: settings.financeRequiresBiometrics,
+                isActive: isActive,
+                accent: settings.theme.primaryAccent,
+                lock: lock
+            ) {
+                FinanceView(requestsAddTransaction: $requestsAddTransaction)
+            }
         }
     }
 }

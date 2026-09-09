@@ -9434,6 +9434,160 @@
           }
         }
       }
+    },
+    "Kalorien und Makros" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calories and macros"
+          }
+        }
+      }
+    },
+    "Essen tracken, Ziele berechnen, Gewicht und Rezepte." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Track food, calculate targets, weight and recipes."
+          }
+        }
+      }
+    },
+    "Buchungen, Budgets, Belege und Auswertungen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions, budgets, receipts and reports."
+          }
+        }
+      }
+    },
+    "Eigene Einkaufslisten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own shopping lists"
+          }
+        }
+      }
+    },
+    "Eigene Listen anlegen und andere dazu einladen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create your own lists and invite others to them."
+          }
+        }
+      }
+    },
+    "Dieser Bereich gehört zu YuTrack Pro." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This area is part of YuTrack Pro."
+          }
+        }
+      }
+    },
+    "Bald verfügbar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming soon"
+          }
+        }
+      }
+    },
+    "Die Einkaufsliste bleibt kostenlos: Wer zu einer Liste eingeladen wird, kann sie ohne Pro benutzen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The shopping list stays free: anyone invited to a list can use it without Pro."
+          }
+        }
+      }
+    },
+    "Eigene Listen anlegen gehört zu YuTrack Pro. Mitmachen kannst du überall, wo du eingeladen wirst." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creating your own lists is part of YuTrack Pro. You can join in anywhere you are invited."
+          }
+        }
+      }
+    },
+    "YuTrack Pro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YuTrack Pro"
+          }
+        }
+      }
+    },
+    "Nicht aktiv" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not active"
+          }
+        }
+      }
+    },
+    "Als kostenloses Konto ansehen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View as a free account"
+          }
+        }
+      }
+    },
+    "Nur in der Entwicklung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Development only"
+          }
+        }
+      }
+    },
+    "Zeigt die App so, wie sie ohne Abo aussieht. Ändert nichts am Konto und nichts auf dem Server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the app as it looks without a subscription. Changes nothing about the account and nothing on the server."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

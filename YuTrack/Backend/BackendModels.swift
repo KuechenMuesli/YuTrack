@@ -69,6 +69,19 @@ nonisolated struct RemoteShoppingMember: Codable, Equatable, Sendable {
     var notifiesNewItems: Bool = true
 }
 
+// Ob die bezahlten Funktionen ueberhaupt erzwungen werden, und ob dieser Nutzer berechtigt ist.
+// Beides in einer Antwort: zwei getrennte Abfragen waeren zwei Staende, die kurz auseinanderlaufen
+// koennen -- und man saehe fuer einen Moment eine Schranke, die es nicht gibt.
+nonisolated struct RemoteEntitlement: Equatable, Sendable {
+    var isEnforced: Bool
+    var isPro: Bool
+
+    // Solange nichts anderes bekannt ist, ist alles offen. Ein Fehler beim Nachfragen darf nie
+    // sperren: eine Schranke, die aus einem Netzfehler entsteht, nimmt dem Nutzer seine eigenen
+    // Daten weg.
+    static let unrestricted = RemoteEntitlement(isEnforced: false, isPro: true)
+}
+
 // Was ein Geraet braucht, um erreichbar zu sein. Die Umgebung reist mit, weil ein Token nur in
 // der gilt, in der es entstanden ist: aus Xcode ist es die Sandbox, aus TestFlight die Produktion.
 nonisolated struct RemotePushToken: Codable, Equatable, Sendable {

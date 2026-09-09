@@ -3185,6 +3185,8 @@ struct ShoppingListEditorView: View {
     let mode: ShoppingListEditorMode
     var onSave: (UUID) -> Void = { _ in }
 
+    @Environment(EntitlementController.self) private var entitlement
+
     @State private var name: String
     @State private var emoji: String
     @State private var selectedLayoutID: UUID?
@@ -3228,8 +3230,16 @@ struct ShoppingListEditorView: View {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    // Eine eigene Liste anzulegen ist bezahlt, das Mitmachen in einer fremden nicht. Deshalb
+    // bleibt dieses Blatt fuer alle erreichbar -- es ist zugleich der einzige Weg hinein
+    // ("Beigetreten wird beim Anlegen einer Liste") -- und schrumpft fuer nicht zahlende Nutzer
+    // auf genau diesen Teil zusammen.
+    private var canCreate: Bool {
+        isEditing || entitlement.allows(.ownShoppingLists)
+    }
+
     private var canSave: Bool {
-        !trimmedName.isEmpty
+        canCreate && !trimmedName.isEmpty
     }
 
     private var isGuestShare: Bool {
@@ -3250,46 +3260,56 @@ struct ShoppingListEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    HStack(spacing: 12) {
-                        EmojiKeyboardButton(emoji: $emoji)
-                            .disabled(isGuestShare)
-                        TextField("Listenname", text: $name)
-                    }
-                } header: {
-                    Text("Name")
-                } footer: {
-                    if isGuestShare {
-                        Text("Symbol und Name legt der Eigentümer der Liste fest.")
-                    }
-                }
-
-                Section {
-                    Picker("Markt-Layout", selection: $selectedLayoutID) {
-                        ForEach(layouts) { layout in
-                            Text(layout.name).tag(Optional(layout.id))
+                if canCreate {
+                    Section {
+                        HStack(spacing: 12) {
+                            EmojiKeyboardButton(emoji: $emoji)
+                                .disabled(isGuestShare)
+                            TextField("Listenname", text: $name)
+                        }
+                    } header: {
+                        Text("Name")
+                    } footer: {
+                        if isGuestShare {
+                            Text("Symbol und Name legt der Eigentümer der Liste fest.")
                         }
                     }
-                    Button("Neues Layout erstellen...") {
-                        showingNewLayoutAlert = true
-                    }
-                } footer: {
-                    Text("Legt fest, welche Kategorien und deren Reihenfolge diese Liste verwendet.")
-                }
 
-                Section {
-                    Picker("Finanzkategorie", selection: $selectedFinanceCategoryName) {
-                        Text("Keine").tag(String?.none)
-                        ForEach(financeCategories) { category in
-                            Text("\(category.emoji) \(category.name)").tag(Optional(category.name))
+                    Section {
+                        Picker("Markt-Layout", selection: $selectedLayoutID) {
+                            ForEach(layouts) { layout in
+                                Text(layout.name).tag(Optional(layout.id))
+                            }
                         }
+                        Button("Neues Layout erstellen...") {
+                            showingNewLayoutAlert = true
+                        }
+                    } footer: {
+                        Text("Legt fest, welche Kategorien und deren Reihenfolge diese Liste verwendet.")
                     }
-                } footer: {
-                    Text("Wird vorgeschlagen, wenn du nach einem Einkauf eine Buchung anlegst.")
+
+                    Section {
+                        Picker("Finanzkategorie", selection: $selectedFinanceCategoryName) {
+                            Text("Keine").tag(String?.none)
+                            ForEach(financeCategories) { category in
+                                Text("\(category.emoji) \(category.name)").tag(Optional(category.name))
+                            }
+                        }
+                    } footer: {
+                        Text("Wird vorgeschlagen, wenn du nach einem Einkauf eine Buchung anlegst.")
+                    }
                 }
 
                 if !isEditing {
                     joinSection
+
+                    if !canCreate {
+                        Section {
+                            Text("Eigene Listen anlegen gehört zu YuTrack Pro. Mitmachen kannst du überall, wo du eingeladen wirst.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
 
                 if isEditing {
@@ -3307,15 +3327,17 @@ struct ShoppingListEditorView: View {
                     }
                 }
             }
-            .navigationTitle(isEditing ? "Liste bearbeiten" : "Neue Liste")
+            .navigationTitle(editorTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Abbrechen") { dismiss() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { save() }
-                        .disabled(!canSave)
+                if canCreate {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Sichern") { save() }
+                            .disabled(!canSave)
+                    }
                 }
             }
             .onAppear {
@@ -3358,6 +3380,11 @@ struct ShoppingListEditorView: View {
 
     // Ein Code wird vorgelesen und abgetippt, ein Link angetippt und eingefuegt -- beide Wege
     // muenden in `InviteCode.extract`, damit es egal ist, was hier landet.
+    private var editorTitle: LocalizedStringKey {
+        if isEditing { return "Liste bearbeiten" }
+        return canCreate ? "Neue Liste" : "Liste beitreten"
+    }
+
     private var joinSection: some View {
         Section {
             HStack {

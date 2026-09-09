@@ -65,6 +65,7 @@ struct SettingsView: View {
     @State private var targetsCache = NutritionTargetsCache()
 
     @Environment(FinanceLockController.self) private var financeLock
+    @Environment(EntitlementController.self) private var entitlement
     @Environment(AccountController.self) private var appleSignIn
     @Environment(\.measurementSystem) private var measurementSystem
 
@@ -351,6 +352,8 @@ struct SettingsView: View {
         if let userSettings {
             @Bindable var bindableSettings = userSettings
             Form {
+                ProSettingsSection(entitlement: entitlement, accent: userSettings.theme.primaryAccent)
+
                 AppStartSettingsSection(settings: userSettings)
 
                 MeasurementSettingsSection(settings: userSettings)
@@ -881,6 +884,43 @@ struct SettingsView: View {
         }
     }
 
+}
+
+// Der Stand des Abos, und ein Weg zu dem, was dazugehoert. Sichtbar erst, wenn ueberhaupt etwas
+// erzwungen wird -- solange es nichts zu kaufen gibt, waere jeder Hinweis darauf Werbung fuer
+// etwas, das es nicht gibt.
+private struct ProSettingsSection: View {
+    let entitlement: EntitlementController
+    let accent: Color
+
+    var body: some View {
+        if entitlement.showsUpgradePaths {
+            Section {
+                NavigationLink {
+                    ProPaywallView(highlighted: .calories, accent: accent)
+                        .navigationTitle("YuTrack Pro")
+                        .navigationBarTitleDisplayMode(.inline)
+                } label: {
+                    LabeledContent("YuTrack Pro") {
+                        Text(entitlement.isPro ? "Aktiv" : "Nicht aktiv")
+                    }
+                }
+            }
+        }
+
+        #if DEBUG
+        Section {
+            Toggle("Als kostenloses Konto ansehen", isOn: Binding(
+                get: { entitlement.previewsFreeAccount },
+                set: { entitlement.previewsFreeAccount = $0 }
+            ))
+        } header: {
+            Text("Nur in der Entwicklung")
+        } footer: {
+            Text("Zeigt die App so, wie sie ohne Abo aussieht. Ändert nichts am Konto und nichts auf dem Server.")
+        }
+        #endif
+    }
 }
 
 private struct AppStartSettingsSection: View {

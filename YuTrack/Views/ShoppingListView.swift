@@ -467,19 +467,12 @@ struct ShoppingListView: View {
         let directory = ShoppingMemberDirectory.shared
         guard directory.isShared(listID: list.id) else { return nil }
 
+        // Eigene Artikel tragen kein Bild: man weiss, was man selbst aufgeschrieben hat. Dieselbe
+        // Regel wie bei den ungelesenen und den waehrend des Einkaufs nachgetragenen Artikeln --
+        // der Avatar sagt "das war jemand anderes", und bei einer Reihe eigener Zeilen sagte er
+        // nichts und nahm nur Platz.
         let creator = item.addedByUserRecordName.flatMap(UUID.init(uuidString:))
-        guard let creator, !directory.isCurrentUser(creator) else {
-            // Auch die eigenen Zeilen tragen Initialen oder das eigene Bild -- "Du" waere ein
-            // Avatar, der anders aussieht als der, den die anderen von einem sehen.
-            return ShoppingItemParticipantInfo(
-                displayName: directory.currentUserDisplayName
-                    ?? settings.first?.shareDisplayNameForAvatar
-                    ?? String(localized: "Du"),
-                identityKey: directory.currentUserID?.uuidString ?? "me",
-                colorSlot: settings.first?.shareAvatarColorSlot,
-                photoData: settings.first?.shareAvatarPhotoData
-            )
-        }
+        guard let creator, !directory.isCurrentUser(creator) else { return nil }
 
         return ShoppingItemParticipantInfo(
             displayName: directory.displayName(for: creator) ?? String(localized: "Unbekannt"),
@@ -2143,6 +2136,8 @@ private struct ShoppingCategoryListEditor: View {
 private struct ShoppingItemEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.measurementSystem) private var measurementSystem
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
+    @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
     @Bindable var item: ShoppingListItem
     @State private var focusedField: ShoppingInputField?
     @State private var showingCamera = false
@@ -2182,6 +2177,59 @@ private struct ShoppingItemEditor: View {
         )
     }
     
+    // In der Zeile bleibt der eigene Artikel ohne Bild -- hier steht der Urheber trotzdem, auch
+    // wenn man es selbst war. Die Zeile soll ruhig bleiben, die Detailansicht vollstaendig sein.
+    @ViewBuilder
+    private var authorSection: some View {
+        if let listID = item.list?.id,
+           ShoppingMemberDirectory.shared.isShared(listID: listID),
+           let author {
+            Section {
+                HStack(spacing: 12) {
+                    ShoppingParticipantAvatar(
+                        displayName: author.displayName,
+                        identityKey: author.identityKey,
+                        colorSlot: author.colorSlot,
+                        photoData: author.photoData,
+                        diameter: 36
+                    )
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: author.displayName)
+                        Text(item.createdAt.formatted(
+                            DateDisplay.styled(.dateTime.day().month().year().hour().minute(), format: dateDisplayFormat)
+                        ))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
+                }
+            } header: {
+                Text("Hinzugefügt von")
+            }
+        }
+    }
+
+    private var author: ShoppingItemParticipantInfo? {
+        let directory = ShoppingMemberDirectory.shared
+        let creator = item.addedByUserRecordName.flatMap(UUID.init(uuidString:))
+
+        guard let creator, !directory.isCurrentUser(creator) else {
+            return ShoppingItemParticipantInfo(
+                displayName: String(localized: "Du"),
+                identityKey: directory.currentUserID?.uuidString ?? "me",
+                colorSlot: settings.first?.shareAvatarColorSlot,
+                photoData: settings.first?.shareAvatarPhotoData
+            )
+        }
+
+        return ShoppingItemParticipantInfo(
+            displayName: directory.displayName(for: creator) ?? String(localized: "Unbekannt"),
+            identityKey: creator.uuidString,
+            colorSlot: directory.colorSlot(for: creator),
+            photoData: directory.photo(for: creator)
+        )
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -2257,6 +2305,8 @@ private struct ShoppingItemEditor: View {
                         }
                     }
                 }
+
+                authorSection
             }
             .navigationTitle("Artikel bearbeiten")
             .navigationBarTitleDisplayMode(.inline)

@@ -248,6 +248,11 @@ hinterlegt und mit einem Balken am linken Rand.
   ersten Empfangen einer Liste jeder Artikel als eben erst hinzugefuegt.
 - **Eigene Artikel bleiben ungefaerbt**, abgehakte auch: man weiss, was man selbst aufgeschrieben
   hat, und wer abhakt, hat gesehen. Dieselbe Regel wie bei den ungelesenen Artikeln.
+- **Und dieselbe beim Profilbild am Zeilenende**: es steht nur an fremden Artikeln. Der Avatar
+  sagt "das war jemand anderes" -- an einer Reihe eigener Zeilen sagte er nichts und nahm Platz.
+  **In der Detailansicht steht der Urheber trotzdem**, auch wenn man es selbst war ("Du"): die
+  Zeile soll ruhig bleiben, das Detail vollstaendig sein. Abschaltbar ist die Anzeige in der
+  Zeile ueber Einstellungen -> Einkauf.
 
 ### Vorgeschlagene Artikel (Einkauf)
 

@@ -217,6 +217,14 @@ Der Weg ist bewusst der andere als bei allem sonst hier: Trigger auf `shopping_i
 - **Vermerkt wird immer, auch wenn der Versand scheitert.** Sonst liefe ein dauerhaft kaputtes
   Geraetetoken alle 30 Sekunden erneut durch und schickte allen anderen dieselbe Mitteilung noch
   einmal. Die Liste selbst bleibt ohnehin die vollstaendige Wahrheit.
+- **Und vermerkt wird ueber die Kennungen der Zeilen, nicht ueber "alles bis zum juengsten
+  Zeitpunkt".** `created_at` hat in Postgres Mikrosekunden, `Date.parse` schneidet auf
+  Millisekunden ab -- der so gebildete Grenzwert liegt **vor** der juengsten Zeile, und genau die
+  blieb offen: sie ging bei jedem Takt erneut hinaus und stand im naechsten Stapel noch einmal
+  mit drin ("Brot, Kuchen, Gurken und weitere", obwohl Brot laengst gemeldet war). Die Kennungen
+  gehen in Haeppchen von 100 hinaus, sonst wird die URL zu lang. Was dabei nicht vermerkt werden
+  konnte, steht als Zahl in der Antwort -- eine offene Zeile meldet sich sonst nur beim Nutzer
+  und nirgends im Log.
 - **Der Trigger haengt am `insert`**, nicht am `update`: ein Upsert, der eine vorhandene Zeile
   trifft, ist ein Update -- sonst meldete jedes Abhaken den Artikel noch einmal.
 - **Eigene Artikel meldet niemand zurueck**, dieselbe Regel wie bei den ungelesenen Artikeln --

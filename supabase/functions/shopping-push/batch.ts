@@ -78,3 +78,14 @@ export function deliveries(rows: QueueRow[], members: Member[]): Delivery[] {
     }
     return result;
 }
+
+// Tausend Kennungen in einer Abfrage ergeben eine URL, die kein Server mehr annimmt. Abgehakt
+// wird trotzdem ueber die Kennungen und nicht ueber einen Zeitpunkt -- warum, steht in `index.ts`.
+export function chunked<Element>(elements: Element[], size: number): Element[][] {
+    if (size < 1) return elements.length > 0 ? [elements] : [];
+    const chunks: Element[][] = [];
+    for (let index = 0; index < elements.length; index += size) {
+        chunks.push(elements.slice(index, index + size));
+    }
+    return chunks;
+}

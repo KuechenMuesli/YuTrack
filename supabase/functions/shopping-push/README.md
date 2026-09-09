@@ -84,7 +84,9 @@ select status_code, content, created from net._http_response order by created de
 select * from public.shopping_push_queue order by created_at desc limit 20;
 ```
 
-Eine Antwort `{"faellig":0,"gesendet":0}` heisst: der Takt laeuft, es war nur nichts faellig.
+Eine Antwort `{"faellig":0,"gesendet":0,"nichtVermerkt":0}` heisst: der Takt laeuft, es war nur
+nichts faellig. Steht dort `nichtVermerkt` groesser als 0, sind Zeilen offen geblieben -- die
+gehen beim naechsten Takt erneut hinaus.
 `401 unauthorized` heisst: `PUSH_CRON_SECRET` und der Vault-Eintrag `push_cron_secret` sind nicht
 derselbe Wert. Ein Fehler beim Lesen der Tabellen heisst: `YUTRACK_SUPABASE_SECRET_KEY` fehlt oder
 ist kein Secret-Key.

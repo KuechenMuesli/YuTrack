@@ -6,7 +6,7 @@
 // einmal. Die Liste selbst bleibt ohnehin die vollstaendige Wahrheit.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { deliveries, dueListIDs, type Member, type QueueRow } from "./batch.ts";
+import { chunked, deliveries, dueListIDs, type Member, type QueueRow } from "./batch.ts";
 import { body } from "./text.ts";
 import {
     type ApnsEnvironment,
@@ -36,6 +36,7 @@ interface DeviceRow {
 const secretKey = Deno.env.get("YUTRACK_SUPABASE_SECRET_KEY") ?? "";
 const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
 const maximumRowsPerRun = 1000;
+const markChunkSize = 100;
 
 const supabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -145,6 +146,32 @@ async function deliver(dueRows: QueueRow[], listIDs: string[]): Promise<number> 
     return sent;
 }
 
+// Abgehakt wird ueber die Kennungen der Zeilen, die eben verarbeitet wurden -- **nicht** ueber
+// "alles bis zum juengsten Zeitpunkt". `created_at` hat in Postgres Mikrosekunden, `Date.parse`
+// schneidet auf Millisekunden ab: der so gebildete Grenzwert liegt vor der juengsten Zeile, und
+// genau die blieb offen. Sie wurde damit bei jedem Takt erneut verschickt und stand ausserdem im
+// naechsten Stapel noch einmal mit drin.
+//
+// Gibt zurueck, wie viele Zeilen nicht vermerkt werden konnten. Die Zahl steht in der Antwort und
+// damit in `net._http_response` -- eine Zeile, die offen bleibt, meldet sich sonst alle 30
+// Sekunden beim Nutzer und nirgends sonst.
+async function markSent(itemIDs: string[]): Promise<number> {
+    const sentAt = new Date().toISOString();
+    let unmarked = 0;
+
+    for (const chunk of chunked(itemIDs, markChunkSize)) {
+        const { error } = await supabase
+            .from("shopping_push_queue")
+            .update({ sent_at: sentAt })
+            .in("item_id", chunk);
+        if (error) {
+            unmarked += chunk.length;
+            console.error("[shopping-push] Nicht vermerkt:", error.message);
+        }
+    }
+    return unmarked;
+}
+
 async function flush(): Promise<Record<string, number>> {
     const { data: pending, error } = await supabase
         .from("shopping_push_queue")
@@ -158,26 +185,15 @@ async function flush(): Promise<Record<string, number>> {
     if (rows.length === maximumRowsPerRun) {
         console.warn("[shopping-push] Warteschlange am Limit -- es koennen Artikel unerwaehnt bleiben");
     }
-    if (rows.length === 0) return { faellig: 0, gesendet: 0 };
+    if (rows.length === 0) return { faellig: 0, gesendet: 0, nichtVermerkt: 0 };
 
     const due = new Set(dueListIDs(rows, Date.now()));
     const dueRows = rows.filter((row) => due.has(row.list_id));
-    if (dueRows.length === 0) return { faellig: 0, gesendet: 0 };
+    if (dueRows.length === 0) return { faellig: 0, gesendet: 0, nichtVermerkt: 0 };
 
     const listIDs = [...due];
     const sent = await deliver(dueRows, listIDs);
-
-    // Abgehakt wird ueber Liste und Zeitpunkt, nicht ueber die einzelnen Kennungen: tausend
-    // Kennungen in einer Abfrage ergeben eine URL, die kein Server mehr annimmt. Neuere Zeilen
-    // koennen dabei nicht mitgenommen werden -- sie tragen einen spaeteren Zeitpunkt als der
-    // juengste, der eben faellig war.
-    const cutoff = new Date(Math.max(...dueRows.map((row) => Date.parse(row.created_at)))).toISOString();
-    await supabase
-        .from("shopping_push_queue")
-        .update({ sent_at: new Date().toISOString() })
-        .in("list_id", listIDs)
-        .lte("created_at", cutoff)
-        .is("sent_at", null);
+    const unmarked = await markSent(dueRows.map((row) => row.item_id));
 
     // Aufgeraeumt wird nebenbei: die erledigten Zeilen werden sonst nie wieder angesehen.
     await supabase
@@ -185,7 +201,7 @@ async function flush(): Promise<Record<string, number>> {
         .delete()
         .lt("sent_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
 
-    return { faellig: dueRows.length, gesendet: sent };
+    return { faellig: dueRows.length, gesendet: sent, nichtVermerkt: unmarked };
 }
 
 Deno.serve(async (request) => {

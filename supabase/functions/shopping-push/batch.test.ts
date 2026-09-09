@@ -1,4 +1,4 @@
-import { dueListIDs, deliveries } from "./batch.ts";
+import { dueListIDs, deliveries, chunked } from "./batch.ts";
 
 let failures = 0;
 function check(label, actual, expected) {
@@ -61,6 +61,14 @@ check("Stapel begrenzt", d3.itemNames, ["a", "b", "c", "d"]);
 // Ohne bekannten Urheber bleibt der Stapel trotzdem stehen.
 const d4 = deliveries([row("i1", L1, null, "Brot", 90)], members);
 check("ohne Urheber", d4.map(d => [d.userID, d.actorIDs]).sort(), [[anna, []], [paul, []]].sort());
+
+// Abgehakt wird in Haeppchen, damit die URL nicht zu lang wird -- und **vollstaendig**: eine
+// Zeile, die dabei durchfaellt, meldet sich alle 30 Sekunden erneut beim Nutzer.
+check("Haeppchen teilt", chunked([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+check("Haeppchen vollstaendig", chunked([1, 2, 3, 4, 5], 2).flat(), [1, 2, 3, 4, 5]);
+check("Haeppchen exakt", chunked([1, 2, 3, 4], 2), [[1, 2], [3, 4]]);
+check("Haeppchen leer", chunked([], 100), []);
+check("Haeppchen eins", chunked([1], 100), [[1]]);
 
 console.log(failures === 0 ? "\nAlle Pruefungen bestanden." : `\n${failures} Pruefung(en) fehlgeschlagen.`);
 process.exitCode = failures === 0 ? 0 : 1;

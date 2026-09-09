@@ -640,6 +640,10 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   machen sie tragfaehig: sieben Tage Gueltigkeit, das Zurueckziehen, und eine Bremse gegen Raten
   (`shopping_invite_attempts`, zehn Fehlversuche je Konto in 15 Minuten). **Wer die Bremse
   ausbaut, muss den Code verlaengern.**
+- **Derselbe Code wird nur einmal von selbst probiert** (`autoAttemptedCode`): sobald die sechste
+  Ziffer steht, laeuft der Beitritt los, und jeder Fehlversuch zaehlt gegen die Bremse. Er bleibt
+  dabei stumm -- wer gerade tippt, hat sich vielleicht nur vertippt, und ein Fehler mitten in der
+  Eingabe waere im Weg. Nur der ausdrueckliche Druck auf den Knopf meldet, was schiefging.
 - **Ein ungueltiger Code liefert `null` statt einer Ausnahme.** Eine Ausnahme macht die ganze
   Transaktion rueckgaengig -- samt dem gerade gezaehlten Fehlversuch. Die Bremse haette dann nie
   gebremst. Nur der Fall, der selbst nichts schreibt (zu viele Versuche), darf abbrechen.
@@ -650,6 +654,17 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   Eigentuemer eine Sammlung von Links, von denen er keinen mehr zuordnen kann. Die Rolle am Code
   laesst sich nachtraeglich aendern; sie gilt fuer **kuenftige** Beitritte. Wer schon dabei ist,
   behaelt seine Rolle: die steht in der Mitgliederliste, nicht am Code.
+- **Eine fremde Liste wird verlassen, nicht geloescht** (`ShoppingListRemoval`). Beides sah
+  vorher gleich aus, und das Ergebnis war fatal: der Abgleich trug einen Grabstein ein, und die
+  Liste war fuer **alle** weg -- auch fuer den Eigentuemer. Zwei Seiten sichern das:
+  `guard_shopping_list_deletion` weist auf dem Server jedes `deleted_at` ab, das nicht vom
+  Eigentuemer kommt (die Richtlinie allein kann das nicht -- sie kennt keine Spalten, und ein
+  Bearbeiter muss Name und Kategorien aendern duerfen), und die App versucht es gar nicht erst.
+  **Die Reihenfolge beim Verlassen ist die Sache**: erst die Mitgliedschaft auf dem Server, dann
+  der zuletzt geeinigte Stand (`forgetSyncState`), dann der lokale Bestand. Umgekehrt speichert
+  das Loeschen, `didSave` stoesst das Hochladen an, und der Planer sieht "hier weg, dort
+  bekannt" -- genau der Grabstein, der vermieden werden soll. Verlassen darf auch die letzte
+  Liste sein, sonst sitzt man in der Liste eines anderen fest.
 - **Kein Leserecht auf fremde Profile**: sichtbar sind das eigene und die Profile von Leuten, mit
   denen man eine Liste teilt.
 - **Die lokalen Speicher gehoeren zum Konto, nicht zum Geraet.** Meldet sich jemand anderes an,

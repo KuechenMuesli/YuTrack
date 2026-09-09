@@ -306,8 +306,8 @@ struct SettingsView: View {
         switch page {
         case .profile: profileDestination
         case .app: appDestination
-        case .shopping: shoppingDestination
         case .nutrition: nutritionDestination
+        case .shopping: shoppingDestination
         case .finance: financeDestination
         }
     }
@@ -1030,21 +1030,21 @@ private struct HeightInputRow: View {
 nonisolated enum SettingsPage: String, Identifiable, CaseIterable {
     case profile
     case app
-    case shopping
     case nutrition
+    case shopping
     case finance
 
     var id: Self { self }
 
     // Alles ausser dem Profil: das steht als eigene Zeile mit Bild und Namen darueber.
-    static var pushablePages: [SettingsPage] { [.app, .shopping, .nutrition, .finance] }
+    static var pushablePages: [SettingsPage] { [.app, .nutrition, .shopping, .finance] }
 
     var title: LocalizedStringKey {
         switch self {
         case .profile: "Profil & Account"
         case .app: "App"
-        case .shopping: "Einkauf"
         case .nutrition: "Ernährung & Ziele"
+        case .shopping: "Einkauf"
         case .finance: "Finanzen"
         }
     }
@@ -1053,8 +1053,8 @@ nonisolated enum SettingsPage: String, Identifiable, CaseIterable {
         switch self {
         case .profile: "person.crop.circle"
         case .app: "app"
-        case .shopping: "cart"
         case .nutrition: "flame"
+        case .shopping: "cart"
         case .finance: "chart.pie"
         }
     }

@@ -492,7 +492,8 @@ struct ShoppingListView: View {
     // Nicht in einer `@State`-Kopie festhalten: die wurde nur einmal beim Erscheinen der View
     // gesetzt und blieb `nil` stehen, wenn genau dieser eine Aufloesungsversuch scheiterte
     private func participantInfo(for item: ShoppingListItem) -> ShoppingItemParticipantInfo? {
-        serverParticipantInfo(for: item)
+        guard settings.first?.showsShoppingParticipantAvatars ?? true else { return nil }
+        return serverParticipantInfo(for: item)
     }
 
     // Waehrend des Einkaufs steht man im Laden und liest die Liste von oben nach unten. Traegt

@@ -193,6 +193,9 @@ class UserSettings {
     // Fuer die eigenen Initialen im Avatar muss er deshalb einmal selbst eingetragen werden.
     var shareDisplayName: String?
     var shareAvatarColorSlot: Int?
+    // Wer einen Artikel aufgeschrieben hat, steht als Bild am Zeilenende. In einer Liste, die man
+    // allein fuehrt, sagt es nichts -- abschaltbar, standardmaessig an.
+    var showsShoppingParticipantAvatars: Bool = true
     var shareAvatarPhotoData: Data?
     // Der zuletzt hochgeladene Stand des eigenen Bildes. Ohne ihn liefe es bei jedem Abgleich
     // erneut hoch -- und ein ausgetauschtes Bild fiele nicht auf.

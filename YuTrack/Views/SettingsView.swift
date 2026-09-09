@@ -306,6 +306,7 @@ struct SettingsView: View {
         switch page {
         case .profile: profileDestination
         case .app: appDestination
+        case .shopping: shoppingDestination
         case .nutrition: nutritionDestination
         case .finance: financeDestination
         }
@@ -319,6 +320,21 @@ struct SettingsView: View {
                 settings: userSettings,
                 pendingCrop: $pendingProfileCrop
             )
+        }
+    }
+
+    @ViewBuilder
+    private var shoppingDestination: some View {
+        if let userSettings {
+            @Bindable var bindableSettings = userSettings
+            Form {
+                Section {
+                    Toggle("Profilbilder in der Liste", isOn: $bindableSettings.showsShoppingParticipantAvatars)
+                } footer: {
+                    Text("Zeigt am Ende jeder Zeile, wer den Artikel aufgeschrieben hat. Nur in geteilten Listen.")
+                }
+            }
+            .navigationTitle("Einkauf")
         }
     }
 
@@ -1014,18 +1030,20 @@ private struct HeightInputRow: View {
 nonisolated enum SettingsPage: String, Identifiable, CaseIterable {
     case profile
     case app
+    case shopping
     case nutrition
     case finance
 
     var id: Self { self }
 
     // Alles ausser dem Profil: das steht als eigene Zeile mit Bild und Namen darueber.
-    static var pushablePages: [SettingsPage] { [.app, .nutrition, .finance] }
+    static var pushablePages: [SettingsPage] { [.app, .shopping, .nutrition, .finance] }
 
     var title: LocalizedStringKey {
         switch self {
         case .profile: "Profil & Account"
         case .app: "App"
+        case .shopping: "Einkauf"
         case .nutrition: "Ernährung & Ziele"
         case .finance: "Finanzen"
         }
@@ -1035,6 +1053,7 @@ nonisolated enum SettingsPage: String, Identifiable, CaseIterable {
         switch self {
         case .profile: "person.crop.circle"
         case .app: "app"
+        case .shopping: "cart"
         case .nutrition: "flame"
         case .finance: "chart.pie"
         }

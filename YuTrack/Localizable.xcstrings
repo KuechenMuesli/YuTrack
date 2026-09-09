@@ -1,6 +1,28 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "Profilbilder in der Liste" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile pictures in the list"
+          }
+        }
+      }
+    },
+    "Zeigt am Ende jeder Zeile, wer den Artikel aufgeschrieben hat. Nur in geteilten Listen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows at the end of each row who wrote the item down. Shared lists only."
+          }
+        }
+      }
+    },
     "Mitglieder" : {
       "extractionState" : "manual",
       "localizations" : {

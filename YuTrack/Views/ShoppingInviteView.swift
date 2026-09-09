@@ -48,8 +48,6 @@ struct ShoppingListManagementView: View {
                     }
                 } header: {
                     Text("Nur für dich")
-                } footer: {
-                    Text("Wird vorgeschlagen, wenn du nach einem Einkauf eine Buchung anlegst. Diese Wahl bleibt auf deinem Gerät.")
                 }
 
                 if canManage {
@@ -65,7 +63,7 @@ struct ShoppingListManagementView: View {
                 membersSection
 
                 Section {
-                    DestructiveRowButton(title: "Liste verlassen") {
+                    DestructiveRowButton(title: isLastMember ? "Liste löschen" : "Liste verlassen") {
                         showingLeaveConfirmation = true
                     }
                 } footer: {
@@ -80,6 +78,9 @@ struct ShoppingListManagementView: View {
                     }
                 }
             }
+            // Die Emoji-Tastatur laesst sich damit nach unten wegwischen -- sie hat keine eigene
+            // Taste dafuer.
+            .scrollDismissesKeyboard(.interactively)
             .task {
                 await loadMembers()
             }
@@ -90,8 +91,11 @@ struct ShoppingListManagementView: View {
                     Button("Fertig") { dismiss() }
                 }
             }
-            .alert("Liste verlassen?", isPresented: $showingLeaveConfirmation) {
-                Button("Verlassen", role: .destructive) { leave() }
+            .alert(
+                isLastMember ? "Liste löschen?" : "Liste verlassen?",
+                isPresented: $showingLeaveConfirmation
+            ) {
+                Button(isLastMember ? "Löschen" : "Verlassen", role: .destructive) { leave() }
                 Button("Abbrechen", role: .cancel) {}
             } message: {
                 Text(leaveFooter)
@@ -104,12 +108,12 @@ struct ShoppingListManagementView: View {
     @ViewBuilder
     private var headerSection: some View {
         Section {
-            VStack(spacing: 12) {
+            VStack(spacing: 6) {
                 if canManage {
-                    EmojiKeyboardButton(emoji: emojiBinding)
+                    EmojiKeyboardButton(emoji: emojiBinding, diameter: 96)
                 } else {
                     Text(list.displayEmoji)
-                        .font(.largeTitle)
+                        .font(.system(size: 56))
                 }
 
                 if canManage {
@@ -122,7 +126,7 @@ struct ShoppingListManagementView: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
         }
@@ -199,8 +203,14 @@ struct ShoppingListManagementView: View {
         Binding(get: { list.displayEmoji }, set: { list.emoji = $0 })
     }
 
+    // Die Mitgliederliste kommt erst nach dem Laden; solange sie leer ist, ist man allein --
+    // eine Liste ohne geladene Mitglieder ist entweder nicht geteilt oder noch nicht geantwortet.
+    private var isLastMember: Bool {
+        members.count <= 1
+    }
+
     private var leaveFooter: String {
-        if members.count <= 1 {
+        if isLastMember {
             return String(localized: "Du bist die einzige Person in dieser Liste – sie wird damit gelöscht.")
         }
         if isOwner {

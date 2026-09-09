@@ -764,6 +764,9 @@ struct AddTransactionCategoryView: View {
 
 struct EmojiKeyboardButton: View {
     @Binding var emoji: String
+    // Der Standard ist die Groesse in den Formularzeilen; wo das Emoji die Ueberschrift ist,
+    // bekommt es mehr Platz.
+    var diameter: CGFloat = 48
     @State private var isKeyboardActive = false
     
     var body: some View {
@@ -771,8 +774,8 @@ struct EmojiKeyboardButton: View {
             isKeyboardActive = true
         } label: {
             Text(emoji)
-                .font(.title2)
-                .frame(width: 48, height: 48)
+                .font(.system(size: diameter * 0.55))
+                .frame(width: diameter, height: diameter)
                 .background(Color(uiColor: .secondarySystemGroupedBackground), in: Circle())
                 .overlay {
                     Circle()

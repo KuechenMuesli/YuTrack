@@ -100,17 +100,6 @@
         }
       }
     },
-    "Wird vorgeschlagen, wenn du nach einem Einkauf eine Buchung anlegst. Diese Wahl bleibt auf deinem Gerät." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suggested when you record a transaction after shopping. This choice stays on your device."
-          }
-        }
-      }
-    },
     "Gilt für alle, die ab jetzt beitreten. Wer schon dabei ist, behält seine Rechte – die lassen sich je Person ändern." : {
       "extractionState" : "manual",
       "localizations" : {

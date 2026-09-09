@@ -232,7 +232,26 @@ final class ShoppingSyncEngine {
         await refreshDirectory(userID: userID, listIDs: Array(survivingByID.keys), in: modelContext)
 
         state.save(for: userID)
-        try? modelContext.save()
+        persist(modelContext)
+
+        // Nach dem Speichern: zwei Objekte mit derselben Kennung sind fuer die Oberflaeche
+        // derselbe Eintrag -- sie stehen doppelt da, und eine Wischgeste faerbt beide Zeilen rot.
+        // Aufgeraeumt wurde das bisher nur beim Start und beim Wechsel nach vorn; entsteht ein
+        // Doppel waehrend der Abgleich laeuft, blieb es bis zum naechsten Start stehen.
+        ShoppingDataMigrations.deduplicateShoppingListsAndItems(in: modelContext)
+    }
+
+    // Nicht `try?`: schlaegt das Speichern fehl, bleiben die gerade angelegten Artikel als
+    // unbestaetigte Einfuegungen liegen -- der naechste Durchgang findet sie nicht und legt sie
+    // ein zweites Mal an. Genau so entstehen Doppel, die ein Neustart wieder wegnimmt. Verschluckt
+    // sieht das aus wie ein gelungener Abgleich.
+    private func persist(_ modelContext: ModelContext) {
+        do {
+            try modelContext.save()
+        } catch {
+            lastFailure = error.localizedDescription
+            print("[YuTrack] Abgleich Einkauf: Speichern fehlgeschlagen -- \(error)")
+        }
     }
 
     // Bilder laufen neben dem Fingerabdruck-Vergleich, nicht darin: ein neu aufgenommenes Foto
@@ -317,7 +336,7 @@ final class ShoppingSyncEngine {
             }
         }
 
-        try? modelContext.save()
+        persist(modelContext)
     }
 
     private func creator(of item: ShoppingListItem) -> UUID? {
@@ -376,7 +395,7 @@ final class ShoppingSyncEngine {
                     profile.avatarColorSlot = settings?.shareAvatarColorSlot
                     try await backend.shopping.upsertOwnProfile(profile)
                     settings?.shareAvatarPhotoFingerprint = digest
-                    try? modelContext.save()
+                    persist(modelContext)
                 } catch {
                     ShoppingSyncLog.failure(error)
                 }
@@ -393,7 +412,7 @@ final class ShoppingSyncEngine {
                 profile.avatarPath = nil
                 try await backend.shopping.upsertOwnProfile(profile)
                 settings?.shareAvatarPhotoFingerprint = nil
-                try? modelContext.save()
+                persist(modelContext)
             } catch {
                 ShoppingSyncLog.failure(error)
             }
@@ -403,7 +422,7 @@ final class ShoppingSyncEngine {
             if let data = try? await backend.images.downloadProfilePhoto(path: path) {
                 settings?.shareAvatarPhotoData = data
                 settings?.shareAvatarPhotoFingerprint = ShoppingSyncFingerprint.image(data)
-                try? modelContext.save()
+                persist(modelContext)
             }
         }
 
@@ -505,7 +524,7 @@ final class ShoppingSyncEngine {
         // sind fuer die Oberflaeche derselbe Eintrag: sie stehen doppelt da, und eine Wischgeste
         // faerbt beide Zeilen rot. Bemerkt wurde es erst beim naechsten Start, weil
         // `deduplicateShoppingListsAndItems` dort aufraeumt.
-        let knownByID = Dictionary(allItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var knownByID = Dictionary(allItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         let remoteItems = try await backend.shopping.items(inLists: Array(lists.keys), changedSince: nil)
         let remoteByID = Dictionary(remoteItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -524,7 +543,10 @@ final class ShoppingSyncEngine {
 
         for id in plan.apply {
             guard let payload = remoteByID[id], let list = lists[payload.listID] else { continue }
-            let item = knownByID[id] ?? {
+            let item: ShoppingListItem
+            if let existing = knownByID[id] {
+                item = existing
+            } else {
                 let created = ShoppingListItem(name: payload.name, categoryName: payload.categoryName)
                 created.id = payload.id
                 created.list = list
@@ -533,8 +555,11 @@ final class ShoppingSyncEngine {
                 // hinzugefuegt.
                 created.createdAt = payload.createdAt
                 modelContext.insert(created)
-                return created
-            }()
+                // Sofort vermerken: `plan.apply` ist eine Liste, keine Menge, und ein zweites Mal
+                // dieselbe Kennung darf kein zweites Objekt ergeben.
+                knownByID[id] = created
+                item = created
+            }
             item.name = payload.name
             item.quantity = payload.quantity
             item.unit = ShoppingUnit.canonical(payload.unit ?? ShoppingUnit.defaultUnit)

@@ -847,6 +847,12 @@ Anmeldung tut er nichts.
   Zeitstempel haengt an deren Uhren. Dieselbe Entscheidung wie im CloudKit-Abgleich.
 - **Ein hier geloeschter Eintrag wird dort zum Grabstein** (`deleted_at`), nicht zur entfernten
   Zeile. Sonst erfaehrt ein zweites Geraet nie davon und legt ihn beim naechsten Senden wieder an.
+- **Speichern im Abgleich wird nicht verschluckt** (`persist`). Schlaegt es fehl, bleiben die
+  gerade angelegten Artikel als unbestaetigte Einfuegungen liegen -- der naechste Durchgang findet
+  sie nicht und legt sie ein zweites Mal an. Genau so entstehen Doppel, die ein Neustart wieder
+  wegnimmt, ohne dass je etwas im Log stand. Mit `try?` sieht das aus wie ein gelungener Abgleich.
+- **Aufgeraeumt wird auch nach dem Abgleich**, nicht nur beim Start und beim Wechsel nach vorn:
+  entsteht ein Doppel waehrend die App laeuft, stuende es sonst bis zum naechsten Start da.
 - **Ein Nachschlagen, das danebengreifen kann, darf nicht in ein Einfuegen muenden.** Die Artikel
   wurden in der Menge der abgeglichenen Listen gesucht, aber unbedingt angelegt -- wer durch diese
   Einschraenkung fiel, bekam ein **zweites** Objekt mit derselben Kennung. Zwei Objekte mit

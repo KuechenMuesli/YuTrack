@@ -3741,6 +3741,9 @@ struct ShoppingListsHomeView: View {
                             systemImage: isGuest ? "rectangle.portrait.and.arrow.right" : "trash"
                         )
                     }
+                    // Ohne diese Zeile schlaegt der Akzent aus `ContentView` bis hierher durch
+                    // und faerbt die Wisch-Aktion orange statt rot.
+                    .tint(AppTheme.standard.destructiveColor)
                 }
             }
             .onMove(perform: moveLists)

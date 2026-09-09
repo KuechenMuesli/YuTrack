@@ -28,7 +28,9 @@ Konkret bedeutet das in diesem Projekt:
   färbt sein Label damit **selbst** ein. Was von außen darüberliegt – `tint`, `foregroundStyle`,
   ein eigener `ButtonStyle` – kommt dagegen nicht an, denn die innere Farbe gewinnt. Es hilft nur
   `.buttonStyle(.plain)` **und** die Farbe **im** Label; darum ein eigener View und kein Modifier.
-  In **Wisch-Aktionen** ist es umgekehrt: dort greift `.tint(theme.destructiveColor)`.
+  In **Wisch-Aktionen** ist es umgekehrt: dort greift `.tint(theme.destructiveColor)` -- und sie
+  ist dort **Pflicht**, denn ohne sie schlaegt der Akzent bis in die Wischgeste durch und faerbt
+  auch eine destruktive Aktion orange.
 - **Fehlermeldungen des Servers stehen in richtigem Deutsch**, mit Umlauten und ß. Die
   ASCII-Schreibweise der Migrationen gilt für Kommentare, nicht für Text, den jemand liest –
   einen technischen Grund gibt es nicht.
@@ -685,9 +687,16 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   selbst etwas -- sonst setzt sich ein Admin selbst zum Eigentuemer oder entzieht ihm die Liste.
 - **Eigentum wechselt als eine Funktion** (`transfer_shopping_list_ownership`): die Spalte
   `owner_id` an der Liste und die Rollen der beiden Beteiligten muessen zusammen umspringen,
-  sonst hat die Liste zwischendrin zwei Eigentuemer oder keinen. Die Reihenfolge darin ist nicht
-  beliebig -- erst die Mitgliederzeilen, solange der Aufrufer noch Eigentuemer ist, sonst weist
-  die Sperre oben seine eigene Uebergabe ab.
+  sonst hat die Liste zwischendrin zwei Eigentuemer oder keinen.
+  **Die Reihenfolge darin ist der ganze Trick**, weil zwei Sperren gegenlaeufig sind:
+  `protect_list_owner` verbietet, der Zeile des Eigentuemers (also dem, der in `owner_id` steht)
+  eine andere Rolle zu geben; `guard_shopping_member_roles` verbietet, "owner" zu vergeben, wenn
+  man nicht selbst Eigentuemer ist. Richtig ist deshalb: **erst `owner_id`**, dann die Zeile des
+  Neuen auf "owner", **zuletzt** die eigene auf "admin". Dass die beiden letzten Schritte
+  trotzdem durchkommen, liegt daran, dass `is_list_owner` auch die Mitgliedszeile prueft -- der
+  Aufrufer gilt bis zum letzten Schritt noch als Eigentuemer. Wer die Reihenfolge umstellt,
+  bricht eine der beiden Sperren; die andere Richtung meldet
+  "Der Eigentümer behält seine Rolle".
 - **Kein Leserecht auf fremde Profile**: sichtbar sind das eigene und die Profile von Leuten, mit
   denen man eine Liste teilt.
 - **Die lokalen Speicher gehoeren zum Konto, nicht zum Geraet.** Meldet sich jemand anderes an,

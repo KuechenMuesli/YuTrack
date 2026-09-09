@@ -1641,6 +1641,83 @@
         }
       }
     },
+    "Belege" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receipts"
+          }
+        }
+      }
+    },
+    "Belege, die du an eine Buchung hängst, sammeln sich hier." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receipts you attach to a transaction collect here."
+          }
+        }
+      }
+    },
+    "Beleg oder Buchung suchen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search receipt or transaction"
+          }
+        }
+      }
+    },
+    "Buchung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transaction"
+          }
+        }
+      }
+    },
+    "Keine Belege" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No receipts"
+          }
+        }
+      }
+    },
+    "Ohne Buchung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without transaction"
+          }
+        }
+      }
+    },
+    "%lld Belege" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld receipts"
+          }
+        }
+      }
+    },
     "Beleg ansehen" : {
       "localizations" : {
         "en" : {

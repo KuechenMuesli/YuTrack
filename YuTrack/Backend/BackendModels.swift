@@ -38,10 +38,24 @@ nonisolated struct RemoteShoppingItem: Codable, Equatable, Sendable, Identifiabl
 
 nonisolated enum RemoteShoppingRole: String, Codable, Sendable, CaseIterable {
     case owner
+    // Alles, was der Eigentuemer darf, ausser der Liste ihren Eigentuemer nehmen: einladen,
+    // Mitglieder verwalten, Name, Symbol und Layout aendern. Loeschen bleibt beim Eigentuemer.
+    case admin
     case editor
     case viewer
 
     var canEdit: Bool { self != .viewer }
+
+    var canManageMembers: Bool { self == .owner || self == .admin }
+
+    var displayName: String {
+        switch self {
+        case .owner: String(localized: "Eigentümer")
+        case .admin: String(localized: "Admin")
+        case .editor: String(localized: "Darf ändern")
+        case .viewer: String(localized: "Darf nur lesen")
+        }
+    }
 }
 
 nonisolated struct RemoteShoppingMember: Codable, Equatable, Sendable {

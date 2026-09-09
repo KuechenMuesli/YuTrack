@@ -69,6 +69,10 @@ nonisolated protocol ShoppingSyncService: Sendable {
     func profiles(ids: [UUID]) async throws -> [RemoteProfile]
     func setMember(_ member: RemoteShoppingMember) async throws
     func removeMember(userID: UUID, fromList listID: UUID) async throws
+    // Eigentum wechselt als **eine** Funktion: die Spalte an der Liste und die Rollen der beiden
+    // Beteiligten muessen zusammen umspringen, sonst hat die Liste zwischendrin zwei
+    // Eigentuemer oder keinen.
+    func transferOwnership(ofList listID: UUID, to userID: UUID) async throws
     func upsertOwnProfile(_ profile: RemoteProfile) async throws
     // Ein Grabstein braucht die alte Zeile nicht: gesetzt wird eine einzige Spalte. Das ist der
     // Unterschied, der das sofortige Hochladen ohne vorheriges Holen ueberhaupt erlaubt.
@@ -152,6 +156,7 @@ nonisolated struct UnconfiguredShoppingSyncService: ShoppingSyncService {
     func profiles(ids: [UUID]) async throws -> [RemoteProfile] { throw BackendError.notConfigured }
     func setMember(_ member: RemoteShoppingMember) async throws { throw BackendError.notConfigured }
     func removeMember(userID: UUID, fromList listID: UUID) async throws { throw BackendError.notConfigured }
+    func transferOwnership(ofList listID: UUID, to userID: UUID) async throws { throw BackendError.notConfigured }
     func upsertOwnProfile(_ profile: RemoteProfile) async throws { throw BackendError.notConfigured }
     func markDeleted(_ ids: [UUID], of kind: ShoppingRecordKind) async throws { throw BackendError.notConfigured }
 }

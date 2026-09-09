@@ -82,6 +82,15 @@ enum AppTheme: String, CaseIterable, Codable, Identifiable {
     var destructiveColor: Color { .red }
 }
 
+// `role: .destructive` allein faerbt hier nichts rot: `ContentView` legt den Theme-Akzent als
+// `tint` ueber die ganze Oberflaeche, und der gewinnt gegen die Rolle. Rot muss deshalb ebenfalls
+// als `tint` kommen -- ein `foregroundStyle` am Label ueberschreibt der Knopfstil wieder.
+extension View {
+    func destructiveTint() -> some View {
+        tint(AppTheme.standard.destructiveColor)
+    }
+}
+
 // Das Theme kommt einmal aus `ContentView` in die Umgebung, statt dass jede Zeile den Singleton
 // selbst abfragt: eine `@Query` je Zeile heisst eine Abfrage je Zeile und ein Neuzeichnen aller
 // Zeilen bei jedem Sichern -- genau der Ruckler beim Scrollen. Dasselbe Muster wie

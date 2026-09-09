@@ -27,34 +27,49 @@ struct ShoppingInviteView: View {
                 if !members.isEmpty {
                     Section {
                         ForEach(members, id: \.userID) { member in
-                            ShoppingMemberRow(
-                                member: member,
-                                name: names[member.userID],
-                                isMe: member.userID == ShoppingMemberDirectory.shared.currentUserID,
-                                canManage: isOwner && member.role != .owner,
-                                onChangeRole: { newRole in
-                                    Task { await change(member, to: newRole) }
-                                },
-                                onRemove: {
-                                    Task { await remove(member) }
-                                }
-                            )
+                            let isMe = member.userID == ShoppingMemberDirectory.shared.currentUserID
+                            let canManage = canManageMembers && member.role != .owner && !isMe
+
+                            NavigationLink {
+                                ShoppingMemberDetailView(
+                                    member: member,
+                                    name: names[member.userID],
+                                    isMe: isMe,
+                                    canManage: canManageMembers,
+                                    canTransferOwnership: isOwner,
+                                    onChangeRole: { newRole in
+                                        Task { await change(member, to: newRole) }
+                                    },
+                                    onTransferOwnership: {
+                                        Task { await transferOwnership(to: member) }
+                                    },
+                                    onRemove: {
+                                        Task { await remove(member) }
+                                    }
+                                )
+                            } label: {
+                                ShoppingMemberRow(
+                                    member: member,
+                                    name: names[member.userID],
+                                    isMe: isMe,
+                                    canManage: canManage,
+                                    onRemove: { Task { await remove(member) } }
+                                )
+                            }
                         }
                     } header: {
                         Text("Wer Zugriff hat")
                     } footer: {
-                        if isOwner {
-                            Text("Nach links wischen entfernt jemanden von der Liste. Seine Kopie bleibt bei ihm stehen, sie wird nur nicht mehr abgeglichen.")
+                        if canManageMembers {
+                            Text("Tippe auf eine Person, um ihre Rechte zu ändern.")
                         }
                     }
                 }
 
 
-                // Einladen kann nur der Eigentuemer -- ein Gast saehe sonst einen Knopf, den der
-                // Server abweist. Die Pruefung fragt nach "fremde Liste" und nicht nach
-                // "Eigentuemer": eine gerade angelegte eigene Liste kennt noch keine
-                // Mitgliederzeile, waere danach also faelschlich fremd.
-                if !ShoppingListRemoval.isGuest(list) {
+                // Einladen koennen Eigentuemer und Admins -- ein Bearbeiter saehe sonst einen
+                // Knopf, den der Server abweist.
+                if ShoppingListRemoval.canManageList(list) {
                     inviteSection
                 }
 
@@ -137,8 +152,8 @@ struct ShoppingInviteView: View {
                     Task { await revokeInvite() }
                 } label: {
                     Label("Einladung zurückziehen", systemImage: "link.badge.plus")
-                        .foregroundStyle(.red)
                 }
+                .destructiveTint()
                 .disabled(isWorking)
             } footer: {
                 Text("Ein zurückgezogener Code funktioniert sofort nicht mehr. Wer damit schon beigetreten ist, bleibt dabei. Ein neuer Code zieht den alten ebenfalls zurück.")
@@ -217,6 +232,19 @@ struct ShoppingInviteView: View {
     // Einladen zu genau der Liste, die man eben erstellt hat -- der haeufigste Fall ueberhaupt.
     private var isOwner: Bool {
         ShoppingMemberDirectory.shared.isOwner(of: list.id)
+    }
+
+    private var canManageMembers: Bool {
+        ShoppingMemberDirectory.shared.canManageMembers(of: list.id)
+    }
+
+    private func transferOwnership(to member: RemoteShoppingMember) async {
+        do {
+            try await backend.shopping.transferOwnership(ofList: list.id, to: member.userID)
+            await loadMembers()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     private func loadMembers() async {
@@ -356,14 +384,14 @@ nonisolated enum ShoppingInviteOutcome: Sendable {
 }
 
 
-// Der Eigentuemer steht oben und laesst sich nicht aendern -- ihm die Rechte zu nehmen hiesse,
-// eine Liste ohne Eigentuemer zu hinterlassen.
+// Angetippt wird die Person, nicht ein Knopf daneben: alles, was sich an ihr aendern laesst,
+// steht auf ihrer eigenen Seite. Der Eigentuemer steht oben und laesst sich dort nicht aendern --
+// ihm die Rechte zu nehmen hiesse, eine Liste ohne Eigentuemer zu hinterlassen.
 private struct ShoppingMemberRow: View {
     let member: RemoteShoppingMember
     let name: String?
     let isMe: Bool
     let canManage: Bool
-    let onChangeRole: (RemoteShoppingRole) -> Void
     let onRemove: () -> Void
 
     private var displayName: String {
@@ -376,45 +404,162 @@ private struct ShoppingMemberRow: View {
             ShoppingParticipantAvatar(
                 displayName: displayName,
                 identityKey: member.userID.uuidString,
+                colorSlot: ShoppingMemberDirectory.shared.colorSlot(for: member.userID),
+                photoData: ShoppingMemberDirectory.shared.photo(for: member.userID),
                 diameter: 32
             )
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: displayName)
-                Text(roleTitle)
+                Text(member.role.displayName)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
             Spacer()
-
-            if canManage {
-                Menu {
-                    Button("Darf ändern") { onChangeRole(.editor) }
-                    Button("Darf nur lesen") { onChangeRole(.viewer) }
-                    Divider()
-                    Button("Entfernen", role: .destructive, action: onRemove)
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .foregroundStyle(.secondary)
-                }
-            }
         }
         .swipeActions(edge: .trailing) {
             if canManage {
                 Button(role: .destructive, action: onRemove) {
                     Label("Entfernen", systemImage: "trash")
                 }
-                .tint(AppTheme.standard.destructiveColor)
+                .destructiveTint()
             }
         }
     }
+}
 
-    private var roleTitle: LocalizedStringKey {
-        switch member.role {
-        case .owner: "Eigentümer"
-        case .editor: "Darf ändern"
-        case .viewer: "Darf nur lesen"
+// Alles zu einer Person an einer Stelle: Bild und Name oben, darunter was sie darf, darunter der
+// Weg hinaus. Die beiden schweren Schritte -- Eigentum uebergeben und entfernen -- fragen nach.
+struct ShoppingMemberDetailView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let member: RemoteShoppingMember
+    let name: String?
+    let isMe: Bool
+    let canManage: Bool
+    let canTransferOwnership: Bool
+    let onChangeRole: (RemoteShoppingRole) -> Void
+    let onTransferOwnership: () -> Void
+    let onRemove: () -> Void
+
+    @State private var showingTransferConfirmation = false
+    @State private var showingRemovalConfirmation = false
+
+    private var displayName: String {
+        if let name, !name.isEmpty { return name }
+        return isMe ? String(localized: "Du") : String(localized: "Unbekannt")
+    }
+
+    private var isOwner: Bool { member.role == .owner }
+
+    // Am eigenen Eintrag gibt es nichts einzustellen: sich selbst zu entfernen heisst, die Liste
+    // zu verlassen, und das steht dort, wo die Listen stehen.
+    private var showsActions: Bool { canManage && !isMe && !isOwner }
+
+    var body: some View {
+        List {
+            Section {
+                VStack(spacing: 12) {
+                    ShoppingParticipantAvatar(
+                        displayName: displayName,
+                        identityKey: member.userID.uuidString,
+                        colorSlot: ShoppingMemberDirectory.shared.colorSlot(for: member.userID),
+                        photoData: ShoppingMemberDirectory.shared.photo(for: member.userID),
+                        diameter: 96
+                    )
+                    VStack(spacing: 2) {
+                        Text(verbatim: displayName)
+                            .font(.title2.weight(.semibold))
+                        Text(member.role.displayName)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            }
+
+            if showsActions {
+                Section {
+                    Picker("Bearbeitungsrechte", selection: editingRole) {
+                        Text(RemoteShoppingRole.editor.displayName).tag(RemoteShoppingRole.editor)
+                        Text(RemoteShoppingRole.viewer.displayName).tag(RemoteShoppingRole.viewer)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .disabled(member.role == .admin)
+                } header: {
+                    Text("Bearbeitungsrechte")
+                } footer: {
+                    if member.role == .admin {
+                        Text("Ein Admin darf ohnehin ändern.")
+                    }
+                }
+
+                Section {
+                    Toggle("Admin", isOn: adminBinding)
+
+                    if canTransferOwnership {
+                        Button("Eigentum übertragen") {
+                            showingTransferConfirmation = true
+                        }
+                    }
+                } header: {
+                    Text("Zugriffsrechte")
+                } footer: {
+                    Text("Ein Admin darf einladen, Mitglieder verwalten und das Layout ändern – das gilt dann auf allen Geräten. Löschen und Übergeben bleiben beim Eigentümer.")
+                }
+
+                Section {
+                    Button(role: .destructive) {
+                        showingRemovalConfirmation = true
+                    } label: {
+                        Text("Nutzer entfernen")
+                    }
+                    .destructiveTint()
+                } footer: {
+                    Text("Die Liste verschwindet bei dieser Person. Ihre Kopie bleibt stehen, sie wird nur nicht mehr abgeglichen.")
+                }
+            }
         }
+        .navigationTitle(Text(verbatim: displayName))
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("Liste übergeben?", isPresented: $showingTransferConfirmation) {
+            Button("Übertragen", role: .destructive) {
+                onTransferOwnership()
+                dismiss()
+            }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("\(displayName) wird Eigentümer der Liste. Du wirst Admin und kannst die Liste danach weder löschen noch weitergeben.")
+        }
+        .alert("Person entfernen?", isPresented: $showingRemovalConfirmation) {
+            Button("Entfernen", role: .destructive) {
+                onRemove()
+                dismiss()
+            }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("\(displayName) sieht die Liste danach nicht mehr.")
+        }
+    }
+
+    private var editingRole: Binding<RemoteShoppingRole> {
+        Binding(
+            get: { member.role == .viewer ? .viewer : .editor },
+            set: { onChangeRole($0) }
+        )
+    }
+
+    // Der Schalter setzt zurueck auf "darf aendern": ein abgesetzter Admin soll nicht stumm zum
+    // Nur-Leser werden.
+    private var adminBinding: Binding<Bool> {
+        Binding(
+            get: { member.role == .admin },
+            set: { onChangeRole($0 ? .admin : .editor) }
+        )
     }
 }

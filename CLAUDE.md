@@ -23,6 +23,10 @@ Konkret bedeutet das in diesem Projekt:
   Einkaufsliste wird beim Start direkt geöffnet).
 - **Die App lernt.** Manuelle Korrekturen werden als Regel gespeichert und beim nächsten Mal angewandt
   (`ShoppingCategoryRule`, `FoodIconRule`, `FoodServingRule`). Ein Fehler soll höchstens einmal passieren.
+- **Zerstörende Knöpfe brauchen `destructiveTint()`.** `role: .destructive` allein färbt nichts
+  rot: `ContentView` legt den Theme-Akzent als `tint` über die ganze Oberfläche, und der gewinnt
+  gegen die Rolle. Ein `foregroundStyle(.red)` am Label überschreibt der Knopfstil wieder – rot
+  muss ebenfalls als `tint` kommen.
 - **Haptik auf Primäraktionen.** `UIImpactFeedbackGenerator` – `.soft`/`.light` für laufende Eingaben,
   `.medium` für Umsortieren, `.heavy` für abgeschlossene Aktionen (Buchung gespeichert, Essen getrackt,
   Barcode erkannt). Neue Primäraktionen sollen diesem Muster folgen.
@@ -665,6 +669,20 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   das Loeschen, `didSave` stoesst das Hochladen an, und der Planer sieht "hier weg, dort
   bekannt" -- genau der Grabstein, der vermieden werden soll. Verlassen darf auch die letzte
   Liste sein, sonst sitzt man in der Liste eines anderen fest.
+- **Vier Rollen, nicht drei**: Eigentuemer, **Admin**, Bearbeiter, Leser. Ein Admin darf alles
+  ausser der Liste ihren Eigentuemer nehmen -- einladen, Mitglieder verwalten, Name, Symbol und
+  Layout aendern; Loeschen und Uebergeben bleiben beim Eigentuemer. Die Rangfolge steht an einer
+  Stelle (`is_list_member`), und eine unbekannte Rolle faellt nach unten durch, nie nach oben:
+  eine aeltere App-Fassung liest `admin` als `viewer` und gibt damit zu wenig Rechte statt zu
+  viel.
+  **Zwei Sperren haengen daran** (`guard_shopping_member_roles`): die Rolle `owner` laesst sich
+  ueberhaupt nur ueber die Uebergabe vergeben, und an der Zeile des Eigentuemers aendert nur er
+  selbst etwas -- sonst setzt sich ein Admin selbst zum Eigentuemer oder entzieht ihm die Liste.
+- **Eigentum wechselt als eine Funktion** (`transfer_shopping_list_ownership`): die Spalte
+  `owner_id` an der Liste und die Rollen der beiden Beteiligten muessen zusammen umspringen,
+  sonst hat die Liste zwischendrin zwei Eigentuemer oder keinen. Die Reihenfolge darin ist nicht
+  beliebig -- erst die Mitgliederzeilen, solange der Aufrufer noch Eigentuemer ist, sonst weist
+  die Sperre oben seine eigene Uebergabe ab.
 - **Kein Leserecht auf fremde Profile**: sichtbar sind das eigene und die Profile von Leuten, mit
   denen man eine Liste teilt.
 - **Die lokalen Speicher gehoeren zum Konto, nicht zum Geraet.** Meldet sich jemand anderes an,

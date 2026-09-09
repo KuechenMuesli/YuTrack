@@ -221,6 +221,18 @@ nonisolated struct SupabaseShoppingService: ShoppingSyncService {
         _ = try await transport.send(request)
     }
 
+    func transferOwnership(ofList listID: UUID, to userID: UUID) async throws {
+        let request = try transport.rpcRequest(
+            function: "transfer_shopping_list_ownership",
+            accessToken: try await sessions.accessToken(),
+            arguments: [
+                "target_list": listID.uuidString,
+                "new_owner": userID.uuidString
+            ]
+        )
+        _ = try await transport.send(request)
+    }
+
     func upsertOwnProfile(_ profile: RemoteProfile) async throws {
         try await upsert(rows: [SupabaseProfileRow(profile)], into: "profiles")
     }

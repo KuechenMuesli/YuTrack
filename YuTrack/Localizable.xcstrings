@@ -1,6 +1,160 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "Liste übergeben?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hand on the list?"
+          }
+        }
+      }
+    },
+    "Person entfernen?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove this person?"
+          }
+        }
+      }
+    },
+    "Admin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Admin"
+          }
+        }
+      }
+    },
+    "Bearbeitungsrechte" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editing rights"
+          }
+        }
+      }
+    },
+    "Zugriffsrechte" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Access rights"
+          }
+        }
+      }
+    },
+    "Nutzer entfernen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove person"
+          }
+        }
+      }
+    },
+    "Eigentum übertragen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transfer ownership"
+          }
+        }
+      }
+    },
+    "Übertragen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transfer"
+          }
+        }
+      }
+    },
+    "Ein Admin darf ohnehin ändern." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An admin may edit anyway."
+          }
+        }
+      }
+    },
+    "Tippe auf eine Person, um ihre Rechte zu ändern." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap a person to change their rights."
+          }
+        }
+      }
+    },
+    "%@ sieht die Liste danach nicht mehr." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ will no longer see the list."
+          }
+        }
+      }
+    },
+    "%@ wird Eigentümer der Liste. Du wirst Admin und kannst die Liste danach weder löschen noch weitergeben." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ becomes the owner of the list. You become an admin and can then neither delete nor hand on the list."
+          }
+        }
+      }
+    },
+    "Die Liste verschwindet bei dieser Person. Ihre Kopie bleibt stehen, sie wird nur nicht mehr abgeglichen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list disappears for this person. Their copy stays, it is just no longer synced."
+          }
+        }
+      }
+    },
+    "Ein Admin darf einladen, Mitglieder verwalten und das Layout ändern – das gilt dann auf allen Geräten. Löschen und Übergeben bleiben beim Eigentümer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An admin may invite people, manage members and change the layout — that then applies on every device. Deleting and handing on stay with the owner."
+          }
+        }
+      }
+    },
     "Gültig bis %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6274,16 +6428,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Write to Health"
-          }
-        }
-      }
-    },
-    "Nach links wischen entfernt jemanden von der Liste. Seine Kopie bleibt bei ihm stehen, sie wird nur nicht mehr abgeglichen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Swiping left removes someone from the list. Their copy stays with them, it just stops syncing."
           }
         }
       }

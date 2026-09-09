@@ -3163,7 +3163,7 @@ struct ShoppingListEditorView: View {
 
     private var isGuestShare: Bool {
         guard case .edit(let list) = mode else { return false }
-        return list.isShared && !list.isSharedByMe
+        return !ShoppingListRemoval.canManageList(list)
     }
 
     private var isGuestList: Bool {
@@ -3227,8 +3227,8 @@ struct ShoppingListEditorView: View {
                             showingDeleteConfirmation = true
                         } label: {
                             Text(isGuestList ? "Liste verlassen" : "Liste löschen")
-                                .foregroundStyle(.red)
                         }
+                        .destructiveTint()
                         .disabled(!isGuestList && isLastRemainingList)
                     } footer: {
                         if isGuestList {
@@ -3713,9 +3713,9 @@ struct ShoppingListsHomeView: View {
                 }
                 .listRowBackground(dropHighlight(for: list))
                 .swipeActions(edge: .leading) {
-                    // Nicht fuer Gaeste: Name, Symbol und Layout bestimmt der Eigentuemer der
-                    // Liste. Der Weg hinaus liegt in der Wischgeste nach links.
-                    if !ShoppingListRemoval.isGuest(list) {
+                    // Nicht fuer Gaeste: Name, Symbol und Layout bestimmen Eigentuemer und
+                    // Admins. Der Weg hinaus liegt in der Wischgeste nach links.
+                    if ShoppingListRemoval.canManageList(list) {
                         Button {
                             editingList = list
                         } label: {

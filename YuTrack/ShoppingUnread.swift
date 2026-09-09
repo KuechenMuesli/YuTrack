@@ -55,3 +55,75 @@ nonisolated enum ShoppingUnreadStore {
         defaults.removeObject(forKey: key(for: listID))
     }
 }
+
+// Was in der Uebersicht statt "Layout · geteilt mit …" steht, sobald jemand etwas nachgetragen
+// hat: wer, und wie viel. Die Zeile beantwortet damit die Frage, die das Zeichen daneben stellt.
+//
+// Rein und deshalb isoliert pruefbar -- auch der zusammengesetzte Satz, denn der ist die Stelle,
+// an der Einzahl und Mehrzahl auseinandergehen.
+nonisolated enum ShoppingUnreadSummary {
+    struct Contribution: Equatable, Sendable {
+        let name: String?
+        let count: Int
+    }
+
+    // Haeufigste zuerst; bei Gleichstand alphabetisch, damit die Zeile nicht bei jedem Hinschauen
+    // anders aussieht. Namenlose stehen hinten -- sie tragen am wenigsten zur Antwort bei.
+    static func contributions(
+        _ entries: [ShoppingUnread.Entry],
+        since: Date?,
+        currentUserID: String?,
+        namesByUser: [String: String]
+    ) -> [Contribution] {
+        var counts: [String: Int] = [:]
+        for entry in entries where ShoppingUnread.isUnread(entry, since: since, currentUserID: currentUserID) {
+            guard let createdBy = entry.createdBy else { continue }
+            counts[createdBy, default: 0] += 1
+        }
+
+        return counts
+            .map { Contribution(name: namesByUser[$0.key], count: $0.value) }
+            .sorted { lhs, rhs in
+                if lhs.count != rhs.count { return lhs.count > rhs.count }
+                switch (lhs.name, rhs.name) {
+                case let (left?, right?):
+                    return left.localizedCaseInsensitiveCompare(right) == .orderedAscending
+                case (.some, .none):
+                    return true
+                case (.none, .some):
+                    return false
+                default:
+                    return false
+                }
+            }
+    }
+
+    static func text(for contributions: [Contribution]) -> String? {
+        let total = contributions.reduce(0) { $0 + $1.count }
+        guard total > 0 else { return nil }
+
+        let items = total == 1
+            ? String(localized: "1 Artikel")
+            : String(format: String(localized: "%lld Artikel"), total)
+
+        let names = contributions.compactMap(\.name)
+        let who: String
+        switch names.count {
+        case 0:
+            who = String(localized: "Jemand")
+        case 1:
+            who = names[0]
+        case 2:
+            who = String(format: String(localized: "%1$@ und %2$@"), names[0], names[1])
+        default:
+            who = String(format: String(localized: "%1$@ und %2$lld weitere"), names[0], names.count - 1)
+        }
+
+        let isSingleAuthor = max(names.count, contributions.count) <= 1
+        let template = isSingleAuthor
+            ? String(localized: "%1$@ hat %2$@ hinzugefügt")
+            : String(localized: "%1$@ haben %2$@ hinzugefügt")
+
+        return String(format: template, who, items)
+    }
+}

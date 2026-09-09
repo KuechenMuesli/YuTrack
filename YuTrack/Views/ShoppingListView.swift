@@ -3569,14 +3569,17 @@ struct ShoppingListsHomeView: View {
     @State private var didAutoNavigate = false
     @State private var dropTargetListID: UUID?
     @State private var unreadCounts: [UUID: Int] = [:]
+    @State private var unreadSummaries: [UUID: String] = [:]
     @Query private var allItemsForBadges: [ShoppingListItem]
 
     // Die Zahl haengt an drei Dingen, die sich unabhaengig voneinander aendern: den Artikeln, dem
     // zuletzt gesehenen Stand und dem eigenen Konto. Deshalb einmal berechnet und gehalten, statt
     // in jeder Zeile bei jeder Body-Auswertung neu.
     private func refreshUnreadCounts() {
-        let currentUserID = ShoppingMemberDirectory.shared.currentUserID?.uuidString
+        let directory = ShoppingMemberDirectory.shared
+        let currentUserID = directory.currentUserID?.uuidString
         var counts: [UUID: Int] = [:]
+        var summaries: [UUID: String] = [:]
 
         for list in lists {
             ShoppingUnreadStore.seedIfNeeded(listID: list.id)
@@ -3589,14 +3592,33 @@ struct ShoppingListsHomeView: View {
                         isCompleted: $0.isCompleted
                     )
                 }
-            counts[list.id] = ShoppingUnread.count(
-                entries,
-                since: ShoppingUnreadStore.lastSeen(listID: list.id),
-                currentUserID: currentUserID
+            let since = ShoppingUnreadStore.lastSeen(listID: list.id)
+
+            counts[list.id] = ShoppingUnread.count(entries, since: since, currentUserID: currentUserID)
+
+            let names = Dictionary(
+                entries.compactMap { entry -> (String, String)? in
+                    guard let createdBy = entry.createdBy,
+                          let id = UUID(uuidString: createdBy),
+                          let name = directory.displayName(for: id)
+                    else { return nil }
+                    return (createdBy, name)
+                },
+                uniquingKeysWith: { first, _ in first }
+            )
+
+            summaries[list.id] = ShoppingUnreadSummary.text(
+                for: ShoppingUnreadSummary.contributions(
+                    entries,
+                    since: since,
+                    currentUserID: currentUserID,
+                    namesByUser: names
+                )
             )
         }
 
         unreadCounts = counts
+        unreadSummaries = summaries
     }
 
     // Ohne Bearbeitungsmodus: ein langer Druck hebt die Zeile auf. Sie traegt zwar auch ein
@@ -3763,7 +3785,11 @@ struct ShoppingListsHomeView: View {
         List(selection: $selectedList) {
             ForEach(lists) { list in
                 NavigationLink(value: list) {
-                    ShoppingListRow(list: list, unreadCount: unreadCounts[list.id] ?? 0)
+                    ShoppingListRow(
+                        list: list,
+                        unreadCount: unreadCounts[list.id] ?? 0,
+                        unreadSummary: unreadSummaries[list.id]
+                    )
                 }
                 // Ein Artikel laesst sich aus einer Liste heraus aufnehmen, hierher
                 // zurueckwandern und auf einer anderen Liste ablegen. Eine nur lesbare
@@ -3990,6 +4016,7 @@ private struct ShoppingListRow: View {
 
     let list: ShoppingList
     let unreadCount: Int
+    let unreadSummary: String?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -4026,7 +4053,11 @@ private struct ShoppingListRow: View {
         }
     }
 
+    // Steht etwas Neues an, beantwortet die Zeile das -- Layout und Freigabe sagen in diesem
+    // Moment nichts, wonach jemand gefragt haette.
     private var subtitle: String {
+        if let unreadSummary { return unreadSummary }
+
         let layoutName = list.layout?.name ?? String(localized: "Kein Layout")
         guard list.isShared else { return layoutName }
         return "\(layoutName) · \(shareDescription)"

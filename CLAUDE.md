@@ -236,6 +236,15 @@ In der Listenuebersicht traegt eine Liste eine Zahl, wenn seit dem letzten Hinsc
   Zahl.
 - Gesehen wird beim Oeffnen **und** nach dem Abgleich in der offenen Liste -- was er gerade
   hereingeholt hat, hat man beim Hinschauen ebenfalls gesehen.
+- **Steht etwas Neues an, sagt die Uebersicht wer und wie viel** ("Paul hat 3 Artikel
+  hinzugefuegt") statt Layout und Freigabe -- die sagen in diesem Moment nichts, wonach jemand
+  gefragt haette. Zusammengesetzt wird der Satz in `ShoppingUnreadSummary` und nicht in der View:
+  dort gehen Einzahl und Mehrzahl auseinander, und das laesst sich so isoliert pruefen. Die
+  haeufigste Person steht vorn, bei Gleichstand alphabetisch -- sonst haengt die Zeile an der
+  Reihenfolge im Speicher und sieht bei jedem Hinschauen anders aus.
+- **"Geteilt mit N Personen" zaehlt die anderen, nicht alle** (`otherParticipantCount`): zu
+  zweit ist eine Liste mit **einer** Person geteilt. Man selbst zaehlt nicht zu denen, mit denen
+  man teilt.
 - **In der offenen Liste stehen genau diese Artikel leicht eingefaerbt.** Gefaerbt wird gegen den
   Stand, mit dem der Bildschirm **geoeffnet** wurde (`unreadSince`), nicht gegen den laufenden --
   der wird beim Hinschauen sofort fortgeschrieben, und die Faerbung waere im selben Moment wieder

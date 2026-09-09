@@ -94,7 +94,7 @@ class ShoppingList {
 
     @MainActor
     var shareMemberCount: Int {
-        ShoppingMemberDirectory.shared.participantCount(of: id)
+        ShoppingMemberDirectory.shared.otherParticipantCount(of: id)
     }
 
     var shareZoneName: String?

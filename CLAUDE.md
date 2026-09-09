@@ -184,6 +184,7 @@ in `InfoPlist.xcstrings`, sonst fehlt der Text im Bundle.
 |---|---|---|
 | Einkauf | `ShoppingListsHomeView` → `ShoppingListView` | `ShoppingCategoryResolver`, `ShoppingLayoutRefiler`, `ShoppingItemParser` |
 | Geteilte Listen | `ShoppingShareView` | `ShoppingShareSyncService`, `ShoppingShareCoordinator`, `ShoppingShareRecords` |
+| Community Layouts | `ShoppingLayoutsView` → `CommunityLayoutsView` | `CommunityLayoutService`, `SupabaseCommunityLayoutService` |
 | Finanzen | `FinanceView` → `AddTransactionView` | `RecurringTransactionService`, `FinanceImportService` |
 | Kalorien | `CalorieView` → `MealJournalView` → `FoodMacroDetailView` | `FoodProductLookup`, `NutritionTargets`, `NutritionImportService` |
 | Einstellungen | `SettingsView` | Import, Kategorien, wiederkehrende Buchungen, Design |
@@ -439,6 +440,28 @@ Wortvektoren (`wordEmbedding`) und vergleicht Wort gegen Wort, weil die nur einz
 kennen. Die Schwellen unterscheiden sich dabei bewusst (`requiredDistance(hasLearnedEvidence:)`) –
 Wortvektoren liegen enger beieinander, mit den Satz-Schwellen käme nie etwas durch. Ohne diese
 Stufe fiel auf Geräten ohne Apple Intelligence **jeder** Artikel sofort auf „Sonstiges“.
+
+**Eine einmal getroffene Zuordnung gehoert zum Layout und bleibt dort.** Wechselt eine Liste ihr
+Layout, ordnet `ShoppingLayoutRefiler` neu ein -- aber nur, was dieses Layout noch nicht kennt.
+Drei Dinge halten das zusammen:
+
+- **Gemerkt wird jede Einordnung, nicht nur eine sichere.** Frueher hing das an
+  `resolution.shouldRemember`; kam die Antwort aus der Aehnlichkeitssuche oder war sie unsicher,
+  blieb nichts stehen -- und der naechste Wechsel ordnete alles wieder neu ein, womoeglich anders
+  als beim letzten Mal. Ausgenommen bleibt allein der Rueckfall („Sonstiges"): festgeschrieben
+  verhinderte er jede spaetere bessere Zuordnung. Eine Zuordnung **von Hand** geht nicht durch
+  diese Pruefung, die zaehlt immer.
+- **Gemerkt wird per Upsert, nie per Einfuegen** (`ShoppingCategoryRuleStore.remember`). Zwei
+  Regeln fuer dasselbe Layout und denselben Artikel widersprechen sich, und beim Nachschlagen
+  gewann die zufaellig neuere -- ein von Hand einsortierter Artikel lag nach einem Wechsel hin und
+  zurueck ploetzlich woanders. Gesucht wird dabei ueber einen frischen `fetch` und **nicht** ueber
+  ein `@Query`: eine eben eingefuegte Regel steht dort noch nicht, und genau dann entstuende das
+  Doppel. `ShoppingDataMigrations.deduplicateCategoryRules` raeumt weg, was so schon entstanden
+  ist -- bei jedem Start, nicht in einem einmaligen Zweig.
+- **Nachgeschlagen wird an einer Stelle** (`ShoppingLayoutMemory`, rein und per `swift` pruefbar):
+  die zuletzt geschriebene Regel gewinnt, und nur eine, deren Kategorie es im Layout noch gibt --
+  eine geloeschte oder umbenannte waere ein Name, unter dem nichts erscheint. Refiler, `ShoppingItemMover`
+  und die Eingabe in der Liste gehen alle durch sie.
 
 `ShoppingCategoryDiagnostics` meldet einmal je Programmlauf, welche Stufe überhaupt zur
 Verfügung steht (`[YuTrack] Kategorie: …`), samt Grund aus `SystemLanguageModel.availability`.
@@ -810,6 +833,48 @@ Anmeldung tut er nichts.
   SwiftData nicht mehr ueber iCloud abgleicht. Sie faellt weg, sobald die Einladungen ueber das
   Konto sich bewaehrt haben.
 
+### Community Layouts
+
+Ein Ladenlayout laesst sich veroeffentlichen (`ShoppingLayoutDetailView` -> Abschnitt
+"Community"); die veroeffentlichten stehen unter Layouts verwalten -> Community Layouts, mit
+Suche, Sortierung (Beliebt / Neu / Aelteste) und Likes.
+
+- **Ein Community-Layout ist eine Kopiervorlage, kein geteilter Datensatz.** Wer speichert,
+  bekommt ein gewoehnliches eigenes Layout mit eigener Kennung; danach verbindet die beiden
+  nichts mehr. Deshalb gibt es hier keinen Abgleich, keine Mitgliedschaft und nichts Lokales --
+  die Liste wird bei jedem Hinschauen frisch geholt.
+- **Aus demselben Grund wird wirklich geloescht statt einen Grabstein zu setzen.** Grabsteine
+  gibt es, damit ein Geraet vom Verschwinden erfaehrt, das den Eintrag noch kennt; hier kennt
+  ihn keines.
+- **Die Kennung ist auf beiden Seiten dieselbe.** "Ist dieses Layout schon veroeffentlicht?"
+  beantwortet damit der Server (`layout(id:)`) -- im lokalen Modell steht dafuer kein Feld, und
+  es braucht keine Schema-Aenderung.
+- **Veroeffentlichen und Aendern sind getrennte Wege**, weil sie es auf dem Server auch sind:
+  `like_count` gehoert dem Server, und eine Richtlinie kennt keine Spalten. Deshalb steht das
+  Aenderungsrecht auf `name` und `category_names` (`revoke update … grant update (…)`), und ein
+  Upsert, der `author_id` mitschreiben muesste, scheiterte daran.
+- **Der Fremdschluessel zeigt auf `profiles`, nicht auf `auth.users`** -- nur so kommt der Name
+  des Autors in derselben Abfrage mit, statt in einer Runde je Zeile. Ein Konto, das noch nie
+  abgeglichen hat, hat dort keine Zeile; ein `before insert`-Trigger legt sie an, sonst
+  scheiterte das Veroeffentlichen ausgerechnet beim ersten Mal.
+- **Wer veroeffentlicht, macht seinen Anzeigenamen sichtbar** -- die Richtlinie auf `profiles`
+  hat dafuer einen zweiten Zweig (`is_community_layout_author`). Sonst bleibt die Sichtbarkeit
+  von Profilen, wie sie war.
+- **Sichtbar sind nur die eigenen Likes**, die Zahl steht an der Zeile. Wer wen mag, geht
+  niemanden etwas an -- und nach `count(*)` je Zeile liesse sich nicht sortieren.
+- **Der Haken sitzt sofort, gesendet wird danach.** Scheitert es, faellt die Anzeige zurueck.
+- **Der Suchbegriff darf nicht in Anfuehrungszeichen stehen.** PostgREST setzt bei `ilike` den
+  Stern in ein Prozent um -- aber nicht in einem gequoteten Wert: dort steht der Stern fuer sich
+  selbst, und die Suche fand nur Namen, die wirklich einen Stern enthalten (also keine). Deshalb
+  ohne Anfuehrungszeichen, und stattdessen faellt vorher heraus, was PostgREST als Struktur liest
+  oder das Muster veraendern wuerde (`CommunityLayoutSearchFilter`, rein und per `swift`
+  pruefbar).
+- **Ein Layout aus einer geteilten Liste laesst sich ebenso uebernehmen.** Es steht in der
+  Layout-Uebersicht in einem eigenen Abschnitt; Tippen legt eine eigene Kopie an. Beide Wege --
+  Community und geteilte Liste -- gehen durch `ShoppingLayoutDuplicator`. Beim Layout einer
+  geteilten Liste fahren die **gelernten Regeln mit**: sie zeigen auf Kategorienamen, und die
+  sind in der Kopie dieselben; ohne sie faengt die Kopie beim Einordnen wieder bei null an.
+
 ### Abgleich der Finanzen mit dem Server
 
 Nach demselben Muster wie der Einkauf: Fingerabdruecke dreier Staende, Grabsteine statt
@@ -1081,6 +1146,17 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   laedt sonst in einem Rutsch den ganzen Zeitraum nach.
   Der Filter selbst bleibt unangetastet – `FinanceTransactionFilter.predicate` steht schon dicht an
   der Grenze des Typecheckers (siehe Kommentar dort), ein weiterer Term gehoert da nicht hinein.
+- **Der Beleg-Filter ("Nur mit Beleg") laeuft neben dem Praedikat, nicht darin** – aus genau dem
+  Grund darueber: der groesste Zweig liegt bei sechs Termen, ab sieben bricht der Typechecker ab.
+  Die Regel steht an einer Stelle (`FinanceTransactionFilter.includes`), angewandt wird sie von
+  jedem, der die Buchungen des Filters durchgeht: Liste, Fixkosten-Gruppen, Aggregate, Anzahl in
+  der Kopfzeile und Export. Wer einen weiteren Weg baut, der `descriptor()` benutzt, ruft sie mit
+  auf – sonst zeigt er Buchungen ohne Beleg.
+  **Daran haengt eine zweite Sache**: ein Filter neben der Abfrage kann eine ganze Seite
+  wegfiltern, dann traegt keine Zeile den Nachlade-Ausloeser und die Liste stuende leer, obwohl es
+  weitergeht. `FinancePaginationBackstop` laedt in diesem Fall von selbst weiter, bis etwas
+  sichtbar ist oder die Abfrage nichts mehr nachliefert. Ohne ihn sieht ein seltener Beleg in
+  einem langen Zeitraum wie "keine Buchungen" aus.
 - **`ProfileSex.male` hat den rawValue `"Maennlich"`** und dieser rawValue wird im Geschlechts-Picker
   direkt angezeigt ([SettingsView.swift](YuTrack/Views/SettingsView.swift:153)) – sichtbarer ASCII-Ersatz
   in der UI, noch nicht behoben.

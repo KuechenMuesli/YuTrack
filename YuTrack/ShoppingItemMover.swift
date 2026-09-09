@@ -27,26 +27,44 @@ nonisolated enum ShoppingItemMover {
         var placed = ((try? context.fetch(FetchDescriptor<ShoppingListItem>())) ?? [])
             .filter { $0.list?.id == target.id }
 
+        let fallbackName = categoryNames.first { $0 == ShoppingCategoryDefaults.fallbackName }
+            ?? ShoppingCategoryDefaults.fallbackName
+
         for item in items {
             item.list = target
             item.categoryName = categoryName(for: item, in: categoryNames, rules: rules, placed: placed)
             placed.append(item)
+
+            // Auch hier wird gemerkt: der Artikel ist in diesem Layout jetzt eingeordnet, und beim
+            // naechsten Wechsel dorthin soll er ohne Modell wieder da landen.
+            guard let layout = target.layout,
+                  ShoppingLayoutMemory.shouldRemember(item.categoryName, fallbackName: fallbackName) else {
+                continue
+            }
+            ShoppingCategoryRuleStore.remember(
+                categoryName: item.categoryName,
+                itemName: item.name,
+                layout: layout,
+                in: context
+            )
         }
 
         try? context.save()
         return items
     }
 
+    @MainActor
     private static func categoryName(
         for item: ShoppingListItem,
         in categoryNames: [String],
         rules: [ShoppingCategoryRule],
         placed: [ShoppingListItem]
     ) -> String {
-        let normalizedName = ShoppingCategoryDefaults.normalized(item.name)
-        if let learned = rules.first(where: {
-            $0.normalizedItemName == normalizedName && categoryNames.contains($0.categoryName)
-        })?.categoryName {
+        if let learned = ShoppingCategoryRuleStore.learnedCategoryName(
+            for: item.name,
+            availableCategories: categoryNames,
+            rules: rules
+        ) {
             return learned
         }
 

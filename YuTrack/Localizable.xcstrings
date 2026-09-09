@@ -1,13 +1,87 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "Nur mit Beleg" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only with receipt"
+          }
+        }
+      }
+    },
+    "Zeigt nur Buchungen, an denen ein Bon oder eine Rechnung hängt." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows only transactions that have a receipt or invoice attached."
+          }
+        }
+      }
+    },
+    "Aus geteilten Listen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From shared lists"
+          }
+        }
+      }
+    },
+    "Aus „%@“" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From “%@”"
+          }
+        }
+      }
+    },
+    "Diese Layouts bestimmt der Eigentümer der Liste. Tippen legt eine eigene Kopie an, die du bearbeiten kannst." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The owner of the list decides these layouts. Tapping creates a copy of your own that you can edit."
+          }
+        }
+      }
+    },
+    "Kopiert" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied"
+          }
+        }
+      }
+    },
+    "„%@“ liegt jetzt als eigenes Layout bei dir und lässt sich bearbeiten." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is now one of your own layouts and can be edited."
+          }
+        }
+      }
+    },
     "" : {
       "shouldTranslate" : false
     },
     "-" : {
-      "shouldTranslate" : false
-    },
-    "·" : {
       "shouldTranslate" : false
     },
     "„%@“ gehört auf dem Server einem anderen Konto und wird nicht abgeglichen." : {
@@ -16,6 +90,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” belongs to a different account on the server and is not being synced."
+          }
+        }
+      }
+    },
+    "„%@“ liegt jetzt als eigenes Layout bei dir. Änderungen daran wirken sich nicht auf das Original aus." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is now one of your own layouts. Changes to it do not affect the original."
           }
         }
       }
@@ -786,6 +871,17 @@
         }
       }
     },
+    "1 Kategorie" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 category"
+          }
+        }
+      }
+    },
     "1 Stunde vorher" : {
       "localizations" : {
         "en" : {
@@ -1136,6 +1232,17 @@
         }
       }
     },
+    "Als eigenes Layout speichern" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save as my own layout"
+          }
+        }
+      }
+    },
     "Als JSON exportieren" : {
       "localizations" : {
         "en" : {
@@ -1162,6 +1269,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Age"
+          }
+        }
+      }
+    },
+    "Älteste" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oldest"
           }
         }
       }
@@ -1193,6 +1311,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Other"
+          }
+        }
+      }
+    },
+    "Andere sehen Name und Kategorien und können sich eine eigene Kopie speichern." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Others see the name and categories and can save a copy of their own."
           }
         }
       }
@@ -1674,17 +1803,6 @@
         }
       }
     },
-    "Beleg oder Buchung suchen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Search receipt or transaction"
-          }
-        }
-      }
-    },
     "Beleg wird gelesen …" : {
       "localizations" : {
         "en" : {
@@ -1695,24 +1813,13 @@
         }
       }
     },
-    "Belege" : {
+    "Beliebt" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Receipts"
-          }
-        }
-      }
-    },
-    "Belege, die du an eine Buchung hängst, sammeln sich hier." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Receipts you attach to a transaction collect here."
+            "value" : "Popular"
           }
         }
       }
@@ -1939,17 +2046,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "British"
-          }
-        }
-      }
-    },
-    "Buchung" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transaction"
           }
         }
       }
@@ -2186,6 +2282,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Require passcode"
+          }
+        }
+      }
+    },
+    "Community" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community"
+          }
+        }
+      }
+    },
+    "Community Layouts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community layouts"
           }
         }
       }
@@ -3064,6 +3182,17 @@
         }
       }
     },
+    "Du bekommst eine eigene Kopie. Änderungen daran wirken sich nicht auf das Original aus." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You get a copy of your own. Changes to it do not affect the original."
+          }
+        }
+      }
+    },
     "Du bist angemeldet. Vergib in den Einstellungen ein neues Passwort." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3791,6 +3920,17 @@
         }
       }
     },
+    "Es taucht dann nicht mehr in den Community Layouts auf. Die Likes sind damit weg." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It no longer shows up in the community layouts. The likes are gone with it."
+          }
+        }
+      }
+    },
     "Es war nichts zu erkennen." : {
       "localizations" : {
         "en" : {
@@ -3881,6 +4021,9 @@
           }
         }
       }
+    },
+    "Fehler" : {
+
     },
     "Fertig" : {
       "localizations" : {
@@ -4281,6 +4424,39 @@
     "g" : {
       "shouldTranslate" : false
     },
+    "Gefällt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Likes"
+          }
+        }
+      }
+    },
+    "Gefällt mir" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Like"
+          }
+        }
+      }
+    },
+    "Gefällt mir nicht mehr" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove like"
+          }
+        }
+      }
+    },
     "Gegessen" : {
       "localizations" : {
         "en" : {
@@ -4365,6 +4541,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sex"
+          }
+        }
+      }
+    },
+    "Gespeichert" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved"
           }
         }
       }
@@ -4948,17 +5135,6 @@
         }
       }
     },
-    "Keine Belege" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No receipts"
-          }
-        }
-      }
-    },
     "Keine Buchungen" : {
       "localizations" : {
         "en" : {
@@ -5322,6 +5498,17 @@
         }
       }
     },
+    "Layout suchen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search layout"
+          }
+        }
+      }
+    },
     "Layout von %@" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5339,6 +5526,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose layout"
+          }
+        }
+      }
+    },
+    "Layout zurückziehen?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdraw layout?"
           }
         }
       }
@@ -5370,6 +5568,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Manage layouts"
+          }
+        }
+      }
+    },
+    "Layouts, die andere veröffentlicht haben. Gespeicherte werden zu einer eigenen Kopie." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layouts other people published. Saving one makes it a copy of your own."
           }
         }
       }
@@ -6023,6 +6232,17 @@
         }
       }
     },
+    "Neu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New"
+          }
+        }
+      }
+    },
     "Neu laden" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6196,6 +6416,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No calorie data yet"
+          }
+        }
+      }
+    },
+    "Noch keine Layouts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No layouts yet"
           }
         }
       }
@@ -6436,28 +6667,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Without a photo you appear in shared lists as your initials in this color."
-          }
-        }
-      }
-    },
-    "Öffnet die Buchung" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opens the transaction"
-          }
-        }
-      }
-    },
-    "Ohne Buchung" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Without transaction"
           }
         }
       }
@@ -7627,6 +7836,39 @@
         }
       }
     },
+    "Veröffentliche eines deiner Layouts, damit es hier auftaucht." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publish one of your layouts to make it show up here."
+          }
+        }
+      }
+    },
+    "Veröffentlichen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publish"
+          }
+        }
+      }
+    },
+    "Veröffentlichte Fassung aktualisieren" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update the published version"
+          }
+        }
+      }
+    },
     "Version" : {
       "localizations" : {
         "en" : {
@@ -7888,6 +8130,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Whoever opens the link"
+          }
+        }
+      }
+    },
+    "Wer sich schon eine Kopie gespeichert hat, behält sie." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anyone who already saved a copy keeps it."
           }
         }
       }
@@ -8325,6 +8578,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reset"
+          }
+        }
+      }
+    },
+    "Zurückziehen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdraw"
           }
         }
       }

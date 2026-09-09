@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 enum ShoppingDataMigrations {
-    private static let currentVersion = 5
+    private static let currentVersion = 6
     private static let versionKey = "shoppingDataMigrationVersion"
 
     @MainActor
@@ -13,6 +13,7 @@ enum ShoppingDataMigrations {
         // Geraet dazukommt, kann der Abgleich jederzeit neue Doppel anlegen.
         deduplicateShoppingListsAndItems(in: context)
         deduplicateCategories(in: context)
+        deduplicateCategoryRules(in: context)
 
         guard installedVersion < currentVersion else { return }
 
@@ -103,6 +104,38 @@ enum ShoppingDataMigrations {
         if didChange {
             try? context.save()
         }
+    }
+
+    // Der Refiler legte bei jedem Layoutwechsel eine neue Regel an, statt die vorhandene zu
+    // aendern. Zwei Regeln fuer dasselbe Layout und denselben Artikel widersprechen sich, und beim
+    // Nachschlagen gewann die zufaellig neuere -- ein von Hand einsortierter Artikel lag nach einem
+    // Wechsel hin und zurueck ploetzlich woanders. Behalten wird die zuletzt geschriebene: sie ist
+    // die letzte Entscheidung, die jemand getroffen hat.
+    //
+    // Laeuft bei jedem Start und nicht in einem einmaligen Zweig -- aus demselben Grund wie die
+    // beiden Schritte darueber.
+    @MainActor
+    static func deduplicateCategoryRules(in context: ModelContext) {
+        let rules = (try? context.fetch(
+            FetchDescriptor<ShoppingCategoryRule>(sortBy: [SortDescriptor(\.updatedAt, order: .reverse)])
+        )) ?? []
+        guard rules.count > 1 else { return }
+
+        let candidates = rules.map { rule in
+            DuplicateCandidate(
+                key: rule.layout.map { "\($0.id.uuidString)|\(rule.normalizedItemName)" } ?? "",
+                rank: -rule.updatedAt.timeIntervalSinceReferenceDate,
+                id: rule.id.uuidString
+            )
+        }
+
+        let removal = indicesToRemove(from: candidates)
+        guard !removal.isEmpty else { return }
+
+        for index in removal {
+            context.delete(rules[index])
+        }
+        try? context.save()
     }
 
     nonisolated struct DuplicateCandidate {

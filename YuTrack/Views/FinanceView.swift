@@ -105,7 +105,8 @@ struct FinanceView: View {
             includedCategories: filterState.includedCategories.sorted(),
             excludedCategories: filterState.excludedCategories.sorted(),
             selectedCategory: selectedCategory,
-            selectedInterval: chartDateSelection?.interval
+            selectedInterval: chartDateSelection?.interval,
+            requiresReceipt: filterState.requiresReceipt
         )
     }
 
@@ -240,6 +241,9 @@ struct FinanceView: View {
 
         if filterState.usesCustomDateRange {
             summary.append(String(localized: "Eigener Zeitraum"))
+        }
+        if filterState.requiresReceipt {
+            summary.append(String(localized: "Nur mit Beleg"))
         }
         if filterState.transactionType != .all {
             summary.append(String(localized: "Typ: \(filterState.transactionType.title)"))
@@ -531,6 +535,12 @@ struct FinanceView: View {
             chips.append(FinanceFilterChip(id: "range", label: String(localized: "Eigener Zeitraum")) {
                 filterState.customStartDate = nil
                 filterState.customEndDate = nil
+            })
+        }
+
+        if filterState.requiresReceipt {
+            chips.append(FinanceFilterChip(id: "receipt", label: String(localized: "Nur mit Beleg")) {
+                filterState.requiresReceipt = false
             })
         }
 
@@ -964,6 +974,14 @@ private struct FinanceAdvancedFilterView: View {
                     TextField("Buchungen suchen", text: $draft.searchText)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                }
+
+                Section {
+                    Toggle(isOn: $draft.requiresReceipt) {
+                        Label("Nur mit Beleg", systemImage: "paperclip")
+                    }
+                } footer: {
+                    Text("Zeigt nur Buchungen, an denen ein Bon oder eine Rechnung hängt.")
                 }
                 
                 Section("Kategorien") {
@@ -1873,6 +1891,8 @@ private struct FinanceTransactionRows<Header: View>: View {
     @Query private var transactions: [Transaction]
     @Environment(\.dateDisplayFormat) private var dateDisplayFormat
 
+    let filter: FinanceTransactionFilter
+    let limit: Int
     let sort: FinanceTransactionSort
     let categories: [TransactionCategory]
     let onSelect: (Transaction) -> Void
@@ -1894,6 +1914,8 @@ private struct FinanceTransactionRows<Header: View>: View {
         @ViewBuilder header: @escaping (String?) -> Header
     ) {
         _transactions = Query(filter.descriptor(limit: limit, sort: sort))
+        self.filter = filter
+        self.limit = limit
         self.sort = sort
         self.categories = categories
         self.onSelect = onSelect
@@ -1903,28 +1925,37 @@ private struct FinanceTransactionRows<Header: View>: View {
         self.header = header
     }
 
-    private var monthGroups: [FinanceMonthGroup<Transaction>] {
-        FinanceTransactionMonthGrouping.groups(transactions) { $0.date }
+    // Der Beleg-Filter laeuft neben der Abfrage, nicht in ihr -- siehe `FinanceTransactionFilter`.
+    private var visibleTransactions: [Transaction] {
+        guard filter.requiresReceipt else { return transactions }
+        return transactions.filter(filter.includes)
     }
 
     var body: some View {
-        let groups = monthGroups
+        let visible = visibleTransactions
+        let groups = FinanceTransactionMonthGrouping.groups(visible) { $0.date }
 
         // Ein Zeitraum innerhalb eines Monats braucht keine Ueberschrift -- sie stuende dann
         // einmal ganz oben und sagte nichts, was der Zeitraum-Schalter nicht schon sagt.
         if sort.groupsByMonth && groups.count > 1 {
             ForEach(groups) { group in
                 Section {
-                    rows(in: group.elements)
+                    rows(in: group.elements, lastVisible: visible.last)
                 } header: {
                     monthHeader(for: group, isFirst: group.id == groups.first?.id)
                 }
             }
         } else {
             Section {
-                rows(in: transactions)
+                rows(in: visible, lastVisible: visible.last)
             } header: {
                 header(nil)
+                    .modifier(FinancePaginationBackstop(
+                        visibleCount: visible.count,
+                        fetchedCount: transactions.count,
+                        limit: limit,
+                        onReachEnd: onReachEnd
+                    ))
             }
         }
     }
@@ -1949,7 +1980,7 @@ private struct FinanceTransactionRows<Header: View>: View {
     // Geloescht wird ueber die Indizes der jeweiligen Gruppe, nicht der ganzen Abfrage: `onDelete`
     // meldet die Position innerhalb *seines* ForEach.
     @ViewBuilder
-    private func rows(in group: [Transaction]) -> some View {
+    private func rows(in group: [Transaction], lastVisible: Transaction?) -> some View {
         ForEach(group) { transaction in
             Button {
                 onSelect(transaction)
@@ -1962,13 +1993,30 @@ private struct FinanceTransactionRows<Header: View>: View {
             }
             .buttonStyle(.plain)
             .onAppear {
-                if transaction.persistentModelID == transactions.last?.persistentModelID {
+                if transaction.persistentModelID == lastVisible?.persistentModelID {
                     onReachEnd()
                 }
             }
         }
         .onDelete { offsets in
             onDelete(offsets.compactMap { group.indices.contains($0) ? group[$0] : nil })
+        }
+    }
+}
+
+// Ein Filter, der neben der Abfrage laeuft, kann eine ganze Seite wegfiltern -- dann traegt keine
+// Zeile den Nachlade-Ausloeser, und die Liste stuende leer, obwohl es weitergeht. In diesem Fall
+// laedt sie von selbst weiter, bis etwas sichtbar ist oder die Abfrage nichts mehr nachliefert.
+private struct FinancePaginationBackstop: ViewModifier {
+    let visibleCount: Int
+    let fetchedCount: Int
+    let limit: Int
+    let onReachEnd: () -> Void
+
+    func body(content: Content) -> some View {
+        content.task(id: fetchedCount) {
+            guard visibleCount == 0, fetchedCount >= limit else { return }
+            onReachEnd()
         }
     }
 }
@@ -1986,6 +2034,8 @@ private struct FinanceExpenseGrouping {
 private struct FinanceFixedVariableSections: View {
     @Query private var transactions: [Transaction]
 
+    let filter: FinanceTransactionFilter
+    let limit: Int
     let categories: [TransactionCategory]
     let grouping: FinanceExpenseGrouping
     let sort: Binding<FinanceTransactionSort>
@@ -2010,6 +2060,8 @@ private struct FinanceFixedVariableSections: View {
         onReachEnd: @escaping () -> Void
     ) {
         _transactions = Query(filter.descriptor(limit: limit, sort: sort.wrappedValue))
+        self.filter = filter
+        self.limit = limit
         self.sort = sort
         self.categories = categories
         self.grouping = grouping
@@ -2025,7 +2077,7 @@ private struct FinanceFixedVariableSections: View {
     // der beiden Gruppen -- sonst zaehlt die Summe in der Kopfzeile etwas anderes als die Zeilen
     // darunter zeigen.
     private var expenses: [Transaction] {
-        transactions.filter { $0.amount < 0 }
+        transactions.filter { $0.amount < 0 && filter.includes($0) }
     }
 
     private func kind(of transaction: Transaction) -> FinanceExpenseKind {
@@ -2066,6 +2118,12 @@ private struct FinanceFixedVariableSections: View {
                 clearDate: clearDate,
                 sort: sort
             )
+            .modifier(FinancePaginationBackstop(
+                visibleCount: expenses.count,
+                fetchedCount: transactions.count,
+                limit: limit,
+                onReachEnd: onReachEnd
+            ))
         }
 
         Section {
@@ -2394,6 +2452,7 @@ private struct FinanceFilterState: Equatable {
     var searchText = ""
     var transactionType: FinanceTransactionTypeFilter = .all
     var categoryStates: [String: FinanceCategoryFilterState] = [:]
+    var requiresReceipt = false
     
     var usesCustomDateRange: Bool {
         customStartDate != nil && customEndDate != nil
@@ -2420,6 +2479,7 @@ private struct FinanceFilterState: Equatable {
         usesCustomDateRange
             || !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             || transactionType != .all
+            || requiresReceipt
             || categoryStates.values.contains { $0 != .neutral }
     }
     

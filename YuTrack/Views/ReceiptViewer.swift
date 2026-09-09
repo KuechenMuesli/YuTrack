@@ -35,16 +35,10 @@ struct ReceiptViewer: View {
     @Environment(\.dismiss) private var dismiss
 
     let documents: [ReceiptDocument]
-    private let onOpenTransaction: (() -> Void)?
     @State private var selection: UUID?
 
-    init(
-        documents: [ReceiptDocument],
-        initialSelection: UUID? = nil,
-        onOpenTransaction: (() -> Void)? = nil
-    ) {
+    init(documents: [ReceiptDocument], initialSelection: UUID? = nil) {
         self.documents = documents
-        self.onOpenTransaction = onOpenTransaction
         _selection = State(initialValue: initialSelection ?? documents.first?.id)
     }
 
@@ -83,16 +77,6 @@ struct ReceiptViewer: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") { dismiss() }
-                }
-                if let onOpenTransaction {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button {
-                            dismiss()
-                            onOpenTransaction()
-                        } label: {
-                            Label("Buchung", systemImage: "list.bullet.rectangle")
-                        }
-                    }
                 }
                 if documents.count > 1, let currentIndex {
                     ToolbarItem(placement: .principal) {

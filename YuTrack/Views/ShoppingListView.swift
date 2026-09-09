@@ -143,10 +143,14 @@ struct ShoppingListView: View {
         shoppingSession.isRunning(for: list.id)
     }
 
+    // `categoryRules` steht absteigend nach `updatedAt`: der erste Treffer ist die zuletzt
+    // geschriebene Regel, und die gilt. Ueberschreiben liesse die aelteste gewinnen.
     private var learnedCategoryByItemName: [String: String] {
         var rulesByName: [String: String] = [:]
         for rule in categoryRules where categoryNames.contains(rule.categoryName) {
-            rulesByName[rule.normalizedItemName] = rule.categoryName
+            if rulesByName[rule.normalizedItemName] == nil {
+                rulesByName[rule.normalizedItemName] = rule.categoryName
+            }
         }
         return rulesByName
     }
@@ -619,8 +623,17 @@ struct ShoppingListView: View {
         )
         modelContext.insert(newItem)
         UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.75)
-        if resolution.shouldRemember {
+        // Der Rueckfall wird nicht gemerkt -- festgeschrieben verhinderte er jede spaetere bessere
+        // Zuordnung. Alles andere schon, damit ein Layoutwechsel es wiederfindet.
+        if ShoppingLayoutMemory.shouldRemember(
+            resolution.categoryName,
+            fallbackName: ShoppingCategoryDefaults.fallbackName
+        ) {
             rememberCategory(resolution.categoryName, for: name)
+        }
+        // Der Toast bleibt an `shouldRemember` gebunden: er kuendigt eine Entscheidung an, bei der
+        // sich das Modell festgelegt hat. Gemerkt wird trotzdem jede -- siehe `ShoppingLayoutMemory`.
+        if resolution.shouldRemember {
             showCategoryToast(for: resolution.categoryName, itemID: newItem.id)
         }
         rememberPreferredUnit(unit, for: name, categoryName: resolution.categoryName)
@@ -1009,25 +1022,13 @@ struct ShoppingListView: View {
     }
 
     private func rememberCategory(_ categoryName: String, for itemName: String) {
-        let normalizedName = ShoppingCategoryDefaults.normalized(itemName)
-        guard !normalizedName.isEmpty else { return }
-
-        let trimmedItemName = itemName.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        if let existingRule = categoryRules.first(where: { $0.normalizedItemName == normalizedName }) {
-            existingRule.categoryName = categoryName
-            existingRule.displayName = trimmedItemName
-            existingRule.updatedAt = Date()
-        } else if let layout = selectedLayout {
-            modelContext.insert(
-                ShoppingCategoryRule(
-                    normalizedItemName: normalizedName,
-                    displayName: trimmedItemName,
-                    categoryName: categoryName,
-                    layout: layout
-                )
-            )
-        }
+        guard let layout = selectedLayout else { return }
+        ShoppingCategoryRuleStore.remember(
+            categoryName: categoryName,
+            itemName: itemName,
+            layout: layout,
+            in: modelContext
+        )
     }
 }
 
@@ -2435,12 +2436,15 @@ enum ShoppingLayoutRefiler {
         // gets from the existing list contents.
         var placedItems: [ShoppingListItem] = []
 
-        for item in itemsToRefile {
-            let normalizedName = ShoppingCategoryDefaults.normalized(item.name)
+        let fallbackName = targetNames.first { $0 == ShoppingCategoryDefaults.fallbackName }
+            ?? ShoppingCategoryDefaults.fallbackName
 
-            if let learned = rules.first(where: {
-                $0.normalizedItemName == normalizedName && targetNames.contains($0.categoryName)
-            })?.categoryName {
+        for item in itemsToRefile {
+            if let learned = ShoppingCategoryRuleStore.learnedCategoryName(
+                for: item.name,
+                availableCategories: targetNames,
+                rules: rules
+            ) {
                 item.categoryName = learned
                 placedItems.append(item)
                 continue
@@ -2455,16 +2459,18 @@ enum ShoppingLayoutRefiler {
             item.categoryName = resolution.categoryName
             placedItems.append(item)
 
-            if resolution.shouldRemember, !normalizedName.isEmpty {
-                context.insert(
-                    ShoppingCategoryRule(
-                        normalizedItemName: normalizedName,
-                        displayName: item.name.trimmingCharacters(in: .whitespacesAndNewlines),
-                        categoryName: resolution.categoryName,
-                        layout: layout
-                    )
-                )
+            // Nicht an `shouldRemember` gebunden: was in diesem Layout einmal irgendwo gelandet
+            // ist, soll dort bleiben. Sonst ordnet jeder Wechsel alles neu ein -- und womoeglich
+            // anders als beim letzten Mal.
+            guard ShoppingLayoutMemory.shouldRemember(resolution.categoryName, fallbackName: fallbackName) else {
+                continue
             }
+            ShoppingCategoryRuleStore.remember(
+                categoryName: resolution.categoryName,
+                itemName: item.name,
+                layout: layout,
+                in: context
+            )
         }
 
         try? context.save()
@@ -2900,10 +2906,15 @@ struct ShoppingLayoutsView: View {
     @Query(sort: \ShoppingLayout.createdAt) private var allLayouts: [ShoppingLayout]
     @State private var newLayoutName = ""
     @State private var blockedDeletionMessage: String?
+    @State private var copiedLayoutName: String?
 
     // Gast-Layouts gehoeren einer geteilten Liste und werden nicht hier verwaltet.
     private var layouts: [ShoppingLayout] {
         allLayouts.filter { !$0.isGuestLayout }
+    }
+
+    private var guestLayouts: [ShoppingLayout] {
+        allLayouts.filter(\.isGuestLayout)
     }
 
     var body: some View {
@@ -2916,6 +2927,16 @@ struct ShoppingLayoutsView: View {
                         Button("Hinzufügen") { addLayout() }
                             .disabled(newLayoutName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
+                }
+
+                Section {
+                    NavigationLink {
+                        CommunityLayoutsView()
+                    } label: {
+                        Label("Community Layouts", systemImage: "square.grid.2x2.fill")
+                    }
+                } footer: {
+                    Text("Layouts, die andere veröffentlicht haben. Gespeicherte werden zu einer eigenen Kopie.")
                 }
 
                 Section("Vorhandene Layouts") {
@@ -2935,12 +2956,46 @@ struct ShoppingLayoutsView: View {
                     }
                     .onDelete(perform: deleteLayouts)
                 }
+
+                if !guestLayouts.isEmpty {
+                    Section {
+                        ForEach(guestLayouts) { layout in
+                            Button {
+                                copy(layout)
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(layout.name)
+                                        if let listName = layout.lists.first?.name {
+                                            Text("Aus „\(listName)“")
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    Spacer()
+                                    Image(systemName: "square.and.arrow.down")
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    } header: {
+                        Text("Aus geteilten Listen")
+                    } footer: {
+                        Text("Diese Layouts bestimmt der Eigentümer der Liste. Tippen legt eine eigene Kopie an, die du bearbeiten kannst.")
+                    }
+                }
             }
             .navigationTitle("Layouts verwalten")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") { dismiss() }
                 }
+            }
+            .alert("Kopiert", isPresented: copyAlertBinding) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("„\(copiedLayoutName ?? "")“ liegt jetzt als eigenes Layout bei dir und lässt sich bearbeiten.")
             }
             .alert(
                 "Layout kann nicht gelöscht werden",
@@ -2954,6 +3009,16 @@ struct ShoppingLayoutsView: View {
                 Text(blockedDeletionMessage ?? "")
             }
         }
+    }
+
+    private var copyAlertBinding: Binding<Bool> {
+        Binding(get: { copiedLayoutName != nil }, set: { if !$0 { copiedLayoutName = nil } })
+    }
+
+    private func copy(_ layout: ShoppingLayout) {
+        let copy = ShoppingLayoutDuplicator.copy(layout, in: modelContext)
+        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        copiedLayoutName = copy.name
     }
 
     private func addLayout() {
@@ -3005,6 +3070,8 @@ private struct ShoppingLayoutDetailView: View {
             }
 
             ShoppingCategoryListEditor(layout: layout)
+
+            CommunityLayoutPublishSection(layout: layout)
         }
         .environment(\.editMode, $editMode)
         .navigationTitle(layout.name)

@@ -1,6 +1,61 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "Wie heißt du?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What is your name?"
+          }
+        }
+      }
+    },
+    "E-Mail bestätigen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm your email"
+          }
+        }
+      }
+    },
+    "Wir haben dir eine Mail geschickt. Öffne den Link darin, dann kannst du dich anmelden." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We sent you an email. Open the link in it, then you can sign in."
+          }
+        }
+      }
+    },
+    "Zur Anmeldung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go to sign in"
+          }
+        }
+      }
+    },
+    "Zurück" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        }
+      }
+    },
     "Löschen nicht möglich" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2071,16 +2126,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Description"
-          }
-        }
-      }
-    },
-    "Bestätige die Mail, die wir dir geschickt haben, und melde dich dann an." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Confirm the email we sent you, then sign in."
           }
         }
       }

@@ -11,31 +11,28 @@ nonisolated enum SignUpForm {
     // laesst die App etwas zu, das der Server abweist.
     static let minimumPasswordLength = 6
 
-    enum Stage: Equatable {
+    // Zwei Schritte, nicht ein Formular: erst das Passwort samt Wiederholung, dann auf einem
+    // eigenen Bildschirm der Name. Wer registriert, beantwortet damit immer genau eine Frage.
+    enum CredentialsStage: Equatable {
         case password
         case repeatPassword
-        case name
         case ready
     }
 
-    static func stage(password: String, repeatPassword: String, name: String) -> Stage {
+    static func credentialsStage(password: String, repeatPassword: String) -> CredentialsStage {
         guard password.count >= minimumPasswordLength else { return .password }
         guard repeatPassword == password else { return .repeatPassword }
-        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .name }
         return .ready
     }
 
-    static func showsRepeatPassword(_ stage: Stage) -> Bool {
+    static func showsRepeatPassword(_ stage: CredentialsStage) -> Bool {
         stage != .password
     }
 
-    static func showsName(_ stage: Stage) -> Bool {
-        stage == .name || stage == .ready
+    static func isNameValid(_ name: String) -> Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    // Gewarnt wird erst, wenn die Wiederholung wirklich abweicht -- nicht, solange sie nur noch
-    // nicht fertig ist. Waehrend des richtigen Tippens ist sie immer ein Anfang des Passworts;
-    // eine Warnung dabei ist keine Hilfe, sondern ein Vorwurf bei jedem Zeichen.
     static func showsMismatch(password: String, repeatPassword: String) -> Bool {
         guard !repeatPassword.isEmpty, repeatPassword != password else { return false }
         return !password.hasPrefix(repeatPassword)

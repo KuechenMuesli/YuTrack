@@ -653,12 +653,16 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   Daten eines fremden Kontos vor sich haette. Ausgenommen bleibt der Fall, dass
   `com.apple.developer.applesignin` im Provisioning-Profil fehlt: dann gaebe es keinen Weg hinein,
   und die App waere unbenutzbar.
-- **Der Weg zum Konto entsteht Feld fuer Feld** (`SignUpForm`, rein und per `swift` pruefbar):
-  Adresse, Passwort, Passwort wiederholen, Name. Jedes Feld erscheint erst, wenn das davor steht
-  -- wer registriert, sieht immer genau einen naechsten Schritt statt eines Formulars, das ihn
-  abfragt. **Gewarnt wird erst bei echter Abweichung**, nicht solange die Wiederholung nur noch
-  nicht fertig ist: waehrend des richtigen Tippens ist sie immer ein Anfang des Passworts, und
-  eine Warnung bei jedem Zeichen ist ein Vorwurf statt einer Hilfe.
+- **Der Weg zum Konto sind drei Schritte** (`SignUpForm`, rein und per `swift` pruefbar):
+  Adresse, dann Passwort samt Wiederholung, dann auf einem **eigenen** Bildschirm der Name. Die
+  Wiederholung erscheint erst, wenn das Passwort lang genug ist -- wer registriert, beantwortet
+  immer genau eine Frage statt ein Formular auszufuellen.
+  **Gewarnt wird erst bei echter Abweichung**, nicht solange die Wiederholung nur noch nicht
+  fertig ist: waehrend des richtigen Tippens ist sie immer ein Anfang des Passworts, und eine
+  Warnung bei jedem Zeichen ist ein Vorwurf statt einer Hilfe.
+  **Verlangt der Server eine Bestaetigung, steht dort nur die Nachricht** -- kein Passwortfeld:
+  auf diesem Schirm ist nichts mehr einzugeben. `signUp` gibt dafuer zurueck, wie es ausgegangen
+  ist, statt nur eine Meldung zu setzen.
 - **Bestaetigt werden muss die Adresse nicht** (`enable_confirmations = false`). Supabase kennt
   kein "schicken, aber nicht verlangen": damit geht gar keine Bestaetigungsmail raus und
   `/signup` liefert sofort eine Sitzung. Die App kann beides -- `SignUpOutcome` unterscheidet

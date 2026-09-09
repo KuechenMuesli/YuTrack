@@ -134,24 +134,36 @@ final class AccountController {
         }
     }
 
-    func signUp(email: String, password: String, name: String) async {
+    // Gibt zurueck, wie es ausgegangen ist -- die Anmeldemaske zeigt danach etwas anderes: bei
+    // einer ausstehenden Bestaetigung eine Nachricht statt eines weiteren Feldes.
+    enum SignUpResult {
+        case signedIn
+        case confirmationRequired
+        case failed
+    }
+
+    @discardableResult
+    func signUp(email: String, password: String, name: String) async -> SignUpResult {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             errorMessage = String(localized: "Bitte gib einen Namen an.")
-            return
+            return .failed
         }
 
+        var result = SignUpResult.failed
         await run { [self] in
             switch try await backend.account.signUp(email: email, password: password) {
             case let .signedIn(session):
                 await adopt(session, email: email, preferredName: trimmed)
+                result = .signedIn
             case .confirmationRequired:
                 // Der Name muss die Wartezeit ueberstehen: setzen laesst er sich erst mit einer
                 // Sitzung, und die gibt es erst nach der Bestaetigung.
                 Self.pendingName = trimmed
-                infoMessage = String(localized: "Bestätige die Mail, die wir dir geschickt haben, und melde dich dann an.")
+                result = .confirmationRequired
             }
         }
+        return result
     }
 
     // Bewusst in den UserDefaults und nicht im Speicher: zwischen Registrierung und Bestaetigung

@@ -209,12 +209,22 @@ private struct SignInBackground: View {
 // Adresse ist der Weg derselbe. Welcher von beiden gemeint ist, sagt der Nutzer -- der Server
 // verraet es nicht, und das ist Absicht: eine Auskunft "diese Adresse hat ein Konto" beantwortet
 // dieselbe Frage auch dem, der fremde Adressen durchprobiert.
+// Drei Schritte statt eines Formulars: Passwort samt Wiederholung, dann der Name, und wenn der
+// Server eine Bestaetigung verlangt, zuletzt nur noch die Nachricht. Ein Passwortfeld auf dem
+// Bestaetigungsschirm ergaebe nichts -- dort ist nichts mehr einzugeben.
 private struct EmailPasswordView: View {
     let controller: AccountController
     let step: EmailStep
     let accent: Color
 
+    private enum Page {
+        case credentials
+        case name
+        case confirmation
+    }
+
     @State private var isRegistering: Bool
+    @State private var page: Page = .credentials
     @State private var password = ""
     @State private var repeatPassword = ""
     @State private var name = ""
@@ -235,14 +245,21 @@ private struct EmailPasswordView: View {
         case name
     }
 
-    private var stage: SignUpForm.Stage {
-        SignUpForm.stage(password: password, repeatPassword: repeatPassword, name: name)
+    private var credentialsStage: SignUpForm.CredentialsStage {
+        SignUpForm.credentialsStage(password: password, repeatPassword: repeatPassword)
     }
 
-    private var canSubmit: Bool {
+    private var canContinue: Bool {
         guard !controller.isWorking else { return false }
-        guard isRegistering else { return password.count >= SignUpForm.minimumPasswordLength }
-        return stage == .ready
+        switch page {
+        case .credentials:
+            guard isRegistering else { return password.count >= SignUpForm.minimumPasswordLength }
+            return credentialsStage == .ready
+        case .name:
+            return SignUpForm.isNameValid(name)
+        case .confirmation:
+            return false
+        }
     }
 
     var body: some View {
@@ -253,121 +270,192 @@ private struct EmailPasswordView: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                SecureField(isRegistering ? "Passwort festlegen" : "Passwort", text: $password)
-                    .textContentType(isRegistering ? .newPassword : .password)
-                    .focused($focus, equals: .password)
-                    .submitLabel(isRegistering ? .next : .go)
-                    .onSubmit {
-                        guard isRegistering else {
-                            if canSubmit { Task { await submit() } }
-                            return
-                        }
-                        focus = .repeatPassword
-                    }
-                    .frame(height: SignInMetrics.fieldContentHeight)
-                    .inputFieldSurface()
-
-                // Ein Feld nach dem anderen: wer registriert, sieht immer genau einen naechsten
-                // Schritt statt eines Formulars, das ihn abfragt.
-                if isRegistering, SignUpForm.showsRepeatPassword(stage) {
-                    SecureField("Passwort wiederholen", text: $repeatPassword)
-                        .textContentType(.newPassword)
-                        .focused($focus, equals: .repeatPassword)
-                        .submitLabel(.next)
-                        .onSubmit { focus = .name }
-                        .frame(height: SignInMetrics.fieldContentHeight)
-                        .inputFieldSurface()
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-
-                    if SignUpForm.showsMismatch(password: password, repeatPassword: repeatPassword) {
-                        Text("Die beiden Passwörter sind nicht gleich.")
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-
-                if isRegistering, SignUpForm.showsName(stage) {
-                    TextField("Name", text: $name)
-                        .textContentType(.name)
-                        .focused($focus, equals: .name)
-                        .submitLabel(.go)
-                        .onSubmit {
-                            guard canSubmit else { return }
-                            Task { await submit() }
-                        }
-                        .frame(height: SignInMetrics.fieldContentHeight)
-                        .inputFieldSurface()
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-
-                    Text("Unter diesem Namen sehen dich andere in geteilten Einkaufslisten. Dein echter Name oder ein ausgedachter — beides geht.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-
-                Button {
-                    Task { await submit() }
-                } label: {
-                    Group {
-                        if controller.isWorking {
-                            ProgressView()
-                        } else {
-                            Label(isRegistering ? "Konto erstellen" : "Weiter", systemImage: "arrow.right")
-                                .labelStyle(.titleOnly)
-                                .font(.body.weight(.semibold))
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-                .tint(accent)
-                .disabled(!canSubmit)
-
-                if !isRegistering {
-                    Button("Passwort vergessen") {
-                        Task { await controller.sendPasswordReset(email: email) }
-                    }
-                    .font(.footnote)
-                    .disabled(controller.isWorking)
-                }
-
-                messages
-
-                // Nur wenn der Server nicht geantwortet hat: sonst steht der Modus fest, und ein
-                // Umschalter daneben stellt ihn wieder in Frage.
-                if step.knownAccount == nil {
-                    Divider()
-                        .padding(.vertical, 4)
-
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            controller.clearError()
-                            isRegistering.toggle()
-                            repeatPassword = ""
-                            name = ""
-                            focus = .password
-                        }
-                    } label: {
-                        Text(isRegistering ? "Ich habe schon ein Konto" : "Noch kein Konto? Mit dieser Adresse registrieren")
-                            .font(.footnote)
-                            .multilineTextAlignment(.center)
-                    }
+                switch page {
+                case .credentials: credentialsPage
+                case .name: namePage
+                case .confirmation: confirmationPage
                 }
             }
             .frame(maxWidth: 320)
             .frame(maxWidth: .infinity)
             .padding(24)
-            .animation(.easeInOut(duration: 0.2), value: stage)
+            .animation(.easeInOut(duration: 0.2), value: credentialsStage)
+            .animation(.easeInOut(duration: 0.2), value: page)
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle(isRegistering ? "Konto erstellen" : "Anmelden")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { focus = .password }
+    }
+
+    private var title: LocalizedStringKey {
+        switch page {
+        case .credentials: isRegistering ? "Konto erstellen" : "Anmelden"
+        case .name: "Wie heißt du?"
+        case .confirmation: "E-Mail bestätigen"
+        }
+    }
+
+    @ViewBuilder
+    private var credentialsPage: some View {
+        SecureField(isRegistering ? "Passwort festlegen" : "Passwort", text: $password)
+            .textContentType(isRegistering ? .newPassword : .password)
+            .focused($focus, equals: .password)
+            .submitLabel(isRegistering ? .next : .go)
+            .onSubmit {
+                guard isRegistering else {
+                    if canContinue { Task { await submit() } }
+                    return
+                }
+                focus = .repeatPassword
+            }
+            .frame(height: SignInMetrics.fieldContentHeight)
+            .inputFieldSurface()
+
+        // Erst wenn das Passwort lang genug ist: wer registriert, sieht immer genau einen
+        // naechsten Schritt statt eines Formulars, das ihn abfragt.
+        if isRegistering, SignUpForm.showsRepeatPassword(credentialsStage) {
+            SecureField("Passwort wiederholen", text: $repeatPassword)
+                .textContentType(.newPassword)
+                .focused($focus, equals: .repeatPassword)
+                .submitLabel(.next)
+                .onSubmit { advance() }
+                .frame(height: SignInMetrics.fieldContentHeight)
+                .inputFieldSurface()
+                .transition(.opacity.combined(with: .move(edge: .top)))
+
+            if SignUpForm.showsMismatch(password: password, repeatPassword: repeatPassword) {
+                Text("Die beiden Passwörter sind nicht gleich.")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+
+        primaryButton(isRegistering ? "Weiter" : "Anmelden") {
+            if isRegistering {
+                advance()
+            } else {
+                Task { await submit() }
+            }
+        }
+
+        if !isRegistering {
+            Button("Passwort vergessen") {
+                Task { await controller.sendPasswordReset(email: email) }
+            }
+            .font(.footnote)
+            .disabled(controller.isWorking)
+        }
+
+        messages
+
+        // Nur wenn der Server nicht geantwortet hat: sonst steht der Modus fest, und ein
+        // Umschalter daneben stellt ihn wieder in Frage.
+        if step.knownAccount == nil {
+            Divider()
+                .padding(.vertical, 4)
+
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    controller.clearError()
+                    isRegistering.toggle()
+                    repeatPassword = ""
+                    name = ""
+                    focus = .password
+                }
+            } label: {
+                Text(isRegistering ? "Ich habe schon ein Konto" : "Noch kein Konto? Mit dieser Adresse registrieren")
+                    .font(.footnote)
+                    .multilineTextAlignment(.center)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var namePage: some View {
+        TextField("Name", text: $name)
+            .textContentType(.name)
+            .focused($focus, equals: .name)
+            .submitLabel(.go)
+            .onSubmit {
+                guard canContinue else { return }
+                Task { await submit() }
+            }
+            .frame(height: SignInMetrics.fieldContentHeight)
+            .inputFieldSurface()
+
+        Text("Unter diesem Namen sehen dich andere in geteilten Einkaufslisten. Dein echter Name oder ein ausgedachter — beides geht.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+        primaryButton("Konto erstellen") {
+            Task { await submit() }
+        }
+
+        Button("Zurück") {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                page = .credentials
+                focus = .password
+            }
+        }
+        .font(.footnote)
+        .disabled(controller.isWorking)
+
+        messages
+    }
+
+    // Hier ist nichts mehr einzugeben -- deshalb steht hier auch nichts mehr, worin sich etwas
+    // eingeben liesse.
+    @ViewBuilder
+    private var confirmationPage: some View {
+        Text("Wir haben dir eine Mail geschickt. Öffne den Link darin, dann kannst du dich anmelden.")
+            .font(.body)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+
+        primaryButton("Zur Anmeldung") {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                controller.clearError()
+                isRegistering = false
+                page = .credentials
+                password = ""
+                repeatPassword = ""
+                focus = .password
+            }
+        }
+    }
+
+    private func primaryButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Group {
+                if controller.isWorking {
+                    ProgressView()
+                } else {
+                    Text(title)
+                        .font(.body.weight(.semibold))
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .tint(accent)
+        .disabled(page == .confirmation ? controller.isWorking : !canContinue)
+    }
+
+    private func advance() {
+        guard credentialsStage == .ready else { return }
+        withAnimation(.easeInOut(duration: 0.2)) {
+            controller.clearError()
+            page = .name
+            focus = .name
+        }
     }
 
     @ViewBuilder
@@ -389,13 +477,23 @@ private struct EmailPasswordView: View {
 
     private func submit() async {
         focus = nil
-        if isRegistering {
-            await controller.signUp(email: email, password: password, name: name)
-        } else {
+        guard isRegistering else {
             await controller.signIn(email: email, password: password)
+            password = ""
+            return
         }
-        password = ""
-        repeatPassword = ""
+
+        switch await controller.signUp(email: email, password: password, name: name) {
+        case .confirmationRequired:
+            withAnimation(.easeInOut(duration: 0.2)) { page = .confirmation }
+            password = ""
+            repeatPassword = ""
+        case .signedIn:
+            password = ""
+            repeatPassword = ""
+        case .failed:
+            break
+        }
     }
 }
 

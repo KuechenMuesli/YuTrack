@@ -847,6 +847,14 @@ Anmeldung tut er nichts.
   Zeitstempel haengt an deren Uhren. Dieselbe Entscheidung wie im CloudKit-Abgleich.
 - **Ein hier geloeschter Eintrag wird dort zum Grabstein** (`deleted_at`), nicht zur entfernten
   Zeile. Sonst erfaehrt ein zweites Geraet nie davon und legt ihn beim naechsten Senden wieder an.
+- **Ein Nachschlagen, das danebengreifen kann, darf nicht in ein Einfuegen muenden.** Die Artikel
+  wurden in der Menge der abgeglichenen Listen gesucht, aber unbedingt angelegt -- wer durch diese
+  Einschraenkung fiel, bekam ein **zweites** Objekt mit derselben Kennung. Zwei Objekte mit
+  gleicher `id` sind fuer die Oberflaeche derselbe Eintrag: sie stehen doppelt da, und eine
+  Wischgeste faerbt beide Zeilen rot. Auffallen tut es erst beim naechsten Start, weil
+  `deduplicateShoppingListsAndItems` dort aufraeumt -- der Fehler sieht deshalb aus wie ein
+  Anzeigefehler und ist keiner. Gesucht wird jetzt ueber **alle** Artikel; eingeschraenkt bleibt
+  nur der Plan.
 - **Ist ein Eintrag hier vorhanden und dort spurlos verschwunden, wird er hochgeladen** -- nicht
   geloescht. Ein Eintrag zu viel ist aergerlich, ein verlorener Einkaufszettel schlimmer.
 - **Wer lokal leert, muss den geeinigten Stand mitleeren.** "Hier weg, aber im geeinigten Stand

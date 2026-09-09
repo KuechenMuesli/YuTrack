@@ -494,9 +494,18 @@ final class ShoppingSyncEngine {
     ) async throws {
         guard !lists.isEmpty else { return }
 
-        let localItems = (try? modelContext.fetch(FetchDescriptor<ShoppingListItem>()))?
-            .filter { $0.list.map { lists[$0.id] != nil } ?? false } ?? []
+        let allItems = (try? modelContext.fetch(FetchDescriptor<ShoppingListItem>())) ?? []
+        let localItems = allItems.filter { $0.list.map { lists[$0.id] != nil } ?? false }
         let itemsByID = Dictionary(localItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+        // Nachgeschlagen wird ueber **alle** Artikel, nicht nur ueber die der abgeglichenen
+        // Listen. Der Plan darf eingeschraenkt sein -- er soll nur diese Listen betreffen --,
+        // das Nachschlagen davor nicht: sonst entsteht fuer einen Artikel, der gerade an keiner
+        // davon haengt, ein **zweiter** mit derselben Kennung. Zwei Objekte mit gleicher `id`
+        // sind fuer die Oberflaeche derselbe Eintrag: sie stehen doppelt da, und eine Wischgeste
+        // faerbt beide Zeilen rot. Bemerkt wurde es erst beim naechsten Start, weil
+        // `deduplicateShoppingListsAndItems` dort aufraeumt.
+        let knownByID = Dictionary(allItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         let remoteItems = try await backend.shopping.items(inLists: Array(lists.keys), changedSince: nil)
         let remoteByID = Dictionary(remoteItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -515,7 +524,7 @@ final class ShoppingSyncEngine {
 
         for id in plan.apply {
             guard let payload = remoteByID[id], let list = lists[payload.listID] else { continue }
-            let item = itemsByID[id] ?? {
+            let item = knownByID[id] ?? {
                 let created = ShoppingListItem(name: payload.name, categoryName: payload.categoryName)
                 created.id = payload.id
                 created.list = list
@@ -553,7 +562,7 @@ final class ShoppingSyncEngine {
         // unveraendert, es gaebe kein Anwenden, und das andere Geraet erfuehre den Pfad nie.
         // Deshalb werden diese beiden Felder unabhaengig vom Plan nachgezogen.
         for (id, payload) in remoteByID where !payload.isDeleted {
-            guard let item = itemsByID[id] else { continue }
+            guard let item = knownByID[id] else { continue }
             if item.remoteImagePath != payload.imagePath {
                 item.remoteImagePath = payload.imagePath
             }

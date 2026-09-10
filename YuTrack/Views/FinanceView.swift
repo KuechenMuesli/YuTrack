@@ -1530,10 +1530,22 @@ private struct FinanceCategoryPieChart: View {
 
     // MARK: - Kategorie-Liste
 
+    // Kacheln statt Zeilen: nebeneinander passen doppelt so viele Kategorien auf den Schirm, und
+    // das Kreisdiagramm ist ohnehin schon hoch. Die Aufteilung sagt der Ring, die Kachel sagt
+    // Betrag und Anteil -- der Balken je Zeile war dieselbe Aussage ein drittes Mal.
+    //
+    // Adaptiv statt fester Spaltenzahl: dieselbe Kachel traegt iPhone-Portrait wie iPad-Querformat,
+    // ohne dass eine Zahl im Code die Breite raet.
+    private var categoryColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: 104, maximum: 150), spacing: 8)]
+    }
+
     private var categoryList: some View {
-        VStack(spacing: 2) {
-            ForEach(listSlices) { slice in
-                categoryRow(slice: slice, color: color(for: slice))
+        VStack(spacing: 8) {
+            LazyVGrid(columns: categoryColumns, alignment: .leading, spacing: 8) {
+                ForEach(listSlices) { slice in
+                    categoryTile(slice: slice, color: color(for: slice))
+                }
             }
 
             if canCollapse && isExpanded {
@@ -1551,77 +1563,61 @@ private struct FinanceCategoryPieChart: View {
         .padding(.bottom, 4)
     }
 
-    private func categoryRow(slice: CategoryExpenseSlice, color: Color) -> some View {
+    private func categoryTile(slice: CategoryExpenseSlice, color: Color) -> some View {
         let isSelected = selectedCategory == slice.category
-        let share = total > 0 ? slice.amount / total : 0
 
         return Button {
             handleTap(on: slice)
         } label: {
-            VStack(spacing: 5) {
-                HStack(spacing: 10) {
-                    Circle()
-                        .fill(color)
-                        .frame(width: 10, height: 10)
-
+            VStack(spacing: 2) {
+                HStack(spacing: 4) {
                     Text(slice.emoji)
                         .font(.footnote)
-
-                    Text(slice.isOther ? String(localized: "Sonstige") : slice.category)
-                        .font(.subheadline)
-                        .lineLimit(1)
-                        .foregroundStyle(.primary)
 
                     if slice.isOther {
                         Text("\(hiddenSliceCount)")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(.secondary)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
                             .background(Color.secondary.opacity(0.15), in: Capsule())
-                    }
-
-                    Spacer(minLength: 8)
-
-                    VStack(alignment: .trailing, spacing: 1) {
-                        Text(slice.amount, format: .currency(code: "EUR"))
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Text(percentText(for: slice.amount))
+                    } else if isSelected {
+                        Image(systemName: "xmark.circle.fill")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
-
-                    if slice.isOther {
-                        Image(systemName: "chevron.down")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                    } else if isSelected {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
                 }
 
-                GeometryReader { geometry in
-                    ZStack(alignment: .leading) {
-                        Capsule()
-                            .fill(Color.secondary.opacity(0.15))
-                        Capsule()
-                            .fill(color)
-                            .frame(width: max(2, geometry.size.width * share))
-                    }
-                }
-                .frame(height: 3)
+                Text(slice.isOther ? String(localized: "Sonstige") : slice.category)
+                    .font(.caption2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .foregroundStyle(.primary)
+
+                // Ganze Euro: in einer Kachel von gut 100 Punkten schrumpfen "1.234,56 €" auf eine
+                // Groesse, die niemand mehr liest. Auf den Cent genau steht der gewaehlte Betrag
+                // in der Mitte des Rings.
+                Text(slice.amount, format: .currency(code: "EUR").precision(.fractionLength(0)))
+                    .font(.caption.weight(.semibold))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+
+                Text(percentText(for: slice.amount))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 6)
             .padding(.vertical, 8)
-            .frame(minHeight: 44)
-            .background(
+            // Die Farbe traegt die Kachel immer, nicht nur ausgewaehlt: sie ist die Verbindung zum
+            // Ring darueber. Die Auswahl macht sie kraeftiger, statt sie erst einzufuehren.
+            .background(color.opacity(isSelected ? 0.22 : 0.10), in: RoundedRectangle(cornerRadius: 10))
+            .overlay {
                 RoundedRectangle(cornerRadius: 10)
-                    .fill(isSelected ? color.opacity(0.14) : Color.clear)
-            )
+                    .stroke(color.opacity(isSelected ? 1 : 0.45), lineWidth: isSelected ? 2 : 1)
+            }
             .contentShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)

@@ -337,6 +337,7 @@ final class FinanceSyncEngine {
             recurring.intervalUnitRawValue = payload.intervalUnit
             recurring.isActive = payload.isActive
             recurring.reminderLeadTimesRaw = payload.reminderLeadTimes
+            recurring.tagsRaw = payload.tags
             state.recurring[id] = Self.fingerprint(of: payload)
         }
 
@@ -465,7 +466,7 @@ final class FinanceSyncEngine {
         digest([
             recurring.title, money(recurring.amount), recurring.category, moment(recurring.startDate),
             String(recurring.intervalValue), recurring.intervalUnitRawValue,
-            recurring.isActive ? "1" : "0", recurring.reminderLeadTimesRaw
+            recurring.isActive ? "1" : "0", recurring.reminderLeadTimesRaw, recurring.tagsRaw
         ])
     }
 
@@ -473,7 +474,7 @@ final class FinanceSyncEngine {
         digest([
             payload.title, money(payload.amount), payload.category, moment(payload.startDate),
             String(payload.intervalValue), payload.intervalUnit,
-            payload.isActive ? "1" : "0", payload.reminderLeadTimes
+            payload.isActive ? "1" : "0", payload.reminderLeadTimes, payload.tags
         ])
     }
 
@@ -514,6 +515,7 @@ final class FinanceSyncEngine {
             category: recurring.category, startDate: recurring.startDate,
             intervalValue: recurring.intervalValue, intervalUnit: recurring.intervalUnitRawValue,
             isActive: recurring.isActive, reminderLeadTimes: recurring.reminderLeadTimesRaw,
+            tags: recurring.tagsRaw,
             createdAt: recurring.createdAt, updatedAt: Date(), deletedAt: nil
         )
     }
@@ -615,6 +617,7 @@ final class FinanceSyncEngine {
             guard let attachment = currentByID[id] else { continue }
             if attachment.remoteStoragePath != payload.storagePath {
                 attachment.remoteStoragePath = payload.storagePath
+                attachment.sharedID = payload.sharedID
             }
         }
 
@@ -700,14 +703,16 @@ final class FinanceSyncEngine {
     private static func fingerprint(of attachment: TransactionAttachment) -> String {
         digest([
             attachment.fileName, attachment.typeIdentifier,
-            attachment.transaction?.id.uuidString ?? "", moment(attachment.createdAt)
+            attachment.transaction?.id.uuidString ?? "", moment(attachment.createdAt),
+            attachment.sharedID?.uuidString ?? ""
         ])
     }
 
     private static func fingerprint(of payload: RemoteTransactionAttachment) -> String {
         digest([
             payload.fileName, payload.typeIdentifier,
-            payload.transactionID.uuidString, moment(payload.createdAt)
+            payload.transactionID.uuidString, moment(payload.createdAt),
+            payload.sharedID?.uuidString ?? ""
         ])
     }
 
@@ -715,7 +720,8 @@ final class FinanceSyncEngine {
         RemoteTransactionAttachment(
             id: attachment.id, ownerID: ownerID, transactionID: transactionID,
             fileName: attachment.fileName, typeIdentifier: attachment.typeIdentifier,
-            storagePath: attachment.remoteStoragePath, createdAt: attachment.createdAt,
+            storagePath: attachment.remoteStoragePath, sharedID: attachment.sharedID,
+            createdAt: attachment.createdAt,
             updatedAt: Date(), deletedAt: nil
         )
     }

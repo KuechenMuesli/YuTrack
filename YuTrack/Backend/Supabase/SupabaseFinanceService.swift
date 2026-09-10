@@ -113,6 +113,7 @@ nonisolated struct SupabaseRecurringRow: Codable, Sendable {
         try container.encode(interval_unit, forKey: .interval_unit)
         try container.encode(is_active, forKey: .is_active)
         try container.encode(reminder_lead_times, forKey: .reminder_lead_times)
+        try container.encode(tags, forKey: .tags)
         try container.encode(created_at, forKey: .created_at)
         try container.encode(deleted_at, forKey: .deleted_at)
     }
@@ -127,6 +128,7 @@ nonisolated struct SupabaseRecurringRow: Codable, Sendable {
     var interval_unit: String
     var is_active: Bool
     var reminder_lead_times: String
+    var tags: String
     var created_at: Date
     var updated_at: Date?
     var deleted_at: Date?
@@ -142,6 +144,7 @@ nonisolated struct SupabaseRecurringRow: Codable, Sendable {
         interval_unit = value.intervalUnit
         is_active = value.isActive
         reminder_lead_times = value.reminderLeadTimes
+        tags = value.tags
         created_at = value.createdAt
         updated_at = nil
         deleted_at = value.deletedAt
@@ -151,7 +154,8 @@ nonisolated struct SupabaseRecurringRow: Codable, Sendable {
         RemoteRecurringTransaction(
             id: id, ownerID: owner_id, title: title, amount: amount, category: category,
             startDate: start_date, intervalValue: interval_value, intervalUnit: interval_unit,
-            isActive: is_active, reminderLeadTimes: reminder_lead_times, createdAt: created_at,
+            isActive: is_active, reminderLeadTimes: reminder_lead_times, tags: tags,
+            createdAt: created_at,
             updatedAt: updated_at ?? Date.distantPast, deletedAt: deleted_at
         )
     }
@@ -225,6 +229,7 @@ nonisolated struct SupabaseAttachmentRow: Codable, Sendable {
         try container.encode(file_name, forKey: .file_name)
         try container.encode(type_identifier, forKey: .type_identifier)
         try container.encode(storage_path, forKey: .storage_path)
+        try container.encode(shared_id, forKey: .shared_id)
         try container.encode(created_at, forKey: .created_at)
         try container.encode(deleted_at, forKey: .deleted_at)
     }
@@ -235,6 +240,7 @@ nonisolated struct SupabaseAttachmentRow: Codable, Sendable {
     var file_name: String
     var type_identifier: String
     var storage_path: String?
+    var shared_id: UUID?
     var created_at: Date
     var updated_at: Date?
     var deleted_at: Date?
@@ -246,6 +252,7 @@ nonisolated struct SupabaseAttachmentRow: Codable, Sendable {
         file_name = value.fileName
         type_identifier = value.typeIdentifier
         storage_path = value.storagePath
+        shared_id = value.sharedID
         created_at = value.createdAt
         updated_at = nil
         deleted_at = value.deletedAt
@@ -254,7 +261,8 @@ nonisolated struct SupabaseAttachmentRow: Codable, Sendable {
     var remote: RemoteTransactionAttachment {
         RemoteTransactionAttachment(
             id: id, ownerID: owner_id, transactionID: transaction_id, fileName: file_name,
-            typeIdentifier: type_identifier, storagePath: storage_path, createdAt: created_at,
+            typeIdentifier: type_identifier, storagePath: storage_path, sharedID: shared_id,
+            createdAt: created_at,
             updatedAt: updated_at ?? Date.distantPast, deletedAt: deleted_at
         )
     }

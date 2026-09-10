@@ -132,6 +132,7 @@ enum FinanceStoreMigration {
                 createdAt: attachment.createdAt
             )
             copy.id = attachment.id
+            copy.sharedID = attachment.sharedID
             copy.transaction = attachment.transaction.flatMap { transactionsByID[$0.id] }
             target.insert(copy)
             counts.attachments += 1
@@ -153,6 +154,7 @@ enum FinanceStoreMigration {
             copy.id = recurring.id
             copy.reminderLeadTimesRaw = recurring.reminderLeadTimesRaw
             copy.reminderLeadTimeMinutes = recurring.reminderLeadTimeMinutes
+            copy.tagsRaw = recurring.tagsRaw
             target.insert(copy)
             counts.recurring += 1
         }

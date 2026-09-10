@@ -188,6 +188,8 @@ nonisolated struct RemoteAccountUser: Equatable, Sendable {
     var id: UUID
     var email: String?
     var providers: Set<String>
+    // Ein Konto ohne Identitaet -- beigetreten, ohne sich anzumelden.
+    var isAnonymous: Bool = false
 
     var hasPassword: Bool { providers.contains("email") }
 }

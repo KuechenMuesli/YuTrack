@@ -745,6 +745,31 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   Namensvorschlaegen und einem Suchweg -- gebraucht wurde er nur zum Einladen, und das laeuft
   ueber einen Link genauso. Was bleibt, ist der **Anzeigename**: er darf doppelt vorkommen, echt
   oder ausgedacht sein.
+- **Wer eingeladen wird, kommt ohne Anmeldung hinein** -- ueber ein **anonymes Konto**, nicht
+  ueber einen Gast-Modus ohne Konto. Der Unterschied ist der ganze Punkt: `auth.uid()` ist
+  vorhanden, und damit funktionieren Richtlinien, Einladungen, `created_by` und die Avatare
+  unveraendert weiter. Ein Modus ohne Konto haette an jeder dieser Stellen einen Sonderfall
+  gebraucht. Der Weg steht auf dem Anmeldeschirm unter der Anmeldung ("Mit Einladungscode
+  beitreten") und fragt Code **und** Namen auf einem Blatt -- eine Adresse, aus der sich ein Name
+  ableiten liesse, gibt es hier nicht, und "Gast" an jeder Zeile sagt niemandem, wer etwas
+  aufgeschrieben hat.
+  **Erst die Sitzung, dann der Code**: `accept_shopping_invite` braucht ein `auth.uid()`.
+  Scheitert der Code, wird die eben entstandene Sitzung wieder beendet -- sonst bliebe ein leeres
+  Gastkonto zurueck, das in keiner Liste steht.
+  **Aus dem Gastkonto wird ein echtes, ohne umzuziehen**: `PUT /user` mit Adresse und Passwort
+  setzt beides an **dieselbe** Zeile in `auth.users`, die Nutzerkennung bleibt. Deshalb behalten
+  Mitgliedschaften, angelegte Artikel und das Profilbild ihren Besitzer -- und deshalb laeuft der
+  Weg ausdruecklich **nicht** ueber `adopt`, das den lokalen Bestand leert, weil es einen
+  Kontowechsel annimmt. Ein neues Konto anzulegen und die Daten umzuhaengen waere die Alternative
+  gewesen und haette jede Mitgliedschaft, jeden `created_by` und jeden Storage-Pfad mitziehen
+  muessen.
+  **`enable_anonymous_sign_ins` muss im `config.toml` auf `true` stehen** und gehoert damit in die
+  Reihe der Werte, die ein `config push` nicht auf die Voreinstellung zurueckstellen darf. Steht
+  es auf `false`, beantwortet GoTrue `/signup` ohne Adresse mit einer 422.
+  **Noch offen**: das Gastkonto laesst sich nur mit E-Mail und Passwort sichern, nicht mit Apple.
+  Dafuer muesste eine Identitaet an das bestehende Konto gehaengt werden (`/user/identities`),
+  nicht eine neue Anmeldung durchgefuehrt -- sonst entstuende ein zweites Konto und der Gast
+  verlaere seine Listen.
 - **Ohne Anmeldung ist die App zu.** Der Anmeldeschirm liegt ueber allem und laesst sich nicht
   ueberspringen -- sobald Daten am Konto haengen, waere ein "Spaeter" die Tuer, hinter der man die
   Daten eines fremden Kontos vor sich haette. Ausgenommen bleibt der Fall, dass

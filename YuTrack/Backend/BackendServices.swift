@@ -9,6 +9,14 @@ nonisolated protocol AccountService: Sendable {
     // das Token zu genau dieser Anmeldung gehoert und nicht abgefangen wurde.
     func signInWithApple(identityToken: String, nonce: String) async throws -> RemoteSession
     func signUp(email: String, password: String) async throws -> SignUpOutcome
+    // Ein Konto ohne Anmeldung. Es ist ein echtes Konto auf dem Server -- `auth.uid()` ist
+    // vorhanden, und damit funktionieren Richtlinien, Einladungen, `created_by` und die Avatare
+    // unveraendert weiter. Ein Gast-Modus ganz ohne Konto haette an jeder dieser Stellen einen
+    // Sonderfall gebraucht.
+    func signInAnonymously() async throws -> RemoteSession
+    // Aus dem Gastkonto ein echtes machen -- **dieselbe** Nutzerkennung, also bleibt alles
+    // erhalten, was daran haengt: Mitgliedschaften, angelegte Artikel, das Profilbild.
+    func upgradeToAccount(email: String, password: String) async throws
     func signIn(email: String, password: String) async throws -> RemoteSession
     func sendPasswordReset(email: String) async throws
     func updatePassword(_ newPassword: String) async throws
@@ -106,6 +114,14 @@ nonisolated struct UnconfiguredAccountService: AccountService {
     }
 
     func signUp(email: String, password: String) async throws -> SignUpOutcome {
+        throw BackendError.notConfigured
+    }
+
+    func signInAnonymously() async throws -> RemoteSession {
+        throw BackendError.notConfigured
+    }
+
+    func upgradeToAccount(email: String, password: String) async throws {
         throw BackendError.notConfigured
     }
 

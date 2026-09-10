@@ -415,6 +415,41 @@ nonisolated struct FinanceAggregateBuilder {
     }
 }
 
+// Welche Seite das Kreisdiagramm zeigt -- und, solange sie gewaehlt ist, worauf die Buchungsliste
+// eingeschraenkt wird. Kein Wert bedeutet: Ausgaben im Diagramm, aber kein Filter auf der Liste.
+nonisolated enum FinanceCategorySide: Hashable, Sendable {
+    case expenses
+    case income
+
+    func amount(in totals: FinanceCategoryTotals) -> Double {
+        switch self {
+        case .expenses: totals.expenses
+        case .income: totals.income
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .expenses: String(localized: "Ausgaben")
+        case .income: String(localized: "Einnahmen")
+        }
+    }
+
+    var chartTitle: LocalizedStringResource {
+        switch self {
+        case .expenses: "Ausgaben nach Kategorie"
+        case .income: "Einnahmen nach Kategorie"
+        }
+    }
+
+    var emptyTitle: LocalizedStringResource {
+        switch self {
+        case .expenses: "Keine Ausgaben"
+        case .income: "Keine Einnahmen"
+        }
+    }
+}
+
 nonisolated enum FinanceTransactionTypeFilter: String, CaseIterable, Identifiable, Sendable {
     case all
     case income
@@ -448,6 +483,7 @@ nonisolated struct FinanceTransactionFilter: Hashable, Sendable {
     var excludedCategories: [String] = []
     var selectedCategory: String?
     var selectedInterval: DateInterval?
+    var selectedSide: FinanceCategorySide?
     var requiresReceipt = false
 
     // Die Diagramme laufen über diesen Filter. Was der Nutzer *im* Diagramm auswählt, darf hier
@@ -456,6 +492,7 @@ nonisolated struct FinanceTransactionFilter: Hashable, Sendable {
         var copy = self
         copy.selectedCategory = nil
         copy.selectedInterval = nil
+        copy.selectedSide = nil
         return copy
     }
 
@@ -494,8 +531,8 @@ nonisolated struct FinanceTransactionFilter: Hashable, Sendable {
         let end: Date = effectiveEndDate
         let included: [String] = effectiveIncludedCategories
         let excluded: [String] = excludedCategories
-        let minimumAmount: Double = transactionType == .income ? 0 : -.infinity
-        let maximumAmount: Double = transactionType == .expenses ? 0 : .infinity
+        let minimumAmount: Double = transactionType == .income || selectedSide == .income ? 0 : -.infinity
+        let maximumAmount: Double = transactionType == .expenses || selectedSide == .expenses ? 0 : .infinity
 
         if matchesNothing {
             return #Predicate<Transaction> { _ in false }

@@ -26,7 +26,7 @@ struct FinanceView: View {
     @State private var shownReceipts: ReceiptViewerRequest?
     @State private var selectedPeriod: FinancePeriod = .last30Days
     @State private var selectedChart: FinanceChartKind = .categories
-    @State private var categorySide: FinanceCategorySide = .expenses
+    @State private var selectedSide: FinanceCategorySide?
     @State private var selectedCategory: String?
     // Das Feld haelt seinen eigenen Text: die Buchungsliste haengt an einer Abfrage, und die
     // wuerde sonst bei jedem Tastendruck neu aufgebaut.
@@ -107,6 +107,7 @@ struct FinanceView: View {
             excludedCategories: filterState.excludedCategories.sorted(),
             selectedCategory: selectedCategory,
             selectedInterval: chartDateSelection?.interval,
+            selectedSide: selectedSide,
             requiresReceipt: filterState.requiresReceipt
         )
     }
@@ -213,8 +214,12 @@ struct FinanceView: View {
         aggregates.totals(for: selectedCategory)
     }
 
+    // Das Aggregat kennt weder Diagramm-Auswahl noch Seite -- seine Anzahl passt nur, solange
+    // beide aus sind.
     private var displayedCount: Int {
-        chartDateSelection == nil ? displayedTotals.count : aggregateStore.matchingTransactionCount
+        chartDateSelection == nil && selectedSide == nil
+            ? displayedTotals.count
+            : aggregateStore.matchingTransactionCount
     }
 
     private var refreshKey: FinanceAggregateRefreshKey {
@@ -224,7 +229,7 @@ struct FinanceView: View {
     private var categorySlices: [CategoryExpenseSlice] {
         aggregates.categoryTotals
             .compactMap { categoryName, totals -> CategoryExpenseSlice? in
-                let amount = categorySide.amount(in: totals)
+                let amount = (selectedSide ?? .expenses).amount(in: totals)
                 guard amount > 0 else { return nil }
                 return CategoryExpenseSlice(
                     category: categoryName,
@@ -249,6 +254,9 @@ struct FinanceView: View {
         }
         if filterState.transactionType != .all {
             summary.append(String(localized: "Typ: \(filterState.transactionType.title)"))
+        }
+        if let selectedSide {
+            summary.append(String(localized: "Diagramm: \(selectedSide.title)"))
         }
 
         let searchText = filterState.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -639,7 +647,7 @@ struct FinanceView: View {
                     aggregates.bucketSelection(at: $0)
                 },
                 aggregates: aggregates,
-                categorySide: $categorySide,
+                selectedSide: $selectedSide,
                 categorySlices: categorySlices,
                 isCollapsed: $isChartCollapsed,
                 canCollapse: !isWideLayout
@@ -774,7 +782,7 @@ private struct FinanceOverviewHeader: View {
     
     
     let aggregates: FinanceAggregates
-    @Binding var categorySide: FinanceCategorySide
+    @Binding var selectedSide: FinanceCategorySide?
     let categorySlices: [CategoryExpenseSlice]
     @Binding var isCollapsed: Bool
     // Im breiten Layout steht die Uebersicht in einer eigenen Spalte neben den Buchungen --
@@ -811,8 +819,11 @@ private struct FinanceOverviewHeader: View {
         selectedTrendPoint ?? cumulativePoints.last
     }
     
+    // Mit gewaehlter Seite schaut man ausdruecklich auf Einnahmen *oder* Ausgaben. Eine im Ring
+    // angetippte Kategorie schraenkt dann nur die Buchungen ein: oben stuende sonst 0 € Ausgaben,
+    // bloss weil man eine Einnahmenkategorie gewaehlt hat.
     private var totals: FinanceCategoryTotals {
-        aggregates.totals(for: selectedCategory)
+        aggregates.totals(for: selectedSide == nil ? selectedCategory : nil)
     }
 
     private var displayedIncome: Double {
@@ -828,17 +839,22 @@ private struct FinanceOverviewHeader: View {
     }
 
     private func showsCategories(for side: FinanceCategorySide) -> Bool {
-        showsChart && selectedChart == .categories && categorySide == side
+        selectedSide == side
     }
 
     // Ein Wechsel der Seite waehlt einen anderen Datensatz aus: eine Kategorie, die auf der
     // neuen Seite gar nicht vorkommt, liesse sich sonst nicht mehr abwaehlen.
     private func showCategories(for side: FinanceCategorySide) {
         UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
-        if categorySide != side {
-            selectedCategory = nil
-            categorySide = side
+        selectedCategory = nil
+        selectedPieValue = nil
+
+        guard selectedSide != side else {
+            selectedSide = nil
+            return
         }
+
+        selectedSide = side
         selectedChart = .categories
         if canCollapse {
             isCollapsed = false
@@ -902,7 +918,7 @@ private struct FinanceOverviewHeader: View {
             switch selectedChart {
                 case .categories:
                     FinanceCategoryPieChart(
-                        side: categorySide,
+                        side: selectedSide ?? .expenses,
                         slices: categorySlices,
                         selectedCategory: $selectedCategory,
                         selectedPieValue: $selectedPieValue
@@ -1285,13 +1301,20 @@ private struct FinanceCategoryPieChart: View {
                 ContentUnavailableView(String(localized: side.emptyTitle), systemImage: "chart.pie")
                     .frame(maxWidth: .infinity, minHeight: 260)
             } else {
-                donut
-                    .frame(height: 190)
+                // `id(side)` baut den Ring beim Seitenwechsel neu auf, statt ihn umzurechnen:
+                // Charts interpoliert sonst zwischen zwei Datensaetzen samt Scale-Domain.
+                // Und die Animation steht **im** Zweig, nicht darum herum -- sonst laeuft der
+                // Abbau des Charts mit, sobald die andere Seite leer ist.
+                VStack(alignment: .leading, spacing: 10) {
+                    donut
+                        .frame(height: 190)
 
-                categoryList
+                    categoryList
+                }
+                .id(side)
+                .animation(.easeInOut(duration: 0.22), value: selectedCategory)
             }
         }
-        .animation(.easeInOut(duration: 0.22), value: selectedCategory)
     }
 
     private var subtitle: String {
@@ -2653,32 +2676,6 @@ private enum FinanceCategoryFilterState: Equatable {
         case .neutral: .primary
         case .included: .green
         case .excluded: .red
-        }
-    }
-}
-
-private enum FinanceCategorySide {
-    case expenses
-    case income
-
-    func amount(in totals: FinanceCategoryTotals) -> Double {
-        switch self {
-        case .expenses: totals.expenses
-        case .income: totals.income
-        }
-    }
-
-    var chartTitle: LocalizedStringResource {
-        switch self {
-        case .expenses: "Ausgaben nach Kategorie"
-        case .income: "Einnahmen nach Kategorie"
-        }
-    }
-
-    var emptyTitle: LocalizedStringResource {
-        switch self {
-        case .expenses: "Keine Ausgaben"
-        case .income: "Keine Einnahmen"
         }
     }
 }

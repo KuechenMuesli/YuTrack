@@ -11,6 +11,11 @@ nonisolated struct RemoteShoppingList: Codable, Equatable, Sendable, Identifiabl
     var layoutName: String?
     var categoryNames: [String]
     var updatedAt: Date
+    // Ob der Eigentuemer gerade zahlt. Kommt als berechnete Spalte vom Server und steht in keiner
+    // Zeile -- er ist die einzige Stelle, die das weiss, und er entscheidet es ohnehin bei jedem
+    // Schreibversuch neu. Fehlt sie (aeltere Server-Fassung), gilt die Liste als schreibbar:
+    // im Zweifel offen, wie beim Berechtigungsstand selbst.
+    var ownerIsPro: Bool = true
     // Ein Grabstein statt einer geloeschten Zeile: ohne ihn erfaehrt ein Geraet nie, dass etwas
     // weg ist -- es kennt den Eintrag noch und legt ihn beim naechsten Senden wieder an.
     var deletedAt: Date?

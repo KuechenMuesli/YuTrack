@@ -14,12 +14,16 @@ final class ShoppingMemberDirectory {
     private var namesByUser: [UUID: String] = [:]
     private var photosByUser: [UUID: Data] = [:]
     private var colorSlotsByUser: [UUID: Int] = [:]
+    // Ob der Eigentuemer einer Liste gerade zahlt. Fehlt der Eintrag, gilt die Liste als
+    // schreibbar -- im Zweifel offen, wie beim Berechtigungsstand selbst.
+    private var ownerIsProByList: [UUID: Bool] = [:]
 
     func update(
         currentUserID: UUID,
         members: [RemoteShoppingMember],
         profiles: [RemoteProfile],
-        photos: [UUID: Data] = [:]
+        photos: [UUID: Data] = [:],
+        ownerIsProByList: [UUID: Bool] = [:]
     ) {
         self.currentUserID = currentUserID
 
@@ -28,6 +32,9 @@ final class ShoppingMemberDirectory {
             grouped[member.listID, default: [:]][member.userID] = member.role
         }
         membersByList = grouped
+        if !ownerIsProByList.isEmpty {
+            self.ownerIsProByList = ownerIsProByList
+        }
 
         for profile in profiles {
             if let name = profile.displayName, !name.isEmpty {
@@ -49,6 +56,7 @@ final class ShoppingMemberDirectory {
         namesByUser = [:]
         photosByUser = [:]
         colorSlotsByUser = [:]
+        ownerIsProByList = [:]
     }
 
     func photo(for userID: UUID) -> Data? {
@@ -94,9 +102,23 @@ final class ShoppingMemberDirectory {
         return membersByList[listID]?[currentUserID]?.canManageMembers ?? false
     }
 
+    // Nur lesen darf, wer Leser ist -- **und** jeder, dessen Liste einem Eigentuemer gehoert, der
+    // gerade nicht zahlt. Die Liste bleibt sichtbar, sie laesst sich nur nicht mehr aendern; der
+    // Server weist solche Schreibversuche ohnehin ab, und ein Geraet, das trotzdem schreibt,
+    // haette nur einen Abgleich, der still fehlschlaegt.
     func isReadOnly(listID: UUID) -> Bool {
         guard let currentUserID else { return false }
+        if ownerIsProByList[listID] == false { return true }
         return membersByList[listID]?[currentUserID] == .viewer
+    }
+
+    // Der Grund, damit die Oberflaeche ihn nennen kann statt nur zu sperren.
+    func isLockedByOwnerSubscription(listID: UUID) -> Bool {
+        ownerIsProByList[listID] == false
+    }
+
+    func setOwnerIsPro(_ isPro: Bool, forList listID: UUID) {
+        ownerIsProByList[listID] = isPro
     }
 
     func ownerDisplayName(of listID: UUID) -> String? {

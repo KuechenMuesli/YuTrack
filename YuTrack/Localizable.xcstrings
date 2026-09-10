@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "%@ hat gerade kein YuTrack Pro. Die Liste bleibt lesbar und lässt sich wieder ändern, sobald das Abo läuft – oder wenn die Liste an jemanden mit Pro übergeben wird." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ does not have YuTrack Pro right now. The list stays readable and can be edited again once the subscription is active — or once the list is handed over to someone with Pro."
+          }
+        }
+      }
+    },
     "Deine Änderungen werden hochgeladen …" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17,6 +27,36 @@
     },
     "-" : {
       "shouldTranslate" : false
+    },
+    "Die Liste lässt sich ändern, sobald ihr Eigentümer wieder YuTrack Pro hat." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list can be edited again as soon as its owner has YuTrack Pro."
+          }
+        }
+      }
+    },
+    "Schaltet den Abo-Stand des Kontos auf dem Server um – auch für die anderen Geräte und für geteilte Listen. Der Platzhalter, bis Käufe über den App Store laufen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switches the account's subscription status on the server — for your other devices and for shared lists too. The stand-in until purchases run through the App Store."
+          }
+        }
+      }
+    },
+    "YuTrack Pro für dieses Konto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YuTrack Pro for this account"
+          }
+        }
+      }
     },
     "„%@“ gehört auf dem Server einem anderen Konto und wird nicht abgeglichen." : {
       "localizations" : {
@@ -9556,17 +9596,6 @@
         }
       }
     },
-    "Als kostenloses Konto ansehen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View as a free account"
-          }
-        }
-      }
-    },
     "Nur in der Entwicklung" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9574,17 +9603,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Development only"
-          }
-        }
-      }
-    },
-    "Zeigt die App so, wie sie ohne Abo aussieht. Ändert nichts am Konto und nichts auf dem Server." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shows the app as it looks without a subscription. Changes nothing about the account and nothing on the server."
           }
         }
       }

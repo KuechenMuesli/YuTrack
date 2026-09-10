@@ -965,9 +965,33 @@ umsortieren.
   ("Beigetreten wird beim Anlegen einer Liste") -- es zu sperren hiesse, den kostenlosen Teil mit
   zu sperren.
 - **Der Server prueft beim Beitreten, nicht bei jedem Zugriff.** Eine Pruefung an den
-  Lese-Richtlinien traefe mitten im Einkauf zu, wenn ein Abo an der Kasse auslaeuft. Was mit einer
-  laufenden Liste geschieht, deren Eigentuemer aufhoert zu zahlen, ist eine **offene**
-  Produktentscheidung.
+  Lese-Richtlinien traefe mitten im Einkauf zu, wenn ein Abo an der Kasse auslaeuft.
+- **Laeuft das Abo des Eigentuemers aus, wird die geteilte Liste schreibgeschuetzt** -- sie bleibt
+  lesbar, nur Aendern geht nicht mehr. Entschieden wurde das gegen "so lassen" und gegen ein
+  automatisches Uebernehmen durch einen Admin: der Zettel bleibt so vollstaendig sichtbar, und
+  niemandem wird im Vorbeigehen eine fremde Liste zugeschoben. Durchgesetzt wird es ueber
+  `is_list_writable` in den Schreib-Richtlinien von `shopping_lists` und `shopping_items` -- **nicht**
+  in den Lese-Richtlinien, aus demselben Grund wie oben.
+  **Der Ausweg bleibt offen**: `transfer_shopping_list_ownership` und `leave_shopping_list` laufen
+  als `security definer` und damit an den Richtlinien vorbei. Eine Liste laesst sich also an
+  jemanden mit Pro uebergeben, und niemand sitzt in einer Liste fest, die er nicht mehr aendern
+  darf. Wer diese Funktionen auf gewoehnliche Richtlinien umbaut, schliesst die Tuer zu.
+  **Den Grund muss die App zeigen koennen**, sonst laeuft eine Aenderung ins Leere und der
+  Abgleich scheitert still. Er kommt als **berechnete Spalte** `owner_is_pro` mit -- die liefert
+  PostgREST nur, wenn sie ausdruecklich in der Auswahl steht (`select=*,owner_is_pro`), und ein
+  Server, der sie noch nicht kennt, beantwortet die ganze Abfrage mit 400. Deshalb fragt
+  `SupabaseShoppingService.lists` im Fehlerfall ohne sie noch einmal: eine App, die neuer ist als
+  ihr Server, darf nicht den ganzen Einkauf stilllegen. Angezeigt wird das ueber denselben
+  `isReadOnlyShare`-Weg wie die Leser-Rolle -- eine zweite Sperre daneben waere eine zweite Regel,
+  die auseinanderlaufen kann.
+- **`set_own_subscription` ist ein Platzhalter und muss mit StoreKit weg.** Solange es nichts zu
+  kaufen gibt, entsteht sonst nie eine Zeile in `subscriptions`, und weder die Schranke noch der
+  Schreibschutz liessen sich ueberhaupt ausprobieren. Der Schalter dazu steht in den Einstellungen
+  unter "Nur in der Entwicklung" und legt den Stand des **Kontos** um, nicht die eigene Ansicht:
+  ob eine geteilte Liste schreibgeschuetzt ist, entscheidet der Server anhand des Eigentuemers --
+  ein lokales Flag hilft genau dort nicht, wo es darauf ankommt. Sobald die
+  App-Store-Server-Notifications schreiben, schreibt allein der Secret-Key; ein Abo, das der
+  Client setzen kann, ist keins.
 - **Noch nicht gegated**: Homescreen-Widgets, App Intents / Siri und die Live Activity. Sie gehen
   an `ProGate` vorbei, weil sie ausserhalb der Oberflaeche laufen; der Schnappschuss muesste den
   Stand wie bei `finance.isLocked` mitfuehren. Vor dem Scharfschalten nachziehen.

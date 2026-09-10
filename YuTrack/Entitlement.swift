@@ -62,10 +62,7 @@ final class EntitlementController {
     }
 
     var isPro: Bool {
-        #if DEBUG
-        if previewsFreeAccount { return false }
-        #endif
-        return !isEnforced || hasSubscription
+        !isEnforced || hasSubscription
     }
 
     func allows(_ feature: PaidFeature) -> Bool {
@@ -75,10 +72,7 @@ final class EntitlementController {
     // Ob ueberhaupt von "Pro" die Rede sein soll. Solange nichts erzwungen wird, waere jeder
     // Hinweis darauf eine Werbung fuer etwas, das es nicht gibt.
     var showsUpgradePaths: Bool {
-        #if DEBUG
-        if previewsFreeAccount { return true }
-        #endif
-        return isEnforced
+        isEnforced
     }
 
     func refresh() async {
@@ -91,22 +85,18 @@ final class EntitlementController {
         hasSubscription = entitlement.isPro
     }
 
-    #if DEBUG
-    // Nur zum Ansehen: wie sieht die App aus, solange niemand bezahlt hat? Ohne diesen Schalter
-    // liesse sich das erst pruefen, wenn die Schranke fuer alle scharf ist -- also genau dann,
-    // wenn ein Fehler darin am teuersten waere.
-    private static let previewKey = "previewsFreeAccount"
-
-    var previewsFreeAccount: Bool {
-        get {
-            access(keyPath: \.previewsFreeAccount)
-            return UserDefaults.standard.bool(forKey: Self.previewKey)
-        }
-        set {
-            withMutation(keyPath: \.previewsFreeAccount) {
-                UserDefaults.standard.set(newValue, forKey: Self.previewKey)
-            }
-        }
+    // Den Abo-Stand des **Kontos** umlegen, nicht nur die eigene Ansicht.
+    //
+    // Ein lokales Flag hat genau dort nichts geholfen, wo es darauf ankommt: ob eine geteilte
+    // Liste schreibgeschuetzt ist, entscheidet der Server anhand des Eigentuemers -- das sieht man
+    // erst, wenn der Stand wirklich dort steht. Und das andere Geraet in der Liste merkt von einem
+    // Flag hier ohnehin nichts.
+    //
+    // Faellt weg, sobald StoreKit steht: dann schreibt allein die Server-Notification.
+    func setPro(_ isPro: Bool) async {
+        guard backend.isConfigured else { return }
+        guard let result = try? await backend.entitlements.setOwnSubscription(active: isPro) else { return }
+        hasSubscription = result
+        await refresh()
     }
-    #endif
 }

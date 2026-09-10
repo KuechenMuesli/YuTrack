@@ -298,7 +298,10 @@ struct ShoppingListView: View {
     private var listContent: some View {
         VStack(spacing: 20) {
             if list.isReadOnlyShare {
-                ShoppingReadOnlyBanner(ownerName: list.shareOwnerDisplayName)
+                ShoppingReadOnlyBanner(
+                    ownerName: list.shareOwnerDisplayName,
+                    isLockedBySubscription: list.isLockedByOwnerSubscription
+                )
             }
             if items.isEmpty {
                 ContentUnavailableView(
@@ -2515,6 +2518,7 @@ enum ShoppingLayoutRefiler {
 
 private struct ShoppingReadOnlyBanner: View {
     let ownerName: String?
+    var isLockedBySubscription = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -2535,6 +2539,14 @@ private struct ShoppingReadOnlyBanner: View {
     }
 
     private var subtitle: String {
+        // Der Grund gehoert dazu: "nur lesen" ohne ihn sieht wie ein Fehler aus, und in diesem
+        // Fall kann der Nutzer sogar etwas dagegen tun.
+        if isLockedBySubscription {
+            guard let ownerName, !ownerName.isEmpty else {
+                return String(localized: "Die Liste lässt sich ändern, sobald ihr Eigentümer wieder YuTrack Pro hat.")
+            }
+            return String(localized: "\(ownerName) hat gerade kein YuTrack Pro. Die Liste bleibt lesbar und lässt sich wieder ändern, sobald das Abo läuft – oder wenn die Liste an jemanden mit Pro übergeben wird.")
+        }
         guard let ownerName, !ownerName.isEmpty else {
             return String(localized: "Diese Liste wurde dir nur zum Lesen freigegeben.")
         }

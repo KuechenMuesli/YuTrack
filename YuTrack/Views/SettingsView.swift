@@ -910,14 +910,14 @@ private struct ProSettingsSection: View {
 
         #if DEBUG
         Section {
-            Toggle("Als kostenloses Konto ansehen", isOn: Binding(
-                get: { entitlement.previewsFreeAccount },
-                set: { entitlement.previewsFreeAccount = $0 }
+            Toggle("YuTrack Pro für dieses Konto", isOn: Binding(
+                get: { entitlement.isPro },
+                set: { newValue in Task { await entitlement.setPro(newValue) } }
             ))
         } header: {
             Text("Nur in der Entwicklung")
         } footer: {
-            Text("Zeigt die App so, wie sie ohne Abo aussieht. Ändert nichts am Konto und nichts auf dem Server.")
+            Text("Schaltet den Abo-Stand des Kontos auf dem Server um – auch für die anderen Geräte und für geteilte Listen. Der Platzhalter, bis Käufe über den App Store laufen.")
         }
         #endif
     }

@@ -164,8 +164,32 @@ nonisolated struct SupabaseTransport: Sendable {
         do {
             return try SupabaseDate.decoder().decode(type, from: data)
         } catch {
-            throw BackendError.decoding(error.localizedDescription)
+            throw BackendError.decoding(Self.reason(for: error))
         }
+    }
+
+    // `localizedDescription` eines `DecodingError` sagt nur "Die Daten konnten nicht gelesen
+    // werden, da sie fehlen" -- welches Feld, steht allein im Fehler selbst. Das war einmal eine
+    // lange Suche wert: eine auf dem Server fehlende Spalte legte den Abgleich einer ganzen
+    // Datensatzart still, und im Log stand nichts, woran man es haette sehen koennen.
+    static func reason(for error: Error) -> String {
+        guard let error = error as? DecodingError else { return error.localizedDescription }
+        switch error {
+        case let .keyNotFound(key, _):
+            return String(format: String(localized: "Feld „%@“ fehlt in der Antwort."), key.stringValue)
+        case let .valueNotFound(_, context):
+            return String(format: String(localized: "Feld „%@“ war leer."), field(in: context))
+        case let .typeMismatch(_, context):
+            return String(format: String(localized: "Feld „%@“ hat einen unerwarteten Typ."), field(in: context))
+        case let .dataCorrupted(context):
+            return context.debugDescription
+        @unknown default:
+            return error.localizedDescription
+        }
+    }
+
+    private static func field(in context: DecodingError.Context) -> String {
+        context.codingPath.last?.stringValue ?? "?"
     }
 
     // PostgREST und GoTrue melden Fehler unterschiedlich: mal `message`, mal `error_description`,

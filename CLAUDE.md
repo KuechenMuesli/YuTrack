@@ -805,6 +805,16 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   `site_url`, `additional_redirect_urls` und `enable_confirmations`. **Wer hier etwas
   "aufraeumt", bricht die Anmeldung** -- und zwar erst beim naechsten `config push`, nicht beim
   Bauen.
+- **Eine bereits angewendete Migration nachtraeglich zu aendern wirkt nie.** `supabase db push`
+  geht nach der **Version**, nicht nach dem Inhalt, und ueberspringt jede Datei, die in
+  `supabase_migrations.schema_migrations` schon steht -- `migration list` meldet sie danach als
+  angewendet, obwohl der nachgetragene Teil nie lief. Genau so fehlte `finance_budgets.tag_filters`
+  monatelang, waehrend `transactions.tags` aus derselben Datei da war. Was danebengeht, faellt
+  nicht beim Bauen auf: in der App scheitert dann das **Dekodieren** der Antwort, `fetched` bricht
+  still ab, und der Abgleich einer ganzen Datensatzart steht -- in beide Richtungen. Ein Nachtrag
+  gehoert deshalb immer in eine **neue** Migration. Und die Fehlermeldung muss das Feld nennen:
+  `localizedDescription` eines `DecodingError` sagt nur "Die Daten konnten nicht gelesen werden,
+  da sie fehlen", deshalb `SupabaseTransport.reason(for:)`.
 - **Der Bestaetigungslink aus der Mail fuehrt zurueck in die App** (`yutrack://auth-callback`,
   eingetragen als Site URL und zusaetzlich bei jedem Versand als `redirect_to` mitgegeben).
   Supabases Voreinstellung ist `localhost:3000` und damit fuer eine App nutzlos. Die fertige

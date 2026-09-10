@@ -2799,6 +2799,16 @@
         }
       }
     },
+    "Diagramm: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chart: %@"
+          }
+        }
+      }
+    },
     "Diagramm ausblenden" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3939,6 +3949,16 @@
         }
       }
     },
+    "Einnahmen nach Kategorie" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Income by category"
+          }
+        }
+      }
+    },
     "Einnahmen & Ausgaben je Zeitraum" : {
       "localizations" : {
         "en" : {
@@ -4310,6 +4330,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Color"
+          }
+        }
+      }
+    },
+    "Feld „%@“ fehlt in der Antwort." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field “%@” is missing from the response."
+          }
+        }
+      }
+    },
+    "Feld „%@“ hat einen unerwarteten Typ." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field “%@” has an unexpected type."
+          }
+        }
+      }
+    },
+    "Feld „%@“ war leer." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field “%@” was empty."
           }
         }
       }
@@ -5496,6 +5546,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No duplicate transactions"
+          }
+        }
+      }
+    },
+    "Keine Einnahmen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No income"
           }
         }
       }
@@ -8078,6 +8138,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tap to filter"
+          }
+        }
+      }
+    },
+    "Tippen, um die Kategorien zu zeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to show the categories"
           }
         }
       }

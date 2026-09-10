@@ -13,23 +13,91 @@ nonisolated enum FinanceCategoryPalette {
     // Farbton ohnehin ein -- der Wert ist eine Obergrenze, kein Versprechen.
     private static let chroma = 0.34
 
-    // **Die Helligkeit haengt am Farbton, nicht an einer Konstante.** Das ist der ganze
-    // Unterschied zwischen einer bunten und einer braunen Palette: Gelb bei L = 0.68 ist Oliv,
-    // und Gelbgruen daneben ist Khaki -- bei zwoelf Farbtoenen bestand damit ein Viertel der
-    // Palette aus Braun. Gelb braucht ~0.85, Blau ~0.58, damit beide als *ihre* Farbe gelesen
-    // werden.
+    // **Die Helligkeit gibt der Farbton vor, nicht eine Konstante -- und zwar die, bei der er am
+    // meisten Buntheit traegt.**
     //
-    // Der Verlauf dazwischen ist ein Kosinus um den Gelbwinkel: er ist stetig, hat keine Kanten,
-    // und er gilt fuer jeden Anker -- die Palette dreht sich mit dem Theme, ohne dass jemand
-    // zwoelf Werte von Hand nachziehen muss.
-    private static let yellowHue = 1.92
-    private static let baseLightness = 0.70
-    // 0.17 ist gemessen, nicht geschaetzt: darunter und darueber ruecken Orange und Gelb wieder
-    // zusammen -- sie liegen mit 30 Grad Abstand ohnehin am dichtesten beieinander.
-    private static let lightnessSwing = 0.17
+    // Der Farbraum laesst je Farbton nur bis zu einer bestimmten Buntheit zu, und dieses Maximum
+    // haengt stark an der Helligkeit: Gelb kann bei L = 0.85 sehr bunt sein und ist bei 0.68
+    // Oliv, Blau ist umgekehrt bei 0.55 kraeftig und bei 0.80 ausgewaschen. Wer eine feste
+    // Helligkeit vorgibt, bekommt deshalb zwangslaeufig eine Palette, in der die Haelfte der
+    // Farben blass ist -- und zwar immer dieselbe Haelfte.
+    //
+    // Gesucht wird daher je Farbton der **Scheitel**: die Helligkeit mit der groessten
+    // darstellbaren Buntheit. Das ist der Punkt, an dem eine Farbe am meisten nach sich selbst
+    // aussieht. Die Grundhelligkeit des Aufrufers verschiebt ihn nur noch leicht -- im
+    // Dunkelmodus etwas heller.
+    private static let referenceLightness = 0.70
 
+    // Nach oben begrenzt, obwohl der Scheitel dort mehr Buntheit haette: Gelbgruen und Tuerkis
+    // liegen sonst bei L = 0.9, und was auf weissem Grund kaum noch zu sehen ist, nuetzt als
+    // Kategoriefarbe nichts -- egal wie bunt es ist. Nach unten dasselbe fuer Dunkelblau.
+    private static let minimumLightness = 0.50
+    private static let maximumLightness = 0.84
+
+    // **Gestaucht, nicht abgeschnitten.** Ein harter Deckel drueckte alles Helle auf denselben
+    // Wert -- Cyan und Tuerkis lagen danach beide bei 0.82 und liessen sich nicht mehr
+    // auseinanderhalten. Der Scheitelbereich wird deshalb in den erlaubten Bereich abgebildet:
+    // die Reihenfolge und die Abstaende bleiben, nur enger.
     static func lightness(forHue hue: Double, base: Double) -> Double {
-        base + lightnessSwing * cos(hue - yellowHue)
+        let span = max(cuspRange.upper - cuspRange.lower, 0.0001)
+        let normalized = (cuspLightness(forHue: hue) - cuspRange.lower) / span
+        let mapped = minimumLightness + normalized * (maximumLightness - minimumLightness)
+        return min(max(mapped + base - referenceLightness, 0.40), 0.88)
+    }
+
+    private static let cuspRange: (lower: Double, upper: Double) = (
+        cuspTable.min() ?? 0.45,
+        cuspTable.max() ?? 0.90
+    )
+
+    // Die Scheitelsuche kostet ein paar hundert Farbraumproben. Sie haengt allein am Farbton, und
+    // der Verlauf ueber den Farbkreis ist glatt -- eine Tabelle mit 64 Stuetzstellen und linearer
+    // Interpolation trifft ihn auf Tausendstel genau. `static let` wird einmal und nebenlaeufig
+    // sicher aufgebaut; ohne sie liefe die Suche bei jedem Zeichnen erneut.
+    private static let cuspTableSize = 64
+    private static let cuspTable: [Double] = (0..<cuspTableSize).map {
+        exactCuspLightness(forHue: 2 * .pi * Double($0) / Double(cuspTableSize))
+    }
+
+    static func cuspLightness(forHue hue: Double) -> Double {
+        let turns = hue / (2 * .pi)
+        let position = (turns - turns.rounded(.down)) * Double(cuspTableSize)
+        let lower = Int(position) % cuspTableSize
+        let upper = (lower + 1) % cuspTableSize
+        let fraction = position - Double(Int(position))
+        return cuspTable[lower] + (cuspTable[upper] - cuspTable[lower]) * fraction
+    }
+
+    // Die Kurve "hoechste Buntheit ueber Helligkeit" hat je Farbton genau einen Scheitel, deshalb
+    // genuegt eine Dreiteilungssuche.
+    static func exactCuspLightness(forHue hue: Double) -> Double {
+        var low = 0.30
+        var high = 0.95
+        for _ in 0..<14 {
+            let third = (high - low) / 3
+            let a = low + third
+            let b = high - third
+            if maximumChroma(lightness: a, hue: hue) < maximumChroma(lightness: b, hue: hue) {
+                low = a
+            } else {
+                high = b
+            }
+        }
+        return (low + high) / 2
+    }
+
+    static func maximumChroma(lightness: Double, hue: Double) -> Double {
+        var low = 0.0
+        var high = 0.5
+        for _ in 0..<12 {
+            let mid = (low + high) / 2
+            if isInGamut(linearRGB(lightness: lightness, chroma: mid, hue: hue)) {
+                low = mid
+            } else {
+                high = mid
+            }
+        }
+        return low
     }
 
     // Der zweite Durchgang liegt zwischen den Farbtoenen des ersten und etwas *heller*. Dunkler

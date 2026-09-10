@@ -1355,10 +1355,15 @@ private struct FinanceCategoryPieChart: View {
         hiddenSliceCount >= Self.minCollapsedRemainder
     }
 
-    // Der Ring bleibt unabhängig von `isExpanded`: 13 Segmente wären unlesbar, und ein Wechsel
-    // des Datensatzes samt Scale-Domain während einer laufenden Chart-Geste stürzt Charts ab.
+    // Aufgeklappt zeigt der Ring **alle** Kategorien, auch die kleinen -- sonst stuende unten eine
+    // Kachel, zu der es oben kein Segment gibt.
+    //
+    // Frueher blieb er bewusst unabhaengig von `isExpanded`, weil ein Wechsel des Datensatzes samt
+    // Scale-Domain waehrend einer laufenden Chart-Geste abstuerzt. Das haelt jetzt die Kennung des
+    // Diagramms ab (`datasetIdentity`): ein geaenderter Datensatz **ersetzt** den Ring, statt ihn
+    // umzurechnen. Ohne diese Kennung darf das hier nicht zurueckgebaut werden.
     private var donutSlices: [CategoryExpenseSlice] {
-        guard canCollapse else { return slices }
+        guard canCollapse, !isExpanded else { return slices }
 
         let visible = Array(slices.prefix(Self.maxVisibleSlices))
         let remainder = slices.dropFirst(Self.maxVisibleSlices)
@@ -1373,8 +1378,10 @@ private struct FinanceCategoryPieChart: View {
         ]
     }
 
+    // Ring und Kacheln zeigen dasselbe -- zwei Quellen, die auseinanderlaufen koennen, waeren
+    // Kacheln ohne Segment und Segmente ohne Kachel.
     private var listSlices: [CategoryExpenseSlice] {
-        isExpanded ? slices : donutSlices
+        donutSlices
     }
 
     private var donutColors: [Color] {

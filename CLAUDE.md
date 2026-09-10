@@ -590,15 +590,23 @@ und nur er erzeugt die Spanne.
   (Stacktrace ohne Swift-Meldung, nur ein Frame in einer Systembibliothek). Muster: Auswahl **zuerst**
   auf `nil` setzen, die Zustandsänderung dann in `Task { @MainActor in … }` auf den nächsten Turn
   legen – siehe `FinanceCategoryPieChart`.
-- **Die Helligkeit der Kategoriefarben haengt am Farbton, nicht an einer Konstante**
-  (`FinanceCategoryPalette.lightness(forHue:base:)`). Das ist der Unterschied zwischen einer bunten
-  und einer braunen Palette: Gelb bei fester Helligkeit 0.68 ist Oliv und Gelbgruen ist Khaki --
-  bei zwoelf Farbtoenen bestand damit ein Viertel der Palette aus Braun. Der Ausgleich ist ein
-  Kosinus um den Gelbwinkel, gilt also fuer jeden Anker und dreht mit dem Theme mit.
-  Der Ausschlag (0.17) ist **gemessen**, nicht geschaetzt: darunter und darueber ruecken Orange und
-  Gelb wieder zusammen. Sie sind das engste Paar und bleiben es -- zwoelf gleichverteilte Farbtoene
-  stellen sie zwangslaeufig 30 Grad nebeneinander. Die Palette laesst sich isoliert per `swift`
-  vermessen (Braunanteil, kleinster Abstand im OKLab, Buntheit je Farbe).
+- **Die Helligkeit einer Kategoriefarbe gibt ihr Farbton vor -- und zwar die, bei der er am
+  meisten Buntheit traegt** (`FinanceCategoryPalette.lightness(forHue:base:)`). Der Farbraum laesst
+  je Farbton nur bis zu einer bestimmten Buntheit zu, und dieses Maximum haengt stark an der
+  Helligkeit: Gelb ist bei 0.85 kraeftig und bei 0.68 Oliv, Blau umgekehrt. Eine feste Helligkeit
+  ergibt deshalb zwangslaeufig eine Palette, in der dieselbe Haelfte der Farben blass ist. Gesucht
+  wird darum je Farbton der **Scheitel**, und der Scheitelbereich wird in erlaubte Grenzen
+  **gestaucht statt abgeschnitten** -- ein harter Deckel drueckte alles Helle auf denselben Wert,
+  und Cyan und Tuerkis waren danach nicht mehr zu unterscheiden.
+  Die Suche laeuft ueber eine Tabelle mit 64 Stuetzstellen (`static let`, einmal aufgebaut): ohne
+  sie liefen ein paar hundert Farbraumproben bei jedem Zeichnen.
+  **Was nicht half und deshalb wieder draussen ist**: die Farbtoene nach wahrgenommener Bogenlaenge
+  statt gleichmaessig zu verteilen. Gemessen brachte das exakt nichts (kleinster Abstand 0.083 in
+  beiden Faellen) und kostete deutlich mehr Code -- nicht erneut versuchen, ohne vorher zu messen.
+  **Das engste Paar bleibt Cyan/Tuerkis** (~0.083 im OKLab, rund das Vierfache der
+  Wahrnehmungsschwelle): der Cyan-Bereich traegt in sRGB kaum Buntheit, dort liegen zwei Farbtoene
+  zwangslaeufig dicht beieinander. Die Palette laesst sich isoliert per `swift` vermessen --
+  Braunanteil, kleinster Abstand, Buntheit je Farbe, Rechenzeit.
 - **Eine Kachel traegt die Kategoriefarbe zweimal**: als vollen Punkt und als vollen Rahmen. Die
   **Flaeche** muss blass bleiben, damit Betrag und Prozent darauf lesbar sind -- und genau dadurch
   liess sie sich nicht mehr dem Ringsegment zuordnen. Zwei Auftraege, zwei Elemente; wer die

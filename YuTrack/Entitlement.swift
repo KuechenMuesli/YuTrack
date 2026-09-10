@@ -52,6 +52,8 @@ nonisolated enum PaidFeature: String, CaseIterable, Identifiable, Sendable {
 @Observable
 final class EntitlementController {
     private(set) var isEnforced = false
+    // Ob wirklich ein Abo laeuft. Faengt bei `true` an, damit ein misslungener Ruf zum Server
+    // niemanden sperrt -- dieselbe Regel wie ueberall hier: im Zweifel offen.
     private(set) var hasSubscription = true
 
     private let backend: BackendEnvironment
@@ -82,7 +84,9 @@ final class EntitlementController {
 
         guard let entitlement = try? await backend.entitlements.entitlement() else { return }
         isEnforced = entitlement.isEnforced
-        hasSubscription = entitlement.isPro
+        // Der **rohe** Stand, nicht `isPro`: solange nichts erzwungen wird, ist `isPro` fuer jeden
+        // wahr, und der Schalter in den Einstellungen bekaeme nie eine andere Antwort als "an".
+        hasSubscription = entitlement.hasSubscription
     }
 
     // Den Abo-Stand des **Kontos** umlegen, nicht nur die eigene Ansicht.
@@ -95,8 +99,14 @@ final class EntitlementController {
     // Faellt weg, sobald StoreKit steht: dann schreibt allein die Server-Notification.
     func setPro(_ isPro: Bool) async {
         guard backend.isConfigured else { return }
-        guard let result = try? await backend.entitlements.setOwnSubscription(active: isPro) else { return }
-        hasSubscription = result
-        await refresh()
+        do {
+            hasSubscription = try await backend.entitlements.setOwnSubscription(active: isPro)
+            await refresh()
+        } catch {
+            // Nicht verschlucken: fehlt die Funktion auf dem Server, spraenge der Schalter sonst
+            // wortlos zurueck und saehe aus wie ein Fehler in der App.
+            let reason = (error as? BackendError)?.errorDescription ?? error.localizedDescription
+            print("[YuTrack] Abo-Stand nicht gesetzt: \(reason)")
+        }
     }
 }

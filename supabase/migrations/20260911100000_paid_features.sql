@@ -75,8 +75,15 @@ $$;
 -- Was die App wissen muss, in einem Ruf: wird ueberhaupt erzwungen, und ist dieser Nutzer
 -- berechtigt. Zwei getrennte Abfragen waeren zwei Staende, die kurz auseinanderlaufen koennen --
 -- und die Antwort auf beides steht ohnehin in derselben Funktion.
+-- `has_subscription` ist **nicht** dasselbe wie `is_pro`: solange nichts erzwungen wird, gilt
+-- jeder als berechtigt, hat aber deswegen noch kein Abo. Ohne die dritte Spalte laesst sich der
+-- tatsaechliche Stand des Kontos nirgends ablesen -- und ein Schalter dafuer haette nie eine
+-- andere Antwort bekommen als "an".
+-- Der Rueckgabetyp gehoert zur Signatur, `create or replace` kann ihn nicht aendern.
+drop function if exists public.own_entitlement();
+
 create or replace function public.own_entitlement()
-returns table (enforced boolean, is_pro boolean)
+returns table (enforced boolean, is_pro boolean, has_subscription boolean)
 language sql
 stable
 security definer
@@ -84,7 +91,14 @@ set search_path = public
 as $$
     select
         coalesce((select paid_features_enforced from public.app_settings where id), false),
-        public.is_pro_user(auth.uid());
+        public.is_pro_user(auth.uid()),
+        exists (
+            select 1
+              from public.subscriptions s
+             where s.user_id = auth.uid()
+               and s.status in ('active', 'grace')
+               and (s.expires_at is null or s.expires_at > now())
+        );
 $$;
 
 -- Anlegen darf nur, wer zahlt. Mitmachen darf jeder -- die uebrigen Richtlinien bleiben deshalb

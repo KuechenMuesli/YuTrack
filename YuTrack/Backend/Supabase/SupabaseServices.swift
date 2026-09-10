@@ -342,6 +342,8 @@ nonisolated struct SupabaseEntitlementService: EntitlementService {
     private struct Row: Decodable {
         var enforced: Bool
         var is_pro: Bool
+        // Optional, damit eine App, die neuer ist als ihr Server, nicht am Dekodieren scheitert.
+        var has_subscription: Bool?
     }
 
     func entitlement() async throws -> RemoteEntitlement {
@@ -354,7 +356,11 @@ nonisolated struct SupabaseEntitlementService: EntitlementService {
         guard let row = try transport.decode([Row].self, from: data).first else {
             return .unrestricted
         }
-        return RemoteEntitlement(isEnforced: row.enforced, isPro: row.is_pro)
+        return RemoteEntitlement(
+            isEnforced: row.enforced,
+            isPro: row.is_pro,
+            hasSubscription: row.has_subscription ?? row.is_pro
+        )
     }
 
     func setOwnSubscription(active: Bool) async throws -> Bool {

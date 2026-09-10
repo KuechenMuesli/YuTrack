@@ -910,14 +910,25 @@ private struct ProSettingsSection: View {
 
         #if DEBUG
         Section {
+            // Der Schalter haengt am **Abo** des Kontos, nicht an `isPro`: solange nichts
+            // erzwungen wird, ist `isPro` fuer jeden wahr, und der Schalter spraenge sofort
+            // zurueck.
             Toggle("YuTrack Pro für dieses Konto", isOn: Binding(
-                get: { entitlement.isPro },
+                get: { entitlement.hasSubscription },
                 set: { newValue in Task { await entitlement.setPro(newValue) } }
             ))
+
+            // Ohne diese Zeile sieht ein abgeschalteter Toggle aus, der nichts bewirkt, wie ein
+            // Fehler aus -- dabei ist die Schranke schlicht nicht scharf.
+            LabeledContent("Schranke aktiv") {
+                Text(entitlement.isEnforced ? "Ja" : "Nein")
+            }
         } header: {
             Text("Nur in der Entwicklung")
         } footer: {
-            Text("Schaltet den Abo-Stand des Kontos auf dem Server um – auch für die anderen Geräte und für geteilte Listen. Der Platzhalter, bis Käufe über den App Store laufen.")
+            Text(entitlement.isEnforced
+                 ? "Schaltet den Abo-Stand des Kontos auf dem Server um – auch für die anderen Geräte und für geteilte Listen."
+                 : "Schaltet den Abo-Stand des Kontos auf dem Server um. Sichtbar wird das erst, wenn app_settings.paid_features_enforced auf true steht – vorher gilt jeder als berechtigt.")
         }
         #endif
     }

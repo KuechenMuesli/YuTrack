@@ -80,11 +80,14 @@ nonisolated struct RemoteShoppingMember: Codable, Equatable, Sendable {
 nonisolated struct RemoteEntitlement: Equatable, Sendable {
     var isEnforced: Bool
     var isPro: Bool
+    // Ob wirklich ein Abo laeuft -- **nicht** dasselbe wie `isPro`: solange nichts erzwungen wird,
+    // ist jeder berechtigt, ohne deswegen ein Abo zu haben.
+    var hasSubscription: Bool = false
 
     // Solange nichts anderes bekannt ist, ist alles offen. Ein Fehler beim Nachfragen darf nie
     // sperren: eine Schranke, die aus einem Netzfehler entsteht, nimmt dem Nutzer seine eigenen
     // Daten weg.
-    static let unrestricted = RemoteEntitlement(isEnforced: false, isPro: true)
+    static let unrestricted = RemoteEntitlement(isEnforced: false, isPro: true, hasSubscription: false)
 }
 
 // Was ein Geraet braucht, um erreichbar zu sein. Die Umgebung reist mit, weil ein Token nur in

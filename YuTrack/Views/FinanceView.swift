@@ -1718,21 +1718,14 @@ private struct FinanceCategoryPieChart: View {
 
         let slot = FinanceCategoryColorSlot.slot(for: slice.category, in: categoryOrder)
 
-        guard let anchorHue = paletteAnchorHue else {
-            // Ohne Farbton bleibt nur eine Helligkeitsleiter zur Unterscheidung.
+        // Im Schwarz/Weiss-Theme bleibt nur eine Helligkeitsleiter -- dort ist Farbigkeit
+        // ausdruecklich abgewaehlt.
+        guard paletteAnchorHue != nil else {
             let step = Double(slot % 6)
             return Color.primary.opacity(1.0 - step * 0.15)
         }
 
-        return Color(uiColor: UIColor { traits in
-            let rgb = FinanceCategoryPalette.components(
-                forSlot: slot,
-                anchorHue: anchorHue,
-                lightness: Self.paletteLightness,
-                chromaScale: traits.userInterfaceStyle == .dark ? Self.darkChromaScale : 1
-            )
-            return UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
-        })
+        return FinanceCategoryColors.color(forSlot: slot)
     }
 
     private var paletteAnchorHue: Double? {
@@ -1743,14 +1736,6 @@ private struct FinanceCategoryPieChart: View {
     // schob die Farbtoene vom Scheitel des Farbraums weg, und dort tragen sie weniger Buntheit --
     // Orange wurde auf dunklem Grund dadurch wieder blass. Unterschieden wird stattdessen ueber
     // die Buntheit: auf Schwarz wirken volle Farben grell, gedaempft fuegen sie sich ein.
-    // 0.68 ist der Wert, mit dem das helle Erscheinungsbild schon abgenommen war -- er bleibt.
-    private static let paletteLightness = 0.68
-    // Gemessen, nicht geschaetzt: die Skala trifft **nur** die lautesten Farbtoene (Magenta,
-    // Violett, Blau), weil alle uebrigen ohnehin vom Farbraum begrenzt sind. Die Spanne der
-    // Buntheit schrumpft dadurch von 0.17 auf 0.09 -- die Palette wird stimmiger, statt stumpf.
-    // Der kleinste Farbabstand bleibt bei jeder Skala gleich, Unterscheidbarkeit kostet es also
-    // nichts.
-    private static let darkChromaScale = 0.66
 }
 
 extension Color {

@@ -590,30 +590,27 @@ und nur er erzeugt die Spanne.
   (Stacktrace ohne Swift-Meldung, nur ein Frame in einer Systembibliothek). Muster: Auswahl **zuerst**
   auf `nil` setzen, die Zustandsänderung dann in `Task { @MainActor in … }` auf den nächsten Turn
   legen – siehe `FinanceCategoryPieChart`.
-- **Die Helligkeit einer Kategoriefarbe gibt ihr Farbton vor -- und zwar die, bei der er am
-  meisten Buntheit traegt** (`FinanceCategoryPalette.lightness(forHue:base:)`). Der Farbraum laesst
-  je Farbton nur bis zu einer bestimmten Buntheit zu, und dieses Maximum haengt stark an der
-  Helligkeit: Gelb ist bei 0.85 kraeftig und bei 0.68 Oliv, Blau umgekehrt. Eine feste Helligkeit
-  ergibt deshalb zwangslaeufig eine Palette, in der dieselbe Haelfte der Farben blass ist. Gesucht
-  wird darum je Farbton der **Scheitel**, und der Scheitelbereich wird in erlaubte Grenzen
-  **gestaucht statt abgeschnitten** -- ein harter Deckel drueckte alles Helle auf denselben Wert,
-  und Cyan und Tuerkis waren danach nicht mehr zu unterscheiden.
-  Die Suche laeuft ueber eine Tabelle mit 64 Stuetzstellen (`static let`, einmal aufgebaut): ohne
-  sie liefen ein paar hundert Farbraumproben bei jedem Zeichnen.
-  **Was nicht half und deshalb wieder draussen ist**: die Farbtoene nach wahrgenommener Bogenlaenge
-  statt gleichmaessig zu verteilen. Gemessen brachte das exakt nichts (kleinster Abstand 0.083 in
-  beiden Faellen) und kostete deutlich mehr Code -- nicht erneut versuchen, ohne vorher zu messen.
-  **Der Dunkelmodus unterscheidet sich ueber die Buntheit, nicht ueber die Helligkeit.** Eine
-  Anhebung der Helligkeit schiebt einen Farbton vom Scheitel weg, und dort traegt er weniger
-  Buntheit -- genau so wurde Orange auf dunklem Grund blass. Auf Schwarz wirken Farben ausserdem
-  greller als auf Weiss; was fehlt, ist also weniger Buntheit, nicht mehr Helligkeit
-  (`darkChromaScale`). Die Skala trifft dabei **nur** die lautesten Toene, weil alle uebrigen
-  ohnehin vom Farbraum begrenzt sind: die Spanne der Buntheit schrumpft von 0.17 auf 0.09, der
-  kleinste Farbabstand bleibt unveraendert.
-  **Das engste Paar bleibt Cyan/Tuerkis** (~0.083 im OKLab, rund das Vierfache der
-  Wahrnehmungsschwelle): der Cyan-Bereich traegt in sRGB kaum Buntheit, dort liegen zwei Farbtoene
-  zwangslaeufig dicht beieinander. Die Palette laesst sich isoliert per `swift` vermessen --
-  Braunanteil, kleinster Abstand, Buntheit je Farbe, Rechenzeit.
+- **Die Farben der Finanzkategorien sind eine feste, entworfene Palette**
+  ([FinanceCategoryColors.swift](YuTrack/FinanceCategoryColors.swift)) -- keine gerechnete. Aus dem
+  Farbkreis erzeugt ergaben sich zwoelf Einzelfarben statt einer Palette: mal blass, weil ein
+  Farbton bei der vorgegebenen Helligkeit kaum Buntheit traegt, mal grell, weil er viel traegt.
+  **Die Familie kommt aus dem App-Icon**: dessen vier Farben liegen alle im selben Band (Buntheit
+  0.15-0.20), und ihre Helligkeit folgt dem Farbton -- warm und gelbgruen heller, blau und violett
+  dunkler. Daran haelt sich die Palette.
+  **Hell und dunkel benutzen dieselbe Palette.** Zwei Faessungen waeren zwei Paletten, und die
+  Farbe einer Kategorie soll nicht daran haengen, wie das Geraet eingestellt ist. Das Band ist
+  deshalb so gewaehlt, dass jede Farbe auf beiden Gruenden besteht (>= 2.4 Kontrast gegen Weiss,
+  >= 4.1 gegen Schwarz). Ein frueherer Versuch, den Dunkelmodus ueber eine hoehere Helligkeit zu
+  bedienen, ging genau schief: das schiebt einen Farbton vom Scheitel des Farbraums weg, und dort
+  wird er blass.
+  **Nach zwoelf Kategorien beginnt die Palette von vorn** -- eine dreizehnte Farbe, die noch
+  dazupasst, gibt dieses Band nicht her.
+  Die Farbtoene sind **optimiert, nicht geraten**: gesucht wurde bei festgehaltenem Band die
+  Verteilung mit dem groessten Mindestabstand (0.087 im OKLab). Die Palette laesst sich isoliert
+  per `swift` gegen ihre eigenen Zusagen pruefen -- Unterscheidbarkeit, Braunanteil, Breite des
+  Bandes, Kontrast auf beiden Gruenden.
+  **`FinanceCategoryPalette` bleibt der Generator fuer die Avatare** und hat mit den
+  Kategoriefarben nichts mehr zu tun.
 - **Eine Kachel traegt die Kategoriefarbe zweimal**: als vollen Punkt und als vollen Rahmen. Die
   **Flaeche** muss blass bleiben, damit Betrag und Prozent darauf lesbar sind -- und genau dadurch
   liess sie sich nicht mehr dem Ringsegment zuordnen. Zwei Auftraege, zwei Elemente; wer die

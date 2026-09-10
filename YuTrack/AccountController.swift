@@ -1,5 +1,6 @@
 import AuthenticationServices
 import Foundation
+import SwiftData
 import Observation
 
 nonisolated enum AppleSignInEntitlement {
@@ -41,6 +42,9 @@ final class AccountController {
     // wird der Weg zum Passwort **gezeigt**. Ihn wegen einer misslungenen Abfrage zu verstecken
     // hiesse, eine vorhandene Funktion still zu entfernen.
     private(set) var hasPasswordIdentity: Bool?
+    // Beigetreten, ohne sich anzumelden. Der Einkauf laeuft damit vollstaendig; alles andere
+    // haengt an einem richtigen Konto.
+    private(set) var isGuest = false
 
     var canChangePassword: Bool { hasPasswordIdentity != false }
     // Der Rueckweg aus der Zuruecksetzen-Mail. Gesetzt, sobald der Link die App geoeffnet hat --
@@ -127,7 +131,20 @@ final class AccountController {
         errorMessage = nil
         accountEmail = nil
         hasPasswordIdentity = nil
+        isGuest = false
         requiresNewPassword = false
+    }
+
+    // Wie `signOut`, aber ohne die Meldung zu loeschen: der Aufrufer will gerade sagen, **warum**
+    // es nicht geklappt hat.
+    private func signOutQuietly() async {
+        await backend.sessions?.discard()
+        AppleAccountStore.clear()
+        state = .signedOut
+        displayName = nil
+        accountEmail = nil
+        hasPasswordIdentity = nil
+        isGuest = false
     }
 
     // --- Anmeldung mit E-Mail und Passwort
@@ -137,6 +154,59 @@ final class AccountController {
             let session = try await backend.account.signIn(email: email, password: password)
             await adopt(session, email: email, preferredName: nil)
         }
+    }
+
+    // Beitreten, ohne sich anzumelden: erst eine anonyme Sitzung, dann der Code. In dieser
+    // Reihenfolge, weil `accept_shopping_invite` ein `auth.uid()` braucht -- ohne Sitzung gaebe es
+    // keine, unter der die Mitgliedschaft entstehen koennte.
+    //
+    // Scheitert der Code, wird die gerade entstandene Sitzung wieder beendet: sonst bliebe ein
+    // leeres Gastkonto zurueck, das niemandem gehoert und in keiner Liste steht.
+    func joinAsGuest(inviteCode: String, name: String, in modelContext: ModelContext) async -> UUID? {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty else {
+            errorMessage = String(localized: "Bitte gib einen Namen an.")
+            return nil
+        }
+        guard let code = InviteCode.extract(from: inviteCode) else {
+            errorMessage = String(localized: "Diesen Code gibt es nicht oder er gilt nicht mehr.")
+            return nil
+        }
+
+        var joinedList: UUID?
+        await run { [self] in
+            let session = try await backend.account.signInAnonymously()
+            // **Sofort**, nicht erst im ersten Abgleich: dieser Weg endet in der Liste, und dort
+            // wird als Erstes getippt. Lief das Leeren des Vorbesitzer-Bestands erst danach, nahm
+            // es die gerade erfassten Artikel mit -- sie verschwanden wortlos und kamen nie auf
+            // dem Server an.
+            _ = AccountScope.adopt(userID: session.userID, in: modelContext)
+            await adopt(session, email: nil, preferredName: trimmedName)
+            do {
+                joinedList = try await backend.invites.acceptInvite(code: code)
+                isGuest = true
+            } catch {
+                await signOutQuietly()
+                throw error
+            }
+        }
+        return joinedList
+    }
+
+    // Aus dem Gastkonto ein echtes -- dieselbe Nutzerkennung, also bleibt jede Mitgliedschaft und
+    // jeder angelegte Artikel erhalten. Deshalb **kein** `adopt`: das wuerde den lokalen Bestand
+    // leeren, weil es einen Kontowechsel annimmt.
+    func upgradeToAccount(email: String, password: String) async -> Bool {
+        var succeeded = false
+        await run { [self] in
+            try await backend.account.upgradeToAccount(email: email, password: password)
+            succeeded = true
+        }
+        if succeeded {
+            await refreshAccountDetails()
+            infoMessage = String(localized: "Dein Konto ist jetzt gesichert.")
+        }
+        return succeeded
     }
 
     // Gibt zurueck, wie es ausgegangen ist -- die Anmeldemaske zeigt danach etwas anderes: bei
@@ -207,6 +277,7 @@ final class AccountController {
         guard let user = try? await backend.account.currentUser() else { return }
         accountEmail = user.email
         hasPasswordIdentity = user.hasPassword
+        isGuest = user.isAnonymous
     }
 
     // `nil`, wenn der Server nicht antwortet: dann fragt die Maske wieder selbst nach, statt zu

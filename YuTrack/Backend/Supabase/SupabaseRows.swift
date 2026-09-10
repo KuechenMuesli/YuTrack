@@ -272,6 +272,7 @@ nonisolated struct SupabaseUserRow: Decodable, Sendable {
     var email: String?
     var app_metadata: AppMetadata?
     var identities: [Identity]?
+    var is_anonymous: Bool?
 
     var user: RemoteAccountUser {
         var providers = Set<String>()
@@ -282,6 +283,13 @@ nonisolated struct SupabaseUserRow: Decodable, Sendable {
             providers.insert(provider)
         }
         let trimmed = email?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return RemoteAccountUser(id: id, email: (trimmed?.isEmpty ?? true) ? nil : trimmed, providers: providers)
+        // `is_anonymous` meldet GoTrue selbst; die leere Anbieterliste ist der Rueckfall fuer
+        // einen Server, der das Feld noch nicht schickt.
+        return RemoteAccountUser(
+            id: id,
+            email: (trimmed?.isEmpty ?? true) ? nil : trimmed,
+            providers: providers,
+            isAnonymous: is_anonymous ?? (providers.isEmpty && (trimmed?.isEmpty ?? true))
+        )
     }
 }

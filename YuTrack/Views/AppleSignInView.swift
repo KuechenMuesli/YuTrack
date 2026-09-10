@@ -59,6 +59,7 @@ private struct AppleSignInScreen: View {
     @State private var email = ""
     @State private var pendingStep: EmailStep?
     @State private var isChecking = false
+    @State private var isJoining = false
     @FocusState private var isEmailFocused: Bool
 
     private var trimmedEmail: String {
@@ -129,6 +130,20 @@ private struct AppleSignInScreen: View {
                             .padding(.top, 16)
                     }
 
+                    // Der zweite Weg hinein: wer eingeladen wurde, soll die Liste benutzen
+                    // koennen, ohne sich anzumelden. Er steht bewusst unter der Anmeldung und
+                    // nicht daneben -- der haeufige Fall ist immer noch das eigene Konto.
+                    Button {
+                        controller.clearError()
+                        isJoining = true
+                    } label: {
+                        Text("Mit Einladungscode beitreten")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(accent)
+                    .padding(.top, 24)
+
                     Text("Deine Listen, Buchungen und Mahlzeiten hängen an diesem Konto — auf jedem Gerät, auf dem du dich anmeldest.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -145,6 +160,9 @@ private struct AppleSignInScreen: View {
             .background(SignInBackground(accent: accent))
             .navigationDestination(item: $pendingStep) { step in
                 EmailPasswordView(controller: controller, step: step, accent: accent)
+            }
+            .sheet(isPresented: $isJoining) {
+                GuestJoinView(controller: controller, accent: accent)
             }
         }
     }
@@ -557,5 +575,95 @@ nonisolated enum EmailAddress {
         let host = parts[1]
         guard let dot = host.lastIndex(of: "."), dot != host.startIndex else { return false }
         return host[host.index(after: dot)...].count >= 2
+    }
+}
+
+// Beitreten, ohne sich anzumelden. Zwei Felder auf einem Blatt statt zweier Schritte: der Code
+// steht auf dem Handy des anderen, der Name ist eine Zeile -- ein zweiter Bildschirm dazwischen
+// waere ein Tap ohne Gewinn.
+//
+// Nach dem Namen wird hier **gefragt** und er wird nicht abgeleitet: es gibt keine Adresse, aus
+// der sich einer ableiten liesse, und "Gast" an jeder Zeile der geteilten Liste sagt niemandem,
+// wer etwas aufgeschrieben hat.
+private struct GuestJoinView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    @Environment(\.modelContext) private var modelContext
+
+    let controller: AccountController
+    let accent: Color
+
+    @State private var code = ""
+    @State private var name = ""
+    @State private var isJoining = false
+    @FocusState private var isCodeFocused: Bool
+
+    private var canJoin: Bool {
+        InviteCode.extract(from: code) != nil
+            && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !isJoining
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Einladungscode", text: $code)
+                        .keyboardType(.numberPad)
+                        .textContentType(.oneTimeCode)
+                        .focused($isCodeFocused)
+
+                    TextField("Dein Name", text: $name)
+                        .textContentType(.name)
+                        .submitLabel(.go)
+                        .onSubmit(join)
+                } footer: {
+                    Text("Der Code steht bei der Person, die dich einlädt, unter „Freigabe verwalten“. Du kannst den Link auch einfach hier einfügen.")
+                }
+
+                Section {
+                    Button(action: join) {
+                        HStack {
+                            if isJoining { ProgressView() }
+                            Text("Beitreten")
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .disabled(!canJoin)
+                } footer: {
+                    Text("Du kommst ohne Anmeldung in die Liste. Finanzen und Kalorien brauchen ein Konto – das lässt sich später jederzeit aus dem Profil heraus anlegen, ohne dass etwas verloren geht.")
+                }
+
+                if let errorMessage = controller.errorMessage {
+                    Section {
+                        Text(errorMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
+            .navigationTitle("Beitreten")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { dismiss() }
+                }
+            }
+            .onAppear { isCodeFocused = true }
+        }
+    }
+
+    private func join() {
+        guard canJoin else { return }
+        Task {
+            isJoining = true
+            defer { isJoining = false }
+            // Der Anmeldeschirm verschwindet von selbst, sobald eine Sitzung steht -- er haengt
+            // am Zustand des Controllers. Geschlossen wird hier nur der Erfolgsfall, sonst bliebe
+            // die Meldung ungelesen.
+            if await controller.joinAsGuest(inviteCode: code, name: name, in: modelContext) != nil {
+                dismiss()
+            }
+        }
     }
 }

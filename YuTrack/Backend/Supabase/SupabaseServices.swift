@@ -24,6 +24,28 @@ nonisolated struct SupabaseAccountService: AccountService {
         return try transport.decode(SupabaseSignUpRow.self, from: data).outcome()
     }
 
+    // GoTrue macht daraus ein Konto ohne Identitaet: `/signup` ohne Adresse und ohne Passwort.
+    // Der Server muss es erlauben (`enable_anonymous_sign_ins`), sonst kommt eine 422 zurueck.
+    func signInAnonymously() async throws -> RemoteSession {
+        let request = try transport.authRequest(path: "/signup", body: [:])
+        let data = try await transport.send(request)
+        return try transport.decode(SupabaseSessionRow.self, from: data).session()
+    }
+
+    // Aus dem Gastkonto ein echtes: dieselbe Zeile in `auth.users` bekommt Adresse und Passwort.
+    // Die Nutzerkennung aendert sich dabei **nicht** -- deshalb bleibt alles erhalten, was an ihr
+    // haengt. Ein neues Konto anzulegen und die Daten umzuhaengen waere der andere Weg gewesen und
+    // haette jede Mitgliedschaft, jeden `created_by` und jeden Storage-Pfad mitziehen muessen.
+    func upgradeToAccount(email: String, password: String) async throws {
+        var request = try transport.authRequest(
+            path: "/user",
+            method: "PUT",
+            body: ["email": email, "password": password]
+        )
+        request.setValue("Bearer \(try await sessions.accessToken())", forHTTPHeaderField: "Authorization")
+        _ = try await transport.send(request)
+    }
+
     func signIn(email: String, password: String) async throws -> RemoteSession {
         let request = try transport.authRequest(
             path: "/token",

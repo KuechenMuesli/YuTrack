@@ -80,7 +80,21 @@ struct ProfileAccountView: View {
                 Text("Ohne Bild erscheinst du in geteilten Listen mit deinen Initialen in dieser Farbe.")
             }
 
-            if controller.canChangePassword {
+            // Das Gastkonto steht oberhalb von Passwort und Abmelden: es ist der einzige Punkt
+            // auf diesem Blatt, an dem etwas zu tun ist.
+            if controller.isGuest {
+                Section {
+                    NavigationLink("Konto sichern") {
+                        GuestUpgradeView(controller: controller)
+                    }
+                } header: {
+                    Text("Gastkonto")
+                } footer: {
+                    Text("Du bist ohne Anmeldung beigetreten. Ohne Konto sind deine Daten nur auf diesem Gerät – geht es verloren, ist auch der Zugang zu den geteilten Listen weg. Beim Sichern bleibt alles erhalten, was du bisher angelegt hast.")
+                }
+            }
+
+            if controller.canChangePassword && !controller.isGuest {
                 Section {
                     NavigationLink("Passwort ändern") {
                         PasswordChangeView(controller: controller)
@@ -450,6 +464,93 @@ struct NewPasswordSheet: View {
                 }
             }
             .onAppear { isFocused = true }
+        }
+    }
+}
+
+// Aus dem Gastkonto ein echtes. Kein neues Konto und kein Umziehen der Daten: der Server
+// bekommt Adresse und Passwort an **dieselbe** Zeile in `auth.users`, die Nutzerkennung bleibt.
+// Deshalb behalten Mitgliedschaften, angelegte Artikel und das Profilbild ihren Besitzer.
+private struct GuestUpgradeView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let controller: AccountController
+
+    @State private var email = ""
+    @State private var password = ""
+    @State private var repeatedPassword = ""
+    @State private var isWorking = false
+
+    private var trimmedEmail: String {
+        email.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canSave: Bool {
+        EmailAddress.isValid(trimmedEmail)
+            && password.count >= SignUpForm.minimumPasswordLength
+            && password == repeatedPassword
+            && !isWorking
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("E-Mail", text: $email)
+                    .textContentType(.emailAddress)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+
+                SecureField("Passwort", text: $password)
+                    .textContentType(.newPassword)
+
+                // Erst wenn das Passwort lang genug ist -- dieselbe Regel wie beim Registrieren:
+                // wer noch tippt, soll nicht schon nach einer Wiederholung gefragt werden.
+                if password.count >= SignUpForm.minimumPasswordLength {
+                    SecureField("Passwort wiederholen", text: $repeatedPassword)
+                        .textContentType(.newPassword)
+                }
+            } footer: {
+                if SignUpForm.showsMismatch(password: password, repeatPassword: repeatedPassword) {
+                    Text("Die Passwörter stimmen nicht überein.")
+                        .foregroundStyle(.red)
+                }
+            }
+
+            Section {
+                Button(action: save) {
+                    HStack {
+                        if isWorking { ProgressView() }
+                        Text("Konto sichern")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .disabled(!canSave)
+            } footer: {
+                Text("Danach kannst du dich auf jedem Gerät mit dieser Adresse anmelden. Deine Listen und alles, was du beigetragen hast, bleiben erhalten.")
+            }
+
+            if let errorMessage = controller.errorMessage {
+                Section {
+                    Text(errorMessage)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                }
+            }
+        }
+        .navigationTitle("Konto sichern")
+        .navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private func save() {
+        guard canSave else { return }
+        Task {
+            isWorking = true
+            defer { isWorking = false }
+            if await controller.upgradeToAccount(email: trimmedEmail, password: password) {
+                dismiss()
+            }
         }
     }
 }

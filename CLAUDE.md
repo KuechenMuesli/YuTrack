@@ -745,6 +745,37 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
   Namensvorschlaegen und einem Suchweg -- gebraucht wurde er nur zum Einladen, und das laeuft
   ueber einen Link genauso. Was bleibt, ist der **Anzeigename**: er darf doppelt vorkommen, echt
   oder ausgedacht sein.
+- **Wer eingeladen wird, kommt ohne Anmeldung hinein** -- ueber ein **anonymes Konto**, nicht
+  ueber einen Gast-Modus ohne Konto. Der Unterschied ist der ganze Punkt: `auth.uid()` ist
+  vorhanden, und damit funktionieren Richtlinien, Einladungen, `created_by` und die Avatare
+  unveraendert weiter. Ein Modus ohne Konto haette an jeder dieser Stellen einen Sonderfall
+  gebraucht. Der Weg steht auf dem Anmeldeschirm unter der Anmeldung ("Mit Einladungscode
+  beitreten") und fragt Code **und** Namen auf einem Blatt -- eine Adresse, aus der sich ein Name
+  ableiten liesse, gibt es hier nicht, und "Gast" an jeder Zeile sagt niemandem, wer etwas
+  aufgeschrieben hat.
+  **Erst die Sitzung, dann der Code**: `accept_shopping_invite` braucht ein `auth.uid()`.
+  Scheitert der Code, wird die eben entstandene Sitzung wieder beendet -- sonst bliebe ein leeres
+  Gastkonto zurueck, das in keiner Liste steht.
+  **Aus dem Gastkonto wird ein echtes, ohne umzuziehen**: `PUT /user` mit Adresse und Passwort
+  setzt beides an **dieselbe** Zeile in `auth.users`, die Nutzerkennung bleibt. Deshalb behalten
+  Mitgliedschaften, angelegte Artikel und das Profilbild ihren Besitzer -- und deshalb laeuft der
+  Weg ausdruecklich **nicht** ueber `adopt`, das den lokalen Bestand leert, weil es einen
+  Kontowechsel annimmt. Ein neues Konto anzulegen und die Daten umzuhaengen waere die Alternative
+  gewesen und haette jede Mitgliedschaft, jeden `created_by` und jeden Storage-Pfad mitziehen
+  muessen.
+  **`enable_anonymous_sign_ins` muss im `config.toml` auf `true` stehen** und gehoert damit in die
+  Reihe der Werte, die ein `config push` nicht auf die Voreinstellung zurueckstellen darf. Steht
+  es auf `false`, beantwortet GoTrue `/signup` ohne Adresse mit einer 422.
+  **Der Kontowechsel wird beim Beitritt sofort vollzogen**, nicht erst im ersten Abgleich:
+  `AccountScope.adopt` steht sonst in `ShoppingSyncEngine` und leert den Bestand des Vorbesitzers
+  irgendwann danach. Dieser Weg endet aber **in der Liste**, und dort wird als Erstes getippt --
+  das Leeren nahm die gerade erfassten Artikel mit, sie verschwanden wortlos und kamen nie auf dem
+  Server an. Wer einen weiteren Weg baut, der unmittelbar in eine Liste fuehrt, muss den Bestand
+  ebenso vorher raeumen.
+  **Noch offen**: das Gastkonto laesst sich nur mit E-Mail und Passwort sichern, nicht mit Apple.
+  Dafuer muesste eine Identitaet an das bestehende Konto gehaengt werden (`/user/identities`),
+  nicht eine neue Anmeldung durchgefuehrt -- sonst entstuende ein zweites Konto und der Gast
+  verlaere seine Listen.
 - **Ohne Anmeldung ist die App zu.** Der Anmeldeschirm liegt ueber allem und laesst sich nicht
   ueberspringen -- sobald Daten am Konto haengen, waere ein "Spaeter" die Tuer, hinter der man die
   Daten eines fremden Kontos vor sich haette. Ausgenommen bleibt der Fall, dass
@@ -1019,10 +1050,14 @@ umsortieren.
   Activity ebenso: ihr `ContentState` traegt Artikel, Zahlen zum Einkauf und das Theme, nichts
   aus Kalorien oder Finanzen. Sie braucht deshalb keine Schranke; das ist geprueft und kein
   Versehen.
-- **Offen geblieben**: `ShoppingDefaultsResolver` legt eine Standardliste an, wenn keine da ist --
-  auch fuer jemanden ohne Pro. Der Server weist das Anlegen ab, die Liste bliebe also lokal und
-  ungeglichen. Was der Einkaufsteil fuer einen Nutzer ohne Pro und ohne Liste zeigen soll, ist
-  eine Produktentscheidung und steht noch aus.
+- **Eine eigene Liste ist der bezahlte Teil des Einkaufs, mitmachen in einer fremden der
+  kostenlose.** Ohne Berechtigung bleibt eine eigene Liste deshalb lesbar, aber unveraenderlich
+  (`ShoppingMemberDirectory.isLockedByOwnPlan`) -- dieselbe Antwort wie beim Server, der ihr
+  Anlegen ohnehin abweist. Das trifft vor allem die Liste, die `ShoppingDefaultsResolver` beim
+  Anlegen eines Kontos von selbst erzeugt: **ohne bekannten Eigentuemer gilt eine Liste als
+  eigene**, denn genau das ist eine, die noch nie abgeglichen wurde. Angezeigt wird es ueber
+  denselben `isReadOnlyShare`-Weg wie die Leser-Rolle und der ausgelaufene Abo-Schutz -- drei
+  Gruende, **eine** Regel; drei Sperren nebeneinander waeren drei, die auseinanderlaufen koennen.
 - **Was noch fehlt, bevor `paid_features_enforced` auf `true` darf**: StoreKit-Produkte und
   Preise, das Kaufblatt, die Pruefung der Kaeufe ueber App Store Server Notifications, und die
   Teilnahme **ohne Anmeldung** -- die steht so in der Aufgabe und widerspricht heute noch dem

@@ -318,6 +318,49 @@ nonisolated struct SupabaseServingRuleRow: Codable, Sendable {
     }
 }
 
+nonisolated struct SupabaseNutritionProfileRow: Codable, Sendable {
+    // `updated_at` fehlt beim Senden absichtlich -- das setzt der Server.
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(user_id, forKey: .user_id)
+        try container.encode(target_weight_kg, forKey: .target_weight_kg)
+        try container.encode(height_cm, forKey: .height_cm)
+        try container.encode(age_years, forKey: .age_years)
+        try container.encode(sex, forKey: .sex)
+        try container.encode(activity_factor, forKey: .activity_factor)
+    }
+
+    var user_id: UUID
+    var target_weight_kg: Double
+    var height_cm: Double
+    var age_years: Int
+    var sex: String
+    var activity_factor: Double
+    var updated_at: Date?
+
+    init(_ value: RemoteNutritionProfile) {
+        user_id = value.ownerID
+        target_weight_kg = value.targetWeightKilograms
+        height_cm = value.heightCentimeters
+        age_years = value.ageYears
+        sex = value.sex
+        activity_factor = value.activityFactor
+        updated_at = nil
+    }
+
+    var remote: RemoteNutritionProfile {
+        RemoteNutritionProfile(
+            ownerID: user_id,
+            targetWeightKilograms: target_weight_kg,
+            heightCentimeters: height_cm,
+            ageYears: age_years,
+            sex: sex,
+            activityFactor: activity_factor,
+            updatedAt: updated_at ?? Date.distantPast
+        )
+    }
+}
+
 nonisolated struct SupabaseNutritionService: NutritionSyncService {
     let transport: SupabaseTransport
     let sessions: SupabaseSessionProviding
@@ -376,6 +419,16 @@ nonisolated struct SupabaseNutritionService: NutritionSyncService {
 
     func upsert(servingRules: [RemoteFoodServingRule]) async throws {
         try await upsert(servingRules.map(SupabaseServingRuleRow.init), into: "food_serving_rules")
+    }
+
+    func nutritionProfile() async throws -> RemoteNutritionProfile? {
+        try await fetch(SupabaseNutritionProfileRow.self, from: "nutrition_profiles", changedSince: nil)
+            .first?
+            .remote
+    }
+
+    func upsert(nutritionProfile: RemoteNutritionProfile) async throws {
+        try await upsert([SupabaseNutritionProfileRow(nutritionProfile)], into: "nutrition_profiles")
     }
 
     func markDeleted(_ ids: [UUID], of kind: NutritionRecordKind) async throws {

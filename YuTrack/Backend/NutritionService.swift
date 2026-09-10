@@ -20,6 +20,7 @@ nonisolated protocol NutritionSyncService: Sendable {
     func recipes(changedSince: Date?) async throws -> [RemoteCustomFoodRecipe]
     func iconRules(changedSince: Date?) async throws -> [RemoteFoodIconRule]
     func servingRules(changedSince: Date?) async throws -> [RemoteFoodServingRule]
+    func nutritionProfile() async throws -> RemoteNutritionProfile?
 
     func upsert(foodLogs: [RemoteFoodLog]) async throws
     func upsert(weightLogs: [RemoteWeightLog]) async throws
@@ -28,6 +29,7 @@ nonisolated protocol NutritionSyncService: Sendable {
     func upsert(recipes: [RemoteCustomFoodRecipe]) async throws
     func upsert(iconRules: [RemoteFoodIconRule]) async throws
     func upsert(servingRules: [RemoteFoodServingRule]) async throws
+    func upsert(nutritionProfile: RemoteNutritionProfile) async throws
 
     func markDeleted(_ ids: [UUID], of kind: NutritionRecordKind) async throws
 }
@@ -40,6 +42,7 @@ nonisolated struct UnconfiguredNutritionSyncService: NutritionSyncService {
     func recipes(changedSince: Date?) async throws -> [RemoteCustomFoodRecipe] { throw BackendError.notConfigured }
     func iconRules(changedSince: Date?) async throws -> [RemoteFoodIconRule] { throw BackendError.notConfigured }
     func servingRules(changedSince: Date?) async throws -> [RemoteFoodServingRule] { throw BackendError.notConfigured }
+    func nutritionProfile() async throws -> RemoteNutritionProfile? { throw BackendError.notConfigured }
 
     func upsert(foodLogs: [RemoteFoodLog]) async throws { throw BackendError.notConfigured }
     func upsert(weightLogs: [RemoteWeightLog]) async throws { throw BackendError.notConfigured }
@@ -48,6 +51,7 @@ nonisolated struct UnconfiguredNutritionSyncService: NutritionSyncService {
     func upsert(recipes: [RemoteCustomFoodRecipe]) async throws { throw BackendError.notConfigured }
     func upsert(iconRules: [RemoteFoodIconRule]) async throws { throw BackendError.notConfigured }
     func upsert(servingRules: [RemoteFoodServingRule]) async throws { throw BackendError.notConfigured }
+    func upsert(nutritionProfile: RemoteNutritionProfile) async throws { throw BackendError.notConfigured }
 
     func markDeleted(_ ids: [UUID], of kind: NutritionRecordKind) async throws { throw BackendError.notConfigured }
 }

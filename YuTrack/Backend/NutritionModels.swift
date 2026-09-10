@@ -47,6 +47,23 @@ nonisolated struct RemoteFoodLogDayStatus: Codable, Equatable, Sendable, Identif
     var isDeleted: Bool { deletedAt != nil }
 }
 
+// Das Koerperprofil, an dem die Kalorienziele haengen. Kein Grabstein und keine Kennung: es gibt
+// je Konto genau eines, und geloescht wird es nie -- geleert hoechstens.
+nonisolated struct RemoteNutritionProfile: Codable, Equatable, Sendable {
+    var ownerID: UUID
+    var targetWeightKilograms: Double
+    var heightCentimeters: Double
+    var ageYears: Int
+    var sex: String
+    var activityFactor: Double
+    var updatedAt: Date
+
+    // Dieselbe Regel wie in `NutritionGoalProfile`: ohne diese drei rechnet der Zielwert nicht.
+    var isComplete: Bool {
+        targetWeightKilograms > 0 && heightCentimeters > 0 && ageYears > 0
+    }
+}
+
 nonisolated struct RemoteDailyCalorieTarget: Codable, Equatable, Sendable, Identifiable {
     var id: UUID
     var ownerID: UUID

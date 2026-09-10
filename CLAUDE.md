@@ -1423,6 +1423,20 @@ Kalorienziele, Rezepte und die beiden gelernten Regeln (Symbol, Portion). Die Re
 bewusst mit -- ohne sie faengt ein zweites Geraet beim Einordnen und beim Vorschlagen von
 Portionen wieder bei null an.
 
+- **Das Koerperprofil wird mit abgeglichen** (`nutrition_profiles`): Zielgewicht, Groesse, Alter,
+  Geschlecht, Aktivitaetsgrad. Es liegt in `UserSettings` und damit im iCloud-Speicher -- der
+  angezeigte Kalorienzielwert wird daraus aber **gerechnet**, nicht gespeichert. Fehlte das Profil
+  auf einem Geraet, galt es dort als unvollstaendig, und `NutritionTargetCalculator` lieferte
+  seinen Rueckfallwert (2000 kcal). Das Geraet schrieb den dann ueber
+  `saveTodayCalorieTargetSnapshot` als Tagesziel fort -- und weil **das** abgeglichen wird,
+  ueberschrieb es die richtige Zahl fuer alle. Ein gerechneter Wert braucht dieselben Eingaben auf
+  jedem Geraet, sonst rechnet jedes etwas anderes.
+  **Ein unvollstaendiges Profil wird nie hochgeladen, solange auf dem Server ein vollstaendiges
+  steht** -- genau das war der Schadensweg. Umgekehrt holt sich ein Geraet ohne Profil das
+  vorhandene. Die Entscheidung ist rein und per `swift` pruefbar.
+  **Eine eigene Tabelle und nicht `profiles`**: die ist fuer jeden sichtbar, mit dem man eine Liste
+  teilt, und Gewicht, Groesse und Alter gehen die nichts an. Mitgeschickt wird ausdruecklich **nur
+  der Koerper** -- Theme, Einheiten und Datumsformat gehoeren zum Geraet und bleiben, wo sie sind.
 - **`healthSyncFingerprint` bleibt lokal** und steht in keiner Tabelle. Er sagt, was *dieses
   Geraet* zuletzt nach Apple Health geschrieben hat -- verteilt hielte ein zweites Geraet fremde
   Health-Eintraege fuer die eigenen und schriebe nie wieder etwas. Aus demselben Grund kommt er

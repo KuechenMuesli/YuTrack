@@ -46,6 +46,7 @@ final class NutritionSyncEngine {
         await syncRecipes(userID: userID, state: &state, in: modelContext)
         await syncIconRules(userID: userID, state: &state, in: modelContext)
         await syncServingRules(userID: userID, state: &state, in: modelContext)
+        await syncNutritionProfile(userID: userID, in: modelContext)
 
         guard persist(modelContext) else { return }
         state.save(for: userID)
@@ -485,6 +486,82 @@ final class NutritionSyncEngine {
                 try await self.backend.nutrition.upsert(iconRules: [payload])
             }
         }
+    }
+
+    // Das Koerperprofil -- Zielgewicht, Groesse, Alter, Geschlecht, Aktivitaetsgrad.
+    //
+    // Es liegt in `UserSettings` und damit im iCloud-Speicher, nicht im Kalorien-Speicher. Ohne
+    // diesen Abgleich hing es allein an iCloud: kam es auf einem Geraet nicht an, galt es dort als
+    // unvollstaendig, und `NutritionTargetCalculator` lieferte seinen Rueckfallwert. Das Geraet
+    // schrieb den dann als Tagesziel fort -- und weil **das** abgeglichen wird, ueberschrieb es
+    // die richtige Zahl fuer alle.
+    //
+    // **Ein unvollstaendiges Profil wird nie hochgeladen, solange dort ein vollstaendiges steht.**
+    // Genau das ist der Fall, der den Schaden angerichtet hat: das Geraet ohne Profil haette sein
+    // leeres sonst ueber das gepflegte geschoben. Umgekehrt darf es sich das vorhandene holen.
+    //
+    // Ohne Grabsteine und ohne Fingerabdruck-Dreiervergleich: es gibt je Konto genau eine Zeile,
+    // sie wird nie geloescht, und bei beidseitiger Aenderung gewinnt der Server -- dieselbe Regel
+    // wie ueberall hier.
+    private func syncNutritionProfile(userID: UUID, in modelContext: ModelContext) async {
+        var descriptor = FetchDescriptor<UserSettings>(predicate: #Predicate { $0.id == "singleton" })
+        descriptor.fetchLimit = 1
+        guard let settings = (try? modelContext.fetch(descriptor))?.first else { return }
+
+        let local = RemoteNutritionProfile(
+            ownerID: userID,
+            targetWeightKilograms: settings.targetWeightKilograms,
+            heightCentimeters: settings.heightCentimeters,
+            ageYears: settings.ageYears,
+            sex: settings.profileSex,
+            activityFactor: settings.activityFactor,
+            updatedAt: Date()
+        )
+
+        let remote: RemoteNutritionProfile?
+        do {
+            remote = try await backend.nutrition.nutritionProfile()
+        } catch {
+            lastFailure = (error as? BackendError)?.errorDescription ?? error.localizedDescription
+            print("[YuTrack] Abgleich Kalorien (Koerperprofil): \(lastFailure ?? "")")
+            return
+        }
+
+        guard let remote else {
+            guard local.isComplete else { return }
+            await push(profile: local)
+            return
+        }
+
+        if remote.isComplete, !local.isComplete {
+            apply(remote, to: settings)
+            return
+        }
+
+        guard local != remote else { return }
+
+        if local.isComplete {
+            await push(profile: local)
+        } else {
+            apply(remote, to: settings)
+        }
+    }
+
+    private func push(profile: RemoteNutritionProfile) async {
+        do {
+            try await backend.nutrition.upsert(nutritionProfile: profile)
+        } catch {
+            lastFailure = (error as? BackendError)?.errorDescription ?? error.localizedDescription
+            print("[YuTrack] Koerperprofil nicht hochgeladen: \(lastFailure ?? "")")
+        }
+    }
+
+    private func apply(_ profile: RemoteNutritionProfile, to settings: UserSettings) {
+        settings.targetWeightKilograms = profile.targetWeightKilograms
+        settings.heightCentimeters = profile.heightCentimeters
+        settings.ageYears = profile.ageYears
+        settings.profileSex = profile.sex
+        settings.activityFactor = profile.activityFactor
     }
 
     private func syncServingRules(userID: UUID, state: inout NutritionSyncState, in modelContext: ModelContext) async {

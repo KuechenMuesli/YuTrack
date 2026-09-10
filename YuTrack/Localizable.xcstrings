@@ -7,16 +7,6 @@
     "-" : {
       "shouldTranslate" : false
     },
-    "Eigene Listen gehören zu YuTrack Pro. In Listen, zu denen du eingeladen wurdest, kannst du weiterhin alles ändern." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your own lists are part of YuTrack Pro. In lists you were invited to you can still change everything."
-          }
-        }
-      }
-    },
     "„%@“ gehört auf dem Server einem anderen Konto und wird nicht abgeglichen." : {
       "localizations" : {
         "en" : {
@@ -890,6 +880,16 @@
         }
       }
     },
+    "1 Jahr" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 year"
+          }
+        }
+      }
+    },
     "1 Kategorie" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -897,6 +897,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 category"
+          }
+        }
+      }
+    },
+    "1 Monat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 month"
           }
         }
       }
@@ -971,6 +981,16 @@
         }
       }
     },
+    "3 Monate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 months"
+          }
+        }
+      }
+    },
     "3 Stunden vorher" : {
       "localizations" : {
         "en" : {
@@ -1037,6 +1057,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "30D"
+          }
+        }
+      }
+    },
+    "80 %% Wahrscheinlichkeit · aus %lld Tagen Verlauf" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "80%% probability · from %lld days of history"
           }
         }
       }
@@ -3734,6 +3764,16 @@
         }
       }
     },
+    "Eigene Listen gehören zu YuTrack Pro. In Listen, zu denen du eingeladen wurdest, kannst du weiterhin alles ändern." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own lists are part of YuTrack Pro. In lists you were invited to you can still change everything."
+          }
+        }
+      }
+    },
     "Eigene Portion hinzufügen" : {
       "localizations" : {
         "en" : {
@@ -4444,6 +4484,16 @@
         }
       }
     },
+    "Erwartet %1$@, wahrscheinlich zwischen %2$@ und %3$@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expected %1$@, likely between %2$@ and %3$@"
+          }
+        }
+      }
+    },
     "Es gibt keine Buchungen mit gleichem Datum, Betrag und Beschreibung." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4648,6 +4698,16 @@
         }
       }
     },
+    "Feste Termine %1$@ · erkannt regelmäßig %2$@ · Ø %3$@ je Tag sonst" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scheduled %1$@ · detected recurring %2$@ · Ø %3$@ per day otherwise"
+          }
+        }
+      }
+    },
     "Fett" : {
       "localizations" : {
         "en" : {
@@ -4749,16 +4809,6 @@
         }
       }
     },
-    "Fix" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fixed"
-          }
-        }
-      }
-    },
     "Fix und regelmäßig binden %@ deiner Ausgaben" : {
       "localizations" : {
         "en" : {
@@ -4775,16 +4825,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fixed costs"
-          }
-        }
-      }
-    },
-    "Fixkosten & variable Ausgaben" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fixed costs & variable spending"
           }
         }
       }
@@ -5000,6 +5040,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Calorie information is missing for this product. You can add the entry manually."
+          }
+        }
+      }
+    },
+    "Für eine Prognose braucht es mindestens vier Wochen Buchungen. Bis dahin wäre jede Zahl geraten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A forecast needs at least four weeks of transactions. Until then any number would be a guess."
           }
         }
       }
@@ -5939,16 +5989,6 @@
         }
       }
     },
-    "Keine regelmäßigen Ausgaben im Zeitraum." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No regular expenses in this period."
-          }
-        }
-      }
-    },
     "Keine Rezepte" : {
       "localizations" : {
         "en" : {
@@ -5965,26 +6005,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No matches in your history or in Open Food Facts."
-          }
-        }
-      }
-    },
-    "Keine variablen Ausgaben im Zeitraum." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No variable expenses in this period."
-          }
-        }
-      }
-    },
-    "Keine wiederkehrenden Ausgaben im Zeitraum." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No recurring expenses in this period."
           }
         }
       }
@@ -7326,6 +7346,16 @@
         }
       }
     },
+    "Noch zu wenig Verlauf" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough history yet"
+          }
+        }
+      }
+    },
     "Nochmal aufnehmen" : {
       "localizations" : {
         "en" : {
@@ -7356,6 +7386,7 @@
         }
       }
     },
+    "Null" : {},
     "Nur #%@" : {
       "localizations" : {
         "en" : {
@@ -7546,27 +7577,7 @@
         }
       }
     },
-    "Ø variabel pro Tag" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ø variable per day"
-          }
-        }
-      }
-    },
-    "Ø variabel/Tag" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ø variable/day"
-          }
-        }
-      }
-    },
+    "Obere Grenze" : {},
     "oder" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7896,6 +7907,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profile pictures in the list"
+          }
+        }
+      }
+    },
+    "Prognose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forecast"
           }
         }
       }
@@ -8926,6 +8947,7 @@
         }
       }
     },
+    "Untere Grenze" : {},
     "US" : {
       "localizations" : {
         "en" : {
@@ -9139,6 +9161,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "One of each transaction is kept – the one with the most detail, meaning with a receipt or a link to a recurring transaction."
+          }
+        }
+      }
+    },
+    "Voraussichtlicher Saldo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projected balance"
           }
         }
       }

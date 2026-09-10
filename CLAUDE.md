@@ -555,6 +555,33 @@ Hinweis, **keine** Beispieldaten – `.placeholder` gehoert nur in `placeholder(
   hat und sie in der App stehen. Aus dieser Liste baut Siri die Bestätigung. `INTask` und
   `INTaskList` bekommen dabei echte `createdDateComponents`; mit `nil` ist die Antwort unvollständig.
 
+### Prognose (Finanzen)
+
+Die Saldo-Prognose ([FinanceForecast.swift](YuTrack/FinanceForecast.swift), rein und per `swift`
+pruefbar) zerlegt die Zukunft in drei Teile, weil sie verschieden sicher sind: **feste Termine**
+aus den Vorlagen, **Regelmaessiges ohne Vorlage** (erkannt wie in `FinanceRecurrenceDetector`,
+Betrag und Abstand aus dem **Median** statt dem Mittel), und den Rest. Nur der Rest ist zufaellig,
+und nur er erzeugt die Spanne.
+
+- **Gebootstrappt statt normalverteilt.** Taegliche Salden sind stark schief -- viele Nullen,
+  wenige grosse Ausgaben --, eine Normalverteilung passt darauf besonders auf kurzen Horizonten
+  schlecht. Gezogen wird in **Bloecken von sieben Tagen**, damit der Wochenrhythmus erhalten
+  bleibt.
+- **Tage ohne Buchung zaehlen mit.** Ohne die Nullen waere der Mittelwert der eines Einkaufstages
+  und nicht der eines Tages, und die Kurve liefe um ein Vielfaches zu steil. Das ist der Fehler,
+  der bei so einer Rechnung als Erstes passiert.
+- **Was fest oder regelmaessig ist, faellt aus dem Zufallsteil heraus** -- sonst zaehlt die Miete
+  zweimal.
+- **Der Zufall ist gesaet** (`SeededGenerator`): dieselbe Historie ergibt dieselbe Prognose. Eine
+  Kurve, die bei jedem Hinschauen anders aussieht, ist keine Aussage, sondern ein Flackern.
+- **Unter vier Wochen Verlauf wird nichts gezeigt.** Eine Prognose aus drei Tagen ist geraten, und
+  das war ausdruecklich nicht die Aufgabe.
+- **Der Startwert ist der ganze Bestand, nicht der gefilterte Zeitraum**: prognostiziert wird der
+  Kontostand, und der kennt keinen Filter.
+- **Gerechnet wird nur, wenn das Diagramm sichtbar ist** (`FinanceForecastStore`, `.task(id:)` mit
+  dem gewaehlten Horizont) -- 800 Pfade ueber bis zu 365 Tage gehoeren nicht in eine berechnete
+  Property, die bei jedem Neuzeichnen laeuft.
+
 ### Swift Charts
 
 - **Den Datensatz eines Charts nie synchron aus seinem eigenen Auswahl-Callback ändern.**
@@ -1556,17 +1583,12 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   Ergebnis getrennt vom Aggregat vor (`regularTitles`), damit auch die Listen dieselbe Einordnung
   benutzen wie das Diagramm. Der PDF-Bericht kennt nur seinen eigenen Zeitraum und erkennt deshalb
   darin – bewusst, er soll in sich stimmen.
-- **Das Fixkosten-Diagramm teilt auch die Buchungsliste.** Solange `FinanceChartKind.fixedVsVariable`
-  aktiv ist, ersetzt `FinanceFixedVariableSections` die eine Buchungsliste durch drei – „Fixkosten“,
-  „Regelmäßig“ und „Variabel“, dieselbe Einteilung wie im Diagramm. Zwei Dinge daran sind kein
-  Zufall:
-  Die Gruppen enthalten **nur Ausgaben**, weil das Diagramm nur Ausgaben gegenueberstellt – eine
-  Einnahme unter „Variabel“ wuerde etwas anderes zeigen als die Summe in der Kopfzeile zaehlt.
-  Und der Nachlade-Auslöser haengt an der **sichtbar letzten** Zeile (`paginationTriggerID`), nicht
-  an der letzten Zeile der Abfrage: die kann in der oberen Gruppe stehen, erscheint dort sofort und
-  laedt sonst in einem Rutsch den ganzen Zeitraum nach.
-  Der Filter selbst bleibt unangetastet – `FinanceTransactionFilter.predicate` steht schon dicht an
-  der Grenze des Typecheckers (siehe Kommentar dort), ein weiterer Term gehoert da nicht hinein.
+- **Das Fixkosten-Diagramm ist entfernt** (samt der Dreiteilung der Buchungsliste, die nur daran
+  hing). Die **Einteilung** selbst bleibt: `FinanceExpenseKind` und `FinanceRecurrenceDetector`
+  tragen jetzt die Prognose, die genau diese Unterscheidung braucht -- fest, regelmaessig, variabel.
+  Was im Aggregat je Zeitraum daraus gerechnet wird (`FinanceBalanceBucket.fixedExpenses` und
+  Geschwister), liest derzeit niemand mehr; es steht noch, weil es im Aggregat-Builder verwoben ist
+  und ein Ausbau mehr Risiko traegt als der Gewinn.
 - **Tags an Buchungen liegen als eine Zeichenkette** (`Transaction.tagsRaw`, zerlegt in
   `FinanceTagList`), nicht als eigene Tabelle mit Beziehung -- dieselbe Entscheidung wie bei
   `reminderLeadTimesRaw`: der Abgleich reicht solche Felder unveraendert durch, und eine zweite

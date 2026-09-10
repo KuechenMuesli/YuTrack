@@ -57,6 +57,14 @@ struct YuTrackWidgetSnapshot: Codable {
     var shopping: ShoppingState
     var shoppingLists: [ShoppingState]?
     var finance: FinanceState?
+    // Ob die bezahlten Bereiche gerade gesperrt sind. Optional wie jedes neue Feld: Widget und App
+    // sind zwischen zwei Installationen verschieden alt, und ein Pflichtfeld zerbraeche das
+    // Decodieren. Fehlt es, gilt nicht gesperrt -- im Zweifel offen.
+    //
+    // Ist es gesetzt, stehen in `calories` und `finance` **keine Zahlen**: der Schnappschuss liegt
+    // im geteilten Container, den die Extension jederzeit lesen kann -- dieselbe Ueberlegung wie
+    // bei `finance.isLocked`. Der Einkauf bleibt vollstaendig, er ist der kostenlose Teil.
+    var requiresPro: Bool?
 }
 
 enum YuTrackWidgetSnapshotStore {
@@ -163,8 +171,19 @@ enum YuTrackWidgetSnapshotWriter {
 
         let today = Calendar.current.startOfDay(for: Date())
         let todaysLogs = foodLogs.filter { Calendar.current.isDate($0.date, inSameDayAs: today) }
+        // Ohne Berechtigung stehen hier Nullen und keine Zahlen: die Datei liegt im geteilten
+        // Container, den die Extension jederzeit lesen kann -- ein Widget, das erst beim Zeichnen
+        // entscheidet, haette den Wert vorher schon preisgegeben.
+        let requiresPro = ProEntitlement.current.blocksPaidFeatures
 
-        let calories = YuTrackWidgetSnapshot.CalorieState(
+        let calories = requiresPro
+            ? YuTrackWidgetSnapshot.CalorieState(
+                day: today, consumed: 0, goal: 0,
+                protein: 0, proteinGoal: 0,
+                fat: 0, fatGoal: 0,
+                carbohydrates: 0, carbohydrateGoal: 0
+            )
+            : YuTrackWidgetSnapshot.CalorieState(
             day: today,
             consumed: todaysLogs.reduce(0) { $0 + $1.calories },
             goal: targets.calories,
@@ -188,7 +207,8 @@ enum YuTrackWidgetSnapshotWriter {
             calories: calories,
             shopping: shoppingState(of: defaultList),
             shoppingLists: allLists.map(shoppingState(of:)),
-            finance: financeState(in: context, settings: settings)
+            finance: financeState(in: context, settings: settings, requiresPro: requiresPro),
+            requiresPro: requiresPro
         )
     }
 
@@ -198,8 +218,12 @@ enum YuTrackWidgetSnapshotWriter {
     @MainActor
     private static func financeState(
         in context: ModelContext,
-        settings: UserSettings?
+        settings: UserSettings?,
+        requiresPro: Bool
     ) -> YuTrackWidgetSnapshot.FinanceState {
+        guard !requiresPro else {
+            return YuTrackWidgetSnapshot.FinanceState(isLocked: true, income: 0, expenses: 0, budgets: [])
+        }
         guard settings?.financeRequiresBiometrics != true else {
             return YuTrackWidgetSnapshot.FinanceState(isLocked: true, income: 0, expenses: 0, budgets: [])
         }

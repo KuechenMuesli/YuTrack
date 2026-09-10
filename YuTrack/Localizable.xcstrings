@@ -71,6 +71,16 @@
         }
       }
     },
+    "Die Finanzen gehören zu YuTrack Pro. Öffne die App, um mehr zu erfahren." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finances are part of YuTrack Pro. Open the app to find out more."
+          }
+        }
+      }
+    },
     "Die Liste lässt sich ändern, sobald ihr Eigentümer wieder YuTrack Pro hat." : {
       "localizations" : {
         "en" : {

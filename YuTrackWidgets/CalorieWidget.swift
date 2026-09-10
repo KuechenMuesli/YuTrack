@@ -36,7 +36,9 @@ struct CalorieWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: CalorieWidgetProvider()) { entry in
             Group {
-                if let snapshot = entry.snapshot {
+                if entry.snapshot?.requiresPro == true {
+                    WidgetProLockedView()
+                } else if let snapshot = entry.snapshot {
                     CalorieWidgetView(snapshot: snapshot)
                 } else {
                     WidgetEmptyState(symbolName: "flame", message: "Öffne YuTrack einmal, dann stehen hier deine Kalorien.")

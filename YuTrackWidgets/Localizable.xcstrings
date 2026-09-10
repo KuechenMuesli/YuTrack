@@ -356,12 +356,32 @@
         }
       }
     },
+    "YuTrack Pro" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YuTrack Pro"
+          }
+        }
+      }
+    },
     "Zeigt den Saldo des Monats oder ein Budget." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shows the month's balance or a budget."
+          }
+        }
+      }
+    },
+    "Zum Ansehen tippen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to view."
           }
         }
       }

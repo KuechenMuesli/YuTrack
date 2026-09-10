@@ -1570,7 +1570,15 @@ private struct FinanceCategoryPieChart: View {
             handleTap(on: slice)
         } label: {
             VStack(spacing: 2) {
-                HStack(spacing: 4) {
+                HStack(spacing: 5) {
+                    // Der Punkt traegt die Farbe **ungebrochen**. Die Flaeche dahinter muss blass
+                    // bleiben, damit der Text darauf lesbar ist -- und genau dadurch liess sich
+                    // die Kachel nicht mehr dem Ringsegment zuordnen. Zwei Auftraege, zwei
+                    // Elemente.
+                    Circle()
+                        .fill(color)
+                        .frame(width: 9, height: 9)
+
                     Text(slice.emoji)
                         .font(.footnote)
 
@@ -1581,10 +1589,6 @@ private struct FinanceCategoryPieChart: View {
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
                             .background(Color.secondary.opacity(0.15), in: Capsule())
-                    } else if isSelected {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
                     }
                 }
 
@@ -1613,10 +1617,13 @@ private struct FinanceCategoryPieChart: View {
             .padding(.vertical, 8)
             // Die Farbe traegt die Kachel immer, nicht nur ausgewaehlt: sie ist die Verbindung zum
             // Ring darueber. Die Auswahl macht sie kraeftiger, statt sie erst einzufuehren.
-            .background(color.opacity(isSelected ? 0.22 : 0.10), in: RoundedRectangle(cornerRadius: 10))
+            .background(color.opacity(isSelected ? 0.26 : 0.12), in: RoundedRectangle(cornerRadius: 10))
             .overlay {
+                // Der Rahmen traegt die Farbe voll -- ein zweiter Anhaltspunkt neben dem Punkt.
+                // Ausgewaehlt wird er dicker, statt erst zu erscheinen: das kleine x brauchte es
+                // dafuer nicht, ein zweiter Druck hebt die Auswahl ohnehin auf.
                 RoundedRectangle(cornerRadius: 10)
-                    .stroke(color.opacity(isSelected ? 1 : 0.45), lineWidth: isSelected ? 2 : 1)
+                    .stroke(color, lineWidth: isSelected ? 2.5 : 1)
             }
             .contentShape(RoundedRectangle(cornerRadius: 10))
         }
@@ -1727,7 +1734,9 @@ private struct FinanceCategoryPieChart: View {
         theme.primaryAccent.categoryPaletteHue
     }
 
-    private static let darkLightness = 0.72
+    // Die Grundhelligkeit; den Farbton-Ausgleich legt `FinanceCategoryPalette` darueber. Im
+    // Dunkelmodus etwas heller, damit die Farben gegen den dunklen Grund bestehen.
+    private static let darkLightness = 0.74
     private static let lightLightness = 0.68
 }
 

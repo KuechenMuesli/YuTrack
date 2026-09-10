@@ -590,6 +590,19 @@ und nur er erzeugt die Spanne.
   (Stacktrace ohne Swift-Meldung, nur ein Frame in einer Systembibliothek). Muster: Auswahl **zuerst**
   auf `nil` setzen, die Zustandsänderung dann in `Task { @MainActor in … }` auf den nächsten Turn
   legen – siehe `FinanceCategoryPieChart`.
+- **Die Helligkeit der Kategoriefarben haengt am Farbton, nicht an einer Konstante**
+  (`FinanceCategoryPalette.lightness(forHue:base:)`). Das ist der Unterschied zwischen einer bunten
+  und einer braunen Palette: Gelb bei fester Helligkeit 0.68 ist Oliv und Gelbgruen ist Khaki --
+  bei zwoelf Farbtoenen bestand damit ein Viertel der Palette aus Braun. Der Ausgleich ist ein
+  Kosinus um den Gelbwinkel, gilt also fuer jeden Anker und dreht mit dem Theme mit.
+  Der Ausschlag (0.17) ist **gemessen**, nicht geschaetzt: darunter und darueber ruecken Orange und
+  Gelb wieder zusammen. Sie sind das engste Paar und bleiben es -- zwoelf gleichverteilte Farbtoene
+  stellen sie zwangslaeufig 30 Grad nebeneinander. Die Palette laesst sich isoliert per `swift`
+  vermessen (Braunanteil, kleinster Abstand im OKLab, Buntheit je Farbe).
+- **Eine Kachel traegt die Kategoriefarbe zweimal**: als vollen Punkt und als vollen Rahmen. Die
+  **Flaeche** muss blass bleiben, damit Betrag und Prozent darauf lesbar sind -- und genau dadurch
+  liess sie sich nicht mehr dem Ringsegment zuordnen. Zwei Auftraege, zwei Elemente; wer die
+  Flaeche kraeftiger macht, verliert den Text.
 - Die Domain einer `chartForegroundStyleScale` muss **eindeutig** sein. Werte, die aus
   benutzereditierbaren Feldern zusammengesetzt sind, taugen dafür nicht; nimm die ID.
 

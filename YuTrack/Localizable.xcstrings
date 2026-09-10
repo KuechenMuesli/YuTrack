@@ -112,7 +112,9 @@
     "%@" : {
       "shouldTranslate" : false
     },
-    "%@\n\nÄnderungen, die noch nicht auf dem Server stehen, gehen verloren, sobald sich jemand anderes anmeldet." : {},
+    "%@\n\nÄnderungen, die noch nicht auf dem Server stehen, gehen verloren, sobald sich jemand anderes anmeldet." : {
+
+    },
     "%@ · %lld von %lld erledigt" : {
       "localizations" : {
         "en" : {
@@ -846,7 +848,9 @@
         }
       }
     },
-    "+%lld" : {},
+    "+%lld" : {
+
+    },
     "+%lld weitere" : {
       "localizations" : {
         "en" : {
@@ -2261,6 +2265,7 @@
       }
     },
     "Buchungen ohne Vorlage, die über das letzte Jahr in gleichmäßigen Abständen oder häufig auftauchen." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2311,7 +2316,9 @@
         }
       }
     },
-    "Budget" : {},
+    "Budget" : {
+
+    },
     "Budget %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4790,6 +4797,7 @@
       }
     },
     "Fix und regelmäßig binden %@ deiner Ausgaben" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7211,7 +7219,9 @@
         }
       }
     },
-    "Nicht alles konnte hochgeladen werden" : {},
+    "Nicht alles konnte hochgeladen werden" : {
+
+    },
     "Nicht buchen" : {
       "localizations" : {
         "en" : {
@@ -7366,7 +7376,9 @@
         }
       }
     },
-    "Null" : {},
+    "Null" : {
+
+    },
     "Nur #%@" : {
       "localizations" : {
         "en" : {
@@ -7557,7 +7569,9 @@
         }
       }
     },
-    "Obere Grenze" : {},
+    "Obere Grenze" : {
+
+    },
     "oder" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -8491,7 +8505,9 @@
         }
       }
     },
-    "Symbol und Name legt der Eigentümer der Liste fest." : {},
+    "Symbol und Name legt der Eigentümer der Liste fest." : {
+
+    },
     "System" : {
       "localizations" : {
         "en" : {
@@ -8760,7 +8776,9 @@
         }
       }
     },
-    "Trotzdem abmelden" : {},
+    "Trotzdem abmelden" : {
+
+    },
     "Typ" : {
       "localizations" : {
         "en" : {
@@ -8927,7 +8945,9 @@
         }
       }
     },
-    "Untere Grenze" : {},
+    "Untere Grenze" : {
+
+    },
     "US" : {
       "localizations" : {
         "en" : {

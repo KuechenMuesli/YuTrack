@@ -9,7 +9,28 @@ nonisolated enum FinanceCategoryPalette {
     // Farbkreis, statt als benachbarte Farbtoene nebeneinander zu liegen.
     private static let hueStride = 5
 
-    private static let chroma = 0.24
+    // Kraeftiger als zuvor (0.24). Was davon wirklich darstellbar ist, grenzt `displayable` je
+    // Farbton ohnehin ein -- der Wert ist eine Obergrenze, kein Versprechen.
+    private static let chroma = 0.34
+
+    // **Die Helligkeit haengt am Farbton, nicht an einer Konstante.** Das ist der ganze
+    // Unterschied zwischen einer bunten und einer braunen Palette: Gelb bei L = 0.68 ist Oliv,
+    // und Gelbgruen daneben ist Khaki -- bei zwoelf Farbtoenen bestand damit ein Viertel der
+    // Palette aus Braun. Gelb braucht ~0.85, Blau ~0.58, damit beide als *ihre* Farbe gelesen
+    // werden.
+    //
+    // Der Verlauf dazwischen ist ein Kosinus um den Gelbwinkel: er ist stetig, hat keine Kanten,
+    // und er gilt fuer jeden Anker -- die Palette dreht sich mit dem Theme, ohne dass jemand
+    // zwoelf Werte von Hand nachziehen muss.
+    private static let yellowHue = 1.92
+    private static let baseLightness = 0.70
+    // 0.17 ist gemessen, nicht geschaetzt: darunter und darueber ruecken Orange und Gelb wieder
+    // zusammen -- sie liegen mit 30 Grad Abstand ohnehin am dichtesten beieinander.
+    private static let lightnessSwing = 0.17
+
+    static func lightness(forHue hue: Double, base: Double) -> Double {
+        base + lightnessSwing * cos(hue - yellowHue)
+    }
 
     // Der zweite Durchgang liegt zwischen den Farbtoenen des ersten und etwas *heller*. Dunkler
     // hiess bei warmen Farbtoenen zwangslaeufig braun oder oliv -- damit bestand die halbe Palette
@@ -29,9 +50,9 @@ nonisolated enum FinanceCategoryPalette {
         let hue = anchorHue
             + 2 * .pi * Double(hueIndex) / Double(hueCount)
             + 2 * .pi * secondaryHueOffsetSteps * step / Double(hueCount)
-        let adjustedLightness = lightness * pow(secondaryLightnessFactor, step)
+        let tuned = self.lightness(forHue: hue, base: lightness) * pow(secondaryLightnessFactor, step)
 
-        return displayable(lightness: adjustedLightness, chroma: chroma, hue: hue)
+        return displayable(lightness: min(max(tuned, 0.35), 0.92), chroma: chroma, hue: hue)
     }
 
     static func hue(ofRed red: Double, green: Double, blue: Double) -> Double? {

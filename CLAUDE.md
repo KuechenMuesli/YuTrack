@@ -609,6 +609,15 @@ und nur er erzeugt die Spanne.
   Verteilung mit dem groessten Mindestabstand (0.087 im OKLab). Die Palette laesst sich isoliert
   per `swift` gegen ihre eigenen Zusagen pruefen -- Unterscheidbarkeit, Braunanteil, Breite des
   Bandes, Kontrast auf beiden Gruenden.
+  **Zwoelf Farben, aber beliebig viele Kategorien** -- bei drei Dutzend teilen sich mehrere
+  dieselbe. Hinnehmbar ist das nur, solange sie nicht **gleichzeitig** im selben Ring stehen, und
+  genau das passierte: welche Kategorien gerade Ausgaben tragen, ist Zufall, und dann stand Pink
+  dreimal da, waehrend fuenf Farben gar nicht vorkamen. Die feste Farbe einer Kategorie ist
+  deshalb nur ihr **Wunsch**; kollidieren zwei sichtbare, weicht die zweite auf die naechste freie
+  aus (`colorsByCategory`).
+  Aufgeloest wird **alphabetisch und nicht nach Betrag**: sonst tauschten zwei Kategorien ihre
+  Farbe, sobald ein Zeitraumwechsel ihre Reihenfolge dreht -- der Grund, aus dem die Zuordnung
+  ueberhaupt an der Kategorie haengt und nicht an der Position im Datensatz.
   **`FinanceCategoryPalette` bleibt der Generator fuer die Avatare** und hat mit den
   Kategoriefarben nichts mehr zu tun.
 - **Eine Kachel traegt die Kategoriefarbe zweimal**: als vollen Punkt und als vollen Rahmen. Die

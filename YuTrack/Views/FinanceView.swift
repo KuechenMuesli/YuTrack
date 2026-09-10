@@ -1713,19 +1713,54 @@ private struct FinanceCategoryPieChart: View {
 
     // Der Slot ersetzt bewusst die Position im aktuellen Datensatz: nach dem Betrag vergeben
     // tauschen zwei Kategorien ihre Farbe, sobald ein Zeitraumwechsel ihre Reihenfolge dreht.
+    // **Zwoelf Farben, aber beliebig viele Kategorien.** Bei drei Dutzend Kategorien teilen sich
+    // mehrere dieselbe Farbe -- das ist hinnehmbar, solange sie nicht **gleichzeitig** im selben
+    // Ring stehen. Genau das passierte aber: welche Kategorien gerade Ausgaben tragen, ist Zufall,
+    // und dann standen dreimal Lila und kein einziges Gruen nebeneinander.
+    //
+    // Die feste Farbe einer Kategorie bleibt deshalb ihr **Wunsch**, und nur wenn zwei sichtbare
+    // denselben haben, weicht die zweite auf die naechste freie aus. Aufgeloest wird in
+    // alphabetischer Reihenfolge und ausdruecklich **nicht** nach Betrag: sonst tauschten zwei
+    // Kategorien ihre Farbe, sobald ein Zeitraumwechsel ihre Reihenfolge dreht. So aendert sich
+    // eine Farbe nur, wenn sich die Menge der sichtbaren Kategorien aendert.
+    private var colorsByCategory: [String: Color] {
+        var used = Set<Int>()
+        var result: [String: Color] = [:]
+
+        for slice in slices.sorted(by: { $0.category < $1.category }) {
+            let preferred = FinanceCategoryColorSlot.slot(for: slice.category, in: categoryOrder)
+                % FinanceCategoryColors.count
+            var chosen = preferred
+
+            if used.contains(chosen) {
+                for offset in 1..<FinanceCategoryColors.count {
+                    let candidate = (preferred + offset) % FinanceCategoryColors.count
+                    if !used.contains(candidate) {
+                        chosen = candidate
+                        break
+                    }
+                }
+            }
+
+            used.insert(chosen)
+            result[slice.category] = FinanceCategoryColors.color(forSlot: chosen)
+        }
+        return result
+    }
+
     private func color(for slice: CategoryExpenseSlice) -> Color {
         guard !slice.isOther else { return Color.secondary.opacity(0.55) }
-
-        let slot = FinanceCategoryColorSlot.slot(for: slice.category, in: categoryOrder)
 
         // Im Schwarz/Weiss-Theme bleibt nur eine Helligkeitsleiter -- dort ist Farbigkeit
         // ausdruecklich abgewaehlt.
         guard paletteAnchorHue != nil else {
-            let step = Double(slot % 6)
-            return Color.primary.opacity(1.0 - step * 0.15)
+            let slot = FinanceCategoryColorSlot.slot(for: slice.category, in: categoryOrder)
+            return Color.primary.opacity(1.0 - Double(slot % 6) * 0.15)
         }
 
-        return FinanceCategoryColors.color(forSlot: slot)
+        return colorsByCategory[slice.category] ?? FinanceCategoryColors.color(
+            forSlot: FinanceCategoryColorSlot.slot(for: slice.category, in: categoryOrder)
+        )
     }
 
     private var paletteAnchorHue: Double? {

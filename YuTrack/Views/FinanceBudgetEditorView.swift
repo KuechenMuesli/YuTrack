@@ -24,7 +24,9 @@ struct FinanceBudgetEditorView: View {
         _name = State(initialValue: budget?.name ?? "")
         _selectedCategoryNames = State(initialValue: Set(budget?.categoryNames ?? []))
         _titleFilters = State(initialValue: budget?.titleFilters ?? [])
-        _limits = State(initialValue: budget?.limits ?? [])
+        // Ein neues Budget bringt seinen Zeitraum schon mit: der haeufige Fall ist ein
+        // Monatsbetrag, und "+ Zeitraum" davor war ein Tap, den niemand auslassen kann.
+        _limits = State(initialValue: budget?.limits ?? [FinanceBudgetLimit(period: .monthly, amount: 0)])
         _tagFilters = State(initialValue: budget?.tagFilters ?? [])
     }
 
@@ -164,16 +166,17 @@ struct FinanceBudgetEditorView: View {
             budget.limits = limits
         } else {
             let nextSortOrder = (budgets.map(\.sortOrder).max() ?? -1) + 1
-            modelContext.insert(
-                FinanceBudget(
-                    name: trimmedName,
-                    categoryNames: orderedSelection,
-                    titleFilters: cleanedTitleFilters,
-                    tagFilters: cleanedTagFilters,
-                    limits: limits,
-                    sortOrder: nextSortOrder
-                )
+            let created = FinanceBudget(
+                name: trimmedName,
+                categoryNames: orderedSelection,
+                titleFilters: cleanedTitleFilters,
+                tagFilters: cleanedTagFilters,
+                limits: limits,
+                sortOrder: nextSortOrder
             )
+            created.selectedPeriod = created.limits.first { $0.period == .monthly }?.period
+                ?? created.limits.first?.period
+            modelContext.insert(created)
         }
         try? modelContext.save()
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 0.8)

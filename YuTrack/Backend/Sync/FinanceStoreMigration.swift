@@ -164,6 +164,7 @@ enum FinanceStoreMigration {
             copy.id = budget.id
             copy.categoryNamesRaw = budget.categoryNamesRaw
             copy.titleFiltersRaw = budget.titleFiltersRaw
+            copy.tagFiltersRaw = budget.tagFiltersRaw
             copy.limitsRaw = budget.limitsRaw
             copy.selectedPeriodRaw = budget.selectedPeriodRaw
             target.insert(copy)

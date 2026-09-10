@@ -47,8 +47,8 @@ final class NutritionSyncEngine {
         await syncIconRules(userID: userID, state: &state, in: modelContext)
         await syncServingRules(userID: userID, state: &state, in: modelContext)
 
+        guard persist(modelContext) else { return }
         state.save(for: userID)
-        try? modelContext.save()
 
         // Ein stummer Abgleich sieht aus wie ein gelungener. Nur melden, wenn sich etwas bewegt
         // hat -- alle acht Sekunden eine Zeile "nichts zu tun" waere Rauschen.
@@ -541,6 +541,22 @@ final class NutritionSyncEngine {
             await push(state: &state.servingRules, id: id, fingerprint: nil) {
                 try await self.backend.nutrition.upsert(servingRules: [payload])
             }
+        }
+    }
+
+    // Erst speichern, dann den geeinigten Stand vermerken -- und das Speichern nicht verschlucken.
+    // Andersherum stand im geeinigten Stand ein Datensatz, den es hier nach einem gescheiterten
+    // Speichern gar nicht mehr gibt: der naechste Durchgang liest "hier weg, dort bekannt" als
+    // Loeschung und setzt auf dem Server einen Grabstein. Dieselbe Erfahrung wie beim Einkauf
+    // (`persist`).
+    private func persist(_ modelContext: ModelContext) -> Bool {
+        do {
+            try modelContext.save()
+            return true
+        } catch {
+            lastFailure = error.localizedDescription
+            print("[YuTrack] Abgleich Kalorien: Speichern fehlgeschlagen -- \(error)")
+            return false
         }
     }
 

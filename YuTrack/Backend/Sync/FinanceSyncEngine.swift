@@ -44,8 +44,8 @@ final class FinanceSyncEngine {
         await syncBudgets(userID: userID, state: &state, in: modelContext)
         await syncAttachments(userID: userID, state: &state, in: modelContext)
 
+        guard persist(modelContext) else { return }
         state.save(for: userID)
-        try? modelContext.save()
     }
 
     // Hochgeladen wird sofort, wenn sich hier etwas aendert -- der Takt fragt nur nach, was von
@@ -105,6 +105,22 @@ final class FinanceSyncEngine {
 
         if tally.pushed + tally.removed > 0 {
             print("[YuTrack] Finanzen hochgeladen: \(tally.pushed) geaendert, \(tally.removed) geloescht")
+        }
+    }
+
+    // Erst speichern, dann den geeinigten Stand vermerken -- und das Speichern nicht verschlucken.
+    // Andersherum stand im geeinigten Stand ein Datensatz, den es hier nach einem gescheiterten
+    // Speichern gar nicht mehr gibt: der naechste Durchgang liest "hier weg, dort bekannt" als
+    // Loeschung und setzt auf dem Server einen Grabstein. Dieselbe Erfahrung wie beim Einkauf
+    // (`persist`).
+    private func persist(_ modelContext: ModelContext) -> Bool {
+        do {
+            try modelContext.save()
+            return true
+        } catch {
+            lastFailure = error.localizedDescription
+            print("[YuTrack] Abgleich Finanzen: Speichern fehlgeschlagen -- \(error)")
+            return false
         }
     }
 

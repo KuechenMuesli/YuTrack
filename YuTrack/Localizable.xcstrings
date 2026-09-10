@@ -1,11 +1,306 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "%@ hat gerade kein YuTrack Pro. Die Liste bleibt lesbar und lässt sich wieder ändern, sobald das Abo läuft – oder wenn die Liste an jemanden mit Pro übergeben wird." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ does not have YuTrack Pro right now. The list stays readable and can be edited again once the subscription is active — or once the list is handed over to someone with Pro."
+          }
+        }
+      }
+    },
+    "Ausgeschlossen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluded"
+          }
+        }
+      }
+    },
+    "Bald verfügbar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming soon"
+          }
+        }
+      }
+    },
+    "Buchungen, Budgets, Belege und Auswertungen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions, budgets, receipts and reports."
+          }
+        }
+      }
+    },
+    "Deine Änderungen werden hochgeladen …" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uploading your changes …"
+          }
+        }
+      }
+    },
     "" : {
       "shouldTranslate" : false
     },
     "-" : {
       "shouldTranslate" : false
+    },
+    "Die Einkaufsliste bleibt kostenlos: Wer zu einer Liste eingeladen wird, kann sie ohne Pro benutzen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The shopping list stays free: anyone invited to a list can use it without Pro."
+          }
+        }
+      }
+    },
+    "Die Liste lässt sich ändern, sobald ihr Eigentümer wieder YuTrack Pro hat." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list can be edited again as soon as its owner has YuTrack Pro."
+          }
+        }
+      }
+    },
+    "Dieser Bereich gehört zu YuTrack Pro." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This area is part of YuTrack Pro."
+          }
+        }
+      }
+    },
+    "Egal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Any"
+          }
+        }
+      }
+    },
+    "Eigene Einkaufslisten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own shopping lists"
+          }
+        }
+      }
+    },
+    "Eigene Listen anlegen gehört zu YuTrack Pro. Mitmachen kannst du überall, wo du eingeladen wirst." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creating your own lists is part of YuTrack Pro. You can join in anywhere you are invited."
+          }
+        }
+      }
+    },
+    "Eigene Listen anlegen und andere dazu einladen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create your own lists and invite others to them."
+          }
+        }
+      }
+    },
+    "Einmal tippen zeigt nur diese Buchungen, nochmal tippen schließt sie aus." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap once to show only these transactions, tap again to exclude them."
+          }
+        }
+      }
+    },
+    "Essen tracken, Ziele berechnen, Gewicht und Rezepte." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Track food, calculate targets, weight and recipes."
+          }
+        }
+      }
+    },
+    "Ja" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yes"
+          }
+        }
+      }
+    },
+    "Kalorien und Makros" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calories and macros"
+          }
+        }
+      }
+    },
+    "Nein" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No"
+          }
+        }
+      }
+    },
+    "Nicht aktiv" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not active"
+          }
+        }
+      }
+    },
+    "Nur #%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only #%@"
+          }
+        }
+      }
+    },
+    "Nur Tags: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only tags: %@"
+          }
+        }
+      }
+    },
+    "Nur diese" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only these"
+          }
+        }
+      }
+    },
+    "Nur in der Entwicklung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Development only"
+          }
+        }
+      }
+    },
+    "Ohne #%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without #%@"
+          }
+        }
+      }
+    },
+    "Schaltet den Abo-Stand des Kontos auf dem Server um – auch für die anderen Geräte und für geteilte Listen. Der Platzhalter, bis Käufe über den App Store laufen." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switches the account's subscription status on the server — for your other devices and for shared lists too. The stand-in until purchases run through the App Store."
+          }
+        }
+      }
+    },
+    "Schranke aktiv" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gate active"
+          }
+        }
+      }
+    },
+    "Tippen zum Umschalten zwischen zeigen, ausschließen und egal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to switch between show, exclude and any"
+          }
+        }
+      }
+    },
+    "YuTrack Pro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YuTrack Pro"
+          }
+        }
+      }
+    },
+    "YuTrack Pro für dieses Konto" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YuTrack Pro for this account"
+          }
+        }
+      }
     },
     "„%@“ gehört auf dem Server einem anderen Konto und wird nicht abgeglichen." : {
       "localizations" : {
@@ -112,9 +407,7 @@
     "%@" : {
       "shouldTranslate" : false
     },
-    "%@\n\nÄnderungen, die noch nicht auf dem Server stehen, gehen verloren, sobald sich jemand anderes anmeldet." : {
-
-    },
+    "%@\n\nÄnderungen, die noch nicht auf dem Server stehen, gehen verloren, sobald sich jemand anderes anmeldet." : {},
     "%@ · %lld von %lld erledigt" : {
       "localizations" : {
         "en" : {
@@ -150,16 +443,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ shared this list with you for reading only."
-          }
-        }
-      }
-    },
-    "%@ hat gerade kein YuTrack Pro. Die Liste bleibt lesbar und lässt sich wieder ändern, sobald das Abo läuft – oder wenn die Liste an jemanden mit Pro übergeben wird." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ does not have YuTrack Pro right now. The list stays readable and can be edited again once the subscription is active — or once the list is handed over to someone with Pro."
           }
         }
       }
@@ -848,9 +1131,7 @@
         }
       }
     },
-    "+%lld" : {
-
-    },
+    "+%lld" : {},
     "+%lld weitere" : {
       "localizations" : {
         "en" : {
@@ -1669,17 +1950,6 @@
         }
       }
     },
-    "Ausgaben eintragen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter expenses"
-          }
-        }
-      }
-    },
     "Ausgaben je %@" : {
       "localizations" : {
         "en" : {
@@ -1766,17 +2036,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Select"
-          }
-        }
-      }
-    },
-    "Bald verfügbar" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coming soon"
           }
         }
       }
@@ -2244,17 +2503,6 @@
         }
       }
     },
-    "Buchungen, Budgets, Belege und Auswertungen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transactions, budgets, receipts and reports."
-          }
-        }
-      }
-    },
     "Buchungsart" : {
       "localizations" : {
         "en" : {
@@ -2275,9 +2523,7 @@
         }
       }
     },
-    "Budget" : {
-
-    },
+    "Budget" : {},
     "Budget %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2637,17 +2883,6 @@
         }
       }
     },
-    "Deine Änderungen werden hochgeladen …" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uploading your changes …"
-          }
-        }
-      }
-    },
     "Deine Daten liegen weiterhin auf dem Gerät und in deiner iCloud. Die Anmeldung ist die Grundlage für ein Konto, an dem sie später hängen." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2842,6 +3077,16 @@
         }
       }
     },
+    "Diagramm: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chart: %@"
+          }
+        }
+      }
+    },
     "Diagramm ausblenden" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2996,17 +3241,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The file could not be read as an Excel workbook."
-          }
-        }
-      }
-    },
-    "Die Einkaufsliste bleibt kostenlos: Wer zu einer Liste eingeladen wird, kann sie ohne Pro benutzen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The shopping list stays free: anyone invited to a list can use it without Pro."
           }
         }
       }
@@ -3167,16 +3401,6 @@
         }
       }
     },
-    "Die Liste lässt sich ändern, sobald ihr Eigentümer wieder YuTrack Pro hat." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The list can be edited again as soon as its owner has YuTrack Pro."
-          }
-        }
-      }
-    },
     "Die Liste steht für jeden mit dem Link offen. Einzelne Berechtigungen und das Entfernen von Personen gibt es erst wieder, wenn die Freigabe auf \"Nur eingeladene Personen\" steht." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3322,17 +3546,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "That username is already taken."
-          }
-        }
-      }
-    },
-    "Dieser Bereich gehört zu YuTrack Pro." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This area is part of YuTrack Pro."
           }
         }
       }
@@ -3588,39 +3801,6 @@
         }
       }
     },
-    "Eigene Einkaufslisten" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your own shopping lists"
-          }
-        }
-      }
-    },
-    "Eigene Listen anlegen gehört zu YuTrack Pro. Mitmachen kannst du überall, wo du eingeladen wirst." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Creating your own lists is part of YuTrack Pro. You can join in anywhere you are invited."
-          }
-        }
-      }
-    },
-    "Eigene Listen anlegen und andere dazu einladen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create your own lists and invite others to them."
-          }
-        }
-      }
-    },
     "Eigene Portion hinzufügen" : {
       "localizations" : {
         "en" : {
@@ -3764,17 +3944,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud does not notify the people you invite. Send them this link so they can join. Anyone who was not invited cannot open it."
-          }
-        }
-      }
-    },
-    "Eine wiederkehrende Buchung gilt für einen Tag, nicht für eine Uhrzeit. Die Erinnerungen kommen deshalb zu dieser Uhrzeit; ein eingestellter Vorlauf zählt von hier zurück." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A recurring transaction is set for a day, not for a time. Reminders therefore arrive at this time; any lead time counts back from here."
           }
         }
       }
@@ -4058,6 +4227,16 @@
         }
       }
     },
+    "Einnahmen nach Kategorie" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Income by category"
+          }
+        }
+      }
+    },
     "Einnahmen & Ausgaben je Zeitraum" : {
       "localizations" : {
         "en" : {
@@ -4175,17 +4354,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Developer"
-          }
-        }
-      }
-    },
-    "Erinnert einmal am Tag daran, die Ausgaben des Tages einzutragen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reminds you once a day to enter the day’s expenses."
           }
         }
       }
@@ -4373,17 +4541,6 @@
         }
       }
     },
-    "Essen tracken, Ziele berechnen, Gewicht und Rezepte." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Track food, calculate targets, weight and recipes."
-          }
-        }
-      }
-    },
     "Etikett wird gelesen …" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4451,6 +4608,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Color"
+          }
+        }
+      }
+    },
+    "Feld „%@“ fehlt in der Antwort." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field “%@” is missing from the response."
+          }
+        }
+      }
+    },
+    "Feld „%@“ hat einen unerwarteten Typ." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field “%@” has an unexpected type."
+          }
+        }
+      }
+    },
+    "Feld „%@“ war leer." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field “%@” was empty."
           }
         }
       }
@@ -5119,17 +5306,6 @@
         }
       }
     },
-    "Hast du heute etwas ausgegeben? Trag es kurz nach." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Did you spend anything today? Add it now."
-          }
-        }
-      }
-    },
     "Health App" : {
       "localizations" : {
         "en" : {
@@ -5305,17 +5481,6 @@
         }
       }
     },
-    "In den iOS-Einstellungen erlauben" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Allow in iOS Settings"
-          }
-        }
-      }
-    },
     "In der Datei wurde kein Tabellenblatt mit Finanzdaten gefunden." : {
       "localizations" : {
         "en" : {
@@ -5444,17 +5609,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Calories & macros"
-          }
-        }
-      }
-    },
-    "Kalorien und Makros" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calories and macros"
           }
         }
       }
@@ -5670,6 +5824,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No duplicate transactions"
+          }
+        }
+      }
+    },
+    "Keine Einnahmen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No income"
           }
         }
       }
@@ -6590,28 +6754,6 @@
         }
       }
     },
-    "Meldet, wenn jemand anderes etwas auf diese Liste setzt. Unter Einstellungen → Mitteilungen für alle Listen zugleich abschaltbar." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notifies you when someone else puts something on this list. Can be turned off for all lists under Settings → Notifications."
-          }
-        }
-      }
-    },
-    "Meldet, wenn jemand anderes etwas auf eine geteilte Liste setzt. Mehrere Artikel kurz nacheinander kommen als eine Mitteilung. Für einzelne Listen abschaltbar unter „Liste verwalten“." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notifies you when someone else puts something on a shared list. Several items in quick succession arrive as a single notification. Can be turned off for individual lists under “Manage list”."
-          }
-        }
-      }
-    },
     "Menge" : {
       "localizations" : {
         "en" : {
@@ -6669,39 +6811,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Members"
-          }
-        }
-      }
-    },
-    "Mitteilung bei neuen Artikeln" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notify about new items"
-          }
-        }
-      }
-    },
-    "Mitteilungen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notifications"
-          }
-        }
-      }
-    },
-    "Mitteilungen sind für YuTrack ausgeschaltet. Die Einstellungen hier wirken erst, wenn du sie wieder erlaubst." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notifications are turned off for YuTrack. The settings here only take effect once you allow them again."
           }
         }
       }
@@ -6852,17 +6961,6 @@
         }
       }
     },
-    "Neue Artikel" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New items"
-          }
-        }
-      }
-    },
     "Neue Buchung" : {
       "localizations" : {
         "en" : {
@@ -6965,20 +7063,7 @@
         }
       }
     },
-    "Nicht aktiv" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not active"
-          }
-        }
-      }
-    },
-    "Nicht alles konnte hochgeladen werden" : {
-
-    },
+    "Nicht alles konnte hochgeladen werden" : {},
     "Nicht buchen" : {
       "localizations" : {
         "en" : {
@@ -7140,17 +7225,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Just for you"
-          }
-        }
-      }
-    },
-    "Nur in der Entwicklung" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Development only"
           }
         }
       }
@@ -7758,17 +7832,6 @@
         }
       }
     },
-    "Schaltet den Abo-Stand des Kontos auf dem Server um – auch für die anderen Geräte und für geteilte Listen. Der Platzhalter, bis Käufe über den App Store laufen." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Switches the account's subscription status on the server — for your other devices and for shared lists too. The stand-in until purchases run through the App Store."
-          }
-        }
-      }
-    },
     "Schließen" : {
       "localizations" : {
         "en" : {
@@ -8196,9 +8259,7 @@
         }
       }
     },
-    "Symbol und Name legt der Eigentümer der Liste fest." : {
-
-    },
+    "Symbol und Name legt der Eigentümer der Liste fest." : {},
     "System" : {
       "localizations" : {
         "en" : {
@@ -8271,13 +8332,12 @@
         }
       }
     },
-    "Tägliche Buchungserinnerung" : {
-      "extractionState" : "manual",
+    "Ohne Tags: %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Daily expense reminder"
+            "value" : "Without tags: %@"
           }
         }
       }
@@ -8366,6 +8426,16 @@
         }
       }
     },
+    "Tippen, um die Kategorien zu zeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to show the categories"
+          }
+        }
+      }
+    },
     "Tippen, um Filter aufzuheben" : {
       "localizations" : {
         "en" : {
@@ -8447,9 +8517,7 @@
         }
       }
     },
-    "Trotzdem abmelden" : {
-
-    },
+    "Trotzdem abmelden" : {},
     "Typ" : {
       "localizations" : {
         "en" : {
@@ -8518,17 +8586,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Left"
-          }
-        }
-      }
-    },
-    "Uhrzeit" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Time"
           }
         }
       }
@@ -9296,28 +9353,6 @@
         }
       }
     },
-    "YuTrack Pro" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "YuTrack Pro"
-          }
-        }
-      }
-    },
-    "YuTrack Pro für dieses Konto" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "YuTrack Pro for this account"
-          }
-        }
-      }
-    },
     "Z bis A" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9605,6 +9640,149 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingredients"
+          }
+        }
+      }
+    },
+    "Mitteilungen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications"
+          }
+        }
+      }
+    },
+    "Uhrzeit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time"
+          }
+        }
+      }
+    },
+    "Neue Artikel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New items"
+          }
+        }
+      }
+    },
+    "In den iOS-Einstellungen erlauben" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow in iOS Settings"
+          }
+        }
+      }
+    },
+    "Mitteilungen sind für YuTrack ausgeschaltet. Die Einstellungen hier wirken erst, wenn du sie wieder erlaubst." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications are turned off for YuTrack. The settings here only take effect once you allow them again."
+          }
+        }
+      }
+    },
+    "Meldet, wenn jemand anderes etwas auf eine geteilte Liste setzt. Mehrere Artikel kurz nacheinander kommen als eine Mitteilung. Für einzelne Listen abschaltbar unter „Liste verwalten“." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifies you when someone else puts something on a shared list. Several items in quick succession arrive as a single notification. Can be turned off for individual lists under “Manage list”."
+          }
+        }
+      }
+    },
+    "Tägliche Buchungserinnerung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily expense reminder"
+          }
+        }
+      }
+    },
+    "Erinnert einmal am Tag daran, die Ausgaben des Tages einzutragen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reminds you once a day to enter the day’s expenses."
+          }
+        }
+      }
+    },
+    "Eine wiederkehrende Buchung gilt für einen Tag, nicht für eine Uhrzeit. Die Erinnerungen kommen deshalb zu dieser Uhrzeit; ein eingestellter Vorlauf zählt von hier zurück." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A recurring transaction is set for a day, not for a time. Reminders therefore arrive at this time; any lead time counts back from here."
+          }
+        }
+      }
+    },
+    "Ausgaben eintragen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter expenses"
+          }
+        }
+      }
+    },
+    "Hast du heute etwas ausgegeben? Trag es kurz nach." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Did you spend anything today? Add it now."
+          }
+        }
+      }
+    },
+    "Mitteilung bei neuen Artikeln" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notify about new items"
+          }
+        }
+      }
+    },
+    "Meldet, wenn jemand anderes etwas auf diese Liste setzt. Unter Einstellungen → Mitteilungen für alle Listen zugleich abschaltbar." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifies you when someone else puts something on this list. Can be turned off for all lists under Settings → Notifications."
           }
         }
       }

@@ -15,6 +15,11 @@ class TransactionAttachment {
     // Wo die Datei auf dem Server liegt. Gesetzt nach dem Hochladen und beim Empfangen -- ist er
     // gesetzt und `data` leer, steht der Download aus.
     var remoteStoragePath: String?
+    // Gesetzt, wenn dieser Beleg zu einer **wiederkehrenden** Buchung gehoert und damit an jeder
+    // ihrer Instanzen haengt. Alle Kopien tragen denselben Wert -- daran erkennt der Abgleich mit
+    // den Geschwistern, welche Instanz ihn noch nicht hat. Eine Beziehung zur Vorlage waere der
+    // zweite Elternteil eines Belegs; die Zeile auf dem Server traegt aber genau eine Buchung.
+    var sharedID: UUID?
 
     init(
         fileName: String = "",

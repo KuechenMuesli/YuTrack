@@ -193,9 +193,12 @@ struct FinanceBudgetLink: View {
     @Query private var expenses: [Transaction]
     @Environment(\.appTheme) private var theme: AppTheme
 
+    // Ein Jahr, nicht ein Monat: `progress` rechnet je Zeitraum des Budgets, und ein jaehrliches
+    // Budget zaehlte aus einem Monat Buchungen nie genug zusammen, um ueberschritten zu sein --
+    // die Zeile meldete "im Rahmen", waehrend die Uebersicht dahinter die Ueberschreitung zeigte.
     init() {
         let calendar = Calendar.current
-        let start = calendar.date(byAdding: .month, value: -1, to: calendar.startOfDay(for: Date()))
+        let start = calendar.date(byAdding: .year, value: -1, to: calendar.startOfDay(for: Date()))
             ?? Date.distantPast
         _expenses = Query(filter: #Predicate<Transaction> { $0.date >= start && $0.amount < 0 })
     }
@@ -203,7 +206,7 @@ struct FinanceBudgetLink: View {
     @State private var progress: [BudgetProgress] = []
 
     private var recomputeKey: String {
-        "\(expenses.count)|\(budgets.map { $0.limitsRaw + $0.categoryNamesRaw + $0.titleFiltersRaw }.joined())"
+        "\(expenses.count)|\(budgets.map { $0.limitsRaw + $0.categoryNamesRaw + $0.titleFiltersRaw + $0.tagFiltersRaw }.joined())"
     }
 
     // Diese Zeile sitzt im Kopf der Finanzuebersicht, deren Body oft neu ausgewertet wird. Die
@@ -216,6 +219,7 @@ struct FinanceBudgetLink: View {
                     name: $0.name,
                     categoryNames: $0.categoryNames,
                     titleFilters: $0.titleFilters,
+                    tagFilters: $0.tagFilters,
                     limits: $0.limits,
                     sortOrder: $0.sortOrder
                 )

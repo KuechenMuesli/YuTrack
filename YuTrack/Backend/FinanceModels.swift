@@ -46,6 +46,8 @@ nonisolated struct RemoteRecurringTransaction: Codable, Equatable, Sendable, Ide
     // Die Erinnerungen liegen schon lokal als Zeichenkette im Modell -- sie hier zu zerlegen
     // hiesse, dieselbe Kodierung an zwei Stellen zu pflegen.
     var reminderLeadTimes: String
+    // Wie bei den Erinnerungen: die Schlagworte reisen so, wie sie lokal liegen.
+    var tags: String
     var createdAt: Date
     var updatedAt: Date
     var deletedAt: Date?
@@ -77,6 +79,9 @@ nonisolated struct RemoteTransactionAttachment: Codable, Equatable, Sendable, Id
     var fileName: String
     var typeIdentifier: String
     var storagePath: String?
+    // Gesetzt, wenn der Beleg an einer wiederkehrenden Buchung haengt und damit an jeder ihrer
+    // Instanzen. Alle Kopien tragen denselben Wert.
+    var sharedID: UUID?
     var createdAt: Date
     var updatedAt: Date
     var deletedAt: Date?

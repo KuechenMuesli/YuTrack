@@ -15,6 +15,10 @@ class RecurringTransaction {
     // (ShoppingDataMigrations, Schritt 4) stehen und wird sonst nirgends mehr gelesen.
     var reminderLeadTimeMinutes: Int?
     var reminderLeadTimesRaw: String = ""
+    // Schlagworte gehoeren zur Vorlage, nicht zur einzelnen Instanz: sie beschreiben, *was* hier
+    // wiederkehrt. Eine neu angelegte Instanz bekommt sie deshalb von hier -- wie Titel und
+    // Kategorie auch. Wie bei `Transaction.tagsRaw` als eine Zeichenkette.
+    var tagsRaw: String = ""
     var createdAt: Date = Date()
     
     init(
@@ -39,6 +43,11 @@ class RecurringTransaction {
         self.createdAt = createdAt
     }
     
+    var tags: [String] {
+        get { FinanceTagList.decode(tagsRaw) }
+        set { tagsRaw = FinanceTagList.encode(newValue) }
+    }
+
     var intervalUnit: RecurringTransactionIntervalUnit {
         get { RecurringTransactionIntervalUnit(rawValue: intervalUnitRawValue) ?? .month }
         set { intervalUnitRawValue = newValue.rawValue }

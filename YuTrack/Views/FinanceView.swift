@@ -26,6 +26,7 @@ struct FinanceView: View {
     @State private var shownReceipts: ReceiptViewerRequest?
     @State private var selectedPeriod: FinancePeriod = .last30Days
     @State private var selectedChart: FinanceChartKind = .categories
+    @State private var selectedSide: FinanceCategorySide?
     @State private var selectedCategory: String?
     // Das Feld haelt seinen eigenen Text: die Buchungsliste haengt an einer Abfrage, und die
     // wuerde sonst bei jedem Tastendruck neu aufgebaut.
@@ -104,8 +105,11 @@ struct FinanceView: View {
             transactionType: filterState.transactionType,
             includedCategories: filterState.includedCategories.sorted(),
             excludedCategories: filterState.excludedCategories.sorted(),
+            includedTags: filterState.includedTags.sorted(),
+            excludedTags: filterState.excludedTags.sorted(),
             selectedCategory: selectedCategory,
             selectedInterval: chartDateSelection?.interval,
+            selectedSide: selectedSide,
             requiresReceipt: filterState.requiresReceipt
         )
     }
@@ -212,22 +216,27 @@ struct FinanceView: View {
         aggregates.totals(for: selectedCategory)
     }
 
+    // Das Aggregat kennt weder Diagramm-Auswahl noch Seite -- seine Anzahl passt nur, solange
+    // beide aus sind.
     private var displayedCount: Int {
-        chartDateSelection == nil ? displayedTotals.count : aggregateStore.matchingTransactionCount
+        chartDateSelection == nil && selectedSide == nil
+            ? displayedTotals.count
+            : aggregateStore.matchingTransactionCount
     }
 
     private var refreshKey: FinanceAggregateRefreshKey {
         FinanceAggregateRefreshKey(filter: chartFilter, revision: dataRevision)
     }
 
-    private var expenseSlices: [CategoryExpenseSlice] {
+    private var categorySlices: [CategoryExpenseSlice] {
         aggregates.categoryTotals
             .compactMap { categoryName, totals -> CategoryExpenseSlice? in
-                guard totals.expenses > 0 else { return nil }
+                let amount = (selectedSide ?? .expenses).amount(in: totals)
+                guard amount > 0 else { return nil }
                 return CategoryExpenseSlice(
                     category: categoryName,
                     emoji: categories.first(where: { $0.name == categoryName })?.emoji ?? "💰",
-                    amount: totals.expenses
+                    amount: amount
                 )
             }
             .sorted { lhs, rhs in
@@ -247,6 +256,9 @@ struct FinanceView: View {
         }
         if filterState.transactionType != .all {
             summary.append(String(localized: "Typ: \(filterState.transactionType.title)"))
+        }
+        if let selectedSide {
+            summary.append(String(localized: "Diagramm: \(selectedSide.title)"))
         }
 
         let searchText = filterState.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -268,6 +280,16 @@ struct FinanceView: View {
             .sorted()
         if !excluded.isEmpty {
             summary.append(String(localized: "Ohne Kategorien: \(excluded.joined(separator: ", "))"))
+        }
+
+        let includedTagNames = filterState.includedTags.sorted()
+        if !includedTagNames.isEmpty {
+            summary.append(String(localized: "Nur Tags: \(includedTagNames.joined(separator: ", "))"))
+        }
+
+        let excludedTagNames = filterState.excludedTags.sorted()
+        if !excludedTagNames.isEmpty {
+            summary.append(String(localized: "Ohne Tags: \(excludedTagNames.joined(separator: ", "))"))
         }
 
         if let selectedCategory {
@@ -574,6 +596,18 @@ struct FinanceView: View {
             })
         }
 
+        for tag in filterState.includedTags.sorted() {
+            chips.append(FinanceFilterChip(id: "tag-in-\(tag)", label: String(format: String(localized: "Nur #%@"), tag)) {
+                filterState.tagStates[tag] = nil
+            })
+        }
+
+        for tag in filterState.excludedTags.sorted() {
+            chips.append(FinanceFilterChip(id: "tag-out-\(tag)", label: String(format: String(localized: "Ohne #%@"), tag)) {
+                filterState.tagStates[tag] = nil
+            })
+        }
+
         return chips
     }
 
@@ -637,7 +671,8 @@ struct FinanceView: View {
                     aggregates.bucketSelection(at: $0)
                 },
                 aggregates: aggregates,
-                expenseSlices: expenseSlices,
+                selectedSide: $selectedSide,
+                categorySlices: categorySlices,
                 isCollapsed: $isChartCollapsed,
                 canCollapse: !isWideLayout
             )
@@ -771,7 +806,8 @@ private struct FinanceOverviewHeader: View {
     
     
     let aggregates: FinanceAggregates
-    let expenseSlices: [CategoryExpenseSlice]
+    @Binding var selectedSide: FinanceCategorySide?
+    let categorySlices: [CategoryExpenseSlice]
     @Binding var isCollapsed: Bool
     // Im breiten Layout steht die Uebersicht in einer eigenen Spalte neben den Buchungen --
     // dort verdeckt das Diagramm nichts, und Zuklappen liesse die Spalte bloss leer stehen.
@@ -807,8 +843,11 @@ private struct FinanceOverviewHeader: View {
         selectedTrendPoint ?? cumulativePoints.last
     }
     
+    // Mit gewaehlter Seite schaut man ausdruecklich auf Einnahmen *oder* Ausgaben. Eine im Ring
+    // angetippte Kategorie schraenkt dann nur die Buchungen ein: oben stuende sonst 0 € Ausgaben,
+    // bloss weil man eine Einnahmenkategorie gewaehlt hat.
     private var totals: FinanceCategoryTotals {
-        aggregates.totals(for: selectedCategory)
+        aggregates.totals(for: selectedSide == nil ? selectedCategory : nil)
     }
 
     private var displayedIncome: Double {
@@ -822,7 +861,30 @@ private struct FinanceOverviewHeader: View {
     private var displayedBalance: Double {
         displayedIncome - displayedExpenses
     }
-    
+
+    private func showsCategories(for side: FinanceCategorySide) -> Bool {
+        selectedSide == side
+    }
+
+    // Ein Wechsel der Seite waehlt einen anderen Datensatz aus: eine Kategorie, die auf der
+    // neuen Seite gar nicht vorkommt, liesse sich sonst nicht mehr abwaehlen.
+    private func showCategories(for side: FinanceCategorySide) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
+        selectedCategory = nil
+        selectedPieValue = nil
+
+        guard selectedSide != side else {
+            selectedSide = nil
+            return
+        }
+
+        selectedSide = side
+        selectedChart = .categories
+        if canCollapse {
+            isCollapsed = false
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Picker("Zeitraum", selection: $selectedPeriod) {
@@ -833,9 +895,25 @@ private struct FinanceOverviewHeader: View {
             .pickerStyle(.segmented)
             
             HStack(spacing: 12) {
-                FinanceMetric(title: "Einnahmen", amount: displayedIncome, color: theme.incomeColor)
-                FinanceMetric(title: "Ausgaben", amount: displayedExpenses, color: theme.expenseColor)
-                FinanceMetric(title: "Saldo", amount: displayedBalance, color: displayedBalance >= 0 ? theme.incomeColor : theme.expenseColor)
+                FinanceMetric(
+                    title: "Einnahmen",
+                    amount: displayedIncome,
+                    color: theme.incomeColor,
+                    isShowingCategories: showsCategories(for: .income),
+                    action: { showCategories(for: .income) }
+                )
+                FinanceMetric(
+                    title: "Ausgaben",
+                    amount: displayedExpenses,
+                    color: theme.expenseColor,
+                    isShowingCategories: showsCategories(for: .expenses),
+                    action: { showCategories(for: .expenses) }
+                )
+                FinanceMetric(
+                    title: "Saldo",
+                    amount: displayedBalance,
+                    color: displayedBalance >= 0 ? theme.incomeColor : theme.expenseColor
+                )
             }
 
             if canCollapse {
@@ -864,7 +942,8 @@ private struct FinanceOverviewHeader: View {
             switch selectedChart {
                 case .categories:
                     FinanceCategoryPieChart(
-                        slices: expenseSlices,
+                        side: selectedSide ?? .expenses,
+                        slices: categorySlices,
                         selectedCategory: $selectedCategory,
                         selectedPieValue: $selectedPieValue
                     )
@@ -935,9 +1014,37 @@ private struct FinanceAdvancedFilterView: View {
     
     @State private var draft: FinanceFilterState
     @State private var editingCategory: TransactionCategory?
-    
+    // Angeboten wird, was schon vergeben ist -- dieselbe Ueberlegung wie im Budget-Editor: ein
+    // Filter auf ein Schlagwort, das keine Buchung traegt, zeigte nie etwas.
+    @Query private var taggedTransactions: [Transaction]
+
     private var categoryColumns: [GridItem] {
         [GridItem(.adaptive(minimum: 92, maximum: 110), spacing: 12)]
+    }
+
+    private var tagColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: 110, maximum: 200), spacing: 8)]
+    }
+
+    // Die gewaehlten stehen mit dabei, auch wenn sie an keiner Buchung mehr haengen -- sonst
+    // liesse sich ein Filter auf ein geloeschtes Schlagwort hier nicht mehr aufheben.
+    private var availableTags: [String] {
+        var counts: [String: (tag: String, count: Int)] = [:]
+        for transaction in taggedTransactions {
+            for tag in transaction.tags {
+                counts[FinanceTagList.comparisonKey(tag), default: (tag, 0)].count += 1
+            }
+        }
+        for tag in draft.tagStates.keys where draft.tagStates[tag] != .neutral {
+            counts[FinanceTagList.comparisonKey(tag), default: (tag, 0)].count += 0
+        }
+        return counts.values
+            .sorted { lhs, rhs in
+                lhs.count == rhs.count
+                    ? lhs.tag.localizedStandardCompare(rhs.tag) == .orderedAscending
+                    : lhs.count > rhs.count
+            }
+            .map(\.tag)
     }
     
     init(
@@ -988,6 +1095,27 @@ private struct FinanceAdvancedFilterView: View {
                     Text("Zeigt nur Buchungen, an denen ein Bon oder eine Rechnung hängt.")
                 }
                 
+                if !availableTags.isEmpty {
+                    Section {
+                        LazyVGrid(columns: tagColumns, alignment: .leading, spacing: 8) {
+                            ForEach(availableTags, id: \.self) { tag in
+                                FinanceFilterTagTile(
+                                    tag: tag,
+                                    state: draft.tagStates[tag, default: .neutral]
+                                ) {
+                                    draft.cycleTag(tag)
+                                }
+                            }
+                        }
+                        .padding(.vertical, 8)
+                        .listRowBackground(Color.clear)
+                    } header: {
+                        Text("Tags")
+                    } footer: {
+                        Text("Einmal tippen zeigt nur diese Buchungen, nochmal tippen schließt sie aus.")
+                    }
+                }
+
                 Section("Kategorien") {
                     LazyVGrid(columns: categoryColumns, alignment: .leading, spacing: 12) {
                         ForEach(categories) { category in
@@ -1062,6 +1190,57 @@ private struct FinanceAdvancedFilterView: View {
     }
 }
 
+// Dieselbe Dreistufigkeit wie bei den Kategorien -- nur ohne Emoji und in der Breite des Wortes:
+// ein Schlagwort ist unterschiedlich lang, eine feste Kachel schnitte es ab.
+private struct FinanceFilterTagTile: View {
+    let tag: String
+    let state: FinanceCategoryFilterState
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: symbolName)
+                    .font(.caption2.weight(.semibold))
+
+                Text(tag)
+                    .font(.caption.weight(.medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(state.backgroundColor, in: Capsule())
+            .overlay {
+                Capsule()
+                    .stroke(state.borderColor, lineWidth: state == .neutral ? 1 : 2)
+            }
+            .foregroundStyle(state.foregroundColor)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tag)
+        .accessibilityValue(accessibilityValue)
+        .accessibilityHint("Tippen zum Umschalten zwischen zeigen, ausschließen und egal")
+    }
+
+    private var symbolName: String {
+        switch state {
+        case .neutral: "number"
+        case .included: "checkmark.circle.fill"
+        case .excluded: "minus.circle.fill"
+        }
+    }
+
+    private var accessibilityValue: String {
+        switch state {
+        case .neutral: String(localized: "Egal")
+        case .included: String(localized: "Nur diese")
+        case .excluded: String(localized: "Ausgeschlossen")
+        }
+    }
+}
+
 private struct FinanceFilterCategoryTile: View {
     let category: TransactionCategory
     let state: FinanceCategoryFilterState
@@ -1124,8 +1303,25 @@ private struct FinanceMetric: View {
     let title: LocalizedStringResource
     let amount: Double
     let color: Color
-    
+    var isShowingCategories = false
+    var action: (() -> Void)?
+
     var body: some View {
+        if let action {
+            // `.buttonStyle(.plain)` und die Farben im Label: der Theme-Akzent aus `ContentView`
+            // faerbt das Label eines Buttons sonst selbst ein, und von aussen kommt nichts dagegen an.
+            Button(action: action) {
+                surface
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isShowingCategories ? .isSelected : [])
+            .accessibilityHint("Tippen, um die Kategorien zu zeigen")
+        } else {
+            surface
+        }
+    }
+
+    private var surface: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.caption2)
@@ -1141,12 +1337,20 @@ private struct FinanceMetric: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            if isShowingCategories {
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(color.opacity(0.6), lineWidth: 1.5)
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 8))
     }
 }
 
 private struct FinanceCategoryPieChart: View {
     @Environment(\.appTheme) private var theme: AppTheme
     @Query(sort: \TransactionCategory.sortOrder) private var orderedCategories: [TransactionCategory]
+    let side: FinanceCategorySide
     let slices: [CategoryExpenseSlice]
     @Binding var selectedCategory: String?
     @Binding var selectedPieValue: Double?
@@ -1215,19 +1419,38 @@ private struct FinanceCategoryPieChart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ChartTitle(title: "Ausgaben nach Kategorie", subtitle: "\(subtitle)")
+            ChartTitle(title: side.chartTitle, subtitle: "\(subtitle)")
 
-            if slices.isEmpty {
-                ContentUnavailableView("Keine Ausgaben", systemImage: "chart.pie")
-                    .frame(maxWidth: .infinity, minHeight: 260)
-            } else {
+            // Wechselt der Datensatz, wird der Ring **ersetzt** statt umgerechnet -- deshalb traegt
+            // die Kennung die Domain der Scale. Charts interpoliert sonst zwischen zwei
+            // Datensaetzen mit verschiedenen Domains, und dabei stuerzt es ab: sichtbar wurde das
+            // beim Zeitraum "Max", der den Datensatz zweimal kurz hintereinander austauscht
+            // (`earliestTransactionDate` kommt erst aus einem `.task` nach) -- und mit gewaehlter
+            // Kategorie lief das durch die Animation unten auch noch animiert ab.
+            // Die Animation bleibt genau dort, wo die Domain gleich bleibt: bei der Auswahl.
+            content
+                .id(datasetIdentity)
+        }
+    }
+
+    private var datasetIdentity: String {
+        ([String(describing: side)] + donutSlices.map(\.scaleValue)).joined(separator: "\u{1F}")
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if slices.isEmpty {
+            ContentUnavailableView(String(localized: side.emptyTitle), systemImage: "chart.pie")
+                .frame(maxWidth: .infinity, minHeight: 260)
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
                 donut
                     .frame(height: 190)
 
                 categoryList
             }
+            .animation(.easeInOut(duration: 0.22), value: selectedCategory)
         }
-        .animation(.easeInOut(duration: 0.22), value: selectedCategory)
     }
 
     private var subtitle: String {
@@ -2503,6 +2726,7 @@ private struct FinanceFilterState: Equatable {
     var searchText = ""
     var transactionType: FinanceTransactionTypeFilter = .all
     var categoryStates: [String: FinanceCategoryFilterState] = [:]
+    var tagStates: [String: FinanceCategoryFilterState] = [:]
     var requiresReceipt = false
     
     var usesCustomDateRange: Bool {
@@ -2525,6 +2749,14 @@ private struct FinanceFilterState: Equatable {
     var excludedCategories: Set<String> {
         Set(categoryStates.compactMap { key, value in value == .excluded ? key : nil })
     }
+
+    var includedTags: Set<String> {
+        Set(tagStates.compactMap { key, value in value == .included ? key : nil })
+    }
+
+    var excludedTags: Set<String> {
+        Set(tagStates.compactMap { key, value in value == .excluded ? key : nil })
+    }
     
     var isActive: Bool {
         usesCustomDateRange
@@ -2532,17 +2764,24 @@ private struct FinanceFilterState: Equatable {
             || transactionType != .all
             || requiresReceipt
             || categoryStates.values.contains { $0 != .neutral }
+            || tagStates.values.contains { $0 != .neutral }
     }
     
     mutating func cycleCategory(_ categoryName: String) {
         let current = categoryStates[categoryName, default: .neutral]
         categoryStates[categoryName] = current.next
     }
+
+    mutating func cycleTag(_ tag: String) {
+        let current = tagStates[tag, default: .neutral]
+        tagStates[tag] = current.next
+    }
     
     func normalized(defaultInterval: DateInterval) -> FinanceFilterState {
         var copy = self
         copy.searchText = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         copy.categoryStates = categoryStates.filter { $0.value != .neutral }
+        copy.tagStates = tagStates.filter { $0.value != .neutral }
         
         if let customInterval = copy.customDateInterval,
            Calendar.current.isDate(customInterval.start, inSameDayAs: defaultInterval.start),

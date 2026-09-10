@@ -105,6 +105,8 @@ struct FinanceView: View {
             transactionType: filterState.transactionType,
             includedCategories: filterState.includedCategories.sorted(),
             excludedCategories: filterState.excludedCategories.sorted(),
+            includedTags: filterState.includedTags.sorted(),
+            excludedTags: filterState.excludedTags.sorted(),
             selectedCategory: selectedCategory,
             selectedInterval: chartDateSelection?.interval,
             selectedSide: selectedSide,
@@ -278,6 +280,16 @@ struct FinanceView: View {
             .sorted()
         if !excluded.isEmpty {
             summary.append(String(localized: "Ohne Kategorien: \(excluded.joined(separator: ", "))"))
+        }
+
+        let includedTagNames = filterState.includedTags.sorted()
+        if !includedTagNames.isEmpty {
+            summary.append(String(localized: "Nur Schlagworte: \(includedTagNames.joined(separator: ", "))"))
+        }
+
+        let excludedTagNames = filterState.excludedTags.sorted()
+        if !excludedTagNames.isEmpty {
+            summary.append(String(localized: "Ohne Schlagworte: \(excludedTagNames.joined(separator: ", "))"))
         }
 
         if let selectedCategory {
@@ -581,6 +593,18 @@ struct FinanceView: View {
         for name in filterState.excludedCategories.sorted() {
             chips.append(FinanceFilterChip(id: "out-\(name)", label: String(format: String(localized: "Ohne %@"), name)) {
                 filterState.categoryStates[name] = nil
+            })
+        }
+
+        for tag in filterState.includedTags.sorted() {
+            chips.append(FinanceFilterChip(id: "tag-in-\(tag)", label: String(format: String(localized: "Nur #%@"), tag)) {
+                filterState.tagStates[tag] = nil
+            })
+        }
+
+        for tag in filterState.excludedTags.sorted() {
+            chips.append(FinanceFilterChip(id: "tag-out-\(tag)", label: String(format: String(localized: "Ohne #%@"), tag)) {
+                filterState.tagStates[tag] = nil
             })
         }
 
@@ -990,9 +1014,37 @@ private struct FinanceAdvancedFilterView: View {
     
     @State private var draft: FinanceFilterState
     @State private var editingCategory: TransactionCategory?
-    
+    // Angeboten wird, was schon vergeben ist -- dieselbe Ueberlegung wie im Budget-Editor: ein
+    // Filter auf ein Schlagwort, das keine Buchung traegt, zeigte nie etwas.
+    @Query private var taggedTransactions: [Transaction]
+
     private var categoryColumns: [GridItem] {
         [GridItem(.adaptive(minimum: 92, maximum: 110), spacing: 12)]
+    }
+
+    private var tagColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: 110, maximum: 200), spacing: 8)]
+    }
+
+    // Die gewaehlten stehen mit dabei, auch wenn sie an keiner Buchung mehr haengen -- sonst
+    // liesse sich ein Filter auf ein geloeschtes Schlagwort hier nicht mehr aufheben.
+    private var availableTags: [String] {
+        var counts: [String: (tag: String, count: Int)] = [:]
+        for transaction in taggedTransactions {
+            for tag in transaction.tags {
+                counts[FinanceTagList.comparisonKey(tag), default: (tag, 0)].count += 1
+            }
+        }
+        for tag in draft.tagStates.keys where draft.tagStates[tag] != .neutral {
+            counts[FinanceTagList.comparisonKey(tag), default: (tag, 0)].count += 0
+        }
+        return counts.values
+            .sorted { lhs, rhs in
+                lhs.count == rhs.count
+                    ? lhs.tag.localizedStandardCompare(rhs.tag) == .orderedAscending
+                    : lhs.count > rhs.count
+            }
+            .map(\.tag)
     }
     
     init(
@@ -1043,6 +1095,27 @@ private struct FinanceAdvancedFilterView: View {
                     Text("Zeigt nur Buchungen, an denen ein Bon oder eine Rechnung hängt.")
                 }
                 
+                if !availableTags.isEmpty {
+                    Section {
+                        LazyVGrid(columns: tagColumns, alignment: .leading, spacing: 8) {
+                            ForEach(availableTags, id: \.self) { tag in
+                                FinanceFilterTagTile(
+                                    tag: tag,
+                                    state: draft.tagStates[tag, default: .neutral]
+                                ) {
+                                    draft.cycleTag(tag)
+                                }
+                            }
+                        }
+                        .padding(.vertical, 8)
+                        .listRowBackground(Color.clear)
+                    } header: {
+                        Text("Schlagworte")
+                    } footer: {
+                        Text("Einmal tippen zeigt nur diese Buchungen, nochmal tippen schließt sie aus.")
+                    }
+                }
+
                 Section("Kategorien") {
                     LazyVGrid(columns: categoryColumns, alignment: .leading, spacing: 12) {
                         ForEach(categories) { category in
@@ -1114,6 +1187,57 @@ private struct FinanceAdvancedFilterView: View {
                 }
             }
         )
+    }
+}
+
+// Dieselbe Dreistufigkeit wie bei den Kategorien -- nur ohne Emoji und in der Breite des Wortes:
+// ein Schlagwort ist unterschiedlich lang, eine feste Kachel schnitte es ab.
+private struct FinanceFilterTagTile: View {
+    let tag: String
+    let state: FinanceCategoryFilterState
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: symbolName)
+                    .font(.caption2.weight(.semibold))
+
+                Text(tag)
+                    .font(.caption.weight(.medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(state.backgroundColor, in: Capsule())
+            .overlay {
+                Capsule()
+                    .stroke(state.borderColor, lineWidth: state == .neutral ? 1 : 2)
+            }
+            .foregroundStyle(state.foregroundColor)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tag)
+        .accessibilityValue(accessibilityValue)
+        .accessibilityHint("Tippen zum Umschalten zwischen zeigen, ausschließen und egal")
+    }
+
+    private var symbolName: String {
+        switch state {
+        case .neutral: "number"
+        case .included: "checkmark.circle.fill"
+        case .excluded: "minus.circle.fill"
+        }
+    }
+
+    private var accessibilityValue: String {
+        switch state {
+        case .neutral: String(localized: "Egal")
+        case .included: String(localized: "Nur diese")
+        case .excluded: String(localized: "Ausgeschlossen")
+        }
     }
 }
 
@@ -2602,6 +2726,7 @@ private struct FinanceFilterState: Equatable {
     var searchText = ""
     var transactionType: FinanceTransactionTypeFilter = .all
     var categoryStates: [String: FinanceCategoryFilterState] = [:]
+    var tagStates: [String: FinanceCategoryFilterState] = [:]
     var requiresReceipt = false
     
     var usesCustomDateRange: Bool {
@@ -2624,6 +2749,14 @@ private struct FinanceFilterState: Equatable {
     var excludedCategories: Set<String> {
         Set(categoryStates.compactMap { key, value in value == .excluded ? key : nil })
     }
+
+    var includedTags: Set<String> {
+        Set(tagStates.compactMap { key, value in value == .included ? key : nil })
+    }
+
+    var excludedTags: Set<String> {
+        Set(tagStates.compactMap { key, value in value == .excluded ? key : nil })
+    }
     
     var isActive: Bool {
         usesCustomDateRange
@@ -2631,17 +2764,24 @@ private struct FinanceFilterState: Equatable {
             || transactionType != .all
             || requiresReceipt
             || categoryStates.values.contains { $0 != .neutral }
+            || tagStates.values.contains { $0 != .neutral }
     }
     
     mutating func cycleCategory(_ categoryName: String) {
         let current = categoryStates[categoryName, default: .neutral]
         categoryStates[categoryName] = current.next
     }
+
+    mutating func cycleTag(_ tag: String) {
+        let current = tagStates[tag, default: .neutral]
+        tagStates[tag] = current.next
+    }
     
     func normalized(defaultInterval: DateInterval) -> FinanceFilterState {
         var copy = self
         copy.searchText = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         copy.categoryStates = categoryStates.filter { $0.value != .neutral }
+        copy.tagStates = tagStates.filter { $0.value != .neutral }
         
         if let customInterval = copy.customDateInterval,
            Calendar.current.isDate(customInterval.start, inSameDayAs: defaultInterval.start),

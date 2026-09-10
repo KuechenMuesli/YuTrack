@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "Ausgeschlossen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluded"
+          }
+        }
+      }
+    },
     "Deine Änderungen werden hochgeladen …" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17,6 +27,96 @@
     },
     "-" : {
       "shouldTranslate" : false
+    },
+    "Egal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Any"
+          }
+        }
+      }
+    },
+    "Einmal tippen zeigt nur diese Buchungen, nochmal tippen schließt sie aus." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap once to show only these transactions, tap again to exclude them."
+          }
+        }
+      }
+    },
+    "Nur #%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only #%@"
+          }
+        }
+      }
+    },
+    "Nur Schlagworte: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only tags: %@"
+          }
+        }
+      }
+    },
+    "Nur diese" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only these"
+          }
+        }
+      }
+    },
+    "Ohne #%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without #%@"
+          }
+        }
+      }
+    },
+    "Ohne Schlagworte: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without tags: %@"
+          }
+        }
+      }
+    },
+    "Schlagworte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tags"
+          }
+        }
+      }
+    },
+    "Tippen zum Umschalten zwischen zeigen, ausschließen und egal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to switch between show, exclude and any"
+          }
+        }
+      }
     },
     "„%@“ gehört auf dem Server einem anderen Konto und wird nicht abgeglichen." : {
       "localizations" : {

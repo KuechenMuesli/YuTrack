@@ -6,6 +6,29 @@ import Foundation
 // Grabstein gebraucht -- fuer eine Handvoll Woerter je Buchung.
 //
 // Rein und deshalb isoliert pruefbar.
+// Der Tag-Filter der Buchungsliste. Er laeuft **neben** dem Praedikat, nicht darin: dessen
+// groesster Zweig liegt schon bei fuenf Termen, und ab sieben bricht der Typechecker ab --
+// dieselbe Entscheidung wie bei der Suche und beim Beleg-Filter.
+//
+// Ein Tag zaehlt **ganz**, nicht als Teiltreffer: er ist ein gewaehltes Wort, kein Suchbegriff --
+// dieselbe Regel wie im `FinanceBudgetMatcher`. Wer Teiltreffer will, nimmt die Suche.
+nonisolated enum FinanceTagFilter {
+    // Eingeschlossene Tags wirken als **oder**, wie die Kategorien: eine Buchung genuegt, wenn sie
+    // eines davon traegt. Ausschluss gewinnt immer -- sonst haette "nur Urlaub, aber ohne Spanien"
+    // kein Ergebnis, das beide Angaben achtet.
+    static func matches(tagsRaw: String, included: [String], excluded: [String]) -> Bool {
+        guard !included.isEmpty || !excluded.isEmpty else { return true }
+
+        let keys = Set(FinanceTagList.decode(tagsRaw).map(FinanceTagList.comparisonKey))
+
+        if excluded.contains(where: { keys.contains(FinanceTagList.comparisonKey($0)) }) {
+            return false
+        }
+        guard !included.isEmpty else { return true }
+        return included.contains { keys.contains(FinanceTagList.comparisonKey($0)) }
+    }
+}
+
 nonisolated enum FinanceTagList {
     // Ein Zeilenumbruch: er kann in einem Tag nicht vorkommen, weil `normalized` ihn entfernt.
     // Ein Komma waere naheliegender und genau deshalb falsch -- "Urlaub, Spanien" ist ein Tag.

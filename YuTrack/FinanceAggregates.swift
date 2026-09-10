@@ -481,6 +481,9 @@ nonisolated struct FinanceTransactionFilter: Hashable, Sendable {
     var transactionType: FinanceTransactionTypeFilter = .all
     var includedCategories: [String] = []
     var excludedCategories: [String] = []
+    // Tags stehen bewusst nicht im Praedikat -- siehe `FinanceTagFilter`.
+    var includedTags: [String] = []
+    var excludedTags: [String] = []
     var selectedCategory: String?
     var selectedInterval: DateInterval?
     var selectedSide: FinanceCategorySide?
@@ -560,6 +563,11 @@ nonisolated struct FinanceTransactionFilter: Hashable, Sendable {
     @MainActor
     func includes(_ transaction: Transaction) -> Bool {
         if requiresReceipt, transaction.attachmentsValue?.isEmpty ?? true { return false }
+        guard FinanceTagFilter.matches(
+            tagsRaw: transaction.tagsRaw,
+            included: includedTags,
+            excluded: excludedTags
+        ) else { return false }
         return FinanceTransactionSearch.matches(
             searchText,
             title: transaction.title,
@@ -572,7 +580,10 @@ nonisolated struct FinanceTransactionFilter: Hashable, Sendable {
     // Ob die Abfrage allein schon alles beantwortet -- dann braucht keine Liste nachzufiltern und
     // keine Seite nachzuladen.
     var needsPostFilter: Bool {
-        requiresReceipt || !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        requiresReceipt
+            || !includedTags.isEmpty
+            || !excludedTags.isEmpty
+            || !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     @MainActor

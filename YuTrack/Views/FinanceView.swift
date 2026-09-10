@@ -26,6 +26,7 @@ struct FinanceView: View {
     @State private var shownReceipts: ReceiptViewerRequest?
     @State private var selectedPeriod: FinancePeriod = .last30Days
     @State private var selectedChart: FinanceChartKind = .categories
+    @State private var categorySide: FinanceCategorySide = .expenses
     @State private var selectedCategory: String?
     // Das Feld haelt seinen eigenen Text: die Buchungsliste haengt an einer Abfrage, und die
     // wuerde sonst bei jedem Tastendruck neu aufgebaut.
@@ -220,14 +221,15 @@ struct FinanceView: View {
         FinanceAggregateRefreshKey(filter: chartFilter, revision: dataRevision)
     }
 
-    private var expenseSlices: [CategoryExpenseSlice] {
+    private var categorySlices: [CategoryExpenseSlice] {
         aggregates.categoryTotals
             .compactMap { categoryName, totals -> CategoryExpenseSlice? in
-                guard totals.expenses > 0 else { return nil }
+                let amount = categorySide.amount(in: totals)
+                guard amount > 0 else { return nil }
                 return CategoryExpenseSlice(
                     category: categoryName,
                     emoji: categories.first(where: { $0.name == categoryName })?.emoji ?? "💰",
-                    amount: totals.expenses
+                    amount: amount
                 )
             }
             .sorted { lhs, rhs in
@@ -637,7 +639,8 @@ struct FinanceView: View {
                     aggregates.bucketSelection(at: $0)
                 },
                 aggregates: aggregates,
-                expenseSlices: expenseSlices,
+                categorySide: $categorySide,
+                categorySlices: categorySlices,
                 isCollapsed: $isChartCollapsed,
                 canCollapse: !isWideLayout
             )
@@ -771,7 +774,8 @@ private struct FinanceOverviewHeader: View {
     
     
     let aggregates: FinanceAggregates
-    let expenseSlices: [CategoryExpenseSlice]
+    @Binding var categorySide: FinanceCategorySide
+    let categorySlices: [CategoryExpenseSlice]
     @Binding var isCollapsed: Bool
     // Im breiten Layout steht die Uebersicht in einer eigenen Spalte neben den Buchungen --
     // dort verdeckt das Diagramm nichts, und Zuklappen liesse die Spalte bloss leer stehen.
@@ -822,7 +826,25 @@ private struct FinanceOverviewHeader: View {
     private var displayedBalance: Double {
         displayedIncome - displayedExpenses
     }
-    
+
+    private func showsCategories(for side: FinanceCategorySide) -> Bool {
+        showsChart && selectedChart == .categories && categorySide == side
+    }
+
+    // Ein Wechsel der Seite waehlt einen anderen Datensatz aus: eine Kategorie, die auf der
+    // neuen Seite gar nicht vorkommt, liesse sich sonst nicht mehr abwaehlen.
+    private func showCategories(for side: FinanceCategorySide) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
+        if categorySide != side {
+            selectedCategory = nil
+            categorySide = side
+        }
+        selectedChart = .categories
+        if canCollapse {
+            isCollapsed = false
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Picker("Zeitraum", selection: $selectedPeriod) {
@@ -833,9 +855,25 @@ private struct FinanceOverviewHeader: View {
             .pickerStyle(.segmented)
             
             HStack(spacing: 12) {
-                FinanceMetric(title: "Einnahmen", amount: displayedIncome, color: theme.incomeColor)
-                FinanceMetric(title: "Ausgaben", amount: displayedExpenses, color: theme.expenseColor)
-                FinanceMetric(title: "Saldo", amount: displayedBalance, color: displayedBalance >= 0 ? theme.incomeColor : theme.expenseColor)
+                FinanceMetric(
+                    title: "Einnahmen",
+                    amount: displayedIncome,
+                    color: theme.incomeColor,
+                    isShowingCategories: showsCategories(for: .income),
+                    action: { showCategories(for: .income) }
+                )
+                FinanceMetric(
+                    title: "Ausgaben",
+                    amount: displayedExpenses,
+                    color: theme.expenseColor,
+                    isShowingCategories: showsCategories(for: .expenses),
+                    action: { showCategories(for: .expenses) }
+                )
+                FinanceMetric(
+                    title: "Saldo",
+                    amount: displayedBalance,
+                    color: displayedBalance >= 0 ? theme.incomeColor : theme.expenseColor
+                )
             }
 
             if canCollapse {
@@ -864,7 +902,8 @@ private struct FinanceOverviewHeader: View {
             switch selectedChart {
                 case .categories:
                     FinanceCategoryPieChart(
-                        slices: expenseSlices,
+                        side: categorySide,
+                        slices: categorySlices,
                         selectedCategory: $selectedCategory,
                         selectedPieValue: $selectedPieValue
                     )
@@ -1124,8 +1163,25 @@ private struct FinanceMetric: View {
     let title: LocalizedStringResource
     let amount: Double
     let color: Color
-    
+    var isShowingCategories = false
+    var action: (() -> Void)?
+
     var body: some View {
+        if let action {
+            // `.buttonStyle(.plain)` und die Farben im Label: der Theme-Akzent aus `ContentView`
+            // faerbt das Label eines Buttons sonst selbst ein, und von aussen kommt nichts dagegen an.
+            Button(action: action) {
+                surface
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isShowingCategories ? .isSelected : [])
+            .accessibilityHint("Tippen, um die Kategorien zu zeigen")
+        } else {
+            surface
+        }
+    }
+
+    private var surface: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.caption2)
@@ -1141,12 +1197,20 @@ private struct FinanceMetric: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            if isShowingCategories {
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(color.opacity(0.6), lineWidth: 1.5)
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 8))
     }
 }
 
 private struct FinanceCategoryPieChart: View {
     @Environment(\.appTheme) private var theme: AppTheme
     @Query(sort: \TransactionCategory.sortOrder) private var orderedCategories: [TransactionCategory]
+    let side: FinanceCategorySide
     let slices: [CategoryExpenseSlice]
     @Binding var selectedCategory: String?
     @Binding var selectedPieValue: Double?
@@ -1215,10 +1279,10 @@ private struct FinanceCategoryPieChart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ChartTitle(title: "Ausgaben nach Kategorie", subtitle: "\(subtitle)")
+            ChartTitle(title: side.chartTitle, subtitle: "\(subtitle)")
 
             if slices.isEmpty {
-                ContentUnavailableView("Keine Ausgaben", systemImage: "chart.pie")
+                ContentUnavailableView(String(localized: side.emptyTitle), systemImage: "chart.pie")
                     .frame(maxWidth: .infinity, minHeight: 260)
             } else {
                 donut
@@ -2589,6 +2653,32 @@ private enum FinanceCategoryFilterState: Equatable {
         case .neutral: .primary
         case .included: .green
         case .excluded: .red
+        }
+    }
+}
+
+private enum FinanceCategorySide {
+    case expenses
+    case income
+
+    func amount(in totals: FinanceCategoryTotals) -> Double {
+        switch self {
+        case .expenses: totals.expenses
+        case .income: totals.income
+        }
+    }
+
+    var chartTitle: LocalizedStringResource {
+        switch self {
+        case .expenses: "Ausgaben nach Kategorie"
+        case .income: "Einnahmen nach Kategorie"
+        }
+    }
+
+    var emptyTitle: LocalizedStringResource {
+        switch self {
+        case .expenses: "Keine Ausgaben"
+        case .income: "Keine Einnahmen"
         }
     }
 }

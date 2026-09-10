@@ -3939,6 +3939,16 @@
         }
       }
     },
+    "Einnahmen nach Kategorie" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Income by category"
+          }
+        }
+      }
+    },
     "Einnahmen & Ausgaben je Zeitraum" : {
       "localizations" : {
         "en" : {
@@ -5496,6 +5506,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No duplicate transactions"
+          }
+        }
+      }
+    },
+    "Keine Einnahmen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No income"
           }
         }
       }
@@ -8078,6 +8098,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tap to filter"
+          }
+        }
+      }
+    },
+    "Tippen, um die Kategorien zu zeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to show the categories"
           }
         }
       }

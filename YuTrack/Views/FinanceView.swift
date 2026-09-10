@@ -284,12 +284,12 @@ struct FinanceView: View {
 
         let includedTagNames = filterState.includedTags.sorted()
         if !includedTagNames.isEmpty {
-            summary.append(String(localized: "Nur Schlagworte: \(includedTagNames.joined(separator: ", "))"))
+            summary.append(String(localized: "Nur Tags: \(includedTagNames.joined(separator: ", "))"))
         }
 
         let excludedTagNames = filterState.excludedTags.sorted()
         if !excludedTagNames.isEmpty {
-            summary.append(String(localized: "Ohne Schlagworte: \(excludedTagNames.joined(separator: ", "))"))
+            summary.append(String(localized: "Ohne Tags: \(excludedTagNames.joined(separator: ", "))"))
         }
 
         if let selectedCategory {
@@ -1110,7 +1110,7 @@ private struct FinanceAdvancedFilterView: View {
                         .padding(.vertical, 8)
                         .listRowBackground(Color.clear)
                     } header: {
-                        Text("Schlagworte")
+                        Text("Tags")
                     } footer: {
                         Text("Einmal tippen zeigt nur diese Buchungen, nochmal tippen schließt sie aus.")
                     }

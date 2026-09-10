@@ -58,7 +58,7 @@
         }
       }
     },
-    "Nur Schlagworte: %@" : {
+    "Nur Tags: %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -84,26 +84,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Without #%@"
-          }
-        }
-      }
-    },
-    "Ohne Schlagworte: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Without tags: %@"
-          }
-        }
-      }
-    },
-    "Schlagworte" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tags"
           }
         }
       }
@@ -8154,6 +8134,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Daily"
+          }
+        }
+      }
+    },
+    "Ohne Tags: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without tags: %@"
           }
         }
       }

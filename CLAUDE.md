@@ -308,6 +308,7 @@ in `InfoPlist.xcstrings`, sonst fehlt der Text im Bundle.
 | Kalorien | `CalorieView` → `MealJournalView` → `FoodMacroDetailView` | `FoodProductLookup`, `NutritionTargets`, `NutritionImportService` |
 | Einstellungen | `SettingsView` | Import, Kategorien, wiederkehrende Buchungen, Design |
 | Sperre Finanzen | `FinanceLockGate` | `FinanceLockController`, `FinanceLockMethod` |
+| Bezahlte Funktionen | `ProGate` → `ProPaywallView` | `EntitlementController`, `PaidFeature`, `is_pro_user` |
 | Mitteilungen | `SettingsView` → `NotificationSettingsView` | `NotificationPreferences`, `NotificationScheduler`, `PushRegistration`, `supabase/functions/shopping-push` |
 | System-Integration | `AddShoppingListItemIntent.swift`, `FinanceShortcutIntents.swift`, `ShoppingLiveActivity*.swift`, `YuTrackWidgets/` | |
 | Homescreen-Widgets | `YuTrackWidgets/CalorieWidget.swift`, `ShoppingWidget.swift` | `WidgetSnapshot.swift` (je Target einmal) |
@@ -942,6 +943,72 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
 - Der Name fuellt `UserSettings.shareDisplayName`, **wenn dort noch nichts steht** -- das ist die
   einzige Quelle, aus der die App den eigenen Apple-ID-Namen ueberhaupt erfaehrt (CloudKit gibt
   ihn nie heraus). Ein selbst eingetragener Name bleibt unangetastet.
+
+### Bezahlte Funktionen (im Aufbau)
+
+Bezahlt ist alles **ausser der Einkaufsliste**. Wer nicht zahlt, kann keine eigene Liste anlegen,
+aber in der Liste eines zahlenden Nutzers ganz normal mitmachen -- abhaken, hinzufuegen,
+umsortieren.
+
+- **Erzwungen wird noch nichts.** `app_settings.paid_features_enforced` steht auf `false`, und
+  solange das so ist, gibt `is_pro_user` fuer jeden `true` zurueck -- auf dem Server **und** in
+  der App. Die Schranken stehen trotzdem schon im Code: sie nachtraeglich in jede Ansicht
+  einzufaedeln waere die teurere Reihenfolge. Umgelegt wird an **einer** Zeile, nicht an zwoelf.
+- **Im Zweifel offen.** `EntitlementController` startet als berechtigt, und ein misslungener Ruf
+  zum Server aendert daran nichts. Eine Schranke, die aus einem Netzfehler entsteht, nimmt dem
+  Nutzer seine eigenen Daten weg -- und zwar genau dann, wenn er ohnehin schon ein Problem hat.
+- **Der Stand des Abos steht in `subscriptions`, nicht an `profiles`.** Profile sind fuer alle
+  sichtbar, mit denen man eine Liste teilt; was jemand bezahlt, geht die anderen nichts an.
+  **Kein Schreibrecht fuer Nutzer**, auch nicht auf die eigene Zeile: ein Abo, das der Client
+  setzen kann, ist keins. Geschrieben wird es spaeter aus den App-Store-Server-Notifications.
+- **Gefragt wird einmal** (`own_entitlement`): ob erzwungen wird und ob dieser Nutzer berechtigt
+  ist, kommen zusammen zurueck. Zwei Abfragen waeren zwei Staende, die kurz auseinanderlaufen --
+  und man saehe fuer einen Moment eine Schranke, die es nicht gibt.
+- **Die Pro-Schranke liegt aussen, die Finanzsperre innen** (`FinanceTab`). Andersherum fragt
+  Face ID, bevor ueberhaupt feststeht, dass der Bereich zu sehen ist.
+- **`ProGate` baut den Inhalt nicht dahinter auf**, anders als `FinanceLockGate`. Dort geht es um
+  Sekunden zwischen Sperre und Freigabe, hier um einen Zustand, der sich im Betrieb praktisch nie
+  aendert -- einen ganzen Bereich samt Abfragen fuer jemanden zu bauen, der ihn nicht zu sehen
+  bekommt, waere Arbeit fuer nichts.
+- **Das Blatt "Neue Liste" bleibt fuer alle erreichbar** und schrumpft fuer nicht zahlende Nutzer
+  auf den Beitritts-Teil zusammen. Es ist zugleich der einzige Weg in eine fremde Liste
+  ("Beigetreten wird beim Anlegen einer Liste") -- es zu sperren hiesse, den kostenlosen Teil mit
+  zu sperren.
+- **Der Server prueft beim Beitreten, nicht bei jedem Zugriff.** Eine Pruefung an den
+  Lese-Richtlinien traefe mitten im Einkauf zu, wenn ein Abo an der Kasse auslaeuft.
+- **Laeuft das Abo des Eigentuemers aus, wird die geteilte Liste schreibgeschuetzt** -- sie bleibt
+  lesbar, nur Aendern geht nicht mehr. Entschieden wurde das gegen "so lassen" und gegen ein
+  automatisches Uebernehmen durch einen Admin: der Zettel bleibt so vollstaendig sichtbar, und
+  niemandem wird im Vorbeigehen eine fremde Liste zugeschoben. Durchgesetzt wird es ueber
+  `is_list_writable` in den Schreib-Richtlinien von `shopping_lists` und `shopping_items` -- **nicht**
+  in den Lese-Richtlinien, aus demselben Grund wie oben.
+  **Der Ausweg bleibt offen**: `transfer_shopping_list_ownership` und `leave_shopping_list` laufen
+  als `security definer` und damit an den Richtlinien vorbei. Eine Liste laesst sich also an
+  jemanden mit Pro uebergeben, und niemand sitzt in einer Liste fest, die er nicht mehr aendern
+  darf. Wer diese Funktionen auf gewoehnliche Richtlinien umbaut, schliesst die Tuer zu.
+  **Den Grund muss die App zeigen koennen**, sonst laeuft eine Aenderung ins Leere und der
+  Abgleich scheitert still. Er kommt als **berechnete Spalte** `owner_is_pro` mit -- die liefert
+  PostgREST nur, wenn sie ausdruecklich in der Auswahl steht (`select=*,owner_is_pro`), und ein
+  Server, der sie noch nicht kennt, beantwortet die ganze Abfrage mit 400. Deshalb fragt
+  `SupabaseShoppingService.lists` im Fehlerfall ohne sie noch einmal: eine App, die neuer ist als
+  ihr Server, darf nicht den ganzen Einkauf stilllegen. Angezeigt wird das ueber denselben
+  `isReadOnlyShare`-Weg wie die Leser-Rolle -- eine zweite Sperre daneben waere eine zweite Regel,
+  die auseinanderlaufen kann.
+- **`set_own_subscription` ist ein Platzhalter und muss mit StoreKit weg.** Solange es nichts zu
+  kaufen gibt, entsteht sonst nie eine Zeile in `subscriptions`, und weder die Schranke noch der
+  Schreibschutz liessen sich ueberhaupt ausprobieren. Der Schalter dazu steht in den Einstellungen
+  unter "Nur in der Entwicklung" und legt den Stand des **Kontos** um, nicht die eigene Ansicht:
+  ob eine geteilte Liste schreibgeschuetzt ist, entscheidet der Server anhand des Eigentuemers --
+  ein lokales Flag hilft genau dort nicht, wo es darauf ankommt. Sobald die
+  App-Store-Server-Notifications schreiben, schreibt allein der Secret-Key; ein Abo, das der
+  Client setzen kann, ist keins.
+- **Noch nicht gegated**: Homescreen-Widgets, App Intents / Siri und die Live Activity. Sie gehen
+  an `ProGate` vorbei, weil sie ausserhalb der Oberflaeche laufen; der Schnappschuss muesste den
+  Stand wie bei `finance.isLocked` mitfuehren. Vor dem Scharfschalten nachziehen.
+- **Was noch fehlt, bevor `paid_features_enforced` auf `true` darf**: StoreKit-Produkte und
+  Preise, das Kaufblatt, die Pruefung der Kaeufe ueber App Store Server Notifications, und die
+  Teilnahme **ohne Anmeldung** -- die steht so in der Aufgabe und widerspricht heute noch dem
+  Anmeldeschirm, der ueber allem liegt.
 
 ### Konto und Server (im Aufbau)
 

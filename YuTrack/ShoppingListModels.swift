@@ -88,6 +88,11 @@ class ShoppingList {
     }
 
     @MainActor
+    var isLockedByOwnerSubscription: Bool {
+        ShoppingMemberDirectory.shared.isLockedByOwnerSubscription(listID: id)
+    }
+
+    @MainActor
     var shareOwnerName: String? {
         ShoppingMemberDirectory.shared.ownerDisplayName(of: id)
     }

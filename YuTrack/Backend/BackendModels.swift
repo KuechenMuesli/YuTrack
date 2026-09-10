@@ -11,6 +11,11 @@ nonisolated struct RemoteShoppingList: Codable, Equatable, Sendable, Identifiabl
     var layoutName: String?
     var categoryNames: [String]
     var updatedAt: Date
+    // Ob der Eigentuemer gerade zahlt. Kommt als berechnete Spalte vom Server und steht in keiner
+    // Zeile -- er ist die einzige Stelle, die das weiss, und er entscheidet es ohnehin bei jedem
+    // Schreibversuch neu. Fehlt sie (aeltere Server-Fassung), gilt die Liste als schreibbar:
+    // im Zweifel offen, wie beim Berechtigungsstand selbst.
+    var ownerIsPro: Bool = true
     // Ein Grabstein statt einer geloeschten Zeile: ohne ihn erfaehrt ein Geraet nie, dass etwas
     // weg ist -- es kennt den Eintrag noch und legt ihn beim naechsten Senden wieder an.
     var deletedAt: Date?
@@ -67,6 +72,22 @@ nonisolated struct RemoteShoppingMember: Codable, Equatable, Sendable {
     // hier und nicht am Geraet, weil der Server entscheidet, an wen er ueberhaupt schickt -- ein
     // Geraet, das dabei schweigt, ist zu spaet.
     var notifiesNewItems: Bool = true
+}
+
+// Ob die bezahlten Funktionen ueberhaupt erzwungen werden, und ob dieser Nutzer berechtigt ist.
+// Beides in einer Antwort: zwei getrennte Abfragen waeren zwei Staende, die kurz auseinanderlaufen
+// koennen -- und man saehe fuer einen Moment eine Schranke, die es nicht gibt.
+nonisolated struct RemoteEntitlement: Equatable, Sendable {
+    var isEnforced: Bool
+    var isPro: Bool
+    // Ob wirklich ein Abo laeuft -- **nicht** dasselbe wie `isPro`: solange nichts erzwungen wird,
+    // ist jeder berechtigt, ohne deswegen ein Abo zu haben.
+    var hasSubscription: Bool = false
+
+    // Solange nichts anderes bekannt ist, ist alles offen. Ein Fehler beim Nachfragen darf nie
+    // sperren: eine Schranke, die aus einem Netzfehler entsteht, nimmt dem Nutzer seine eigenen
+    // Daten weg.
+    static let unrestricted = RemoteEntitlement(isEnforced: false, isPro: true, hasSubscription: false)
 }
 
 // Was ein Geraet braucht, um erreichbar zu sein. Die Umgebung reist mit, weil ein Token nur in

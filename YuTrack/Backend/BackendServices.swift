@@ -21,6 +21,15 @@ nonisolated protocol AccountService: Sendable {
     func accountExists(email: String) async throws -> Bool
 }
 
+// Wer darf was. Ein eigenes Protokoll und nicht ein Feld am Profil: Profile sind fuer alle
+// sichtbar, mit denen man eine Liste teilt -- was jemand bezahlt, geht die anderen nichts an.
+nonisolated protocol EntitlementService: Sendable {
+    func entitlement() async throws -> RemoteEntitlement
+    // Der Stand des Abos von Hand setzen -- der Platzhalter, solange es nichts zu kaufen gibt.
+    // Faellt weg, sobald die App-Store-Server-Notifications schreiben.
+    func setOwnSubscription(active: Bool) async throws -> Bool
+}
+
 nonisolated protocol ProfileService: Sendable {
     func ownProfile() async throws -> RemoteProfile?
     func save(_ profile: RemoteProfile) async throws
@@ -131,6 +140,11 @@ nonisolated struct UnconfiguredAccountService: AccountService {
     func accountExists(email: String) async throws -> Bool {
         throw BackendError.notConfigured
     }
+}
+
+nonisolated struct UnconfiguredEntitlementService: EntitlementService {
+    func entitlement() async throws -> RemoteEntitlement { throw BackendError.notConfigured }
+    func setOwnSubscription(active: Bool) async throws -> Bool { throw BackendError.notConfigured }
 }
 
 nonisolated struct UnconfiguredProfileService: ProfileService {

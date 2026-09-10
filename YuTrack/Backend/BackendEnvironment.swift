@@ -119,6 +119,7 @@ final class BackendEnvironment {
     let account: AccountService
     let shopping: ShoppingSyncService
     let profiles: ProfileService
+    let entitlements: EntitlementService
     let invites: ShoppingInviteService
     let images: ShoppingImageService
     let finance: FinanceSyncService
@@ -132,6 +133,7 @@ final class BackendEnvironment {
             account = UnconfiguredAccountService()
             shopping = UnconfiguredShoppingSyncService()
             profiles = UnconfiguredProfileService()
+            entitlements = UnconfiguredEntitlementService()
             invites = UnconfiguredShoppingInviteService()
             images = UnconfiguredShoppingImageService()
             finance = UnconfiguredFinanceSyncService()
@@ -152,6 +154,7 @@ final class BackendEnvironment {
         account = accountService
         shopping = SupabaseShoppingService(transport: transport, sessions: sessionProvider)
         profiles = SupabaseProfileService(transport: transport, sessions: sessionProvider)
+        entitlements = SupabaseEntitlementService(transport: transport, sessions: sessionProvider)
         invites = SupabaseInviteService(transport: transport, sessions: sessionProvider)
         images = SupabaseImageService(transport: transport, sessions: sessionProvider)
         finance = SupabaseFinanceService(transport: transport, sessions: sessionProvider)

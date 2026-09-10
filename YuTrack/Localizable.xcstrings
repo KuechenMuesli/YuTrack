@@ -1,12 +1,44 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "%@ hat gerade kein YuTrack Pro. Die Liste bleibt lesbar und lässt sich wieder ändern, sobald das Abo läuft – oder wenn die Liste an jemanden mit Pro übergeben wird." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ does not have YuTrack Pro right now. The list stays readable and can be edited again once the subscription is active — or once the list is handed over to someone with Pro."
+          }
+        }
+      }
+    },
     "Ausgeschlossen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Excluded"
+          }
+        }
+      }
+    },
+    "Bald verfügbar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming soon"
+          }
+        }
+      }
+    },
+    "Buchungen, Budgets, Belege und Auswertungen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions, budgets, receipts and reports."
           }
         }
       }
@@ -28,6 +60,38 @@
     "-" : {
       "shouldTranslate" : false
     },
+    "Die Einkaufsliste bleibt kostenlos: Wer zu einer Liste eingeladen wird, kann sie ohne Pro benutzen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The shopping list stays free: anyone invited to a list can use it without Pro."
+          }
+        }
+      }
+    },
+    "Die Liste lässt sich ändern, sobald ihr Eigentümer wieder YuTrack Pro hat." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list can be edited again as soon as its owner has YuTrack Pro."
+          }
+        }
+      }
+    },
+    "Dieser Bereich gehört zu YuTrack Pro." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This area is part of YuTrack Pro."
+          }
+        }
+      }
+    },
     "Egal" : {
       "localizations" : {
         "en" : {
@@ -38,12 +102,98 @@
         }
       }
     },
+    "Eigene Einkaufslisten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own shopping lists"
+          }
+        }
+      }
+    },
+    "Eigene Listen anlegen gehört zu YuTrack Pro. Mitmachen kannst du überall, wo du eingeladen wirst." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creating your own lists is part of YuTrack Pro. You can join in anywhere you are invited."
+          }
+        }
+      }
+    },
+    "Eigene Listen anlegen und andere dazu einladen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create your own lists and invite others to them."
+          }
+        }
+      }
+    },
     "Einmal tippen zeigt nur diese Buchungen, nochmal tippen schließt sie aus." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tap once to show only these transactions, tap again to exclude them."
+          }
+        }
+      }
+    },
+    "Essen tracken, Ziele berechnen, Gewicht und Rezepte." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Track food, calculate targets, weight and recipes."
+          }
+        }
+      }
+    },
+    "Ja" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yes"
+          }
+        }
+      }
+    },
+    "Kalorien und Makros" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calories and macros"
+          }
+        }
+      }
+    },
+    "Nein" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No"
+          }
+        }
+      }
+    },
+    "Nicht aktiv" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not active"
           }
         }
       }
@@ -78,6 +228,17 @@
         }
       }
     },
+    "Nur in der Entwicklung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Development only"
+          }
+        }
+      }
+    },
     "Ohne #%@" : {
       "localizations" : {
         "en" : {
@@ -88,12 +249,55 @@
         }
       }
     },
+    "Schaltet den Abo-Stand des Kontos auf dem Server um – auch für die anderen Geräte und für geteilte Listen. Der Platzhalter, bis Käufe über den App Store laufen." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switches the account's subscription status on the server — for your other devices and for shared lists too. The stand-in until purchases run through the App Store."
+          }
+        }
+      }
+    },
+    "Schranke aktiv" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gate active"
+          }
+        }
+      }
+    },
     "Tippen zum Umschalten zwischen zeigen, ausschließen und egal" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tap to switch between show, exclude and any"
+          }
+        }
+      }
+    },
+    "YuTrack Pro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YuTrack Pro"
+          }
+        }
+      }
+    },
+    "YuTrack Pro für dieses Konto" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YuTrack Pro for this account"
           }
         }
       }
@@ -203,9 +407,7 @@
     "%@" : {
       "shouldTranslate" : false
     },
-    "%@\n\nÄnderungen, die noch nicht auf dem Server stehen, gehen verloren, sobald sich jemand anderes anmeldet." : {
-
-    },
+    "%@\n\nÄnderungen, die noch nicht auf dem Server stehen, gehen verloren, sobald sich jemand anderes anmeldet." : {},
     "%@ · %lld von %lld erledigt" : {
       "localizations" : {
         "en" : {
@@ -929,9 +1131,7 @@
         }
       }
     },
-    "+%lld" : {
-
-    },
+    "+%lld" : {},
     "+%lld weitere" : {
       "localizations" : {
         "en" : {
@@ -2323,9 +2523,7 @@
         }
       }
     },
-    "Budget" : {
-
-    },
+    "Budget" : {},
     "Budget %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6865,9 +7063,7 @@
         }
       }
     },
-    "Nicht alles konnte hochgeladen werden" : {
-
-    },
+    "Nicht alles konnte hochgeladen werden" : {},
     "Nicht buchen" : {
       "localizations" : {
         "en" : {
@@ -8063,9 +8259,7 @@
         }
       }
     },
-    "Symbol und Name legt der Eigentümer der Liste fest." : {
-
-    },
+    "Symbol und Name legt der Eigentümer der Liste fest." : {},
     "System" : {
       "localizations" : {
         "en" : {
@@ -8323,9 +8517,7 @@
         }
       }
     },
-    "Trotzdem abmelden" : {
-
-    },
+    "Trotzdem abmelden" : {},
     "Typ" : {
       "localizations" : {
         "en" : {

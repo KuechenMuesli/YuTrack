@@ -65,6 +65,7 @@ struct SettingsView: View {
     @State private var targetsCache = NutritionTargetsCache()
 
     @Environment(FinanceLockController.self) private var financeLock
+    @Environment(EntitlementController.self) private var entitlement
     @Environment(AccountController.self) private var appleSignIn
     @Environment(\.measurementSystem) private var measurementSystem
 
@@ -351,6 +352,8 @@ struct SettingsView: View {
         if let userSettings {
             @Bindable var bindableSettings = userSettings
             Form {
+                ProSettingsSection(entitlement: entitlement, accent: userSettings.theme.primaryAccent)
+
                 AppStartSettingsSection(settings: userSettings)
 
                 MeasurementSettingsSection(settings: userSettings)
@@ -881,6 +884,54 @@ struct SettingsView: View {
         }
     }
 
+}
+
+// Der Stand des Abos, und ein Weg zu dem, was dazugehoert. Sichtbar erst, wenn ueberhaupt etwas
+// erzwungen wird -- solange es nichts zu kaufen gibt, waere jeder Hinweis darauf Werbung fuer
+// etwas, das es nicht gibt.
+private struct ProSettingsSection: View {
+    let entitlement: EntitlementController
+    let accent: Color
+
+    var body: some View {
+        if entitlement.showsUpgradePaths {
+            Section {
+                NavigationLink {
+                    ProPaywallView(highlighted: .calories, accent: accent)
+                        .navigationTitle("YuTrack Pro")
+                        .navigationBarTitleDisplayMode(.inline)
+                } label: {
+                    LabeledContent("YuTrack Pro") {
+                        Text(entitlement.isPro ? "Aktiv" : "Nicht aktiv")
+                    }
+                }
+            }
+        }
+
+        #if DEBUG
+        Section {
+            // Der Schalter haengt am **Abo** des Kontos, nicht an `isPro`: solange nichts
+            // erzwungen wird, ist `isPro` fuer jeden wahr, und der Schalter spraenge sofort
+            // zurueck.
+            Toggle("YuTrack Pro für dieses Konto", isOn: Binding(
+                get: { entitlement.hasSubscription },
+                set: { newValue in Task { await entitlement.setPro(newValue) } }
+            ))
+
+            // Ohne diese Zeile sieht ein abgeschalteter Toggle aus, der nichts bewirkt, wie ein
+            // Fehler aus -- dabei ist die Schranke schlicht nicht scharf.
+            LabeledContent("Schranke aktiv") {
+                Text(entitlement.isEnforced ? "Ja" : "Nein")
+            }
+        } header: {
+            Text("Nur in der Entwicklung")
+        } footer: {
+            Text(entitlement.isEnforced
+                 ? "Schaltet den Abo-Stand des Kontos auf dem Server um – auch für die anderen Geräte und für geteilte Listen."
+                 : "Schaltet den Abo-Stand des Kontos auf dem Server um. Sichtbar wird das erst, wenn app_settings.paid_features_enforced auf true steht – vorher gilt jeder als berechtigt.")
+        }
+        #endif
+    }
 }
 
 private struct AppStartSettingsSection: View {

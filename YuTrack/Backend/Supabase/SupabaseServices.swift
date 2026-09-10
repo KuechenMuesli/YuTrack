@@ -108,8 +108,24 @@ nonisolated struct SupabaseShoppingService: ShoppingSyncService {
     let transport: SupabaseTransport
     let sessions: SupabaseSessionProviding
 
+    // `owner_is_pro` ist eine berechnete Spalte und kommt bei `*` **nicht** mit -- PostgREST
+    // liefert sie nur, wenn sie ausdruecklich in der Auswahl steht.
+    //
+    // Kennt der Server sie nicht, wird ohne sie noch einmal gefragt, statt den ganzen Abruf
+    // scheitern zu lassen. Eine App, die neuer ist als ihr Server, ist ein normaler Zustand --
+    // und ohne diesen Rueckfall stuende der Einkauf still, nicht nur der Schreibschutz. Genau so
+    // ist einmal der Abgleich der Budgets an einer fehlenden Spalte gestorben.
     func lists(changedSince: Date?) async throws -> [RemoteShoppingList] {
-        var query = [URLQueryItem(name: "select", value: "*")]
+        do {
+            return try await fetchLists(changedSince: changedSince, select: "*,owner_is_pro")
+        } catch let error as BackendError {
+            guard case let .server(status, _) = error, status == 400 else { throw error }
+            return try await fetchLists(changedSince: changedSince, select: "*")
+        }
+    }
+
+    private func fetchLists(changedSince: Date?, select: String) async throws -> [RemoteShoppingList] {
+        var query = [URLQueryItem(name: "select", value: select)]
         if let changedSince {
             query.append(URLQueryItem(name: "updated_at", value: "gt.\(SupabaseDate.string(from: changedSince))"))
         }
@@ -316,6 +332,45 @@ nonisolated struct SupabaseShoppingService: ShoppingSyncService {
             body: body
         )
         _ = try await transport.send(request)
+    }
+}
+
+nonisolated struct SupabaseEntitlementService: EntitlementService {
+    let transport: SupabaseTransport
+    let sessions: SupabaseSessionProviding
+
+    private struct Row: Decodable {
+        var enforced: Bool
+        var is_pro: Bool
+        // Optional, damit eine App, die neuer ist als ihr Server, nicht am Dekodieren scheitert.
+        var has_subscription: Bool?
+    }
+
+    func entitlement() async throws -> RemoteEntitlement {
+        let request = try transport.rpcRequest(
+            function: "own_entitlement",
+            accessToken: try await sessions.accessToken(),
+            arguments: [:]
+        )
+        let data = try await transport.send(request)
+        guard let row = try transport.decode([Row].self, from: data).first else {
+            return .unrestricted
+        }
+        return RemoteEntitlement(
+            isEnforced: row.enforced,
+            isPro: row.is_pro,
+            hasSubscription: row.has_subscription ?? row.is_pro
+        )
+    }
+
+    func setOwnSubscription(active: Bool) async throws -> Bool {
+        let request = try transport.rpcRequest(
+            function: "set_own_subscription",
+            accessToken: try await sessions.accessToken(),
+            arguments: ["active": active]
+        )
+        let data = try await transport.send(request)
+        return (try? transport.decode(Bool.self, from: data)) ?? active
     }
 }
 

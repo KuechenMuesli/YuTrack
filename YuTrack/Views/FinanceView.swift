@@ -1297,23 +1297,35 @@ private struct FinanceCategoryPieChart: View {
         VStack(alignment: .leading, spacing: 10) {
             ChartTitle(title: side.chartTitle, subtitle: "\(subtitle)")
 
-            if slices.isEmpty {
-                ContentUnavailableView(String(localized: side.emptyTitle), systemImage: "chart.pie")
-                    .frame(maxWidth: .infinity, minHeight: 260)
-            } else {
-                // `id(side)` baut den Ring beim Seitenwechsel neu auf, statt ihn umzurechnen:
-                // Charts interpoliert sonst zwischen zwei Datensaetzen samt Scale-Domain.
-                // Und die Animation steht **im** Zweig, nicht darum herum -- sonst laeuft der
-                // Abbau des Charts mit, sobald die andere Seite leer ist.
-                VStack(alignment: .leading, spacing: 10) {
-                    donut
-                        .frame(height: 190)
+            // Wechselt der Datensatz, wird der Ring **ersetzt** statt umgerechnet -- deshalb traegt
+            // die Kennung die Domain der Scale. Charts interpoliert sonst zwischen zwei
+            // Datensaetzen mit verschiedenen Domains, und dabei stuerzt es ab: sichtbar wurde das
+            // beim Zeitraum "Max", der den Datensatz zweimal kurz hintereinander austauscht
+            // (`earliestTransactionDate` kommt erst aus einem `.task` nach) -- und mit gewaehlter
+            // Kategorie lief das durch die Animation unten auch noch animiert ab.
+            // Die Animation bleibt genau dort, wo die Domain gleich bleibt: bei der Auswahl.
+            content
+                .id(datasetIdentity)
+        }
+    }
 
-                    categoryList
-                }
-                .id(side)
-                .animation(.easeInOut(duration: 0.22), value: selectedCategory)
+    private var datasetIdentity: String {
+        ([String(describing: side)] + donutSlices.map(\.scaleValue)).joined(separator: "\u{1F}")
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if slices.isEmpty {
+            ContentUnavailableView(String(localized: side.emptyTitle), systemImage: "chart.pie")
+                .frame(maxWidth: .infinity, minHeight: 260)
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                donut
+                    .frame(height: 190)
+
+                categoryList
             }
+            .animation(.easeInOut(duration: 0.22), value: selectedCategory)
         }
     }
 

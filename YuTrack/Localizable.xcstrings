@@ -4334,6 +4334,36 @@
         }
       }
     },
+    "Feld „%@“ fehlt in der Antwort." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field “%@” is missing from the response."
+          }
+        }
+      }
+    },
+    "Feld „%@“ hat einen unerwarteten Typ." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field “%@” has an unexpected type."
+          }
+        }
+      }
+    },
+    "Feld „%@“ war leer." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field “%@” was empty."
+          }
+        }
+      }
+    },
     "Fehler" : {
       "localizations" : {
         "en" : {

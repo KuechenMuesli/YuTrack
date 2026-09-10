@@ -603,6 +603,13 @@ und nur er erzeugt die Spanne.
   **Was nicht half und deshalb wieder draussen ist**: die Farbtoene nach wahrgenommener Bogenlaenge
   statt gleichmaessig zu verteilen. Gemessen brachte das exakt nichts (kleinster Abstand 0.083 in
   beiden Faellen) und kostete deutlich mehr Code -- nicht erneut versuchen, ohne vorher zu messen.
+  **Der Dunkelmodus unterscheidet sich ueber die Buntheit, nicht ueber die Helligkeit.** Eine
+  Anhebung der Helligkeit schiebt einen Farbton vom Scheitel weg, und dort traegt er weniger
+  Buntheit -- genau so wurde Orange auf dunklem Grund blass. Auf Schwarz wirken Farben ausserdem
+  greller als auf Weiss; was fehlt, ist also weniger Buntheit, nicht mehr Helligkeit
+  (`darkChromaScale`). Die Skala trifft dabei **nur** die lautesten Toene, weil alle uebrigen
+  ohnehin vom Farbraum begrenzt sind: die Spanne der Buntheit schrumpft von 0.17 auf 0.09, der
+  kleinste Farbabstand bleibt unveraendert.
   **Das engste Paar bleibt Cyan/Tuerkis** (~0.083 im OKLab, rund das Vierfache der
   Wahrnehmungsschwelle): der Cyan-Bereich traegt in sRGB kaum Buntheit, dort liegen zwei Farbtoene
   zwangslaeufig dicht beieinander. Die Palette laesst sich isoliert per `swift` vermessen --

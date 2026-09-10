@@ -107,10 +107,17 @@ nonisolated enum FinanceCategoryPalette {
     private static let secondaryLightnessFactor = 1.10
     private static let secondaryHueOffsetSteps = 0.5
 
+    // `chromaScale` ist der Regler fuer den Dunkelmodus -- **nicht** die Helligkeit.
+    //
+    // Eine Anhebung der Helligkeit schiebt einen Farbton vom Scheitel weg, und dort traegt er
+    // weniger Buntheit: genau so wurde Orange auf dunklem Grund wieder blass. Auf Schwarz wirken
+    // volle Farben ausserdem greller als auf Weiss -- was hier fehlt, ist Buntheit, nicht
+    // Helligkeit. Die Helligkeit bleibt deshalb in beiden Erscheinungsbildern am Scheitel.
     static func components(
         forSlot slot: Int,
         anchorHue: Double,
-        lightness: Double
+        lightness: Double,
+        chromaScale: Double = 1
     ) -> (red: Double, green: Double, blue: Double) {
         let wrapped = ((slot % slotCount) + slotCount) % slotCount
         let hueIndex = ((wrapped % hueCount) * hueStride) % hueCount
@@ -120,7 +127,11 @@ nonisolated enum FinanceCategoryPalette {
             + 2 * .pi * secondaryHueOffsetSteps * step / Double(hueCount)
         let tuned = self.lightness(forHue: hue, base: lightness) * pow(secondaryLightnessFactor, step)
 
-        return displayable(lightness: min(max(tuned, 0.35), 0.92), chroma: chroma, hue: hue)
+        return displayable(
+            lightness: min(max(tuned, 0.35), 0.92),
+            chroma: chroma * chromaScale,
+            hue: hue
+        )
     }
 
     static func hue(ofRed red: Double, green: Double, blue: Double) -> Double? {

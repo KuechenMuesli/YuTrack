@@ -1002,9 +1002,27 @@ umsortieren.
   ein lokales Flag hilft genau dort nicht, wo es darauf ankommt. Sobald die
   App-Store-Server-Notifications schreiben, schreibt allein der Secret-Key; ein Abo, das der
   Client setzen kann, ist keins.
-- **Noch nicht gegated**: Homescreen-Widgets, App Intents / Siri und die Live Activity. Sie gehen
-  an `ProGate` vorbei, weil sie ausserhalb der Oberflaeche laufen; der Schnappschuss muesste den
-  Stand wie bei `finance.isLocked` mitfuehren. Vor dem Scharfschalten nachziehen.
+- **Die Wege ausserhalb der Oberflaeche haben ihre eigene Schranke.** `ProGate` steht nur dort, wo
+  eine View steht; Widgets und App Intents laufen daran vorbei. Sie lesen deshalb
+  `ProEntitlement.current` aus den `UserDefaults` -- derselbe Abzug wie `MeasurementSystem.current`
+  und `NotificationPreferences.current`, geschrieben vom `EntitlementController` bei jeder Antwort
+  des Servers. **Kein Ruf zum Server je Intent**: Siri startet die App im Hintergrund und gibt der
+  Antwort nur Sekunden, dieselbe Ueberlegung wie beim On-Device-Modell im Siri-Pfad.
+- **Der Widget-Schnappschuss traegt `requiresPro` und dann *keine Zahlen*.** Nicht erst das Widget
+  entscheidet: die Datei liegt im geteilten Container, den die Extension jederzeit lesen kann --
+  ein Saldo darin waere schon vor dem ersten gezeichneten Widget heraus. Dieselbe Ueberlegung wie
+  bei `finance.isLocked`, und das Feld steht wie jedes neue **optional in beiden**
+  `WidgetSnapshot.swift`. Geschrieben wird der Schnappschuss zusaetzlich bei jeder Aenderung des
+  Berechtigungsstands (`onChange` in `ContentView`) -- beim Start entsteht er, **bevor** die
+  Antwort des Servers da ist, und zeigte sonst bis zum naechsten Anlass die alten Zahlen.
+- **Der Einkauf bleibt im Schnappschuss vollstaendig** -- er ist der kostenlose Teil. Die Live
+  Activity ebenso: ihr `ContentState` traegt Artikel, Zahlen zum Einkauf und das Theme, nichts
+  aus Kalorien oder Finanzen. Sie braucht deshalb keine Schranke; das ist geprueft und kein
+  Versehen.
+- **Offen geblieben**: `ShoppingDefaultsResolver` legt eine Standardliste an, wenn keine da ist --
+  auch fuer jemanden ohne Pro. Der Server weist das Anlegen ab, die Liste bliebe also lokal und
+  ungeglichen. Was der Einkaufsteil fuer einen Nutzer ohne Pro und ohne Liste zeigen soll, ist
+  eine Produktentscheidung und steht noch aus.
 - **Was noch fehlt, bevor `paid_features_enforced` auf `true` darf**: StoreKit-Produkte und
   Preise, das Kaufblatt, die Pruefung der Kaeufe ueber App Store Server Notifications, und die
   Teilnahme **ohne Anmeldung** -- die steht so in der Aufgabe und widerspricht heute noch dem

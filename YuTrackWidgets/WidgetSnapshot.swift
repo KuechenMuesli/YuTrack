@@ -58,6 +58,14 @@ struct YuTrackWidgetSnapshot: Codable {
     var shopping: ShoppingState
     var shoppingLists: [ShoppingState]?
     var finance: FinanceState?
+    // Ob die bezahlten Bereiche gerade gesperrt sind. Optional wie jedes neue Feld: Widget und App
+    // sind zwischen zwei Installationen verschieden alt, und ein Pflichtfeld zerbraeche das
+    // Decodieren. Fehlt es, gilt nicht gesperrt -- im Zweifel offen.
+    //
+    // Ist es gesetzt, stehen in `calories` und `finance` **keine Zahlen**: der Schnappschuss liegt
+    // im geteilten Container, den die Extension jederzeit lesen kann -- dieselbe Ueberlegung wie
+    // bei `finance.isLocked`. Der Einkauf bleibt vollstaendig, er ist der kostenlose Teil.
+    var requiresPro: Bool?
 
     var accent: Color {
         ShoppingLiveActivityTheme(rawValue: themeID)?.primaryAccent ?? ShoppingLiveActivityTheme.standard.primaryAccent

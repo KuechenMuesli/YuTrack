@@ -2,6 +2,26 @@ import AppIntents
 import Foundation
 import SwiftData
 
+// Die Schranke fuer die Wege ausserhalb der Oberflaeche. `ProGate` greift nur dort, wo eine View
+// steht -- ein Intent laeuft daran vorbei und legte sonst Buchungen an, die der Nutzer in der App
+// gar nicht zu sehen bekommt.
+//
+// Gelesen wird der Abzug aus den `UserDefaults` (`ProEntitlement.current`), nicht der Controller:
+// Siri startet die App im Hintergrund, und ein Ruf zum Server je Intent reisst das knappe
+// Zeitbudget -- dieselbe Ueberlegung wie beim On-Device-Modell im Siri-Pfad.
+@available(iOS 17.0, *)
+nonisolated enum PaidFeatureGate {
+    struct NotEntitled: Swift.Error, CustomLocalizedStringResourceConvertible {
+        var localizedStringResource: LocalizedStringResource {
+            "Die Finanzen gehören zu YuTrack Pro. Öffne die App, um mehr zu erfahren."
+        }
+    }
+
+    static func requireEntitlement() throws {
+        guard !ProEntitlement.current.blocksPaidFeatures else { throw NotEntitled() }
+    }
+}
+
 @available(iOS 17.0, *)
 struct AddFinanceTransactionIntent: AppIntent {
     static var title: LocalizedStringResource = "Finanzbuchung erstellen"
@@ -22,6 +42,8 @@ struct AddFinanceTransactionIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        try PaidFeatureGate.requireEntitlement()
+
         let trimmedDescription = transactionDescription.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -85,6 +107,8 @@ struct GetFinanceCategoriesIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<[String]> & ProvidesDialog {
+        try PaidFeatureGate.requireEntitlement()
+
         let context = YuTrackModelContainer.shared.mainContext
         let categories = try fetchOrSeedFinanceCategories(in: context)
         let names = categories.map(\.name)
@@ -97,9 +121,12 @@ struct GetFinanceCategoriesIntent: AppIntent {
 
 @available(iOS 17.0, *)
 struct FinanceCategoryOptionsProvider: DynamicOptionsProvider {
+    // Auch hier: die Kategorien sind Finanzdaten, und die Auswahlliste eines Kurzbefehls zeigt sie
+    // sonst, ohne dass der Intent je laufen muss.
     @MainActor
     func results() async throws -> [String] {
-        try fetchOrSeedFinanceCategories(in: YuTrackModelContainer.shared.mainContext).map(\.name)
+        guard !ProEntitlement.current.blocksPaidFeatures else { return [] }
+        return try fetchOrSeedFinanceCategories(in: YuTrackModelContainer.shared.mainContext).map(\.name)
     }
 }
 

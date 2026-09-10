@@ -130,6 +130,12 @@ struct ContentView: View {
                 // schweigt, ist zu spaet.
                 Task { await PushRegistration.shared.syncIfPossible() }
             }
+            // Der Schnappschuss traegt den Berechtigungsstand mit. Er wird beim Start geschrieben,
+            // **bevor** die Antwort des Servers da ist -- ohne diesen Beobachter zeigte das Widget
+            // bis zum naechsten Anlass die Zahlen, die es nicht mehr zeigen darf.
+            .onChange(of: entitlement.snapshot) { _, _ in
+                YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
+            }
             .task {
                 // Zuerst der Takt, dann alles andere: das Health-Auslesen darunter dauert, und ein
                 // `.task` wird abgebrochen, sobald seine Ansicht verschwindet. Stand der Start am

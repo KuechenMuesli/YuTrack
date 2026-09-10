@@ -49,7 +49,9 @@ struct FinanceWidget: Widget {
             provider: FinanceWidgetProvider()
         ) { entry in
             Group {
-                if let finance = entry.snapshot?.finance {
+                if entry.snapshot?.requiresPro == true {
+                    WidgetProLockedView()
+                } else if let finance = entry.snapshot?.finance {
                     FinanceWidgetView(
                         finance: finance,
                         budget: entry.snapshot?.budgetState(forID: entry.configuration.budgetID),

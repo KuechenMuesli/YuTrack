@@ -920,8 +920,15 @@ private struct ProSettingsSection: View {
 
             // Ohne diese Zeile sieht ein abgeschalteter Toggle aus, der nichts bewirkt, wie ein
             // Fehler aus -- dabei ist die Schranke schlicht nicht scharf.
+            // Zwei getrennte `Text` statt eines Ternaers: aus einem Ternaer holt die
+            // String-Extraktion nichts heraus, und die Eintraege standen danach als "stale" im
+            // Katalog -- der Weg, auf dem ein String spaeter aus dem Bundle faellt.
             LabeledContent("Schranke aktiv") {
-                Text(entitlement.isEnforced ? "Ja" : "Nein")
+                if entitlement.isEnforced {
+                    Text("Ja")
+                } else {
+                    Text("Nein")
+                }
             }
         } header: {
             Text("Nur in der Entwicklung")

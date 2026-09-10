@@ -267,6 +267,14 @@ final class ShoppingSyncEngine {
     // ein zweites Mal an. Genau so entstehen Doppel, die ein Neustart wieder wegnimmt. Verschluckt
     // sieht das aus wie ein gelungener Abgleich.
     private func persist(_ modelContext: ModelContext) {
+        // **Nur speichern, wenn es etwas zu speichern gibt.** Jede Speicherung meldet sich als
+        // `ModelContext.didSave`, und daran haengt einiges: die Aggregate der Finanzen rechnen neu,
+        // saemtliche `@Query` werden entwertet, und `pushLocalChanges` bildet Fingerabdruecke ueber
+        // den **gesamten** lokalen Bestand. Der Takt laeuft alle acht Sekunden und hat meistens
+        // nichts anzuwenden -- bedingungslos gespeichert kostete das genau diese Arbeit im
+        // Leerlauf, sichtbar als Ruckler beim Scrollen.
+        guard modelContext.hasChanges else { return }
+
         do {
             try modelContext.save()
         } catch {

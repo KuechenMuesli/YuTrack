@@ -10,6 +10,11 @@ import FoundationModels
 struct CalorieView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var availableWidth: CGFloat = 0
+    @State private var cachedTargets: NutritionTargets = .fallback
+    @State private var hasComputedTargets = false
+    // Zaehlt jede Speicherung. Ohne ihn muesste die Auswertung raten, wann sie veraltet ist --
+    // und raet dann bei jedem Neuzeichnen.
+    @State private var dataRevision = 0
 
     // Dieselbe Schwelle wie in der Finanzansicht -- iPad-Querformat liegt deutlich darueber, ein
     // schmales Splitview darunter.
@@ -61,8 +66,20 @@ struct CalorieView: View {
         )
     }
 
-    private var nutritionTargets: NutritionTargets {
-        targetsCache.targets(
+    // **Gehalten, nicht gerechnet.** `NutritionTargetsFingerprint.make` laeuft ueber *jeden*
+    // Gewichts- und Mahlzeiteneintrag -- bei ein paar tausend Gewichten sind das mehrere tausend
+    // Zugriffe auf SwiftData-Objekte. Als berechnete Property lief das bei **jeder** Referenz
+    // erneut, und der Body nennt sie ein Dutzend Mal: eine Auswertung kostete so ein Vielfaches
+    // dessen, was sie muss, und zwar bei jedem Scrollschritt.
+    //
+    // Gerechnet wird jetzt nur noch, wenn sich wirklich etwas geaendert hat -- dasselbe Muster wie
+    // `FinanceAggregateStore`: ein Zaehler aus `ModelContext.didSave` plus der Tageswechsel.
+    private var nutritionTargets: NutritionTargets { cachedTargets }
+
+    private func recomputeNutritionTargets() {
+        defer { hasComputedTargets = true }
+
+        cachedTargets = targetsCache.targets(
             fingerprint: NutritionTargetsFingerprint.make(
                 profile: goalProfile,
                 weightLogs: weightLogs,
@@ -276,6 +293,14 @@ struct CalorieView: View {
             } action: { newWidth in
                 availableWidth = newWidth
             }
+            .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+                dataRevision += 1
+            }
+            // Der Tageswechsel gehoert in die Kennung: die Zielwerte haengen am heutigen Datum,
+            // und ohne ihn blieben sie ueber Mitternacht hinweg die von gestern.
+            .task(id: "\(dataRevision)|\(Calendar.current.startOfDay(for: Date()).timeIntervalSinceReferenceDate)") {
+                recomputeNutritionTargets()
+            }
             .scrollDismissesKeyboard(.interactively)
             .simultaneousGesture(
                 DragGesture().onChanged { _ in
@@ -392,7 +417,16 @@ struct CalorieView: View {
         )
     }
 
+    // **Der Rueckfallwert wird nie festgeschrieben.** Bei unvollstaendigem Profil rechnet der
+    // Zielwert nicht, sondern liefert 2000 kcal -- und diese Historie wird abgeglichen und geht in
+    // die Berechnung des Erhaltungsbedarfs ein. Ein Geraet, dem das Profil fehlt, verdarb damit
+    // die Zahlen fuer alle.
+    //
+    // Zwei Bedingungen, weil zwei Wege dorthin fuehren: ein wirklich unvollstaendiges Profil, und
+    // der Moment nach dem Erscheinen, in dem die Auswertung noch nicht gelaufen ist.
     private func saveTodayCalorieTargetSnapshot() {
+        guard goalProfile.isComplete, hasComputedTargets else { return }
+
         DailyCalorieTargetLog.upsert(
             calories: nutritionTargets.calories,
             for: Date(),

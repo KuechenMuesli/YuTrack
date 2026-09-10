@@ -297,6 +297,28 @@ in `InfoPlist.xcstrings`, sonst fehlt der Text im Bundle.
   er den eigenen Health-Bestand einmal ganz liest. Beim Wechsel nach vorn und in den Hintergrund
   laeuft nur das Schreiben.
 
+### Breite Schirme (iPad)
+
+Zwei Bereiche teilen sich auf dem iPad im Querformat in zwei Spalten, statt untereinander zu
+liegen: **Finanzen** (Uebersicht links, Buchungen rechts) und **Kalorien** (Auswertungen links,
+Ernaehrungsprotokoll rechts). Beide benutzen dieselbe Mechanik und dieselbe Schwelle.
+
+- **Die Entscheidung haengt an der gemessenen Breite, nicht allein an der Size Class**
+  (`horizontalSizeClass == .regular && availableWidth >= 820`, gemessen ueber `onGeometryChange`).
+  Ein schmales Splitview ist ebenfalls `.regular` und haette dort zwei Spalten von je 200 Punkten
+  bekommen.
+- **Was schmal hinter einem Tipp liegt, ist breit einfach da.** In den Kalorien heisst das: die
+  Zeile "Ernaehrungsprotokoll" erscheint **nur** im schmalen Layout -- eine Zeile, die auf etwas
+  Sichtbares zeigt, ist ein Weg ins Nichts. `MealJournalView` bekommt dafuer `isEmbedded` und
+  laesst dann seinen eigenen Navigationstitel weg, sonst ueberschriebe er den der Ansicht darum
+  herum.
+- **Die Suchleiste zum Hinzufuegen gibt es genau einmal.** Sie haengt an `isJournalActive`, das
+  ein `onAppear` des Protokolls setzt -- im breiten Layout kommt `!isWideLayout` ausdruecklich
+  dazu, sonst stuenden beide Leisten fuer einen Moment nebeneinander, bis das `onAppear` gelaufen
+  ist.
+- Die Bausteine liegen als einzelne Properties vor (`content`, `overviewSections`, `journal`) --
+  in einem Body verschachtelt steigt der Typechecker aus, siehe die Notiz dazu weiter unten.
+
 ### Feature-Landkarte
 
 | Bereich | Einstieg | Kernlogik |

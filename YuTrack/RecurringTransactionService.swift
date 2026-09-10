@@ -27,19 +27,30 @@ struct RecurringTransactionService {
         
         for recurringTransaction in recurringTransactions where recurringTransaction.isActive {
             let occurrenceDates = dueDates(for: recurringTransaction, through: today)
+            var siblings = existingTransactions.filter { $0.recurrenceID == recurringTransaction.id }
+
             for occurrenceDate in occurrenceDates {
                 let key = Self.occurrenceKey(recurrenceID: recurringTransaction.id, date: occurrenceDate)
                 guard !insertedKeys.contains(key) else { continue }
-                
-                modelContext.insert(
-                    Transaction(
-                        title: recurringTransaction.title,
-                        amount: recurringTransaction.amount,
-                        date: occurrenceDate,
-                        category: recurringTransaction.category,
-                        recurrenceID: recurringTransaction.id
-                    )
+
+                let transaction = Transaction(
+                    title: recurringTransaction.title,
+                    amount: recurringTransaction.amount,
+                    date: occurrenceDate,
+                    category: recurringTransaction.category,
+                    recurrenceID: recurringTransaction.id
                 )
+                modelContext.insert(transaction)
+                // Schlagworte und geteilte Belege gehoeren zur Wiederholung, nicht zum einzelnen
+                // Monat -- eine neue Instanz startet damit, statt sie erst beim naechsten
+                // Bearbeiten zu bekommen.
+                FinanceRecurrencePropagator.adopt(
+                    transaction,
+                    from: recurringTransaction,
+                    siblings: siblings,
+                    in: modelContext
+                )
+                siblings.append(transaction)
                 insertedKeys.insert(key)
             }
         }

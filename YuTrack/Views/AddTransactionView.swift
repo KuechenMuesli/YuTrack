@@ -462,6 +462,7 @@ struct AddTransactionView: View {
     private func deleteExistingAttachments(_ offsets: IndexSet) {
         let attachments = existingAttachments
         for index in offsets where attachments.indices.contains(index) {
+            FinanceRecurrencePropagator.removeShared(attachments[index], in: modelContext)
             modelContext.delete(attachments[index])
         }
     }
@@ -498,14 +499,19 @@ struct AddTransactionView: View {
 
     private func attachPending(to target: Transaction) {
         for pending in pendingAttachments {
-            modelContext.insert(
-                TransactionAttachment(
-                    fileName: pending.fileName,
-                    typeIdentifier: pending.typeIdentifier,
-                    data: pending.data,
-                    transaction: target
-                )
+            let attachment = TransactionAttachment(
+                fileName: pending.fileName,
+                typeIdentifier: pending.typeIdentifier,
+                data: pending.data,
+                transaction: target
             )
+            // Ein Beleg an einer wiederkehrenden Buchung gilt fuer die ganze Wiederholung. Die
+            // eigene Kennung ist dabei die geteilte: jede Kopie traegt sie weiter, und daran
+            // erkennt der Abgleich, welche Instanz sie noch nicht hat.
+            if target.recurrenceID != nil {
+                attachment.sharedID = attachment.id
+            }
+            modelContext.insert(attachment)
         }
         pendingAttachments = []
     }
@@ -546,6 +552,7 @@ struct AddTransactionView: View {
             transaction.tags = pendingTags
             attachPending(to: transaction)
             rememberMerchant(categoryName: categoryName)
+            FinanceRecurrencePropagator.propagate(from: transaction, in: modelContext)
         } else {
             let recurrenceID = isRecurring ? UUID() : nil
             let transaction = Transaction(
@@ -573,6 +580,7 @@ struct AddTransactionView: View {
                     reminderLeadTimes: reminderLeadTimes
                 )
                 recurringTransaction.id = recurrenceID
+                recurringTransaction.tagsRaw = transaction.tagsRaw
                 modelContext.insert(recurringTransaction)
                 if !reminderLeadTimes.isEmpty {
                     Task {

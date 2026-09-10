@@ -280,22 +280,12 @@ nonisolated struct FinanceAggregates {
 
     var variableExpenses: Double { max(expenses - fixedExpenses - regularExpenses, 0) }
 
-    var averageDailyVariableExpenses: Double {
-        guard dayCount > 0 else { return 0 }
-        return variableExpenses / Double(dayCount)
-    }
 
     var fixedExpenseShare: Double {
         guard expenses > 0 else { return 0 }
         return fixedExpenses / expenses
     }
 
-    // Fix und regelmaessig zusammen: das ist der Teil der Ausgaben, der sich kurzfristig nicht
-    // bewegen laesst -- die eigentliche Aussage des Diagramms.
-    var committedExpenseShare: Double {
-        guard expenses > 0 else { return 0 }
-        return (fixedExpenses + regularExpenses) / expenses
-    }
 
     static let empty = FinanceAggregates()
 

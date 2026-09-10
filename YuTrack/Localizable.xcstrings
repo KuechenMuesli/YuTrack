@@ -7,12 +7,112 @@
     "-" : {
       "shouldTranslate" : false
     },
+    "1 Jahr" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 year"
+          }
+        }
+      }
+    },
+    "1 Monat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 month"
+          }
+        }
+      }
+    },
+    "3 Monate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 months"
+          }
+        }
+      }
+    },
+    "80 %% Wahrscheinlichkeit · aus %lld Tagen Verlauf" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "80%% probability · from %lld days of history"
+          }
+        }
+      }
+    },
     "Eigene Listen gehören zu YuTrack Pro. In Listen, zu denen du eingeladen wurdest, kannst du weiterhin alles ändern." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your own lists are part of YuTrack Pro. In lists you were invited to you can still change everything."
+          }
+        }
+      }
+    },
+    "Erwartet %1$@, wahrscheinlich zwischen %2$@ und %3$@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expected %1$@, likely between %2$@ and %3$@"
+          }
+        }
+      }
+    },
+    "Feste Termine %1$@ · erkannt regelmäßig %2$@ · Ø %3$@ je Tag sonst" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scheduled %1$@ · detected recurring %2$@ · Ø %3$@ per day otherwise"
+          }
+        }
+      }
+    },
+    "Für eine Prognose braucht es mindestens vier Wochen Buchungen. Bis dahin wäre jede Zahl geraten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A forecast needs at least four weeks of transactions. Until then any number would be a guess."
+          }
+        }
+      }
+    },
+    "Noch zu wenig Verlauf" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough history yet"
+          }
+        }
+      }
+    },
+    "Prognose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forecast"
+          }
+        }
+      }
+    },
+    "Voraussichtlicher Saldo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projected balance"
           }
         }
       }

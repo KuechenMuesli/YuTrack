@@ -555,6 +555,33 @@ Hinweis, **keine** Beispieldaten – `.placeholder` gehoert nur in `placeholder(
   hat und sie in der App stehen. Aus dieser Liste baut Siri die Bestätigung. `INTask` und
   `INTaskList` bekommen dabei echte `createdDateComponents`; mit `nil` ist die Antwort unvollständig.
 
+### Prognose (Finanzen)
+
+Die Saldo-Prognose ([FinanceForecast.swift](YuTrack/FinanceForecast.swift), rein und per `swift`
+pruefbar) zerlegt die Zukunft in drei Teile, weil sie verschieden sicher sind: **feste Termine**
+aus den Vorlagen, **Regelmaessiges ohne Vorlage** (erkannt wie in `FinanceRecurrenceDetector`,
+Betrag und Abstand aus dem **Median** statt dem Mittel), und den Rest. Nur der Rest ist zufaellig,
+und nur er erzeugt die Spanne.
+
+- **Gebootstrappt statt normalverteilt.** Taegliche Salden sind stark schief -- viele Nullen,
+  wenige grosse Ausgaben --, eine Normalverteilung passt darauf besonders auf kurzen Horizonten
+  schlecht. Gezogen wird in **Bloecken von sieben Tagen**, damit der Wochenrhythmus erhalten
+  bleibt.
+- **Tage ohne Buchung zaehlen mit.** Ohne die Nullen waere der Mittelwert der eines Einkaufstages
+  und nicht der eines Tages, und die Kurve liefe um ein Vielfaches zu steil. Das ist der Fehler,
+  der bei so einer Rechnung als Erstes passiert.
+- **Was fest oder regelmaessig ist, faellt aus dem Zufallsteil heraus** -- sonst zaehlt die Miete
+  zweimal.
+- **Der Zufall ist gesaet** (`SeededGenerator`): dieselbe Historie ergibt dieselbe Prognose. Eine
+  Kurve, die bei jedem Hinschauen anders aussieht, ist keine Aussage, sondern ein Flackern.
+- **Unter vier Wochen Verlauf wird nichts gezeigt.** Eine Prognose aus drei Tagen ist geraten, und
+  das war ausdruecklich nicht die Aufgabe.
+- **Der Startwert ist der ganze Bestand, nicht der gefilterte Zeitraum**: prognostiziert wird der
+  Kontostand, und der kennt keinen Filter.
+- **Gerechnet wird nur, wenn das Diagramm sichtbar ist** (`FinanceForecastStore`, `.task(id:)` mit
+  dem gewaehlten Horizont) -- 800 Pfade ueber bis zu 365 Tage gehoeren nicht in eine berechnete
+  Property, die bei jedem Neuzeichnen laeuft.
+
 ### Swift Charts
 
 - **Den Datensatz eines Charts nie synchron aus seinem eigenen Auswahl-Callback ändern.**

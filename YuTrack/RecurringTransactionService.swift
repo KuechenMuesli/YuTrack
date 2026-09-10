@@ -169,6 +169,19 @@ struct RecurringTransactionService {
         center.removePendingNotificationRequests(withIdentifiers: identifiers)
     }
     
+    // Die kuenftigen Termine einer Vorlage -- fuer die Prognose. Sie rechnet ihre Intervalle
+    // bewusst nicht selbst: zwei Fassungen derselben Arithmetik laufen frueher oder spaeter
+    // auseinander, und dann sagt die Prognose etwas anderes als die Buchung, die spaeter
+    // tatsaechlich entsteht.
+    func upcomingDates(
+        for recurringTransaction: RecurringTransaction,
+        after referenceDate: Date = Date(),
+        through endDate: Date
+    ) -> [Date] {
+        let start = calendar.startOfDay(for: referenceDate)
+        return dueDates(for: recurringTransaction, through: endDate).filter { $0 > start }
+    }
+
     private func dueDates(for recurringTransaction: RecurringTransaction, through endDate: Date) -> [Date] {
         let startDate = calendar.startOfDay(for: recurringTransaction.startDate)
         guard startDate <= endDate, recurringTransaction.intervalValue > 0 else { return [] }

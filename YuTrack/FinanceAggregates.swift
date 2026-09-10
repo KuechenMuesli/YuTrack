@@ -12,6 +12,14 @@ nonisolated enum FinanceDayIndex {
         return Int((localSeconds / secondsPerDay).rounded(.down))
     }
 
+    // Der Rueckweg -- fuer die Prognose, die in Tagesnummern rechnet und in Daten zeichnet.
+    // Gegenstueck zu `index(for:timeZone:)` und mit derselben Annahme.
+    static func date(forIndex index: Int, timeZone: TimeZone) -> Date {
+        let localSeconds = Double(index) * secondsPerDay
+        let candidate = Date(timeIntervalSinceReferenceDate: localSeconds)
+        return Date(timeIntervalSinceReferenceDate: localSeconds - Double(timeZone.secondsFromGMT(for: candidate)))
+    }
+
     static func days(in interval: DateInterval) -> [Date] {
         let calendar = Calendar.current
         var result: [Date] = []

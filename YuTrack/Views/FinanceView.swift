@@ -27,6 +27,8 @@ struct FinanceView: View {
     @State private var selectedPeriod: FinancePeriod = .last30Days
     @State private var selectedChart: FinanceChartKind = .categories
     @State private var selectedSide: FinanceCategorySide?
+    @State private var forecastHorizon: FinanceForecastHorizon = .quarter
+    @State private var forecastStore = FinanceForecastStore()
     @State private var selectedCategory: String?
     // Das Feld haelt seinen eigenen Text: die Buchungsliste haengt an einer Abfrage, und die
     // wuerde sonst bei jedem Tastendruck neu aufgebaut.
@@ -187,7 +189,7 @@ struct FinanceView: View {
 
     private var chartDateSelection: FinanceChartDateSelection? {
         switch selectedChart {
-        case .categories:
+        case .categories, .forecast:
             return nil
         case .trend:
             return trendDateSelection
@@ -363,6 +365,10 @@ struct FinanceView: View {
                     revision: dataRevision,
                     context: modelContext
                 )
+            }
+            .task(id: "\(selectedChart.rawValue)|\(forecastHorizon.rawValue)|\(dataRevision)") {
+                guard selectedChart == .forecast else { return }
+                forecastStore.refresh(horizon: forecastHorizon, revision: dataRevision, context: modelContext)
             }
             .task(id: FinanceAggregateRefreshKey(filter: transactionFilter, revision: dataRevision)) {
                 aggregateStore.refreshMatchingCount(
@@ -671,6 +677,8 @@ struct FinanceView: View {
                     aggregates.bucketSelection(at: $0)
                 },
                 aggregates: aggregates,
+                forecastHorizon: $forecastHorizon,
+                forecastResult: forecastStore.result,
                 selectedSide: $selectedSide,
                 categorySlices: categorySlices,
                 isCollapsed: $isChartCollapsed,
@@ -806,6 +814,8 @@ private struct FinanceOverviewHeader: View {
     
     
     let aggregates: FinanceAggregates
+    @Binding var forecastHorizon: FinanceForecastHorizon
+    let forecastResult: FinanceForecast.Result
     @Binding var selectedSide: FinanceCategorySide?
     let categorySlices: [CategoryExpenseSlice]
     @Binding var isCollapsed: Bool
@@ -969,6 +979,11 @@ private struct FinanceOverviewHeader: View {
                         selectedDate: $selectedBucketDate,
                         buckets: aggregates.balanceBuckets,
                         granularity: aggregates.balanceGranularity
+                    )
+                case .forecast:
+                    FinanceForecastChart(
+                        horizon: $forecastHorizon,
+                        result: forecastResult
                     )
             }
         }
@@ -2837,6 +2852,7 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
     case trend
     case fixedVsVariable
     case monthly
+    case forecast
 
     var id: Self { self }
 
@@ -2846,6 +2862,7 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
         case .trend: String(localized: "Verlauf")
         case .fixedVsVariable: String(localized: "Fixkosten & variable Ausgaben")
         case .monthly: String(localized: "Einnahmen & Ausgaben je Zeitraum")
+        case .forecast: String(localized: "Prognose")
         }
     }
 
@@ -2855,13 +2872,16 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
         case .trend: String(localized: "Verlauf")
         case .fixedVsVariable: String(localized: "Fix")
         case .monthly: String(localized: "Zeiträume")
+        case .forecast: String(localized: "Prognose")
         }
     }
 
     // Das Kreisdiagramm bringt mit seiner Kategorienliste eine eigene Hoehe mit und wuerde in
     // 340 Punkten gestaucht.
+    // Die Prognose bringt wie das Kreisdiagramm ihre eigene Hoehe mit: Zeitraum-Wahl, Diagramm
+    // und die Zeile darunter, die sagt, woraus sie sich speist.
     var hasFixedHeight: Bool {
-        self != .categories
+        self != .categories && self != .forecast
     }
 
     var systemImage: String {
@@ -2870,6 +2890,7 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
         case .trend: "chart.xyaxis.line"
         case .fixedVsVariable: "lock.rectangle.stack"
         case .monthly: "chart.bar.xaxis"
+        case .forecast: "chart.line.uptrend.xyaxis"
         }
     }
 }
@@ -2917,4 +2938,248 @@ private enum FinancePeriod: String, CaseIterable, Identifiable {
         }
     }
     
+}
+
+nonisolated enum FinanceForecastHorizon: Int, CaseIterable, Identifiable {
+    case month
+    case quarter
+    case year
+
+    var id: Self { self }
+
+    var days: Int {
+        switch self {
+        case .month: 30
+        case .quarter: 90
+        case .year: 365
+        }
+    }
+
+    // Wie dicht die Punkte liegen. Ein Jahr taeglich waeren 365 Punkte fuer eine Kurve, die
+    // ohnehin glatt ist -- und 365 Sortierungen mehr als noetig.
+    var resolution: Int {
+        switch self {
+        case .month: 1
+        case .quarter: 3
+        case .year: 7
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .month: String(localized: "1 Monat")
+        case .quarter: String(localized: "3 Monate")
+        case .year: String(localized: "1 Jahr")
+        }
+    }
+}
+
+// Die Prognose laeuft ueber die gesamte Historie und ueber 800 simulierte Pfade. Sie gehoert
+// deshalb nicht in eine berechnete Property, die bei jedem Neuzeichnen laeuft -- dasselbe Muster
+// wie `FinanceAggregateStore` und `NutritionTargetsCache`.
+@MainActor
+@Observable
+final class FinanceForecastStore {
+    private(set) var result = FinanceForecast.Result(
+        points: [], startingBalance: 0, scheduledTotal: 0,
+        regularTotal: 0, variableDailyMean: 0, historyDays: 0
+    )
+
+    private var loadedKey: String?
+
+    func refresh(horizon: FinanceForecastHorizon, revision: Int, context: ModelContext) {
+        let key = "\(horizon.rawValue)|\(revision)"
+        guard loadedKey != key else { return }
+        loadedKey = key
+
+        let today = Date()
+        let todayIndex = FinanceDayIndex.index(for: today, timeZone: .current)
+        let windowStart = Calendar.current.date(byAdding: .day, value: -FinanceForecast.lookbackDays, to: today)
+            ?? Date.distantPast
+
+        let all = (try? context.fetch(FetchDescriptor<Transaction>())) ?? []
+        // Der Startwert ist der **ganze** Bestand, nicht der des gewaehlten Zeitraums: prognostiziert
+        // wird der Kontostand, und der kennt keinen Filter.
+        let startingBalance = all.reduce(0) { $0 + $1.amount }
+
+        let history = all
+            .filter { $0.date >= windowStart }
+            .map {
+                FinanceForecast.Booking(
+                    dayIndex: FinanceDayIndex.index(for: $0.date, timeZone: .current),
+                    amount: $0.amount,
+                    normalizedTitle: FinanceCategoryResolver.normalized($0.title),
+                    hasTemplate: $0.recurrenceID != nil
+                )
+            }
+
+        let horizonEnd = Calendar.current.date(byAdding: .day, value: horizon.days, to: today) ?? today
+        let service = RecurringTransactionService()
+        let templates = (try? context.fetch(FetchDescriptor<RecurringTransaction>())) ?? []
+        let scheduled = templates
+            .filter(\.isActive)
+            .flatMap { template in
+                service.upcomingDates(for: template, after: today, through: horizonEnd).map {
+                    FinanceForecast.ScheduledPayment(
+                        dayIndex: FinanceDayIndex.index(for: $0, timeZone: .current),
+                        amount: template.amount
+                    )
+                }
+            }
+
+        result = FinanceForecast.make(
+            startingBalance: startingBalance,
+            history: history,
+            scheduled: scheduled,
+            today: todayIndex,
+            horizonDays: horizon.days,
+            resolution: horizon.resolution
+        )
+    }
+}
+
+// Die Prognose als Band, nicht als Linie: sie beruht auf Wahrscheinlichkeit, und eine einzelne
+// Linie behauptet eine Genauigkeit, die es nicht gibt. Die Flaeche zeigt, wo der Saldo mit
+// 80 % Wahrscheinlichkeit liegt, die Linie den mittleren Verlauf.
+private struct FinanceForecastChart: View {
+    @Environment(\.appTheme) private var theme: AppTheme
+    @Environment(\.dateDisplayFormat) private var dateFormat: DateDisplayFormat
+
+    @Binding var horizon: FinanceForecastHorizon
+    let result: FinanceForecast.Result
+
+    private var points: [FinanceForecastPoint] {
+        result.points.map {
+            FinanceForecastPoint(
+                date: FinanceDayIndex.date(forIndex: $0.dayIndex, timeZone: .current),
+                expected: $0.expected,
+                lower: $0.lower,
+                upper: $0.upper
+            )
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ChartTitle(title: "Voraussichtlicher Saldo", subtitle: "\(subtitle)")
+
+            Picker("Zeitraum", selection: $horizon) {
+                ForEach(FinanceForecastHorizon.allCases) { option in
+                    Text(option.title).tag(option)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            if points.isEmpty {
+                ContentUnavailableView(
+                    "Noch zu wenig Verlauf",
+                    systemImage: "chart.line.uptrend.xyaxis",
+                    description: Text("Für eine Prognose braucht es mindestens vier Wochen Buchungen. Bis dahin wäre jede Zahl geraten.")
+                )
+                .frame(maxWidth: .infinity, minHeight: 220)
+            } else {
+                chart
+                    .frame(height: 220)
+
+                summary
+            }
+        }
+    }
+
+    private var chart: some View {
+        Chart {
+            ForEach(points) { point in
+                AreaMark(
+                    x: .value("Datum", point.date),
+                    yStart: .value("Untere Grenze", point.lower),
+                    yEnd: .value("Obere Grenze", point.upper)
+                )
+                .foregroundStyle(theme.primaryAccent.opacity(0.16))
+                .interpolationMethod(.catmullRom)
+            }
+
+            ForEach(points) { point in
+                LineMark(
+                    x: .value("Datum", point.date),
+                    y: .value("Saldo", point.expected)
+                )
+                .foregroundStyle(theme.primaryAccent)
+                .interpolationMethod(.catmullRom)
+            }
+
+            RuleMark(y: .value("Null", 0))
+                .foregroundStyle(.secondary.opacity(0.35))
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+        }
+        .chartYAxis {
+            AxisMarks { value in
+                AxisGridLine()
+                AxisValueLabel {
+                    if let amount = value.as(Double.self) {
+                        Text(amount, format: .currency(code: "EUR").precision(.fractionLength(0)))
+                    }
+                }
+            }
+        }
+        .chartXAxis {
+            // Nie `AxisValueLabel(format:)`: SwiftUI loest einen FormatStyle in der Locale der
+            // Umgebung auf und wirft die im Style gesetzte weg -- die Datumseinstellung waere
+            // damit wirkungslos.
+            AxisMarks(values: .automatic(desiredCount: 4)) { value in
+                AxisGridLine()
+                AxisTick()
+                AxisValueLabel {
+                    if let date = value.as(Date.self) {
+                        Text(date.formatted(DateDisplay.styled(.dateTime.day().month(.abbreviated), format: dateFormat)))
+                    }
+                }
+            }
+        }
+    }
+
+    // Woraus sich die Zahl speist. Ohne diese Zeile ist eine Prognose eine Behauptung.
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(rangeText)
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+
+            Text(compositionText)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var rangeText: String {
+        let format = FloatingPointFormatStyle<Double>.Currency(code: "EUR").precision(.fractionLength(0))
+        return String(
+            format: String(localized: "Erwartet %1$@, wahrscheinlich zwischen %2$@ und %3$@"),
+            result.endingExpected.formatted(format),
+            result.endingLower.formatted(format),
+            result.endingUpper.formatted(format)
+        )
+    }
+
+    private var compositionText: String {
+        let format = FloatingPointFormatStyle<Double>.Currency(code: "EUR").precision(.fractionLength(0))
+        return String(
+            format: String(localized: "Feste Termine %1$@ · erkannt regelmäßig %2$@ · Ø %3$@ je Tag sonst"),
+            result.scheduledTotal.formatted(format),
+            result.regularTotal.formatted(format),
+            result.variableDailyMean.formatted(format)
+        )
+    }
+
+    private var subtitle: String {
+        String(format: String(localized: "80 %% Wahrscheinlichkeit · aus %lld Tagen Verlauf"), result.historyDays)
+    }
+}
+
+private struct FinanceForecastPoint: Identifiable {
+    let date: Date
+    let expected: Double
+    let lower: Double
+    let upper: Double
+
+    var id: Date { date }
 }

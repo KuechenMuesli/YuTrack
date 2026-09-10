@@ -588,6 +588,8 @@ nonisolated enum EmailAddress {
 private struct GuestJoinView: View {
     @Environment(\.dismiss) private var dismiss
 
+    @Environment(\.modelContext) private var modelContext
+
     let controller: AccountController
     let accent: Color
 
@@ -659,7 +661,7 @@ private struct GuestJoinView: View {
             // Der Anmeldeschirm verschwindet von selbst, sobald eine Sitzung steht -- er haengt
             // am Zustand des Controllers. Geschlossen wird hier nur der Erfolgsfall, sonst bliebe
             // die Meldung ungelesen.
-            if await controller.joinAsGuest(inviteCode: code, name: name) != nil {
+            if await controller.joinAsGuest(inviteCode: code, name: name, in: modelContext) != nil {
                 dismiss()
             }
         }

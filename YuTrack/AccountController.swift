@@ -1,5 +1,6 @@
 import AuthenticationServices
 import Foundation
+import SwiftData
 import Observation
 
 nonisolated enum AppleSignInEntitlement {
@@ -161,7 +162,7 @@ final class AccountController {
     //
     // Scheitert der Code, wird die gerade entstandene Sitzung wieder beendet: sonst bliebe ein
     // leeres Gastkonto zurueck, das niemandem gehoert und in keiner Liste steht.
-    func joinAsGuest(inviteCode: String, name: String) async -> UUID? {
+    func joinAsGuest(inviteCode: String, name: String, in modelContext: ModelContext) async -> UUID? {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else {
             errorMessage = String(localized: "Bitte gib einen Namen an.")
@@ -175,6 +176,11 @@ final class AccountController {
         var joinedList: UUID?
         await run { [self] in
             let session = try await backend.account.signInAnonymously()
+            // **Sofort**, nicht erst im ersten Abgleich: dieser Weg endet in der Liste, und dort
+            // wird als Erstes getippt. Lief das Leeren des Vorbesitzer-Bestands erst danach, nahm
+            // es die gerade erfassten Artikel mit -- sie verschwanden wortlos und kamen nie auf
+            // dem Server an.
+            _ = AccountScope.adopt(userID: session.userID, in: modelContext)
             await adopt(session, email: nil, preferredName: trimmedName)
             do {
                 joinedList = try await backend.invites.acceptInvite(code: code)

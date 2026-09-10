@@ -7,112 +7,12 @@
     "-" : {
       "shouldTranslate" : false
     },
-    "Beitreten" : {
+    "Eigene Listen gehören zu YuTrack Pro. In Listen, zu denen du eingeladen wurdest, kannst du weiterhin alles ändern." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Join"
-          }
-        }
-      }
-    },
-    "Danach kannst du dich auf jedem Gerät mit dieser Adresse anmelden. Deine Listen und alles, was du beigetragen hast, bleiben erhalten." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "After that you can sign in with this address on any device. Your lists and everything you contributed stay with you."
-          }
-        }
-      }
-    },
-    "Dein Konto ist jetzt gesichert." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your account is secured now."
-          }
-        }
-      }
-    },
-    "Der Code steht bei der Person, die dich einlädt, unter „Freigabe verwalten“. Du kannst den Link auch einfach hier einfügen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The person inviting you finds the code under “Manage sharing”. You can also just paste the link here."
-          }
-        }
-      }
-    },
-    "Die Passwörter stimmen nicht überein." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The passwords do not match."
-          }
-        }
-      }
-    },
-    "Du bist ohne Anmeldung beigetreten. Ohne Konto sind deine Daten nur auf diesem Gerät – geht es verloren, ist auch der Zugang zu den geteilten Listen weg. Beim Sichern bleibt alles erhalten, was du bisher angelegt hast." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You joined without signing up. Without an account your data lives on this device only — lose it and you lose access to the shared lists too. Securing the account keeps everything you have added so far."
-          }
-        }
-      }
-    },
-    "Du kommst ohne Anmeldung in die Liste. Finanzen und Kalorien brauchen ein Konto – das lässt sich später jederzeit aus dem Profil heraus anlegen, ohne dass etwas verloren geht." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You get into the list without signing up. Finances and calories need an account — you can create one later from your profile at any time, without losing anything."
-          }
-        }
-      }
-    },
-    "Einladungscode" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Invite code"
-          }
-        }
-      }
-    },
-    "Gastkonto" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guest account"
-          }
-        }
-      }
-    },
-    "Konto sichern" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Secure your account"
-          }
-        }
-      }
-    },
-    "Mit Einladungscode beitreten" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Join with an invite code"
+            "value" : "Your own lists are part of YuTrack Pro. In lists you were invited to you can still change everything."
           }
         }
       }
@@ -1969,6 +1869,16 @@
         }
       }
     },
+    "Beitreten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join"
+          }
+        }
+      }
+    },
     "Beitreten nicht möglich" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2576,6 +2486,16 @@
         }
       }
     },
+    "Danach kannst du dich auf jedem Gerät mit dieser Adresse anmelden. Deine Listen und alles, was du beigetragen hast, bleiben erhalten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After that you can sign in with this address on any device. Your lists and everything you contributed stay with you."
+          }
+        }
+      }
+    },
     "Darf ändern" : {
       "localizations" : {
         "en" : {
@@ -2720,6 +2640,16 @@
         }
       }
     },
+    "Dein Konto ist jetzt gesichert." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account is secured now."
+          }
+        }
+      }
+    },
     "Dein Konto und alle Daten auf dem Server werden dauerhaft gelöscht." : {
       "localizations" : {
         "en" : {
@@ -2731,7 +2661,6 @@
       }
     },
     "Dein Name" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2820,6 +2749,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The barcode is invalid."
+          }
+        }
+      }
+    },
+    "Der Code steht bei der Person, die dich einlädt, unter „Freigabe verwalten“. Du kannst den Link auch einfach hier einfügen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The person inviting you finds the code under “Manage sharing”. You can also just paste the link here."
           }
         }
       }
@@ -3343,6 +3282,16 @@
         }
       }
     },
+    "Die Passwörter stimmen nicht überein." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The passwords do not match."
+          }
+        }
+      }
+    },
     "Die Produktdaten konnten nicht gelesen werden. Du kannst den Eintrag manuell ergänzen." : {
       "localizations" : {
         "en" : {
@@ -3623,6 +3572,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You are the only person in this list — it will be deleted."
+          }
+        }
+      }
+    },
+    "Du bist ohne Anmeldung beigetreten. Ohne Konto sind deine Daten nur auf diesem Gerät – geht es verloren, ist auch der Zugang zu den geteilten Listen weg. Beim Sichern bleibt alles erhalten, was du bisher angelegt hast." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You joined without signing up. Without an account your data lives on this device only — lose it and you lose access to the shared lists too. Securing the account keeps everything you have added so far."
+          }
+        }
+      }
+    },
+    "Du kommst ohne Anmeldung in die Liste. Finanzen und Kalorien brauchen ein Konto – das lässt sich später jederzeit aus dem Profil heraus anlegen, ohne dass etwas verloren geht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You get into the list without signing up. Finances and calories need an account — you can create one later from your profile at any time, without losing anything."
           }
         }
       }
@@ -4136,6 +4105,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invitations"
+          }
+        }
+      }
+    },
+    "Einladungscode" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite code"
           }
         }
       }
@@ -5037,6 +5016,16 @@
     },
     "g" : {
       "shouldTranslate" : false
+    },
+    "Gastkonto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guest account"
+          }
+        }
+      }
     },
     "Gefällt" : {
       "extractionState" : "manual",
@@ -6062,6 +6051,16 @@
         }
       }
     },
+    "Konto sichern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secure your account"
+          }
+        }
+      }
+    },
     "Kopiert" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6873,6 +6872,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continue with email"
+          }
+        }
+      }
+    },
+    "Mit Einladungscode beitreten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join with an invite code"
           }
         }
       }

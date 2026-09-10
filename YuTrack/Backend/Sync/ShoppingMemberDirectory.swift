@@ -109,7 +109,21 @@ final class ShoppingMemberDirectory {
     func isReadOnly(listID: UUID) -> Bool {
         guard let currentUserID else { return false }
         if ownerIsProByList[listID] == false { return true }
-        return membersByList[listID]?[currentUserID] == .viewer
+        if membersByList[listID]?[currentUserID] == .viewer { return true }
+        return isLockedByOwnPlan(listID: listID)
+    }
+
+    // Eine **eigene** Liste ist der bezahlte Teil des Einkaufs -- mitmachen in einer fremden ist
+    // der kostenlose. Ohne Berechtigung bleibt sie deshalb lesbar, aber unveraenderlich; der
+    // Server sieht das genauso und weist ihr Anlegen ohnehin ab.
+    //
+    // Ohne bekannten Eigentuemer gilt sie als eigene: das ist die Liste, die beim Anlegen eines
+    // Kontos von selbst entsteht und noch nie abgeglichen wurde.
+    func isLockedByOwnPlan(listID: UUID) -> Bool {
+        guard ProEntitlement.current.blocksPaidFeatures else { return false }
+        guard let currentUserID else { return false }
+        let owner = membersByList[listID]?.first { $0.value == .owner }?.key
+        return owner == nil || owner == currentUserID
     }
 
     // Der Grund, damit die Oberflaeche ihn nennen kann statt nur zu sperren.

@@ -93,6 +93,11 @@ class ShoppingList {
     }
 
     @MainActor
+    var isLockedByOwnPlan: Bool {
+        ShoppingMemberDirectory.shared.isLockedByOwnPlan(listID: id)
+    }
+
+    @MainActor
     var shareOwnerName: String? {
         ShoppingMemberDirectory.shared.ownerDisplayName(of: id)
     }

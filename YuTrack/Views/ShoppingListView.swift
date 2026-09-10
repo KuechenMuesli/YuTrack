@@ -300,7 +300,8 @@ struct ShoppingListView: View {
             if list.isReadOnlyShare {
                 ShoppingReadOnlyBanner(
                     ownerName: list.shareOwnerDisplayName,
-                    isLockedBySubscription: list.isLockedByOwnerSubscription
+                    isLockedBySubscription: list.isLockedByOwnerSubscription,
+                    isLockedByOwnPlan: list.isLockedByOwnPlan
                 )
             }
             if items.isEmpty {
@@ -2519,6 +2520,7 @@ enum ShoppingLayoutRefiler {
 private struct ShoppingReadOnlyBanner: View {
     let ownerName: String?
     var isLockedBySubscription = false
+    var isLockedByOwnPlan = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -2539,6 +2541,11 @@ private struct ShoppingReadOnlyBanner: View {
     }
 
     private var subtitle: String {
+        // Eine eigene Liste ohne Abo: der Einkauf bleibt kostenlos, aber **eigene** Listen sind
+        // der bezahlte Teil davon. Mitmachen in einer fremden geht weiter.
+        if isLockedByOwnPlan {
+            return String(localized: "Eigene Listen gehören zu YuTrack Pro. In Listen, zu denen du eingeladen wurdest, kannst du weiterhin alles ändern.")
+        }
         // Der Grund gehoert dazu: "nur lesen" ohne ihn sieht wie ein Fehler aus, und in diesem
         // Fall kann der Nutzer sogar etwas dagegen tun.
         if isLockedBySubscription {

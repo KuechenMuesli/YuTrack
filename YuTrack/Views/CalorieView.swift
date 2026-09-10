@@ -9,6 +9,15 @@ import FoundationModels
 
 struct CalorieView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var availableWidth: CGFloat = 0
+
+    // Dieselbe Schwelle wie in der Finanzansicht -- iPad-Querformat liegt deutlich darueber, ein
+    // schmales Splitview darunter.
+    private static let wideLayoutThreshold: CGFloat = 820
+
+    private var isWideLayout: Bool {
+        horizontalSizeClass == .regular && availableWidth >= Self.wideLayoutThreshold
+    }
     let onOpenShoppingItem: (UUID) -> Void
 
     @Query(sort: \FoodLog.date, order: .reverse) private var logs: [FoodLog]
@@ -161,67 +170,111 @@ struct CalorieView: View {
         )
     ]
 
+    // Auf dem iPad im Querformat stehen die Auswertungen links und das Protokoll rechts, statt
+    // dass letzteres hinter einem Tipp liegt -- dieselbe Aufteilung wie in der Finanzansicht.
+    // Hochkant bleibt es beim Weg ueber die Zeile: nebeneinander waere dort fuer beides zu wenig
+    // Platz.
+    //
+    // Die Bausteine liegen einzeln vor, damit der Typechecker den Body noch bewaeltigt (siehe die
+    // Notiz zu verschachtelten Bodies in CLAUDE.md).
+    @ViewBuilder
+    private var content: some View {
+        if isWideLayout {
+            HStack(spacing: 0) {
+                List {
+                    overviewSections
+                }
+                .frame(width: max(availableWidth * 0.42, 360))
+                .scrollDismissesKeyboard(.interactively)
+
+                journal
+            }
+        } else {
+            List {
+                overviewSections
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
+    }
+
+    @ViewBuilder
+    private var overviewSections: some View {
+        Section {
+            DailyNutritionSummary(
+                date: selectedLogDate,
+                calories: selectedDayCalories,
+                remainingCalories: remainingCalories,
+                calorieGoal: nutritionTargets.calories,
+                calorieProgress: calorieProgress,
+                protein: selectedDayProtein,
+                fat: selectedDayFat,
+                carbohydrates: selectedDayCarbohydrates,
+                proteinGoal: nutritionTargets.proteinGrams,
+                fatGoal: nutritionTargets.fatGrams,
+                carbohydrateGoal: nutritionTargets.carbohydrateGrams,
+                trendWeight: nutritionTargets.currentTrendWeight,
+                explanation: nutritionTargets.explanation,
+                logs: logs
+            )
+
+            // Nur schmal: breit steht das Protokoll schon daneben, und eine Zeile, die auf etwas
+            // Sichtbares zeigt, ist ein Weg ins Nichts.
+            if !isWideLayout {
+                NavigationLink {
+                    journal
+                } label: {
+                    Label("Ernährungsprotokoll", systemImage: "fork.knife")
+                }
+            }
+        }
+
+        Section("Gewicht") {
+            WeightTrendChart(weightLogs: weightLogs, targetWeight: userSettings?.targetWeightKilograms ?? 0)
+
+            NavigationLink {
+                AdditionalNutritionStatisticsView(
+                    calculator: targetCalculator,
+                    profile: goalProfile,
+                    weightLogs: weightLogs,
+                    foodLogs: logs,
+                    dayStatuses: foodLogDayStatuses,
+                    dailyCalorieTargets: dailyCalorieTargets
+                )
+            } label: {
+                Label("Weitere Statistiken", systemImage: "chart.xyaxis.line")
+            }
+        }
+    }
+
+    private var journal: some View {
+        MealJournalView(
+            selectedDate: $selectedLogDate,
+            logs: logs,
+            calorieGoal: nutritionTargets.calories,
+            isDayComplete: selectedDayCompleteBinding,
+            selectedLogIDs: $selectedLogIDs,
+            isSelectingLogs: $isSelectingLogs,
+            showingLogActions: $showingLogActions,
+            onEditLog: { editingLog = $0 },
+            onDeleteLogs: deleteLogs,
+            recipes: recipes,
+            isSearchFocused: $isSearchFocused,
+            onScan: requestScannerAccess,
+            onSelectProduct: { selectProduct($0) },
+            makeProductFromLog: product(from:),
+            makeProductFromRecipe: product(from:),
+            isJournalActive: $isJournalActive,
+            isEmbedded: isWideLayout
+        )
+    }
+
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    DailyNutritionSummary(
-                        date: selectedLogDate,
-                        calories: selectedDayCalories,
-                        remainingCalories: remainingCalories,
-                        calorieGoal: nutritionTargets.calories,
-                        calorieProgress: calorieProgress,
-                        protein: selectedDayProtein,
-                        fat: selectedDayFat,
-                        carbohydrates: selectedDayCarbohydrates,
-                        proteinGoal: nutritionTargets.proteinGrams,
-                        fatGoal: nutritionTargets.fatGrams,
-                        carbohydrateGoal: nutritionTargets.carbohydrateGrams,
-                        trendWeight: nutritionTargets.currentTrendWeight,
-                        explanation: nutritionTargets.explanation,
-                        logs: logs
-                    )
-
-                    NavigationLink {
-                        MealJournalView(
-                            selectedDate: $selectedLogDate,
-                            logs: logs,
-                            calorieGoal: nutritionTargets.calories,
-                            isDayComplete: selectedDayCompleteBinding,
-                            selectedLogIDs: $selectedLogIDs,
-                            isSelectingLogs: $isSelectingLogs,
-                            showingLogActions: $showingLogActions,
-                            onEditLog: { editingLog = $0 },
-                            onDeleteLogs: deleteLogs,
-                            recipes: recipes,
-                            isSearchFocused: $isSearchFocused,
-                            onScan: requestScannerAccess,
-                            onSelectProduct: { selectProduct($0) },
-                            makeProductFromLog: product(from:),
-                            makeProductFromRecipe: product(from:),
-                            isJournalActive: $isJournalActive
-                        )
-                    } label: {
-                        Label("Ernährungsprotokoll", systemImage: "fork.knife")
-                    }
-                }
-
-                Section("Gewicht") {
-                    WeightTrendChart(weightLogs: weightLogs, targetWeight: userSettings?.targetWeightKilograms ?? 0)
-					NavigationLink {
-						AdditionalNutritionStatisticsView(
-							calculator: targetCalculator,
-							profile: goalProfile,
-							weightLogs: weightLogs,
-							foodLogs: logs,
-							dayStatuses: foodLogDayStatuses,
-							dailyCalorieTargets: dailyCalorieTargets
-						)
-					} label: {
-						Label("Weitere Statistiken", systemImage: "chart.xyaxis.line")
-					}
-                }
-
+            content
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.width
+            } action: { newWidth in
+                availableWidth = newWidth
             }
             .scrollDismissesKeyboard(.interactively)
             .simultaneousGesture(
@@ -246,8 +299,11 @@ struct CalorieView: View {
                     .accessibilityLabel("Manuell hinzufügen")
                 }
             }
+            // Breit traegt das Protokoll seine eigene Suchleiste, und es ist immer da -- die
+            // aeussere haengt deshalb nicht nur an `isJournalActive`, das erst ein `onAppear`
+            // setzt. Sonst stuenden beide fuer einen Moment nebeneinander.
             .foodProductSearch(
-                isPresented: !isJournalActive,
+                isPresented: !isJournalActive && !isWideLayout,
                 isSearchFocused: $isSearchFocused,
                 logs: logs,
                 recipes: recipes,
@@ -1763,6 +1819,9 @@ private struct MealJournalView: View {
     let makeProductFromLog: (FoodLog) -> ScannedFoodProduct
     let makeProductFromRecipe: (CustomFoodRecipe) -> ScannedFoodProduct
     @Binding var isJournalActive: Bool
+    // Eingebettet als Spalte statt als eigener Bildschirm: dann traegt die Ansicht darum herum
+    // schon den Titel, und ein zweiter ueberschriebe ihn.
+    var isEmbedded = false
 
     private var dayLogs: [FoodLog] {
         logs
@@ -1855,7 +1914,7 @@ private struct MealJournalView: View {
                 }
             }
         )
-        .navigationTitle("Ernährungsprotokoll")
+        .navigationTitle(isEmbedded ? Text(verbatim: "") : Text("Ernährungsprotokoll"))
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if isSelectingLogs {

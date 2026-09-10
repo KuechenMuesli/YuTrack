@@ -297,6 +297,28 @@ in `InfoPlist.xcstrings`, sonst fehlt der Text im Bundle.
   er den eigenen Health-Bestand einmal ganz liest. Beim Wechsel nach vorn und in den Hintergrund
   laeuft nur das Schreiben.
 
+### Breite Schirme (iPad)
+
+Zwei Bereiche teilen sich auf dem iPad im Querformat in zwei Spalten, statt untereinander zu
+liegen: **Finanzen** (Uebersicht links, Buchungen rechts) und **Kalorien** (Auswertungen links,
+Ernaehrungsprotokoll rechts). Beide benutzen dieselbe Mechanik und dieselbe Schwelle.
+
+- **Die Entscheidung haengt an der gemessenen Breite, nicht allein an der Size Class**
+  (`horizontalSizeClass == .regular && availableWidth >= 820`, gemessen ueber `onGeometryChange`).
+  Ein schmales Splitview ist ebenfalls `.regular` und haette dort zwei Spalten von je 200 Punkten
+  bekommen.
+- **Was schmal hinter einem Tipp liegt, ist breit einfach da.** In den Kalorien heisst das: die
+  Zeile "Ernaehrungsprotokoll" erscheint **nur** im schmalen Layout -- eine Zeile, die auf etwas
+  Sichtbares zeigt, ist ein Weg ins Nichts. `MealJournalView` bekommt dafuer `isEmbedded` und
+  laesst dann seinen eigenen Navigationstitel weg, sonst ueberschriebe er den der Ansicht darum
+  herum.
+- **Die Suchleiste zum Hinzufuegen gibt es genau einmal.** Sie haengt an `isJournalActive`, das
+  ein `onAppear` des Protokolls setzt -- im breiten Layout kommt `!isWideLayout` ausdruecklich
+  dazu, sonst stuenden beide Leisten fuer einen Moment nebeneinander, bis das `onAppear` gelaufen
+  ist.
+- Die Bausteine liegen als einzelne Properties vor (`content`, `overviewSections`, `journal`) --
+  in einem Body verschachtelt steigt der Typechecker aus, siehe die Notiz dazu weiter unten.
+
 ### Feature-Landkarte
 
 | Bereich | Einstieg | Kernlogik |
@@ -1401,6 +1423,20 @@ Kalorienziele, Rezepte und die beiden gelernten Regeln (Symbol, Portion). Die Re
 bewusst mit -- ohne sie faengt ein zweites Geraet beim Einordnen und beim Vorschlagen von
 Portionen wieder bei null an.
 
+- **Das Koerperprofil wird mit abgeglichen** (`nutrition_profiles`): Zielgewicht, Groesse, Alter,
+  Geschlecht, Aktivitaetsgrad. Es liegt in `UserSettings` und damit im iCloud-Speicher -- der
+  angezeigte Kalorienzielwert wird daraus aber **gerechnet**, nicht gespeichert. Fehlte das Profil
+  auf einem Geraet, galt es dort als unvollstaendig, und `NutritionTargetCalculator` lieferte
+  seinen Rueckfallwert (2000 kcal). Das Geraet schrieb den dann ueber
+  `saveTodayCalorieTargetSnapshot` als Tagesziel fort -- und weil **das** abgeglichen wird,
+  ueberschrieb es die richtige Zahl fuer alle. Ein gerechneter Wert braucht dieselben Eingaben auf
+  jedem Geraet, sonst rechnet jedes etwas anderes.
+  **Ein unvollstaendiges Profil wird nie hochgeladen, solange auf dem Server ein vollstaendiges
+  steht** -- genau das war der Schadensweg. Umgekehrt holt sich ein Geraet ohne Profil das
+  vorhandene. Die Entscheidung ist rein und per `swift` pruefbar.
+  **Eine eigene Tabelle und nicht `profiles`**: die ist fuer jeden sichtbar, mit dem man eine Liste
+  teilt, und Gewicht, Groesse und Alter gehen die nichts an. Mitgeschickt wird ausdruecklich **nur
+  der Koerper** -- Theme, Einheiten und Datumsformat gehoeren zum Geraet und bleiben, wo sie sind.
 - **`healthSyncFingerprint` bleibt lokal** und steht in keiner Tabelle. Er sagt, was *dieses
   Geraet* zuletzt nach Apple Health geschrieben hat -- verteilt hielte ein zweites Geraet fremde
   Health-Eintraege fuer die eigenen und schriebe nie wieder etwas. Aus demselben Grund kommt er

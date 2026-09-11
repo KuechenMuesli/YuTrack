@@ -319,6 +319,32 @@ Ernaehrungsprotokoll rechts). Beide benutzen dieselbe Mechanik und dieselbe Schw
 - Die Bausteine liegen als einzelne Properties vor (`content`, `overviewSections`, `journal`) --
   in einem Body verschachtelt steigt der Typechecker aus, siehe die Notiz dazu weiter unten.
 
+### Fluessigkeit
+
+Die App ruckelte beim Scrollen und beim Wechseln der Bereiche. Drei Ursachen, alle vom selben
+Muster: Arbeit, die an der Anzeige haengt statt an einer Aenderung.
+
+- **Teure Auswertungen gehoeren nicht in eine berechnete Property.** Swift merkt sich nichts: jede
+  Referenz rechnet neu, und ein Body nennt so etwas leicht ein Dutzend Mal.
+  `NutritionTargetsFingerprint.make` laeuft ueber **jeden** Gewichts- und Mahlzeiteneintrag -- bei
+  ein paar tausend Gewichten war das ein Vielfaches der noetigen Arbeit, und zwar je Bild. Gehalten
+  wird das Ergebnis jetzt in `@State` und nur bei echter Aenderung neu gerechnet (`.task(id:)` mit
+  einem Zaehler aus `ModelContext.didSave` plus dem Tageswechsel) -- dasselbe Muster wie
+  `FinanceAggregateStore`. Wer eine weitere solche Auswertung baut, baut sie so.
+- **Nur speichern, wenn es etwas zu speichern gibt** (`guard modelContext.hasChanges` in allen drei
+  `persist`). An `ModelContext.didSave` haengt viel: die Finanz-Aggregate rechnen neu, saemtliche
+  `@Query` werden entwertet, und `pushLocalChanges` bildet Fingerabdruecke ueber den **gesamten**
+  oertlichen Bestand. Der Takt laeuft alle acht Sekunden und hat meistens nichts anzuwenden --
+  bedingungslos gespeichert kostete das genau diese Arbeit im Leerlauf.
+- **Der Upload wird zusammengefasst**, nicht je Speicherung ausgefuehrt (350 ms Ruhe in
+  `ContentView`). Beim Tippen in der Einkaufsliste speichert die App mehrmals je Sekunde, und jeder
+  dieser Durchgaenge lief einzeln ueber den ganzen Bestand. Die Ruhe ist kuerzer als das Auge und
+  laenger als die Autosave; "sofort hinaus" bleibt damit erhalten.
+- **Ein Rueckfallwert darf nie festgeschrieben werden.** `saveTodayCalorieTargetSnapshot` haengt an
+  `onAppear` und lief damit, **bevor** die Auswertung gerechnet hatte -- es haette die 2000 kcal des
+  Rueckfalls in die abgeglichene Historie geschrieben. Wer eine Auswertung von "sofort gerechnet"
+  auf "gehalten" umstellt, muss jede Stelle pruefen, die ihr Ergebnis **schreibt**.
+
 ### Feature-Landkarte
 
 | Bereich | Einstieg | Kernlogik |

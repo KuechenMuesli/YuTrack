@@ -114,6 +114,14 @@ final class FinanceSyncEngine {
     // Loeschung und setzt auf dem Server einen Grabstein. Dieselbe Erfahrung wie beim Einkauf
     // (`persist`).
     private func persist(_ modelContext: ModelContext) -> Bool {
+        // **Nur speichern, wenn es etwas zu speichern gibt.** Jede Speicherung meldet sich als
+        // `ModelContext.didSave`, und daran haengt einiges: die Aggregate der Finanzen rechnen neu,
+        // saemtliche `@Query` werden entwertet, und `pushLocalChanges` bildet Fingerabdruecke ueber
+        // den **gesamten** lokalen Bestand. Der Takt laeuft alle acht Sekunden und hat meistens
+        // nichts anzuwenden -- bedingungslos gespeichert kostete das genau diese Arbeit im
+        // Leerlauf, sichtbar als Ruckler beim Scrollen.
+        guard modelContext.hasChanges else { return true }
+
         do {
             try modelContext.save()
             return true

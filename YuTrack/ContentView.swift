@@ -15,6 +15,9 @@ struct ContentView: View {
     @State private var pendingFinanceAddTransaction = false
     @State private var financeLock = FinanceLockController()
     @State private var entitlement = EntitlementController()
+    // Der zusammengefasste Upload. Ein neuer Anlass ersetzt den wartenden, statt einen zweiten
+    // Durchgang danebenzustellen.
+    @State private var pendingPush: Task<Void, Never>?
     @State private var appleSignIn = AccountController()
     @State private var inviteMessage: String?
 
@@ -153,8 +156,17 @@ struct ContentView: View {
             // Jede Speicherung geht sofort hinaus. Der Takt weiter unten holt nur noch, was von
             // anderswo kam -- Hochladen an ihn zu haengen hiess, dass ein Essen, eine Buchung oder
             // ein Artikel bis zu acht Sekunden lang nur hier stand.
+            //
+            // **Zusammengefasst, nicht je Speicherung.** Ein Durchgang bildet Fingerabdruecke ueber
+            // den gesamten oertlichen Bestand -- bei ein paar tausend Datensaetzen ist das nichts,
+            // was zwischen zwei Tastendruecke gehoert. Beim Tippen in der Einkaufsliste speichert
+            // die App mehrmals je Sekunde, und jeder dieser Durchgaenge lief bisher einzeln.
+            // Eine kurze Ruhe fasst sie zusammen; kuerzer als das Auge, laenger als die Autosave.
             .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
-                Task {
+                pendingPush?.cancel()
+                pendingPush = Task {
+                    try? await Task.sleep(for: .milliseconds(350))
+                    guard !Task.isCancelled else { return }
                     await ShoppingSyncEngine.shared.pushLocalChanges(in: modelContext)
                     await FinanceSyncEngine.shared.pushLocalChanges(in: modelContext)
                     await NutritionSyncEngine.shared.pushLocalChanges(in: modelContext)

@@ -1539,7 +1539,10 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
   **Die Kategorie der Spiegelung bestimmt der Nutzer selbst** (`FinanceGroupCategoryRule`, je
   Person und Gruppe, ueber den Server abgeglichen -- lokal allein liefen zwei Geraete mit
   verschiedenen Zuordnungen gegeneinander). Ohne Regel dieselbe Kategorie, wenn es sie bei ihm
-  gibt, sonst keine; der Spiegel zieht eine geaenderte Regel bei allen Anteilen nach.
+  gibt, sonst **"Gruppe"** (👥, einmalig angelegt) -- ausdruecklich und nicht "keine": eine
+  Buchung ohne Kategorie stand leer vorn in Liste und Kuchen und sah aus wie zufaellig
+  einsortiert. Die Gruppe zeigt oben "Kategorien zuordnen", solange Kategorien ohne Regel und
+  ohne Namensvetter vorkommen; der Spiegel zieht eine geaenderte Regel bei allen Anteilen nach.
 - **Rollen wie bei den Listen**: Eigentuemer, Admin, Bearbeiter, Leser (`RemoteShoppingRole`,
   bewusst derselbe Typ, damit `ShoppingMemberDetailView` fuer beide dient -- `subject: .group`
   tauscht nur die Woerter). Leser sehen, Bearbeiter buchen, Admins laden ein, verwalten

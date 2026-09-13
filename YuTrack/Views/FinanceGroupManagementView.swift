@@ -429,17 +429,30 @@ struct FinanceGroupCategoryRulesView: View {
             } else {
                 Section {
                     ForEach(groupCategories, id: \.self) { groupCategory in
-                        Picker(groupCategory, selection: binding(for: groupCategory)) {
+                        Picker(selection: binding(for: groupCategory)) {
                             Text("Keine Kategorie").tag("")
+                            if !categories.contains(where: { $0.name == FinanceGroupMirror.fallbackCategoryName }) {
+                                Text(verbatim: "\(FinanceGroupMirror.fallbackCategoryEmoji) \(FinanceGroupMirror.fallbackCategoryName)")
+                                    .tag(FinanceGroupMirror.fallbackCategoryName)
+                            }
                             ForEach(categories) { category in
                                 Text(verbatim: "\(category.emoji) \(category.name)").tag(category.name)
+                            }
+                        } label: {
+                            HStack(spacing: 8) {
+                                Text(groupCategory)
+                                if !isResolved(groupCategory) {
+                                    Image(systemName: "exclamationmark.circle.fill")
+                                        .foregroundStyle(.orange)
+                                        .accessibilityLabel("Noch nicht zugeordnet")
+                                }
                             }
                         }
                     }
                 } header: {
                     Text("In der Gruppe → bei dir")
                 } footer: {
-                    Text("Ohne Zuordnung bekommt dein Anteil dieselbe Kategorie, wenn es sie bei dir gibt – sonst keine.")
+                    Text("Ohne Zuordnung bekommt dein Anteil dieselbe Kategorie, wenn es sie bei dir gibt – sonst landet er unter „Gruppe“. Eine Änderung gilt auch für bestehende Buchungen.")
                 }
             }
         }
@@ -447,11 +460,15 @@ struct FinanceGroupCategoryRulesView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    private func isResolved(_ groupCategory: String) -> Bool {
+        rules.contains { $0.groupCategory == groupCategory } || categories.contains { $0.name == groupCategory }
+    }
+
     private func binding(for groupCategory: String) -> Binding<String> {
         Binding(
             get: {
                 if let rule = rules.first(where: { $0.groupCategory == groupCategory }) { return rule.ownCategory }
-                return categories.contains { $0.name == groupCategory } ? groupCategory : ""
+                return categories.contains { $0.name == groupCategory } ? groupCategory : FinanceGroupMirror.fallbackCategoryName
             },
             set: { newValue in
                 let existing = rules.filter { $0.groupCategory == groupCategory }

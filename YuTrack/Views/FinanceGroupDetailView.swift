@@ -14,6 +14,8 @@ struct FinanceGroupDetailView: View {
 
     @Query private var allTransactions: [FinanceGroupTransaction]
     @Query private var allShares: [FinanceGroupShare]
+    @Query private var categoryRules: [FinanceGroupCategoryRule]
+    @Query(sort: \TransactionCategory.sortOrder) private var ownCategories: [TransactionCategory]
 
     @State private var tab: Tab = .all
     @State private var searchText = ""
@@ -44,9 +46,20 @@ struct FinanceGroupDetailView: View {
             order: .reverse
         )
         _allShares = Query(filter: #Predicate<FinanceGroupShare> { $0.groupID == groupID })
+        _categoryRules = Query(filter: #Predicate<FinanceGroupCategoryRule> { $0.groupID == groupID })
     }
 
     private var canEdit: Bool { directory.canEdit(group.id) }
+
+    // Kategorien der Gruppe, die bei dieser Person weder eine Regel noch einen Namensvetter haben
+    // -- deren Anteile landen in "Gruppe", und das soll man sehen, nicht raten.
+    private var unresolvedCategories: [String] {
+        let ruled = Set(categoryRules.map(\.groupCategory))
+        let own = Set(ownCategories.map(\.name))
+        return Array(Set(allTransactions.map(\.category)))
+            .filter { !$0.isEmpty && !ruled.contains($0) && !own.contains($0) }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
 
     private var sharesByTransaction: [UUID: [FinanceGroupShare]] {
         Dictionary(grouping: allShares, by: \.transactionID)
@@ -93,6 +106,27 @@ struct FinanceGroupDetailView: View {
             Section {
                 FinanceGroupHeader(group: group, potBalance: potBalance, members: directory.members(of: group.id))
                     .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+            }
+
+            if !unresolvedCategories.isEmpty {
+                Section {
+                    NavigationLink {
+                        FinanceGroupCategoryRulesView(group: group)
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Kategorien zuordnen")
+                                    .font(.subheadline.weight(.semibold))
+                                Text("Deine Anteile aus \(unresolvedCategories.joined(separator: ", ")) stehen bei dir unter „Gruppe“.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: "tag")
+                                .foregroundStyle(theme.primaryAccent)
+                        }
+                    }
+                }
             }
 
             Section {

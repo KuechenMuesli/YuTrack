@@ -27,7 +27,7 @@ enum FinanceGroupMirror {
             ((try? modelContext.fetch(FetchDescriptor<FinanceGroup>())) ?? []).map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
-        let mapping = CategoryMapping(in: modelContext)
+        var mapping = CategoryMapping(in: modelContext)
 
         let mirrors = ((try? modelContext.fetch(
             FetchDescriptor<Transaction>(predicate: #Predicate { $0.groupShareID != nil })
@@ -52,7 +52,7 @@ enum FinanceGroupMirror {
             guard let transaction = transactionsByID[share.transactionID] else { continue }
             let title = title(for: transaction, group: groupsByID[transaction.groupID])
             let amount = -abs(share.amount)
-            let category = mapping.ownCategory(for: transaction.category, in: transaction.groupID)
+            let category = mapping.ownCategory(for: transaction.category, in: transaction.groupID, creatingFallbackIn: modelContext)
 
             if let mirror = mirrorsByShare[share.id] {
                 if mirror.title != title { mirror.title = title }
@@ -96,11 +96,18 @@ enum FinanceGroupMirror {
         return "\(base) · \(group.name)"
     }
 
+    // Alles, was sich nicht zuordnen laesst, landet in **einer** eigenen Kategorie -- ausdruecklich
+    // und sichtbar, nicht in "keiner": ohne Kategorie stand die Buchung leer in Liste und Kuchen
+    // und sah aus wie zufaellig einsortiert. Von hier aus ordnet man sie ueber die Regeln um.
+    static let fallbackCategoryName = String(localized: "Gruppe")
+    static let fallbackCategoryEmoji = "👥"
+
     // Welche eigene Kategorie eine Kategorie der Gruppe bekommt: die Zuordnung der Person, sonst
-    // dieselbe, wenn es sie bei ihr gibt, sonst keine.
+    // dieselbe, wenn es sie bei ihr gibt, sonst "Gruppe".
     struct CategoryMapping {
         private let rules: [UUID: [String: String]]
-        private let ownCategories: Set<String>
+        private var ownCategories: Set<String>
+        private var highestSortOrder: Int
 
         init(in modelContext: ModelContext) {
             var rules: [UUID: [String: String]] = [:]
@@ -108,12 +115,35 @@ enum FinanceGroupMirror {
                 rules[rule.groupID, default: [:]][rule.groupCategory] = rule.ownCategory
             }
             self.rules = rules
-            ownCategories = Set(((try? modelContext.fetch(FetchDescriptor<TransactionCategory>())) ?? []).map(\.name))
+            let categories = (try? modelContext.fetch(FetchDescriptor<TransactionCategory>())) ?? []
+            ownCategories = Set(categories.map(\.name))
+            highestSortOrder = categories.map(\.sortOrder).max() ?? -1
+        }
+
+        // Ob eine Kategorie der Gruppe ohne Regel bei dieser Person auskommt.
+        func isResolved(_ groupCategory: String, in groupID: UUID) -> Bool {
+            rules[groupID]?[groupCategory] != nil || ownCategories.contains(groupCategory)
         }
 
         func ownCategory(for groupCategory: String, in groupID: UUID) -> String {
             if let mapped = rules[groupID]?[groupCategory] { return mapped }
-            return ownCategories.contains(groupCategory) ? groupCategory : ""
+            if groupCategory.isEmpty { return "" }
+            return ownCategories.contains(groupCategory) ? groupCategory : FinanceGroupMirror.fallbackCategoryName
+        }
+
+        // Dasselbe, legt aber die Kategorie "Gruppe" an, sobald sie zum ersten Mal gebraucht wird.
+        mutating func ownCategory(for groupCategory: String, in groupID: UUID, creatingFallbackIn modelContext: ModelContext) -> String {
+            let name = ownCategory(for: groupCategory, in: groupID)
+            if name == FinanceGroupMirror.fallbackCategoryName, !ownCategories.contains(name) {
+                highestSortOrder += 1
+                modelContext.insert(TransactionCategory(
+                    name: name,
+                    emoji: FinanceGroupMirror.fallbackCategoryEmoji,
+                    sortOrder: highestSortOrder
+                ))
+                ownCategories.insert(name)
+            }
+            return name
         }
     }
 }

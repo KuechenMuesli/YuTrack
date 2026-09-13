@@ -132,3 +132,5 @@ nonisolated extension RemoteFinanceGroup: RemoteRecord {}
 nonisolated extension RemoteFinanceGroupTransaction: RemoteRecord {}
 nonisolated extension RemoteFinanceGroupShare: RemoteRecord {}
 nonisolated extension RemoteFinanceGroupCategoryRule: RemoteRecord {}
+nonisolated extension RemoteFinanceGroupCategory: RemoteRecord {}
+nonisolated extension RemoteFinanceGroupAttachment: RemoteRecord {}

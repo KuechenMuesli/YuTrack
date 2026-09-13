@@ -128,6 +128,27 @@
     "%@ %@" : {
       "shouldTranslate" : false
     },
+    "%@ %@ – %lld Buchungen" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ – %3$lld transactions"
+          }
+        }
+      }
+    },
+    "%@ → keine Kategorie" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ → no category"
+          }
+        }
+      }
+    },
     "%@ an Ausgaben" : {
       "localizations" : {
         "en" : {
@@ -1336,6 +1357,7 @@
       }
     },
     "Alle Ausgaben sind aufgeteilt." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1366,6 +1388,26 @@
         }
       }
     },
+    "Alle Kategorien" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All categories"
+          }
+        }
+      }
+    },
+    "Alle Mitglieder sehen diese Kategorie. Wie sie in deinen eigenen Finanzen heißt, legst du unter „Gruppe verwalten“ fest." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All members see this category. What it’s called in your own finances is set under “Manage group”."
+          }
+        }
+      }
+    },
     "Alle zurücksetzen" : {
       "localizations" : {
         "en" : {
@@ -1382,6 +1424,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "All done"
+          }
+        }
+      }
+    },
+    "Als Betrag eingeben" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter as amount"
           }
         }
       }
@@ -1459,6 +1512,26 @@
         }
       }
     },
+    "Am meisten ausgegeben für" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spent most on"
+          }
+        }
+      }
+    },
+    "An Ausgaben getragen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paid toward expenses"
+          }
+        }
+      }
+    },
     "An diesem Tag wurden keine Lebensmittel erfasst." : {
       "localizations" : {
         "en" : {
@@ -1496,6 +1569,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Other..."
+          }
+        }
+      }
+    },
+    "Anderer Prozentsatz …" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other percentage …"
           }
         }
       }
@@ -1552,6 +1636,38 @@
         }
       }
     },
+    "Anteil als Prozentsatz" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share as a percentage"
+          }
+        }
+      }
+    },
+    "Anteil an %@ – höchstens 100 Prozent." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share of %@ – at most 100 percent."
+          }
+        }
+      }
+    },
+    "Anteil an allen Anteilen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share of all shares"
+          }
+        }
+      }
+    },
     "Anwenden" : {
       "localizations" : {
         "en" : {
@@ -1563,6 +1679,7 @@
       }
     },
     "Anzeige" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1789,6 +1906,7 @@
       }
     },
     "Aus der Kasse" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1967,6 +2085,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Select"
+          }
+        }
+      }
+    },
+    "Auswertung" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analysis"
+          }
+        }
+      }
+    },
+    "Automatisch zugeordnet – bitte prüfen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapped automatically – please check"
           }
         }
       }
@@ -2259,6 +2398,16 @@
         }
       }
     },
+    "Betrag eingeben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter amount"
+          }
+        }
+      }
+    },
     "Betrag entfernen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2424,6 +2573,16 @@
         }
       }
     },
+    "Buchungen angelegt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions created"
+          }
+        }
+      }
+    },
     "Buchungen im gewählten Zeitraum" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2461,6 +2620,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete transactions?"
+          }
+        }
+      }
+    },
+    "Buchungen mit Anteil" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions with a share"
           }
         }
       }
@@ -2858,6 +3027,16 @@
         }
       }
     },
+    "Dein Anteil" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your share"
+          }
+        }
+      }
+    },
     "Dein Anteil wird in deinem Konto als Ausgabe gebucht." : {
       "localizations" : {
         "en" : {
@@ -3155,6 +3334,17 @@
         }
       }
     },
+    "Details zur Person" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details about this person"
+          }
+        }
+      }
+    },
     "Deutsch" : {
       "localizations" : {
         "en" : {
@@ -3447,11 +3637,22 @@
       }
     },
     "Die Gruppe hat noch keine Buchungen mit Kategorie." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The group has no bookings with a category yet."
+          }
+        }
+      }
+    },
+    "Die Gruppe hat noch keine Kategorien." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The group has no categories yet."
           }
         }
       }
@@ -3650,6 +3851,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This action cannot be undone."
+          }
+        }
+      }
+    },
+    "Diese Kategorie gibt es in der Gruppe schon." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This category already exists in the group."
           }
         }
       }
@@ -5741,6 +5952,16 @@
         }
       }
     },
+    "Gibt es die Kategorie bei dir nicht, wird die ähnlichste gewählt – anhand des Namens und, wenn nötig, mit dem Modell auf dem Gerät. Deine Wahl gilt auch für bestehende Buchungen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you don't have the category, the closest one is chosen – by name and, if needed, with the on-device model. Your choice also applies to existing bookings."
+          }
+        }
+      }
+    },
     "Gilt für alle, die ab jetzt beitreten. Wer schon dabei ist, behält seine Rechte – die lassen sich je Person ändern." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5769,6 +5990,37 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Applies to weight, height and the quantities on your shopping list. Values you already logged are converted, not overwritten. Nutrition values stay in grams. The date format only affects what is shown — export and import keep their fixed format."
+          }
+        }
+      }
+    },
+    "Gleich aufteilen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split equally"
+          }
+        }
+      }
+    },
+    "Gleicher Anteil" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equal share"
+          }
+        }
+      }
+    },
+    "Gleicher Anteil (%@)" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equal share (%@)"
           }
         }
       }
@@ -6151,12 +6403,43 @@
         }
       }
     },
+    "In die Kasse eingezahlt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deposited into the pot"
+          }
+        }
+      }
+    },
+    "In diesem Zeitraum gibt es nichts auszuwerten." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is nothing to analyze in this period."
+          }
+        }
+      }
+    },
     "In diesem Zeitraum hat niemand etwas getragen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nobody carried anything in this period."
+          }
+        }
+      }
+    },
+    "In diesem Zeitraum keine Anteile." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No shares in this period."
           }
         }
       }
@@ -6386,6 +6669,16 @@
         }
       }
     },
+    "Kategorie löschen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete category"
+          }
+        }
+      }
+    },
     "Kategorie löschen?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6393,6 +6686,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete category?"
+          }
+        }
+      }
+    },
+    "Kategorie suchen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search categories"
           }
         }
       }
@@ -6413,6 +6716,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Categories in your finances"
+          }
+        }
+      }
+    },
+    "Kategorien prüfen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check categories"
           }
         }
       }
@@ -6473,6 +6786,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No expenses"
+          }
+        }
+      }
+    },
+    "Keine Beiträge" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No contributions"
           }
         }
       }
@@ -6988,6 +7311,7 @@
       }
     },
     "Lege unten eine Buchung an." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7071,6 +7395,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Last 30 days"
+          }
+        }
+      }
+    },
+    "Letzte Anteile" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent shares"
           }
         }
       }
@@ -7483,6 +7817,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "max %@"
+          }
+        }
+      }
+    },
+    "Mehr als den offenen Rest kannst du nicht übernehmen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can’t take over more than the open remainder."
           }
         }
       }
@@ -8461,6 +8805,16 @@
         }
       }
     },
+    "Ohne Kategorie" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No category"
+          }
+        }
+      }
+    },
     "Ohne Kategorien: %@" : {
       "localizations" : {
         "en" : {
@@ -8741,6 +9095,58 @@
         }
       }
     },
+    "Prozent" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Percent"
+          }
+        }
+      }
+    },
+    "Prozent der ganzen Ausgabe (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Percent of the whole expense (%@)."
+          }
+        }
+      }
+    },
+    "Prozent eingeben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter percent"
+          }
+        }
+      }
+    },
+    "Prozent von %@ – dem Teil, der nicht aus der Kasse kommt." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Percent of %@ – the part not paid from the pot."
+          }
+        }
+      }
+    },
+    "Prozentsatz" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Percentage"
+          }
+        }
+      }
+    },
     "Quelle" : {
       "localizations" : {
         "en" : {
@@ -8793,6 +9199,7 @@
       }
     },
     "Rest gleich aufteilen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8987,6 +9394,17 @@
         }
       }
     },
+    "Seite" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Side"
+          }
+        }
+      }
+    },
     "Seite %lld von %lld" : {
       "localizations" : {
         "de" : {
@@ -9041,6 +9459,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Share backup"
+          }
+        }
+      }
+    },
+    "Sicht" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View"
           }
         }
       }
@@ -10051,6 +10479,16 @@
         }
       }
     },
+    "von insgesamt %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "of %@ in total"
+          }
+        }
+      }
+    },
     "Von jeder Buchung bleibt eine erhalten – die mit den meisten Angaben, also mit Beleg oder Verknüpfung zu einer wiederkehrenden Buchung." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10589,6 +11027,16 @@
         }
       }
     },
+    "Zahlen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Numbers"
+          }
+        }
+      }
+    },
     "Zeigt am Ende jeder Zeile, wer den Artikel aufgeschrieben hat. Nur in geteilten Listen." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10875,46 +11323,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingredients"
-          }
-        }
-      }
-    },
-    "Kategorien prüfen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check categories"
-          }
-        }
-      }
-    },
-    "%@ → keine Kategorie" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ → no category"
-          }
-        }
-      }
-    },
-    "Automatisch zugeordnet – bitte prüfen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mapped automatically – please check"
-          }
-        }
-      }
-    },
-    "Gibt es die Kategorie bei dir nicht, wird die ähnlichste gewählt – anhand des Namens und, wenn nötig, mit dem Modell auf dem Gerät. Deine Wahl gilt auch für bestehende Buchungen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "If you don't have the category, the closest one is chosen – by name and, if needed, with the on-device model. Your choice also applies to existing bookings."
           }
         }
       }

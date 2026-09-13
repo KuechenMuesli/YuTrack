@@ -70,6 +70,34 @@ nonisolated struct RemoteFinanceGroupCategoryRule: Codable, Equatable, Sendable,
     var isDeleted: Bool { deletedAt != nil }
 }
 
+nonisolated struct RemoteFinanceGroupCategory: Codable, Equatable, Sendable, Identifiable {
+    var id: UUID
+    var groupID: UUID
+    var name: String
+    var emoji: String
+    var sortOrder: Int
+    var createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+
+    var isDeleted: Bool { deletedAt != nil }
+}
+
+nonisolated struct RemoteFinanceGroupAttachment: Codable, Equatable, Sendable, Identifiable {
+    var id: UUID
+    var transactionID: UUID
+    var groupID: UUID
+    var createdBy: UUID?
+    var fileName: String
+    var typeIdentifier: String
+    var storagePath: String?
+    var createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+
+    var isDeleted: Bool { deletedAt != nil }
+}
+
 nonisolated struct FinanceGroupInvite: Codable, Equatable, Sendable {
     var code: String
     var groupID: UUID
@@ -92,6 +120,8 @@ nonisolated enum FinanceGroupRecordKind: Sendable {
     case transactions
     case shares
     case categoryRules
+    case categories
+    case attachments
 }
 
 nonisolated protocol FinanceGroupService: Sendable {
@@ -101,11 +131,18 @@ nonisolated protocol FinanceGroupService: Sendable {
     func members(ofGroups groupIDs: [UUID]) async throws -> [RemoteFinanceGroupMember]
 
     func categoryRules(changedSince: Date?) async throws -> [RemoteFinanceGroupCategoryRule]
+    func categories(inGroups groupIDs: [UUID], changedSince: Date?) async throws -> [RemoteFinanceGroupCategory]
+    func attachments(inGroups groupIDs: [UUID], changedSince: Date?) async throws -> [RemoteFinanceGroupAttachment]
 
     func upsert(groups: [RemoteFinanceGroup]) async throws
     func upsert(transactions: [RemoteFinanceGroupTransaction]) async throws
     func upsert(shares: [RemoteFinanceGroupShare]) async throws
     func upsert(categoryRules: [RemoteFinanceGroupCategoryRule]) async throws
+    func upsert(categories: [RemoteFinanceGroupCategory]) async throws
+    func upsert(attachments: [RemoteFinanceGroupAttachment]) async throws
+    func uploadAttachment(_ data: Data, groupID: UUID, attachmentID: UUID) async throws -> String
+    func downloadAttachment(path: String) async throws -> Data
+    func deleteAttachment(path: String) async throws
     func markDeleted(_ ids: [UUID], of kind: FinanceGroupRecordKind) async throws
     func stamps(of kind: FinanceGroupRecordKind, since: Date) async throws -> [RemoteRowStamp]
 
@@ -126,6 +163,13 @@ nonisolated struct UnconfiguredFinanceGroupService: FinanceGroupService {
     func shares(inGroups groupIDs: [UUID], changedSince: Date?) async throws -> [RemoteFinanceGroupShare] { throw BackendError.notConfigured }
     func members(ofGroups groupIDs: [UUID]) async throws -> [RemoteFinanceGroupMember] { throw BackendError.notConfigured }
     func categoryRules(changedSince: Date?) async throws -> [RemoteFinanceGroupCategoryRule] { throw BackendError.notConfigured }
+    func categories(inGroups groupIDs: [UUID], changedSince: Date?) async throws -> [RemoteFinanceGroupCategory] { throw BackendError.notConfigured }
+    func attachments(inGroups groupIDs: [UUID], changedSince: Date?) async throws -> [RemoteFinanceGroupAttachment] { throw BackendError.notConfigured }
+    func upsert(categories: [RemoteFinanceGroupCategory]) async throws { throw BackendError.notConfigured }
+    func upsert(attachments: [RemoteFinanceGroupAttachment]) async throws { throw BackendError.notConfigured }
+    func uploadAttachment(_ data: Data, groupID: UUID, attachmentID: UUID) async throws -> String { throw BackendError.notConfigured }
+    func downloadAttachment(path: String) async throws -> Data { throw BackendError.notConfigured }
+    func deleteAttachment(path: String) async throws { throw BackendError.notConfigured }
     func upsert(groups: [RemoteFinanceGroup]) async throws { throw BackendError.notConfigured }
     func upsert(transactions: [RemoteFinanceGroupTransaction]) async throws { throw BackendError.notConfigured }
     func upsert(shares: [RemoteFinanceGroupShare]) async throws { throw BackendError.notConfigured }

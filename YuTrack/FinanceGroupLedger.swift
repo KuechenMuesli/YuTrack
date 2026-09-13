@@ -91,3 +91,74 @@ nonisolated enum FinanceGroupLedger {
         }
     }
 }
+
+// Ein Anteil als Prozentsatz -- vorgeschlagen werden der gleiche Anteil aller Mitglieder, die
+// Haelfte und alles; jeder andere Wert bis 100 laesst sich tippen. Rein und per `swift`
+// pruefbar. **Bezugsgroesse jedes Prozentsatzes ist der ganze Betrag der Buchung**: bei 100 EUR,
+// davon 50 aus der Kasse, sind 25 EUR fuer ein Mitglied 25 % -- nicht 50 % vom Rest. Nur der
+// gleiche Anteil teilt den Rest ohne Kasse, weil er genau das meint.
+nonisolated enum FinanceGroupSplit {
+    enum Suggestion: Equatable {
+        case equalShare(memberCount: Int)
+        case percent(Double)
+    }
+
+    // Der gleiche Anteil steht vorn, weil er der haeufigste ist -- ausser er faellt mit der
+    // Haelfte oder mit allem zusammen, dann gibt es ihn nur einmal.
+    static func suggestions(memberCount: Int) -> [Suggestion] {
+        var result: [Suggestion] = []
+        if memberCount > 2 {
+            result.append(.equalShare(memberCount: memberCount))
+        }
+        result.append(.percent(50))
+        result.append(.percent(100))
+        return result
+    }
+
+    // `totalCents` ist der ganze Betrag, `remainderCents` das, was nicht aus der Kasse kommt.
+    // Der gleiche Anteil ist auf den Cent das, was `equalSplit` dem Ersten gibt; ein Prozentsatz
+    // wird kaufmaennisch gerundet.
+    static func cents(for suggestion: Suggestion, totalCents: Int, remainderCents: Int) -> Int {
+        switch suggestion {
+        case .equalShare(let count):
+            return FinanceGroupLedger.equalSplit(FinanceGroupLedger.amount(cents: remainderCents), count: count).first.map(FinanceGroupLedger.cents) ?? 0
+        case .percent(let value):
+            return cents(percent: value, ofCents: totalCents)
+        }
+    }
+
+    static func cents(percent: Double, ofCents total: Int) -> Int {
+        max(0, Int((Double(total) * percent / 100).rounded()))
+    }
+
+    static func percent(cents: Int, ofCents total: Int) -> Double {
+        guard total > 0 else { return 0 }
+        return Double(cents) * 100 / Double(total)
+    }
+
+    // Was jemand als Prozent tippt: Komma oder Punkt, hoechstens 100, nichts Negatives.
+    static func parsePercent(_ text: String) -> Double? {
+        let cleaned = text.replacingOccurrences(of: ",", with: ".")
+            .replacingOccurrences(of: "%", with: "")
+            .trimmingCharacters(in: .whitespaces)
+        guard !cleaned.isEmpty, let value = Double(cleaned), value >= 0 else { return nil }
+        return min(100, value)
+    }
+
+    static func percentString(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...1)))
+    }
+
+    // Der Vorschlag beschriftet sich mit dem, was er ergibt -- bei einer Kasse ist der gleiche
+    // Anteil eben nicht ein Drittel des Ganzen.
+    static func label(for suggestion: Suggestion, totalCents: Int, remainderCents: Int) -> String {
+        let percent: Double
+        switch suggestion {
+        case .equalShare:
+            percent = self.percent(cents: cents(for: suggestion, totalCents: totalCents, remainderCents: remainderCents), ofCents: totalCents)
+        case .percent(let value):
+            percent = value
+        }
+        return "\(percentString(percent)) %"
+    }
+}

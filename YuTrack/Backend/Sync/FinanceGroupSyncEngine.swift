@@ -20,6 +20,7 @@ final class FinanceGroupSyncEngine {
     private var passMarks = SyncPassMarks()
     private var pushMarks = SyncPassMarks()
     private let remoteGroups = RemoteReplica<RemoteFinanceGroup>()
+    private let attachmentDigests = BlobDigestCache()
 
     init(backend: BackendEnvironment = .shared) {
         self.backend = backend
@@ -45,10 +46,12 @@ final class FinanceGroupSyncEngine {
         // Grabstein fuer die anderen wird.
         let groupIDs = ((try? modelContext.fetch(FetchDescriptor<FinanceGroup>())) ?? []).map(\.id)
         removeOrphans(outside: Set(groupIDs), state: &state, in: modelContext)
+        await syncCategories(groupIDs: groupIDs, state: &state, in: modelContext)
         await syncTransactions(groupIDs: groupIDs, userID: userID, state: &state, in: modelContext)
         await syncShares(groupIDs: groupIDs, userID: userID, state: &state, in: modelContext)
+        await syncAttachments(groupIDs: groupIDs, userID: userID, state: &state, in: modelContext)
         await syncCategoryRules(userID: userID, state: &state, in: modelContext)
-        await refreshMembers(groupIDs: groupIDs, userID: userID)
+        await refreshMembers(groupIDs: groupIDs, userID: userID, in: modelContext)
 
         FinanceGroupMirror.reconcile(userID: userID, mirrored: &state.mirrored, in: modelContext)
         // Was sich nicht beim Namen zuordnen liess, bekommt jetzt seine Kategorie -- danach
@@ -107,6 +110,26 @@ final class FinanceGroupSyncEngine {
             pushMarks.settle(FinanceGroupShare.self, mark, succeeded: failureCount == failures)
         }
 
+        if let mark = pushMarks.pending(FinanceGroupCategory.self) {
+            let failures = failureCount
+            let categories = keyed(FinanceGroupCategory.self, \.id, in: modelContext)
+            await pushPending(local: categories.mapValues(Self.fingerprint(of:)), state: &state.categories, kind: .categories) { ids in
+                try await self.backend.financeGroups.upsert(categories: ids.compactMap { categories[$0] }.map(Self.payload(of:)))
+            }
+            pushMarks.settle(FinanceGroupCategory.self, mark, succeeded: failureCount == failures)
+        }
+
+        // Die Zeilen der Belege gehen sofort hinaus, die Dateien bleiben beim Takt -- ein paar
+        // Megabyte gehoeren nicht an jede Speicherung, dieselbe Regel wie bei den eigenen Belegen.
+        if let mark = pushMarks.pending(FinanceGroupAttachment.self) {
+            let failures = failureCount
+            let attachments = keyed(FinanceGroupAttachment.self, \.id, in: modelContext)
+            await pushPending(local: attachments.mapValues(Self.fingerprint(of:)), state: &state.attachments, kind: .attachments) { ids in
+                try await self.backend.financeGroups.upsert(attachments: ids.compactMap { attachments[$0] }.map(Self.payload(of:)))
+            }
+            pushMarks.settle(FinanceGroupAttachment.self, mark, succeeded: failureCount == failures)
+        }
+
         if let mark = pushMarks.pending(FinanceGroupCategoryRule.self) {
             let failures = failureCount
             let rules = keyed(FinanceGroupCategoryRule.self, \.id, in: modelContext)
@@ -152,10 +175,19 @@ final class FinanceGroupSyncEngine {
             .filter { $0.groupID == groupID }
         let shares = ((try? modelContext.fetch(FetchDescriptor<FinanceGroupShare>())) ?? [])
             .filter { $0.groupID == groupID }
+        let categories = ((try? modelContext.fetch(FetchDescriptor<FinanceGroupCategory>())) ?? [])
+            .filter { $0.groupID == groupID }
+        let attachments = ((try? modelContext.fetch(FetchDescriptor<FinanceGroupAttachment>())) ?? [])
+            .filter { $0.groupID == groupID }
 
         state.groups[groupID] = nil
         for transaction in transactions { state.transactions[transaction.id] = nil }
         for share in shares { state.shares[share.id] = nil }
+        for category in categories { state.categories[category.id] = nil }
+        for attachment in attachments {
+            state.attachments[attachment.id] = nil
+            state.attachmentFiles[attachment.id] = nil
+        }
         state.save(for: userID)
         remoteGroups.forget()
 
@@ -163,7 +195,9 @@ final class FinanceGroupSyncEngine {
         // Bindung an den Anteil sind sie gewoehnliche Buchungen, die der Spiegel nicht anfasst.
         FinanceGroupMirror.detach(shareIDs: Set(shares.map(\.id)), in: modelContext)
         for share in shares { modelContext.delete(share) }
+        for attachment in attachments { modelContext.delete(attachment) }
         for transaction in transactions { modelContext.delete(transaction) }
+        for category in categories { modelContext.delete(category) }
         modelContext.delete(group)
         _ = persist(modelContext)
     }
@@ -374,6 +408,216 @@ final class FinanceGroupSyncEngine {
         }
     }
 
+    private func syncCategories(groupIDs: [UUID], state: inout FinanceGroupSyncState, in modelContext: ModelContext) async {
+        guard !groupIDs.isEmpty else { return }
+        guard let remote = await loaded({ try await self.backend.financeGroups.categories(inGroups: groupIDs, changedSince: nil) }, "Gruppenkategorien") else { return }
+        let signature = RemoteSignature.of(remote) &+ UInt64(groupIDs.count)
+        guard let mark = passMarks.pending(FinanceGroupCategory.self, remote: signature) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(FinanceGroupCategory.self, mark, succeeded: failureCount == failures) }
+
+        let groups = Set(groupIDs)
+        let byID = keyed(FinanceGroupCategory.self, \.id, in: modelContext).filter { groups.contains($0.value.groupID) }
+        let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+        guard let plan = plan(
+            local: byID.mapValues(Self.fingerprint(of:)),
+            known: state.categories,
+            remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
+            remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id)),
+            localCount: byID.count,
+            remoteCount: remoteByID.count
+        ) else { return }
+
+        for id in plan.apply {
+            guard let payload = remoteByID[id] else { continue }
+            let category = byID[id] ?? {
+                let created = FinanceGroupCategory(
+                    groupID: payload.groupID, name: payload.name, emoji: payload.emoji,
+                    sortOrder: payload.sortOrder, createdAt: payload.createdAt
+                )
+                created.id = payload.id
+                modelContext.insert(created)
+                return created
+            }()
+            category.groupID = payload.groupID
+            category.name = payload.name
+            category.emoji = payload.emoji
+            category.sortOrder = payload.sortOrder
+            state.categories[id] = Self.fingerprint(of: payload)
+            tally.applied += 1
+        }
+
+        for id in plan.deleteLocally {
+            guard let category = byID[id] else { continue }
+            modelContext.delete(category)
+            state.categories[id] = nil
+            tally.removed += 1
+        }
+
+        for id in plan.push {
+            guard let category = byID[id] else { continue }
+            let payload = Self.payload(of: category)
+            await push(state: &state.categories, id: id, fingerprint: Self.fingerprint(of: payload)) {
+                try await self.backend.financeGroups.upsert(categories: [payload])
+            }
+        }
+
+        for id in plan.deleteOnServer {
+            guard var payload = remoteByID[id] else { continue }
+            payload.deletedAt = Date()
+            await push(state: &state.categories, id: id, fingerprint: nil) {
+                try await self.backend.financeGroups.upsert(categories: [payload])
+            }
+        }
+    }
+
+    // Belege in zwei Schritten wie bei den eigenen Finanzen: erst die Zeilen, dann die Dateien.
+    private func syncAttachments(groupIDs: [UUID], userID: UUID, state: inout FinanceGroupSyncState, in modelContext: ModelContext) async {
+        guard !groupIDs.isEmpty else { return }
+        guard let remote = await loaded({ try await self.backend.financeGroups.attachments(inGroups: groupIDs, changedSince: nil) }, "Gruppenbelege") else { return }
+        let signature = RemoteSignature.of(remote) &+ UInt64(groupIDs.count)
+        guard let mark = passMarks.pending(FinanceGroupAttachment.self, remote: signature) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(FinanceGroupAttachment.self, mark, succeeded: failureCount == failures) }
+
+        let groups = Set(groupIDs)
+        let byID = keyed(FinanceGroupAttachment.self, \.id, in: modelContext).filter { groups.contains($0.value.groupID) }
+        let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let transactionIDs = Set(((try? modelContext.fetch(FetchDescriptor<FinanceGroupTransaction>())) ?? []).map(\.id))
+
+        guard let plan = plan(
+            local: byID.mapValues(Self.fingerprint(of:)),
+            known: state.attachments,
+            remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
+            remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id)),
+            localCount: byID.count,
+            remoteCount: remoteByID.count
+        ) else { return }
+
+        for id in plan.apply {
+            guard let payload = remoteByID[id] else { continue }
+            // Ohne seine Buchung hat ein Beleg nirgends hin -- beim naechsten Durchgang ist sie da.
+            guard transactionIDs.contains(payload.transactionID) else { continue }
+            let attachment = byID[id] ?? {
+                let created = FinanceGroupAttachment(
+                    transactionID: payload.transactionID, groupID: payload.groupID,
+                    fileName: payload.fileName, typeIdentifier: payload.typeIdentifier,
+                    createdBy: payload.createdBy, createdAt: payload.createdAt
+                )
+                created.id = payload.id
+                modelContext.insert(created)
+                return created
+            }()
+            attachment.transactionID = payload.transactionID
+            attachment.groupID = payload.groupID
+            attachment.fileName = payload.fileName
+            attachment.typeIdentifier = payload.typeIdentifier
+            attachment.createdBy = payload.createdBy
+            state.attachments[id] = Self.fingerprint(of: payload)
+            tally.applied += 1
+        }
+
+        for id in plan.deleteLocally {
+            guard let attachment = byID[id] else { continue }
+            modelContext.delete(attachment)
+            state.attachments[id] = nil
+            state.attachmentFiles[id] = nil
+            tally.removed += 1
+        }
+
+        for id in plan.push {
+            guard let attachment = byID[id] else { continue }
+            let payload = Self.payload(of: attachment)
+            await push(state: &state.attachments, id: id, fingerprint: Self.fingerprint(of: payload)) {
+                try await self.backend.financeGroups.upsert(attachments: [payload])
+            }
+        }
+
+        for id in plan.deleteOnServer {
+            guard var payload = remoteByID[id] else { continue }
+            payload.deletedAt = Date()
+            // Die Datei bleibt liegen -- ein Grabstein laesst sich zurueckholen, eine Datei nicht.
+            await push(state: &state.attachments, id: id, fingerprint: nil) {
+                try await self.backend.financeGroups.upsert(attachments: [payload])
+            }
+            state.attachmentFiles[id] = nil
+        }
+
+        // Der Pfad steht nicht im Fingerabdruck -- also unabhaengig vom Plan nachziehen, aus
+        // einem frischen Fetch, damit ein eben angelegter Beleg nicht ohne Pfad bleibt.
+        let current = keyed(FinanceGroupAttachment.self, \.id, in: modelContext)
+        for (id, payload) in remoteByID where !payload.isDeleted {
+            guard let attachment = current[id], attachment.remoteStoragePath != payload.storagePath else { continue }
+            attachment.remoteStoragePath = payload.storagePath
+        }
+
+        await syncAttachmentFiles(
+            attachments: current.values.filter { groups.contains($0.groupID) },
+            remotePaths: remoteByID.compactMapValues(\.storagePath),
+            state: &state
+        )
+    }
+
+    private func syncAttachmentFiles(
+        attachments: [FinanceGroupAttachment],
+        remotePaths: [UUID: String],
+        state: inout FinanceGroupSyncState
+    ) async {
+        for attachment in attachments {
+            let known = state.attachmentFiles[attachment.id]
+            let remotePath = remotePaths[attachment.id] ?? attachment.remoteStoragePath
+
+            if let digest = attachmentDigests.digest(of: attachment, data: { attachment.data }) {
+                if digest == known, remotePath == nil {
+                    attachment.data = nil
+                    attachmentDigests.remember(attachment, digest: nil)
+                    state.attachmentFiles[attachment.id] = nil
+                    continue
+                }
+                guard digest != known, let data = attachment.data else { continue }
+                do {
+                    let path = try await backend.financeGroups.uploadAttachment(data, groupID: attachment.groupID, attachmentID: attachment.id)
+                    attachment.remoteStoragePath = path
+                    let payload = Self.payload(of: attachment)
+                    try await backend.financeGroups.upsert(attachments: [payload])
+                    state.attachmentFiles[attachment.id] = digest
+                    state.attachments[attachment.id] = Self.fingerprint(of: payload)
+                } catch {
+                    report(error, "Belegdatei")
+                }
+                continue
+            }
+
+            if known != nil {
+                do {
+                    if let path = attachment.remoteStoragePath {
+                        try await backend.financeGroups.deleteAttachment(path: path)
+                    }
+                    attachment.remoteStoragePath = nil
+                    try await backend.financeGroups.upsert(attachments: [Self.payload(of: attachment)])
+                    state.attachmentFiles[attachment.id] = nil
+                } catch {
+                    report(error, "Belegdatei")
+                }
+                continue
+            }
+
+            if let path = remotePath {
+                do {
+                    let data = try await backend.financeGroups.downloadAttachment(path: path)
+                    attachment.data = data
+                    attachment.remoteStoragePath = path
+                    let digest = ShoppingSyncFingerprint.image(data)
+                    attachmentDigests.remember(attachment, digest: digest)
+                    state.attachmentFiles[attachment.id] = digest
+                } catch {
+                    report(error, "Belegdatei laden")
+                }
+            }
+        }
+    }
+
     private let remoteCategoryRules = RemoteReplica<RemoteFinanceGroupCategoryRule>()
 
     private func syncCategoryRules(userID: UUID, state: inout FinanceGroupSyncState, in modelContext: ModelContext) async {
@@ -441,7 +685,7 @@ final class FinanceGroupSyncEngine {
 
     // Mitglieder samt Namen -- fuer die Anzeige, nicht fuer den Bestand. Faellt es aus, bleibt das
     // Verzeichnis, wie es war.
-    private func refreshMembers(groupIDs: [UUID], userID: UUID) async {
+    private func refreshMembers(groupIDs: [UUID], userID: UUID, in modelContext: ModelContext) async {
         guard !groupIDs.isEmpty else {
             FinanceGroupDirectory.shared.update(currentUserID: userID, members: [])
             return
@@ -449,11 +693,40 @@ final class FinanceGroupSyncEngine {
         do {
             let members = try await backend.financeGroups.members(ofGroups: groupIDs)
             let profiles = try await backend.shopping.profiles(ids: Array(Set(members.map(\.userID))))
+            let photos = await profilePhotos(for: profiles, userID: userID, in: modelContext)
             FinanceGroupDirectory.shared.update(currentUserID: userID, members: members)
-            ShoppingMemberDirectory.shared.merge(profiles: profiles)
+            ShoppingMemberDirectory.shared.merge(profiles: profiles, photos: photos)
         } catch {
             report(error, "Mitglieder")
         }
+    }
+
+    // Die Bilder der Mitglieder -- wie beim Einkauf nur geholt, wenn sich das Profil bewegt hat
+    // (`updatedAt`), und das eigene aus den Einstellungen, damit man sich selbst auch sieht.
+    private var memberPhotos: [UUID: (updatedAt: Date, data: Data)] = [:]
+
+    private func profilePhotos(for profiles: [RemoteProfile], userID: UUID, in modelContext: ModelContext) async -> [UUID: Data] {
+        var photos: [UUID: Data] = [:]
+        let settings = (try? modelContext.fetch(FetchDescriptor<UserSettings>()))?.first
+        if let own = settings?.shareAvatarPhotoData {
+            photos[userID] = own
+        }
+        for profile in profiles where profile.userID != userID {
+            guard let path = profile.avatarPath else {
+                memberPhotos[profile.userID] = nil
+                continue
+            }
+            if let updatedAt = profile.updatedAt, let cached = memberPhotos[profile.userID], cached.updatedAt == updatedAt {
+                photos[profile.userID] = cached.data
+                continue
+            }
+            guard let data = try? await backend.images.downloadProfilePhoto(path: path) else { continue }
+            photos[profile.userID] = data
+            if let updatedAt = profile.updatedAt {
+                memberPhotos[profile.userID] = (updatedAt, data)
+            }
+        }
+        return photos
     }
 
     private func removeOrphans(outside groups: Set<UUID>, state: inout FinanceGroupSyncState, in modelContext: ModelContext) {
@@ -461,6 +734,17 @@ final class FinanceGroupSyncEngine {
         where !groups.contains(transaction.groupID) {
             state.transactions[transaction.id] = nil
             modelContext.delete(transaction)
+        }
+        for category in (try? modelContext.fetch(FetchDescriptor<FinanceGroupCategory>())) ?? []
+        where !groups.contains(category.groupID) {
+            state.categories[category.id] = nil
+            modelContext.delete(category)
+        }
+        for attachment in (try? modelContext.fetch(FetchDescriptor<FinanceGroupAttachment>())) ?? []
+        where !groups.contains(attachment.groupID) {
+            state.attachments[attachment.id] = nil
+            state.attachmentFiles[attachment.id] = nil
+            modelContext.delete(attachment)
         }
         let orphanedShares = ((try? modelContext.fetch(FetchDescriptor<FinanceGroupShare>())) ?? [])
             .filter { !groups.contains($0.groupID) }
@@ -624,6 +908,43 @@ final class FinanceGroupSyncEngine {
 
     private static func fingerprint(of payload: RemoteFinanceGroupCategoryRule) -> String {
         ShoppingSyncFingerprint.digest([payload.groupID.uuidString, payload.groupCategory, payload.ownCategory, payload.isAutomatic ? "1" : "0"])
+    }
+
+    private static func fingerprint(of category: FinanceGroupCategory) -> String {
+        ShoppingSyncFingerprint.digest([category.groupID.uuidString, category.name, category.emoji, String(category.sortOrder)])
+    }
+
+    private static func fingerprint(of payload: RemoteFinanceGroupCategory) -> String {
+        ShoppingSyncFingerprint.digest([payload.groupID.uuidString, payload.name, payload.emoji, String(payload.sortOrder)])
+    }
+
+    private static func payload(of category: FinanceGroupCategory) -> RemoteFinanceGroupCategory {
+        RemoteFinanceGroupCategory(
+            id: category.id, groupID: category.groupID, name: category.name, emoji: category.emoji,
+            sortOrder: category.sortOrder, createdAt: category.createdAt, updatedAt: Date(), deletedAt: nil
+        )
+    }
+
+    private static func fingerprint(of attachment: FinanceGroupAttachment) -> String {
+        ShoppingSyncFingerprint.digest([
+            attachment.transactionID.uuidString, attachment.groupID.uuidString,
+            attachment.fileName, attachment.typeIdentifier, moment(attachment.createdAt)
+        ])
+    }
+
+    private static func fingerprint(of payload: RemoteFinanceGroupAttachment) -> String {
+        ShoppingSyncFingerprint.digest([
+            payload.transactionID.uuidString, payload.groupID.uuidString,
+            payload.fileName, payload.typeIdentifier, moment(payload.createdAt)
+        ])
+    }
+
+    private static func payload(of attachment: FinanceGroupAttachment) -> RemoteFinanceGroupAttachment {
+        RemoteFinanceGroupAttachment(
+            id: attachment.id, transactionID: attachment.transactionID, groupID: attachment.groupID,
+            createdBy: attachment.createdBy, fileName: attachment.fileName, typeIdentifier: attachment.typeIdentifier,
+            storagePath: attachment.remoteStoragePath, createdAt: attachment.createdAt, updatedAt: Date(), deletedAt: nil
+        )
     }
 
     private static func payload(of rule: FinanceGroupCategoryRule, userID: UUID) -> RemoteFinanceGroupCategoryRule {

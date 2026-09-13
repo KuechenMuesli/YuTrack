@@ -124,3 +124,59 @@ final class FinanceGroupCategoryRule {
         self.isAutomatic = isAutomatic
     }
 }
+
+// Die Kategorien einer Gruppe -- gemeinsam, nicht die eigenen: alle Mitglieder sehen dieselbe
+// Kachel mit demselben Symbol. Wie sie in den eigenen Finanzen heisst, sagt
+// `FinanceGroupCategoryRule`.
+@Model
+final class FinanceGroupCategory {
+    var id: UUID = UUID()
+    var groupID: UUID = UUID()
+    var name: String = ""
+    var emoji: String = ""
+    var sortOrder: Int = 0
+    var createdAt: Date = Date()
+
+    init(groupID: UUID, name: String, emoji: String, sortOrder: Int, createdAt: Date = Date()) {
+        self.groupID = groupID
+        self.name = name
+        self.emoji = emoji
+        self.sortOrder = sortOrder
+        self.createdAt = createdAt
+    }
+}
+
+// Ein Beleg an einer Gruppenbuchung -- dieselbe Machart wie `TransactionAttachment`, aber ohne
+// Beziehung: der Abgleich reicht ihn einzeln durch, die Datei liegt in Storage unter der Gruppe.
+@Model
+final class FinanceGroupAttachment {
+    var id: UUID = UUID()
+    var transactionID: UUID = UUID()
+    var groupID: UUID = UUID()
+    var createdBy: UUID?
+    var fileName: String = ""
+    var typeIdentifier: String = ""
+    var createdAt: Date = Date()
+
+    @Attribute(.externalStorage) var data: Data?
+
+    var remoteStoragePath: String?
+
+    init(
+        transactionID: UUID,
+        groupID: UUID,
+        fileName: String,
+        typeIdentifier: String,
+        data: Data? = nil,
+        createdBy: UUID? = nil,
+        createdAt: Date = Date()
+    ) {
+        self.transactionID = transactionID
+        self.groupID = groupID
+        self.fileName = fileName
+        self.typeIdentifier = typeIdentifier
+        self.data = data
+        self.createdBy = createdBy
+        self.createdAt = createdAt
+    }
+}

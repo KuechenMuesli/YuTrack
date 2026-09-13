@@ -60,39 +60,62 @@ nonisolated enum SuggestionMatcher {
     }
 }
 
+// Die Chips ueber der Tastatur -- dieselbe Reihe in der Einkaufsliste, bei den Buchungstiteln
+// und bei den Prozentvorschlaegen der Gruppen. `onDone` haengt rechts ein "Fertig" an, fuer
+// Zifferntastaturen ohne Eingabetaste.
 struct SuggestionChipsRow: View {
     let suggestions: [InputSuggestion]
     let accent: Color
     let onSelect: (InputSuggestion) -> Void
+    var onDone: (() -> Void)? = nil
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(suggestions) { suggestion in
-                    Button {
-                        onSelect(suggestion)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text(suggestion.title)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(.primary)
+        HStack(spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(suggestions) { suggestion in
+                        Button {
+                            onSelect(suggestion)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(suggestion.title)
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(.primary)
 
-                            if let detail = suggestion.detail {
-                                Text(detail)
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(accent)
+                                if let detail = suggestion.detail {
+                                    Text(detail)
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(accent)
+                                }
                             }
+                            .lineLimit(1)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(Color(uiColor: .secondarySystemBackground), in: Capsule())
                         }
-                        .lineLimit(1)
-                        .padding(.horizontal, 12)
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .frame(maxHeight: .infinity)
+            }
+
+            // Wie ein Chip gebaut, nicht als System-Knopf: der bekam in der Tastaturleiste
+            // weder Farbe noch Beruehrungen ab.
+            if let onDone {
+                Button(action: onDone) {
+                    Text("Fertig")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(accent)
+                        .padding(.horizontal, 14)
                         .padding(.vertical, 7)
                         .background(Color(uiColor: .secondarySystemBackground), in: Capsule())
-                    }
-                    .buttonStyle(.plain)
+                        .contentShape(Capsule())
                 }
+                .buttonStyle(.plain)
+                .fixedSize()
+                .padding(.trailing, 12)
             }
-            .padding(.horizontal, 12)
-            .frame(maxHeight: .infinity)
         }
     }
 }
@@ -133,12 +156,14 @@ final class SuggestionInputAccessoryView: UIInputView {
     func update(
         suggestions: [InputSuggestion],
         accent: Color,
-        onSelect: @escaping (InputSuggestion) -> Void
+        onSelect: @escaping (InputSuggestion) -> Void,
+        onDone: (() -> Void)? = nil
     ) {
         hostingController.rootView = SuggestionChipsRow(
             suggestions: suggestions,
             accent: accent,
-            onSelect: onSelect
+            onSelect: onSelect,
+            onDone: onDone
         )
     }
 }
@@ -151,9 +176,10 @@ final class SuggestionAccessoryController {
         accent: Color,
         background: UIColor?,
         to textField: UITextField,
-        onSelect: @escaping (InputSuggestion) -> Void
+        onSelect: @escaping (InputSuggestion) -> Void,
+        onDone: (() -> Void)? = nil
     ) {
-        guard !suggestions.isEmpty else {
+        guard !suggestions.isEmpty || onDone != nil else {
             guard textField.inputAccessoryView != nil else { return }
             textField.inputAccessoryView = nil
             reloadIfNeeded(textField)
@@ -162,7 +188,7 @@ final class SuggestionAccessoryController {
 
         let bar = accessoryView ?? SuggestionInputAccessoryView(background: background)
         accessoryView = bar
-        bar.update(suggestions: suggestions, accent: accent, onSelect: onSelect)
+        bar.update(suggestions: suggestions, accent: accent, onSelect: onSelect, onDone: onDone)
 
         guard textField.inputAccessoryView !== bar else { return }
         textField.inputAccessoryView = bar

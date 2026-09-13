@@ -21,6 +21,22 @@ Konkret bedeutet das in diesem Projekt:
   (Finanzkategorien sind nach Nutzungshäufigkeit sortiert, siehe `sortedCategories` in
   [AddTransactionView.swift](YuTrack/Views/AddTransactionView.swift:51); die zuletzt benutzte
   Einkaufsliste wird beim Start direkt geöffnet).
+- **Die Kategorie einer Buchung waehlt man in `CategoryChipPicker`** -- eine Reihe von Chips
+  zum Wischen, die haeufigsten vorn, davor eine Lupe zu allen mit Suche, dahinter das Plus.
+  Das Kachelraster davor nahm bei zwei Dutzend Kategorien den ganzen Bildschirm ein, ein
+  Aufklappmenue war ausdruecklich nicht gewollt. Eigene Finanzen und Gruppen benutzen dieselbe
+  Komponente; das Blatt zum Anlegen und Bearbeiten baut der Aufrufer (`editor`), weil die
+  Modelle verschieden sind, und der Waehler zeigt es selbst -- auch ueber dem Suchblatt. Wer
+  Kategorien an einer weiteren Stelle zur Wahl stellt, nimmt sie. (Der Filter der Finanzen mit
+  seinen drei Zustaenden je Kategorie bleibt beim Raster.)
+- **Jede Tastatur geht mit einem Wisch nach unten zu.** `scrollDismissesKeyboard(.interactively)`
+  steht einmal an der Wurzel (`YuTrackApp`) und wandert als Umgebung in jede Liste, jedes
+  Formular und jedes Blatt; die Stellen, die es zusaetzlich setzen, schaden nicht. Ein Bildschirm
+  mit Eingabefeld braucht deshalb irgendwo eine scrollende Flaeche, an der sich wischen laesst.
+- **Zeilen ohne Hintergrund stehen in einem eigenen `Section`.** Ein Segment-Picker oder eine
+  Chip-Reihe mit `listRowBackground(Color.clear)` als erste Zeile eines Abschnitts schneidet ihm
+  die runden Ecken ab und sieht aus wie ein Teil der Liste. Abstand dazwischen regelt
+  `listSectionSpacing`, nicht ein Zusammenlegen der Abschnitte.
 - **Die App lernt.** Manuelle Korrekturen werden als Regel gespeichert und beim nächsten Mal angewandt
   (`ShoppingCategoryRule`, `FoodIconRule`, `FoodServingRule`). Ein Fehler soll höchstens einmal passieren.
 - **Zerstörende Knöpfe in einer Zeile sind `DestructiveRowButton`.** `role: .destructive` färbt
@@ -1514,7 +1530,7 @@ Die **Einstellungen** und `ReceiptMerchantRule` sind seit dem Ende von iCloud ge
 
 Neben den eigenen Buchungen gibt es **Gruppen** (`FinanceGroup`), in denen mehrere Leute
 Ausgaben untereinander aufteilen. Einstieg: Finanzen -> Gruppen (`FinanceGroupsView`), je Gruppe
-`FinanceGroupDetailView`. Vier Datensaetze, eigener Motor (`FinanceGroupSyncEngine`, eigener
+`FinanceGroupDetailView`. Sechs Datensaetze, eigener Motor (`FinanceGroupSyncEngine`, eigener
 Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergleich, Grabsteine,
 `updated_at` vom Server, Sonde vor dem Holen.
 
@@ -1526,9 +1542,76 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
   sagen die Anteile, wer eingezahlt hat. Die Rechnung dazu (`FinanceGroupLedger`, auch die
   Beitraege je Person und Zeitraum) ist rein und in Cent, damit "10 durch 3" aufgeht.
 - **Dieselbe Maske wie in den eigenen Finanzen** (`FinanceGroupTransactionEditor`): Art oben,
-  Betrag, Beschreibung, Kategorien als Kacheln, Datum -- `TransactionTypePicker`, `CategoryTile`
-  und `AddCategoryTile` sind dafuer aus `AddTransactionView` heraus sichtbar. Angelegt wird ueber
-  die Leiste unten (Suche und Plus), nicht ueber ein Plus in der Leiste oben.
+  Betrag, Beschreibung, Kategorien als Kacheln, Datum, Belege -- `TransactionTypePicker`,
+  `CategoryTile`, `AddCategoryTile`, `ReceiptAttachmentsSection` und `ReceiptKeyboardButton` sind
+  dafuer aus `AddTransactionView` heraus sichtbar. Angelegt wird ueber die Leiste unten (Suche und
+  Plus), nicht ueber ein Plus in der Leiste oben.
+- **Die Kategorien gehoeren der Gruppe** (`FinanceGroupCategory`, Tabelle
+  `finance_group_categories`): Name und Symbol sind fuer alle Mitglieder dieselben, und die
+  Zeile zeigt das Symbol statt eines Pfeils. Vorher waehlte jeder aus seinen eigenen, und die
+  anderen sahen nur einen Namen. Eine neue Gruppe **beginnt mit den Kategorien des Anlegers**;
+  eine Gruppe ohne Kategorien bekommt sie vom Eigentuemer beim ersten Oeffnen nachgereicht
+  (`seedCategoriesIfNeeded`, erst nach einem Abgleich und gegen einen frischen Fetch, damit zwei
+  Geraete nicht dieselben anlegen). Umbenennen zieht die Buchungen der Gruppe und die eigene
+  Zuordnung mit; die Zuordnungen der anderen entstehen beim naechsten Abgleich neu.
+- **Belege haengen an Gruppenbuchungen wie an den eigenen** (`FinanceGroupAttachment`, Eimer
+  `finance-group-attachments`, Pfad `<group_id>/<attachment_id>`, damit die Berechtigung im
+  Namen steht wie bei den Artikelbildern). Zeilen sofort, Dateien beim Takt, Dreiervergleich
+  ueber den Inhaltsabdruck (`attachmentFiles`) -- dieselbe Machart wie `FinanceSyncEngine`. Ein
+  angehaengter Bon fuellt Betrag, Titel und Kategorie vor, sofern der Nutzer sie noch nicht
+  angefasst hat. **Die Spiegelbuchung traegt den Beleg nicht** -- er gehoert zur Gruppe.
+- **Anteile auch als Prozentsatz** (`FinanceGroupSplit`, rein und per `swift` pruefbar):
+  vorgeschlagen werden der gleiche Anteil aller Mitglieder (bei dreien 33 %, bei vieren 25 %),
+  die Haelfte und alles; jeder andere Wert bis 100 laesst sich tippen. **Prozent heisst immer:
+  vom ganzen Betrag** -- 25 EUR von 100 sind 25 %, auch wenn 50 aus der Kasse kommen. Nur der
+  gleiche Anteil teilt den Rest ohne Kasse, weil er genau das meint, und beschriftet sich mit
+  dem, was dabei herauskommt. Er ist auf den Cent das, was `equalSplit` dem Ersten gibt. Beim
+  Uebernehmen deckelt der offene Rest; in der Maske ersetzt "Gleich aufteilen" alle Anteile.
+  Betrag und Prozentsatz stehen **beide in der Zeile**, der gerade eingegebene gross, der andere
+  klein darunter; der Pfeilknopf davor schaltet um und sonst nichts. Die Vorschlaege liegen
+  **ueber der Tastatur des Prozentfelds** -- dieselbe Chip-Leiste wie in der Einkaufsliste
+  (`SuggestionChipsRow` als `inputAccessoryView` ueber `SuggestionAccessoryController`, jetzt
+  mit "Fertig" am rechten Rand fuer Zifferntastaturen), kein Menue, kein Dialog. **Nicht in die
+  SwiftUI-Tastaturleiste** (`ToolbarItemGroup(placement: .keyboard)`): die zeichnet eigene
+  Chips zerhackt. `PercentInput` ist deshalb ein `UITextField`, laesst nur Ziffern und einen
+  Trenner zu und deckelt bei 100. Das Feld hat eine feste Breite, damit der Knopf beim
+  Umschalten nicht wandert.
+  Der Prozentsatz folgt dem Betrag (auch nach "Gleich aufteilen") und umgekehrt; nachgezogen wird
+  nur, wenn das Feld nicht ohnehin schon diesen Betrag meint, sonst rundet ein getippter Betrag
+  ueber den Prozentsatz auf sich selbst zurueck. `PercentInput` traegt wie `CentAmountInput` ein
+  "Fertig" ueber der Zifferntastatur -- Wischen allein reicht nicht.
+  Die Reihenfolge der Maske ist Betrag, Beschreibung, Aufteilung, Kategorie, Beleg, Datum und
+  Notiz; die eigene Buchungsmaske folgt derselben Ordnung (ohne Aufteilung, mit Tags und
+  Wiederholung am Ende).
+- **Keine Reiter mehr -- die Gruppe ist gebaut wie die Finanzuebersicht, nur schlanker**: oben
+  die Kasse und die Mitglieder, darunter `FinanceGroupOverviewHeader` (Zeitraum `FinancePeriod`,
+  Zuklappen, der Dreierschalter Beitraege / Kategorien / Zeitraeume), darunter **immer** die
+  Buchungen. Eine angetippte Kategorie oder ein Balken grenzt die Liste ein (mit ✕ im
+  Listenkopf); eine Person in den Beitraegen oeffnet ihre Seite und filtert **nicht** -- zwei
+  Bedeutungen fuer einen Tipp waren zu viel. **Bewusst weggelassen** gegenueber den Finanzen:
+  die drei Kennzahlen (die Kasse steht schon oben, und ein "Saldo" neben ihr verwirrt) und die
+  Einnahmen-Seite des Rings (Einnahmen einer Gruppe sind Einzahlungen, die kaum eine Kategorie
+  tragen). Der Filterdialog ist **derselbe** (`FinanceAdvancedFilterView`, jetzt mit
+  `CategoryChoice` und Schlagworten von aussen, weil Gruppen andere Modelle haben), samt Chips
+  ueber der Liste, Sortiermenue und Suche in der Leiste unten. Eine zweite Buchungsliste unter
+  den Diagrammen gab es bewusst nicht: sie machte die eigentliche obsolet.
+  **Die Oberflaeche darf nicht ueberwaeltigen** -- das ist hier einmal passiert: Kennzahlen,
+  Seitenwahl, Personenfilter samt Info-Knopf, Chips, Sortierung und Auswahl-✕ auf einem
+  Bildschirm. Wer der Gruppe etwas hinzufuegt, nimmt dafuer etwas weg oder laesst es.
+- **Offene Ausgaben sind angepinnt**, nicht ein eigener Reiter: ein eigener Abschnitt "Offen"
+  ueber den uebrigen Buchungen, farbig abgesetzt (Grund in der Ausgabenfarbe, Balken am Rand --
+  wie nachgetragene Artikel im laufenden Einkauf). Sie ignorieren den Zeitraum, denn sie warten
+  auf jemanden; Suche, Kategorie- und Personenauswahl gelten auch fuer sie.
+- **Die Kasse ist eine Zeile wie die Mitglieder** (`FinanceGroupShareRow` mit `leading: .pot`):
+  rechtsbuendiger Betrag, Prozent darunter, dasselbe Menue (50 %, 100 %) -- bezogen auf den
+  ganzen Betrag, waehrend die Mitglieder sich auf den Rest ohne Kasse beziehen. Die haeufigste
+  Kategorie ist beim Anlegen vorgewaehlt, wie in den eigenen Finanzen.
+- **Die Auswertung sind dieselben Diagramme wie in den eigenen Finanzen**: der Ring nach
+  Kategorie (`FinanceCategoryPieChart`, die Reihenfolge der Kategorien kommt jetzt von aussen,
+  weil sie aus zwei Modellen stammen kann) und die Balken je Abschnitt
+  (`FinanceMonthlyBalanceChart`), gefuettert ueber `FinanceAggregateBuilder` aus den
+  Gruppenbuchungen. Getippt auf eine Kategorie stehen ihre Buchungen darunter, die groesste
+  zuerst -- "wofuer geht das Geld" ist die Frage, die der Reiter beantwortet.
 - **Anteile sind Zeilen, kein Text an der Buchung**: mehrere Leute schreiben gleichzeitig daran,
   und zwei Geraete, die dieselbe Zeichenkette aendern, verlieren einander die Eintraege.
 - **Wer einen Anteil traegt, bekommt eine Buchung im eigenen Konto** (`FinanceGroupMirror`,
@@ -1567,9 +1650,13 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
 - **Wer eine Gruppe teilt, sieht die Profile der anderen** -- `shares_list_with` fragt auch die
   Gruppenmitglieder; Namen und Farben landen ueber `ShoppingMemberDirectory.merge(profiles:)` im
   selben Verzeichnis wie bei den Listen, die Zugehoerigkeit samt Rolle in
-  `FinanceGroupDirectory`. Profilbilder der Gruppenmitglieder werden noch nicht geholt.
+  `FinanceGroupDirectory`. Profilbilder der Gruppenmitglieder kommen wie beim Einkauf nur, wenn
+  sich ihr Profil bewegt hat (`profilePhotos` im Gruppenmotor, `merge(profiles:photos:)`).
+- **Ein Tipp auf ein Mitglied in der Kopfzeile oeffnet seine Seite** (`FinanceGroupMemberView`):
+  Zeitraum, was es getragen und eingezahlt hat, sein Anteil an allen Anteilen, wofuer es am
+  meisten ausgegeben hat, und seine letzten Anteile -- dieselbe Rechnung wie im Reiter "Beitraege".
 - **Noch offen**: eine Gruppe direkt aus `AddTransactionView` heraus waehlen, Salden je Mitglied
-  ("wer schuldet wem"), Profilbilder der Mitglieder.
+  ("wer schuldet wem"), Belege an der Spiegelbuchung.
 
 ### Abgleich der Kalorien mit dem Server
 

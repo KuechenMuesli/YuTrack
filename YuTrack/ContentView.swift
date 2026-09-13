@@ -215,7 +215,9 @@ struct ContentView: View {
                 }
             }
             .onChange(of: selectedTab) { _, newTab in
-                guard let newTab, newTab != .settings else { return }
+                guard let newTab else { return }
+                AppearanceClock.mark("Tab \(newTab.rawValue)")
+                guard newTab != .settings else { return }
                 lastUsedTabRaw = newTab.rawValue
             }
             .receiptCapture(incomingFile: gatedIncomingReceipt(for: settings))

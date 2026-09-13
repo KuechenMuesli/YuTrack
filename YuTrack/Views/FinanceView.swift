@@ -337,13 +337,16 @@ struct FinanceView: View {
                 )
             }
             .task(id: refreshKey) {
-                aggregateStore.refreshEarliestTransactionDate(revision: dataRevision, context: modelContext)
-                aggregateStore.refresh(
-                    filter: chartFilter,
-                    interval: activeInterval,
-                    revision: dataRevision,
-                    context: modelContext
-                )
+                MainThreadCost.measure("Finanz-Aggregate") {
+                    aggregateStore.refreshEarliestTransactionDate(revision: dataRevision, context: modelContext)
+                    aggregateStore.refresh(
+                        filter: chartFilter,
+                        interval: activeInterval,
+                        revision: dataRevision,
+                        context: modelContext
+                    )
+                }
+                AppearanceClock.log("Finanz-Aggregate gerechnet")
             }
             .task(id: "\(selectedChart.rawValue)|\(forecastHorizon.rawValue)|\(dataRevision)") {
                 guard selectedChart == .forecast else { return }
@@ -367,9 +370,11 @@ struct FinanceView: View {
                 visibleLimit = Self.pageSize
             }
             .onAppear {
+                AppearanceClock.log("FinanceView erschienen")
                 seedCategoriesIfNeeded()
-                materializeRecurringTransactions()
-                rescheduleRecurringTransactionReminders()
+                MainThreadCost.measure("Wiederkehrende Buchungen anlegen") {
+                    materializeRecurringTransactions()
+                }
             }
             .onChange(of: selectedPeriod) { _, _ in
                 clearCategoryFilter()
@@ -752,6 +757,10 @@ struct FinanceView: View {
         }
     }
     
+    // Die Erinnerungen werden nur neu geplant, wenn hier wirklich eine Buchung entstanden ist.
+    // Beim Start plant `NotificationScheduler` ohnehin alles, und beim Anlegen oder Aendern
+    // einer Vorlage plant die jeweilige Maske -- bei jedem Erscheinen dieses Tabs alle Vorlagen
+    // durch das Mitteilungszentrum zu schicken waren an die hundert Systemaufrufe fuer nichts.
     private func materializeRecurringTransactions() {
         let descriptor = FetchDescriptor<Transaction>(predicate: #Predicate<Transaction> { $0.recurrenceID != nil })
         RecurringTransactionService().materializeDueTransactions(
@@ -759,7 +768,9 @@ struct FinanceView: View {
             existingTransactions: (try? modelContext.fetch(descriptor)) ?? [],
             in: modelContext
         )
+        guard modelContext.hasChanges else { return }
         persistChanges()
+        rescheduleRecurringTransactionReminders()
     }
 
     private func rescheduleRecurringTransactionReminders() {
@@ -909,8 +920,10 @@ private struct FinanceOverviewHeader: View {
 
                 chart
                     .frame(height: selectedChart.hasFixedHeight ? 340 : nil)
+                    .onAppear { AppearanceClock.log("Diagramm erschienen") }
             }
         }
+        .onAppear { AppearanceClock.log("Uebersicht erschienen") }
     }
 
     // Zugeklappt wird das Diagramm gar nicht erst gebaut -- Swift Charts rechnet sonst im
@@ -2071,6 +2084,7 @@ private struct FinanceTransactionRows<Header: View>: View {
     var body: some View {
         let visible = visibleTransactions
         let groups = FinanceTransactionMonthGrouping.groups(visible) { $0.date }
+        let _ = AppearanceClock.log("Buchungsliste gebaut (\(visible.count) Zeilen)")
 
         // Ein Zeitraum innerhalb eines Monats braucht keine Ueberschrift -- sie stuende dann
         // einmal ganz oben und sagte nichts, was der Zeitraum-Schalter nicht schon sagt.

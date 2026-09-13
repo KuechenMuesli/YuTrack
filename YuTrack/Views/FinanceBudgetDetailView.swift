@@ -380,6 +380,17 @@ private struct FinanceBudgetHistoryChart: View {
             }
         }
         .chartXSelection(value: selectionBinding)
+        // Tipp oder Halten waehlt den Abschnitt, Halten wandert mit; ein senkrechter Wisch
+        // scrollt die Seite, ein waagerechter das Diagramm.
+        .chartTapOrHoldSelection(
+            tap: { proxy, x in proxy.selectXValue(at: x) },
+            scrubBegan: { proxy, x in proxy.selectXValue(at: x) },
+            scrubChanged: { proxy, x in proxy.selectXValue(at: x) },
+            scrubEnded: { _ in },
+            scrubKey: { proxy, x in
+                (proxy.value(atX: x) as Date?).flatMap(section(containing:))?.start
+            }
+        )
         // Sichtbar sind die letzten Abschnitte; weiter zurueck kommt man durch Scrollen. Der
         // Bestand reicht so weit, wie geladen wurde -- laengstens bis zur ersten Buchung.
         .chartScrollableAxes(.horizontal)

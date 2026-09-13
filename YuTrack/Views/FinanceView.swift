@@ -1485,7 +1485,8 @@ private struct FinanceCategoryPieChart: View {
                         touchedSliceID = touched.id
                         moveSelection(to: touched)
                     },
-                    onScrubEnded: { touchedSliceID = nil }
+                    onScrubEnded: { touchedSliceID = nil },
+                    scrubKey: { location in slice(at: location, center: center, spans: spans)?.id }
                 )
             }
         }
@@ -1850,7 +1851,10 @@ private struct FinanceIncomeExpenseLineChart: View {
                     },
                     scrubBegan: { proxy, x in proxy.selectXValue(at: x) },
                     scrubChanged: { proxy, x in proxy.selectXValue(at: x) },
-                    scrubEnded: { _ in selectedDate = nil }
+                    scrubEnded: { _ in selectedDate = nil },
+                    scrubKey: { proxy, x in
+                        (proxy.value(atX: x) as Date?).map { Calendar.current.startOfDay(for: $0) }
+                    }
                 )
                 .chartLegend(position: .bottom)
                 .chartYAxis {
@@ -1905,9 +1909,12 @@ private struct FinanceMonthlyBalanceChart: View {
     let granularity: FinanceBalanceGranularity
 
     private func selectedBucket(in buckets: [FinanceBalanceBucket]) -> FinanceBalanceBucket? {
-        guard let selectedDate else { return nil }
-        return buckets.first { $0.start <= selectedDate && selectedDate < $0.end }
-            ?? buckets.min { abs($0.start.timeIntervalSince(selectedDate)) < abs($1.start.timeIntervalSince(selectedDate)) }
+        selectedDate.flatMap(bucket(containing:))
+    }
+
+    private func bucket(containing date: Date) -> FinanceBalanceBucket? {
+        buckets.first { $0.start <= date && date < $0.end }
+            ?? buckets.min { abs($0.start.timeIntervalSince(date)) < abs($1.start.timeIntervalSince(date)) }
     }
 
     var body: some View {
@@ -1969,7 +1976,10 @@ private struct FinanceMonthlyBalanceChart: View {
                     },
                     scrubBegan: { proxy, x in proxy.selectXValue(at: x) },
                     scrubChanged: { proxy, x in proxy.selectXValue(at: x) },
-                    scrubEnded: { _ in selectedDate = nil }
+                    scrubEnded: { _ in selectedDate = nil },
+                    scrubKey: { proxy, x in
+                        (proxy.value(atX: x) as Date?).flatMap(bucket(containing:))?.id
+                    }
                 )
                 .chartYAxis {
                     AxisMarks(position: .leading)

@@ -885,6 +885,10 @@ private struct WeightTrendChartContent: View {
         }
     }
 
+    private func nearestDate(_ proxy: ChartProxy, _ x: CGFloat) -> Date? {
+        (proxy.value(atX: x) as Date?).flatMap { chartData.selectionPoints.nearest(to: $0)?.date }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
@@ -997,7 +1001,8 @@ private struct WeightTrendChartContent: View {
                 tap: { proxy, x in toggleSelection(proxy, x) },
                 scrubBegan: { proxy, x in toggleSelection(proxy, x) },
                 scrubChanged: { proxy, x in proxy.selectXValue(at: x) },
-                scrubEnded: { _ in }
+                scrubEnded: { _ in },
+                scrubKey: { proxy, x in nearestDate(proxy, x) }
             )
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { value in
@@ -1174,6 +1179,10 @@ private struct EnergyExpenditureChartContent: View {
         }
     }
 
+    private func nearestDate(_ proxy: ChartProxy, _ x: CGFloat) -> Date? {
+        (proxy.value(atX: x) as Date?).flatMap { chartData.points.nearest(to: $0)?.date }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
@@ -1245,7 +1254,8 @@ private struct EnergyExpenditureChartContent: View {
                 tap: { proxy, x in toggleSelection(proxy, x) },
                 scrubBegan: { proxy, x in toggleSelection(proxy, x) },
                 scrubChanged: { proxy, x in proxy.selectXValue(at: x) },
-                scrubEnded: { _ in }
+                scrubEnded: { _ in },
+                scrubKey: { proxy, x in nearestDate(proxy, x) }
             )
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { value in
@@ -1417,6 +1427,10 @@ private struct CalorieIntakeChartContent: View {
         }
     }
 
+    private func nearestDate(_ proxy: ChartProxy, _ x: CGFloat) -> Date? {
+        (proxy.value(atX: x) as Date?).flatMap { chartData.points.nearest(to: $0)?.date }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
@@ -1512,7 +1526,8 @@ private struct CalorieIntakeChartContent: View {
                 tap: { proxy, x in toggleSelection(proxy, x) },
                 scrubBegan: { proxy, x in toggleSelection(proxy, x) },
                 scrubChanged: { proxy, x in proxy.selectXValue(at: x) },
-                scrubEnded: { _ in }
+                scrubEnded: { _ in },
+                scrubKey: { proxy, x in nearestDate(proxy, x) }
             )
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { value in

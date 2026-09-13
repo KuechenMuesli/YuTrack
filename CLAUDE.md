@@ -684,7 +684,10 @@ und nur er erzeugt die Spanne.
   Die eingebaute Auswahlgeste (`chartXSelection`, frueher `chartAngleSelection`) fing jede
   Beruehrung ab -- wer nach unten zu den Buchungen wollte, musste ums Diagramm herumgreifen.
   Jetzt gilt ueberall dasselbe: ein **Tipp** waehlt, **Halten** waehlt sofort unter dem Finger
-  (mittlere Haptik) und wandert dann mit, Ziehen allein scrollt.
+  (mittlere Haptik) und wandert dann mit -- mit einem leichten Tick bei jedem Wechsel des
+  Elements unter dem Finger (`scrubKey`: Sektor, Tag, Balken, Abschnitt) --, Ziehen allein
+  scrollt. Das gilt fuer **alle** Diagramme: Kuchen, Trend und Monate der Finanzen, die drei
+  der Kalorien und die Budget-Historie (dort scrollt ein waagerechter Wisch weiter das Diagramm).
   **Bewusst UIKit-Erkenner, keine SwiftUI-Gesten.** Der erste Versuch mit
   `LongPressGesture.sequenced(before: DragGesture)` scrollte weiterhin nicht: SwiftUI haelt die
   Beruehrung fest, bevor irgendetwas erkannt ist, und die Liste darunter bekam sie nie. Ein

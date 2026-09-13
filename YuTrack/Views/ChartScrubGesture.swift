@@ -16,6 +16,9 @@ struct ChartScrubRecognizer: UIViewRepresentable {
     var onScrubBegan: (CGPoint) -> Void
     var onScrubChanged: (CGPoint) -> Void
     var onScrubEnded: () -> Void
+    // Was unter dem Finger liegt -- Sektor, Tag, Balken. Wechselt es beim Wandern, tickt es
+    // leicht; innerhalb desselben Elements bleibt es still.
+    var scrubKey: (CGPoint) -> AnyHashable?
 
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
@@ -44,6 +47,8 @@ struct ChartScrubRecognizer: UIViewRepresentable {
     final class Coordinator: NSObject {
         var recognizer: ChartScrubRecognizer
         private let haptic = UIImpactFeedbackGenerator(style: .medium)
+        private let tick = UISelectionFeedbackGenerator()
+        private var lastKey: AnyHashable?
 
         init(recognizer: ChartScrubRecognizer) {
             self.recognizer = recognizer
@@ -59,10 +64,19 @@ struct ChartScrubRecognizer: UIViewRepresentable {
             switch gesture.state {
             case .began:
                 haptic.impactOccurred(intensity: 0.9)
+                lastKey = recognizer.scrubKey(location)
+                tick.prepare()
                 recognizer.onScrubBegan(location)
             case .changed:
+                let key = recognizer.scrubKey(location)
+                if key != lastKey {
+                    lastKey = key
+                    tick.selectionChanged()
+                    tick.prepare()
+                }
                 recognizer.onScrubChanged(location)
             case .ended, .cancelled, .failed:
+                lastKey = nil
                 recognizer.onScrubEnded()
             default:
                 break
@@ -80,7 +94,8 @@ extension View {
         tap: @escaping (ChartProxy, CGFloat) -> Void,
         scrubBegan: @escaping (ChartProxy, CGFloat) -> Void,
         scrubChanged: @escaping (ChartProxy, CGFloat) -> Void,
-        scrubEnded: @escaping (ChartProxy) -> Void
+        scrubEnded: @escaping (ChartProxy) -> Void,
+        scrubKey: @escaping (ChartProxy, CGFloat) -> AnyHashable?
     ) -> some View {
         chartOverlay { proxy in
             GeometryReader { geometry in
@@ -89,7 +104,8 @@ extension View {
                     onTap: { tap(proxy, $0.x - plotOriginX) },
                     onScrubBegan: { scrubBegan(proxy, $0.x - plotOriginX) },
                     onScrubChanged: { scrubChanged(proxy, $0.x - plotOriginX) },
-                    onScrubEnded: { scrubEnded(proxy) }
+                    onScrubEnded: { scrubEnded(proxy) },
+                    scrubKey: { scrubKey(proxy, $0.x - plotOriginX) }
                 )
             }
         }

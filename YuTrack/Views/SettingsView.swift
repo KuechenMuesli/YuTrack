@@ -95,7 +95,6 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        let _ = MainThreadHangWatch.note("SettingsView.body")
         Group {
             if horizontalSizeClass == .regular {
                 // Dieselbe Machart wie im Einkauf: feste Zweispaltigkeit, kein Umschalter, und

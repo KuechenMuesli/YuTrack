@@ -283,7 +283,6 @@ struct FinanceView: View {
     // Hochkant ist die Uebersicht ein langer Streifen, quer bliebe rechts sonst die halbe Flaeche
     // leer. Beide Layouts zeigen dieselben Bausteine, nur anders angeordnet.
     var body: some View {
-        let _ = MainThreadHangWatch.note("FinanceView.body")
         NavigationStack {
             content
             .onGeometryChange(for: CGFloat.self) { proxy in
@@ -346,7 +345,6 @@ struct FinanceView: View {
                         context: modelContext
                     )
                 }
-                AppearanceClock.log("Finanz-Aggregate gerechnet")
             }
             .task(id: "\(selectedChart.rawValue)|\(forecastHorizon.rawValue)|\(dataRevision)") {
                 guard selectedChart == .forecast else { return }
@@ -370,7 +368,6 @@ struct FinanceView: View {
                 visibleLimit = Self.pageSize
             }
             .onAppear {
-                AppearanceClock.log("FinanceView erschienen")
                 seedCategoriesIfNeeded()
                 MainThreadCost.measure("Wiederkehrende Buchungen anlegen") {
                     materializeRecurringTransactions()
@@ -872,7 +869,6 @@ private struct FinanceOverviewHeader: View {
     }
 
     var body: some View {
-        let _ = MainThreadHangWatch.note("FinanceOverviewHeader.body")
         VStack(alignment: .leading, spacing: 16) {
             Picker("Zeitraum", selection: $selectedPeriod) {
                 ForEach(FinancePeriod.allCases) { period in
@@ -917,10 +913,8 @@ private struct FinanceOverviewHeader: View {
 
                 chart
                     .frame(height: selectedChart.hasFixedHeight ? 340 : nil)
-                    .onAppear { AppearanceClock.log("Diagramm erschienen") }
             }
         }
-        .onAppear { AppearanceClock.log("Uebersicht erschienen") }
     }
 
     // Zugeklappt wird das Diagramm gar nicht erst gebaut -- Swift Charts rechnet sonst im
@@ -1402,7 +1396,6 @@ private struct FinanceCategoryPieChart: View {
     }
 
     var body: some View {
-        let _ = MainThreadHangWatch.note("FinanceCategoryPieChart.body")
         VStack(alignment: .leading, spacing: 10) {
             ChartTitle(title: side.chartTitle, subtitle: "\(subtitle)")
 
@@ -2076,8 +2069,6 @@ private struct FinanceTransactionRows<Header: View>: View {
     var body: some View {
         let visible = visibleTransactions
         let groups = FinanceTransactionMonthGrouping.groups(visible) { $0.date }
-        let _ = AppearanceClock.log("Buchungsliste gebaut (\(visible.count) Zeilen)")
-        let _ = MainThreadHangWatch.note("FinanceTransactionRows.body")
 
         // Ein Zeitraum innerhalb eines Monats braucht keine Ueberschrift -- sie stuende dann
         // einmal ganz oben und sagte nichts, was der Zeitraum-Schalter nicht schon sagt.

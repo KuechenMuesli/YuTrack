@@ -12,7 +12,6 @@ struct SettingsProvider<Content: View>: View {
     }
     
     var body: some View {
-        let _ = MainThreadHangWatch.note("SettingsProvider.body")
         if let first = settings.first {
             content(first)
         } else {

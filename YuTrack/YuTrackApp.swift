@@ -23,6 +23,7 @@ struct YuTrackApp: App {
         LocalChangeLog.shared.start()
         // Vor allem anderen: der Einkauf muss in seinem neuen Speicher stehen, bevor irgendeine
         // Ansicht ihn liest -- sonst sieht der Nutzer einmal eine leere App.
+        SettingsStoreMigration.runIfNeeded(into: YuTrackModelContainer.shared)
         ShoppingStoreMigration.runIfNeeded(into: YuTrackModelContainer.shared)
         FinanceStoreMigration.runIfNeeded(into: YuTrackModelContainer.shared)
         NutritionStoreMigration.runIfNeeded(into: YuTrackModelContainer.shared)
@@ -73,20 +74,17 @@ enum YuTrackModelContainer {
         cloudModels + financeModels + shoppingModels + nutritionModels
     }
 
+    // Kein iCloud mehr, nirgends. Der letzte Speicher daran (`default.store`, Einstellungen und
+    // Bon-Zuordnungen) liess sich mit dem Schema der geteilten Finanzen nicht mehr migrieren --
+    // "UNIQUE constraint failed: ANSCKRECORDMETADATA" --, und die App kam gar nicht mehr hoch.
+    // Er wird nicht mehr geoeffnet; was darin stand, holt `SettingsStoreMigration` einmalig per
+    // SQLite herueber. Die Datei bleibt liegen.
     static let shared: ModelContainer = {
         let schema = Schema(allModels)
         do {
-            return try ModelContainer(for: schema, configurations: configurations(syncsWithCloud: true))
+            return try ModelContainer(for: schema, configurations: configurations())
         } catch {
-            // Ohne Rueckfall bliebe die App beim Start stehen -- etwa wenn kein iCloud-Account
-            // angemeldet ist oder das Schema die CloudKit-Pruefung nicht besteht. Lieber lokal
-            // weiterarbeiten als gar nicht starten; die Daten bleiben dieselben, nur ohne Abgleich.
-            print("[YuTrack] iCloud-Abgleich nicht moeglich, weiter ohne Sync: \(error)")
-            do {
-                return try ModelContainer(for: schema, configurations: configurations(syncsWithCloud: false))
-            } catch {
-                fatalError("Could not create ModelContainer: \(error)")
-            }
+            fatalError("Could not create ModelContainer: \(error)")
         }
     }()
 
@@ -107,9 +105,8 @@ enum YuTrackModelContainer {
     // Der Pfad steht ausgeschrieben, weil `groupContainer: .automatic` seit der
     // App-Group-Berechtigung in den Gruppen-Container aufloest statt nach
     // Application Support -- und damit am vorhandenen Store vorbeizeigt.
-    private static func configurations(syncsWithCloud: Bool) -> [ModelConfiguration] {
-        let localURL = localStoreURL
-        reportStoreLocations(local: localURL)
+    private static func configurations() -> [ModelConfiguration] {
+        reportStoreLocations(local: settingsStoreURL)
 
         // Benannt, weil SwiftData mit mehreren Speichern anhand der Konfiguration entscheidet,
         // wohin ein neu eingefuegtes Objekt gehoert.
@@ -121,13 +118,12 @@ enum YuTrackModelContainer {
         )
 
         // `.none` muss ausdruecklich stehen: ohne Angabe nimmt SwiftData `.automatic` und
-        // schaltet CloudKit ein, sobald die iCloud-Berechtigung vorhanden ist -- dann waere der
-        // Rueckfall keiner und die App startet gar nicht.
-        let cloudConfiguration = ModelConfiguration(
-            "cloud",
+        // schaltet CloudKit ein, sobald die iCloud-Berechtigung vorhanden ist.
+        let settingsConfiguration = ModelConfiguration(
+            "settings",
             schema: Schema(cloudModels),
-            url: localURL,
-            cloudKitDatabase: syncsWithCloud ? .private(cloudKitContainerIdentifier) : .none
+            url: settingsStoreURL,
+            cloudKitDatabase: .none
         )
 
         let financeConfiguration = ModelConfiguration(
@@ -144,7 +140,7 @@ enum YuTrackModelContainer {
             cloudKitDatabase: .none
         )
 
-        return [cloudConfiguration, financeConfiguration, shoppingConfiguration, nutritionConfiguration]
+        return [settingsConfiguration, financeConfiguration, shoppingConfiguration, nutritionConfiguration]
     }
 
     static let nutritionModels: [any PersistentModel.Type] = [
@@ -157,8 +153,8 @@ enum YuTrackModelContainer {
         FoodServingRule.self
     ]
 
-    // Was noch an iCloud haengt: die Einstellungen und die gelernten Bon-Zuordnungen. Der Server
-    // traegt beide noch nicht -- ohne iCloud waeren sie ab sofort geraetegebunden.
+    // Die Einstellungen und die gelernten Bon-Zuordnungen. Sie hingen als letzte an iCloud; jetzt
+    // sind sie geraetegebunden -- das Koerperprofil, Name und Bild reisen laengst ueber den Server.
     static let cloudModels: [any PersistentModel.Type] = [
         UserSettings.self,
         ReceiptMerchantRule.self
@@ -181,12 +177,16 @@ enum YuTrackModelContainer {
         URL.applicationSupportDirectory.appending(path: "nutrition.store")
     }
 
+    static var settingsStoreURL: URL {
+        URL.applicationSupportDirectory.appending(path: "settings.store")
+    }
+
     static var localStoreURL: URL {
         URL.applicationSupportDirectory.appending(path: "default.store")
     }
 
     private static func reportStoreLocations(local: URL) {
-        print("[YuTrack] Lokaler Store:  \(describe(local))")
+        print("[YuTrack] Einstellungen: \(describe(local))")
         print("[YuTrack] Gruppen-Store:  \(sharedStoreURL.map(describe) ?? "Gruppe nicht verfuegbar")")
     }
 

@@ -81,11 +81,17 @@ gegen echte Eingaben laufen – das ist der bevorzugte Weg für Parser, Formatie
 
 - Ein einziger Container: `YuTrackModelContainer.shared` in [YuTrackApp.swift](YuTrack/YuTrackApp.swift).
   **Jedes neue `@Model` muss dort ins `Schema` eingetragen werden**, sonst crasht die App beim Start.
-- **CloudKit ist an** (`cloudKitDatabase: .private("iCloud.Paul-Simon.YuTrack")`). Damit gilt für
-  jedes `@Model` verbindlich und ohne Ausnahme: jede Property entweder **optional** oder mit
-  **Default-Wert**, **keine** `@Attribute(.unique)`, und **jede to-many-`@Relationship` optional** –
-  ein leerer Array-Default genügt dort *nicht*, CloudKit lehnt ihn ab. Ein Verstoß fällt nicht beim
-  Bauen auf, sondern erst beim Start – dann scheitert der Container.
+- **CloudKit ist aus, ueberall** (seit 13.09.2026). Der letzte Speicher daran -- `default.store`
+  mit `UserSettings` und `ReceiptMerchantRule` -- liess sich mit dem Schema der geteilten Finanzen
+  nicht mehr migrieren (`UNIQUE constraint failed: ANSCKRECORDMETADATA`), und die App kam gar
+  nicht mehr hoch; seine Spiegelung hielt ausserdem beim Start sekundenlang den Hauptthread. Die
+  Einstellungen liegen jetzt in `settings.store` (`cloudKitDatabase: .none`), herueberkopiert von
+  `SettingsStoreMigration` -- **per SQLite**, nicht per Core Data, denn genau das Oeffnen des alten
+  Speichers ist es, was nicht mehr geht. Die alte Datei bleibt liegen und wird nie mehr geoeffnet;
+  wer einen weiteren Umzug aus ihr braucht, liest sie mit `SQLiteReader`.
+  Die alten CloudKit-Regeln bleiben als Konvention bestehen, weil der Code darauf gebaut ist:
+  jede Property entweder **optional** oder mit **Default-Wert**, **keine** `@Attribute(.unique)`,
+  to-many-`@Relationship` optional.
   Damit die Aufrufstellen davon nichts merken, liegt die Beziehung als `…Value: [X]?` und daneben
   steht eine berechnete `[X]`-Sicht (`categories`, `rules`, `lists`, `items`, `attachments`) –
   dasselbe Muster wie `appearanceValue` in `UserSettings`. Neue to-many-Beziehungen genauso anlegen.
@@ -109,9 +115,9 @@ gegen echte Eingaben laufen – das ist der bevorzugte Weg für Parser, Formatie
   deshalb nach Rang *und* danach nach `id` – ohne diesen zweiten Schlüssel behält Gerät A die eine
   und Gerät B die andere Kopie, und nach dem nächsten Abgleich sind beide weg. Die Funktion ist
   bewusst rein und ohne SwiftData, damit sich genau das isoliert prüfen lässt.
-  **Scheitert CloudKit, startet die App lokal weiter** (Rückfall in `YuTrackModelContainer.shared`):
-  ohne iCloud-Account oder bei einem unpassenden Schema wäre der Start sonst tot. Der Rückfall
-  darf nicht verschwinden – ein `fatalError` beim Start ist bei einer App ohne Sicherung fatal.
+  **Ein Schemawechsel migriert jede Datei des Containers**, auch die, deren Modelle sich nicht
+  geaendert haben -- die Speicherdatei traegt den Hash des ganzen Modells. Deshalb traf der
+  Zusatz der Gruppenmodelle den Einstellungs-Speicher, obwohl dort nichts dazukam.
 - **Eindeutigkeit ohne `.unique`** erzwingt der Code, nicht das Schema – Vorlage ist
   `DailyCalorieTargetLog.upsert(calories:for:in:)`: per `FetchDescriptor` suchen, den ältesten Treffer
   behalten, alle weiteren löschen, sonst neu einfügen. Wer solche Datensätze anschließend in ein
@@ -1400,11 +1406,9 @@ Anmeldung tut er nichts.
   scheitert das Einladen zu genau der Liste, die man eben erstellt hat -- der haeufigste Fall.
 - **Artikel erst nach den Listen**, und nur fuer Listen, die es danach noch gibt: ein Artikel ohne
   seine Liste hat nirgends hin.
-- **Der Einkauf ist aus iCloud heraus.** CloudKit haengt an der *Konfiguration*, nicht am
-  einzelnen Modell -- deshalb hat der Container jetzt **zwei**: eine mit iCloud fuer Finanzen und
-  Kalorien (`cloudModels`, alter Speicher `default.store`) und eine rein lokale fuer den Einkauf
-  (`shoppingModels`, `shopping.store`). Ziel ist, dass auch die erste verschwindet, sobald
-  Finanzen und Kalorien ihren eigenen Abgleich haben.
+- **Der Einkauf ist aus iCloud heraus** -- inzwischen alles: der Container hat vier rein lokale
+  Konfigurationen (`settings.store`, `finance.store`, `shopping.store`, `nutrition.store`), der
+  alte `default.store` wird nicht mehr geoeffnet.
   **Beide Konfigurationen sind benannt**, und das Gesamtschema entsteht aus ihren Teilmengen
   (`allModels`), nicht daneben von Hand. Mit mehreren Speichern entscheidet SwiftData anhand der
   Konfiguration, wohin ein neu eingefuegtes Objekt gehoert; findet es keine, wirft es
@@ -1482,9 +1486,8 @@ heraus**: sie liegen in `finance.store` mit `cloudKitDatabase: .none`, der Umzug
 beim Start (`FinanceStoreMigration`, dieselbe Machart wie beim Einkauf -- aus einer Kopie gelesen,
 der alte Speicher bleibt unangetastet liegen).
 
-An iCloud haengen jetzt nur noch die **Einstellungen** und `ReceiptMerchantRule`: die gelernten
-Bon-Zuordnungen traegt der Server noch nicht, und ohne iCloud waeren sie ab sofort
-geraetegebunden.
+Die **Einstellungen** und `ReceiptMerchantRule` sind seit dem Ende von iCloud geraetegebunden
+(`settings.store`): die gelernten Bon-Zuordnungen traegt der Server noch nicht.
 
 - **Finanzen gehoeren einer Person.** Es gibt keine Mitglieder und keine Freigabe; die Richtlinien
   fragen ausschliesslich `owner_id = auth.uid()`. Ein Berechtigungsmodell fuer geteilte Konten

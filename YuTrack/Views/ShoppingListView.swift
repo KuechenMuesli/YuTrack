@@ -47,7 +47,6 @@ struct ShoppingListView: View {
     @Query(sort: \ShoppingCategory.sortOrder) private var allCategories: [ShoppingCategory]
     @Query(sort: \ShoppingListItem.createdAt, order: .reverse) private var allItems: [ShoppingListItem]
     @Query(sort: \ShoppingCategoryRule.updatedAt, order: .reverse) private var allCategoryRules: [ShoppingCategoryRule]
-    @Query(sort: \ShoppingPurchaseEvent.occurredAt) private var allPurchaseEvents: [ShoppingPurchaseEvent]
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
 
     @State private var showingLayoutsSheet = false
@@ -615,10 +614,13 @@ struct ShoppingListView: View {
     // Was schon auf der Liste steht, ist nicht faellig -- auch nicht, wenn es abgehakt im
     // laufenden Einkauf haengt. Ausgewertet wird nur bei leerem Eingabefeld (siehe
     // Aufrufstelle), sonst liefe die Kaufhistorie bei jedem Tastendruck erneut durch.
+    // Die Kaufhistorie wird geholt, wenn die Vorschlaege neu gerechnet werden -- nicht als
+    // `@Query` gehalten: die haette jede Speicherung irgendwo in der App die ganze Historie neu
+    // laden lassen, und dieser Body laeuft ohnehin oft genug.
     private var dueSuggestions: [ShoppingSuggestion] {
         let onList = Set(items.map { ShoppingCategoryDefaults.normalized($0.name) })
         let due = ShoppingDueSuggestionRanker.rank(
-            records: ShoppingPurchaseHistory.records(from: allPurchaseEvents, listID: list.id),
+            records: ShoppingPurchaseHistory.records(forListID: list.id, in: modelContext),
             excludedNormalizedNames: onList
         )
         return ShoppingSuggestionBuilder.dueSuggestions(due, categoryRules: allCategoryRules)

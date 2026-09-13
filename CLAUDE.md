@@ -679,7 +679,14 @@ und nur er erzeugt die Spanne.
   Datenquelle oder die Domain von `chartForegroundStyleScale` ausgetauscht, stürzt Charts intern ab
   (Stacktrace ohne Swift-Meldung, nur ein Frame in einer Systembibliothek). Muster: Auswahl **zuerst**
   auf `nil` setzen, die Zustandsänderung dann in `Task { @MainActor in … }` auf den nächsten Turn
-  legen – siehe `FinanceCategoryPieChart`.
+  legen.
+- **Der Kuchen der Finanzen ist kein Chart mehr** (`FinanceDonutGeometry`, rein und per `swift`
+  pruefbar). Charts brauchte fuer sieben Sektoren bei **jedem** Erscheinen des Tabs rund eine
+  halbe Sekunde auf dem Hauptthread -- die Kopfzeile der `List` wird beim Wiederkommen neu
+  gebaut, und Charts merkt sich nichts. Der Ring sind Polygonzuege aus `FinanceDonutSector`;
+  die Auswahl geht wie vorher nach dem Winkel unter dem Finger (Tipp schaltet um, Wischen
+  wandert mit). Die Ecken sind wie bei `SectorMark.cornerRadius` gerundet -- wer das Aussehen
+  anfasst, prueft die Geometrie gegen ihre Tests, nicht im Simulator.
 - **Die Farben der Finanzkategorien sind eine feste, entworfene Palette**
   ([FinanceCategoryColors.swift](YuTrack/FinanceCategoryColors.swift)) -- keine gerechnete. Aus dem
   Farbkreis erzeugt ergaben sich zwoelf Einzelfarben statt einer Palette: mal blass, weil ein

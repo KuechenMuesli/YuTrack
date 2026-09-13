@@ -33,7 +33,6 @@ struct FinanceView: View {
     // Das Feld haelt seinen eigenen Text: die Buchungsliste haengt an einer Abfrage, und die
     // wuerde sonst bei jedem Tastendruck neu aufgebaut.
     @State private var searchInput = ""
-    @State private var selectedPieValue: Double?
     @State private var selectedTrendDate: Date?
     @State private var selectedBucketDate: Date?
     @State private var chartGestureEnded = true
@@ -658,7 +657,6 @@ struct FinanceView: View {
                 selectedPeriod: $selectedPeriod,
                 selectedChart: $selectedChart,
                 selectedCategory: $selectedCategory,
-                selectedPieValue: $selectedPieValue,
                 selectedTrendDate: chartSelectionBinding($selectedTrendDate) {
                     aggregates.trendSelection(at: $0, periodStart: activeInterval.start)
                 },
@@ -733,7 +731,6 @@ struct FinanceView: View {
     
     private func clearCategoryFilter() {
         selectedCategory = nil
-        selectedPieValue = nil
     }
 
     private func clearChartDateSelection() {
@@ -791,7 +788,6 @@ private struct FinanceOverviewHeader: View {
     @Binding var selectedPeriod: FinancePeriod
     @Binding var selectedChart: FinanceChartKind
     @Binding var selectedCategory: String?
-    @Binding var selectedPieValue: Double?
     @Binding var selectedTrendDate: Date?
     @Binding var selectedBucketDate: Date?
     
@@ -864,7 +860,6 @@ private struct FinanceOverviewHeader: View {
     private func showCategories(for side: FinanceCategorySide) {
         UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
         selectedCategory = nil
-        selectedPieValue = nil
 
         guard selectedSide != side else {
             selectedSide = nil
@@ -941,7 +936,6 @@ private struct FinanceOverviewHeader: View {
                         side: selectedSide ?? .expenses,
                         slices: categorySlices,
                         selectedCategory: $selectedCategory,
-                        selectedPieValue: $selectedPieValue
                     )
                 case .trend:
                     FinanceIncomeExpenseLineChart(
@@ -1343,11 +1337,10 @@ private struct FinanceCategoryPieChart: View {
     let side: FinanceCategorySide
     let slices: [CategoryExpenseSlice]
     @Binding var selectedCategory: String?
-    @Binding var selectedPieValue: Double?
 
     @State private var isExpanded = false
     @State private var isContinuingSelection = false
-    @GestureState private var isPressingDonut = false
+    @State private var touchedSliceID: String?
 
     private static let maxVisibleSlices = 6
     /// Ab dieser Restanzahl lohnt sich das Bündeln überhaupt.
@@ -1405,10 +1398,6 @@ private struct FinanceCategoryPieChart: View {
         donutSlices
     }
 
-    private var donutColors: [Color] {
-        donutSlices.map(color(for:))
-    }
-
     private var selectedSlice: CategoryExpenseSlice? {
         guard let selectedCategory else { return nil }
         return slices.first { $0.category == selectedCategory }
@@ -1462,59 +1451,55 @@ private struct FinanceCategoryPieChart: View {
 
     // MARK: - Donut
 
+    // Ohne Swift Charts: der Ring sind ein paar Kreisboegen, siehe `FinanceDonutGeometry`.
+    // Charts brauchte fuer dieselben sieben Sektoren bei jedem Erscheinen des Tabs eine halbe
+    // Sekunde auf dem Hauptthread. Ausgewaehlt wird wie vorher: nach dem Winkel unter dem Finger,
+    // ein Tipp schaltet um, ein Wischen ueber den Ring wandert mit.
     private var donut: some View {
-        Chart(donutSlices) { slice in
-            SectorMark(
-                angle: .value("Betrag", slice.amount),
-                innerRadius: .ratio(0.62),
-                outerRadius: selectedCategory == slice.category ? .ratio(1.0) : .ratio(0.94),
-                angularInset: 1.5
+        GeometryReader { geometry in
+            let side = min(geometry.size.width, geometry.size.height)
+            let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
+            let radius = Double(side / 2)
+            let spans = FinanceDonutGeometry.spans(amounts: donutSlices.map(\.amount))
+
+            ZStack {
+                ForEach(Array(donutSlices.enumerated()), id: \.element.id) { index, slice in
+                    FinanceDonutSector(
+                        center: center,
+                        innerRadius: radius * 0.62,
+                        outerRadius: radius * (selectedCategory == slice.category ? 1.0 : 0.94),
+                        span: spans[index]
+                    )
+                    .fill(color(for: slice))
+                    .opacity(dimmed(slice) ? 0.28 : 1)
+                }
+
+                donutCenter
+                    .frame(width: side * 0.5)
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        guard let index = FinanceDonutGeometry.index(at: value.location, center: center, spans: spans),
+                              donutSlices.indices.contains(index)
+                        else { return }
+                        let touched = donutSlices[index]
+                        if !isContinuingSelection {
+                            isContinuingSelection = true
+                            touchedSliceID = touched.id
+                            handleTap(on: touched)
+                        } else if touchedSliceID != touched.id {
+                            touchedSliceID = touched.id
+                            moveSelection(to: touched)
+                        }
+                    }
+                    .onEnded { _ in
+                        isContinuingSelection = false
+                        touchedSliceID = nil
+                    }
             )
-            .cornerRadius(4)
-            .foregroundStyle(by: .value("Kategorie", slice.scaleValue))
-            .opacity(dimmed(slice) ? 0.28 : 1)
-        }
-        .chartForegroundStyleScale(
-            domain: donutSlices.map(\.scaleValue),
-            range: donutColors
-        )
-        .chartAngleSelection(value: $selectedPieValue)
-        .chartLegend(.hidden)
-        .chartBackground { proxy in
-            GeometryReader { geometry in
-                if let plotFrame = proxy.plotFrame {
-                    let frame = geometry[plotFrame]
-                    donutCenter
-                        .frame(width: frame.width * 0.5)
-                        .position(x: frame.midX, y: frame.midY)
-                }
-            }
-        }
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .updating($isPressingDonut) { _, isPressing, _ in isPressing = true }
-        )
-        .onChange(of: isPressingDonut) { _, isPressing in
-            if !isPressing {
-                isContinuingSelection = false
-            }
-        }
-        .onChange(of: selectedPieValue) { _, newValue in
-            guard let newValue else { return }
-            let touchedSlice = slice(for: newValue)
-            selectedPieValue = nil
-
-            guard let touchedSlice else { return }
-            let continuesTouch = isContinuingSelection
-            isContinuingSelection = true
-
-            Task { @MainActor in
-                if continuesTouch {
-                    moveSelection(to: touchedSlice)
-                } else {
-                    handleTap(on: touchedSlice)
-                }
-            }
         }
     }
 
@@ -1664,9 +1649,9 @@ private struct FinanceCategoryPieChart: View {
 
     // MARK: - Interaktion
 
-    // chartAngleSelection meldet während einer Berührung fortlaufend neue Werte. Würde jeder davon
+    // Die Geste meldet waehrend einer Beruehrung fortlaufend neue Sektoren. Wuerde jeder davon
     // wie ein Tap umschalten, blinkte die Auswahl im Takt dieser Meldungen. Umgeschaltet wird
-    // deshalb nur der erste Wert, danach folgt die Auswahl dem Finger.
+    // deshalb nur der erste, danach folgt die Auswahl dem Finger.
     private func moveSelection(to slice: CategoryExpenseSlice) {
         guard !slice.isOther else { return }
         selectedCategory = slice.category
@@ -2378,6 +2363,30 @@ struct FinanceTagStrip: View {
 private struct ReceiptViewerRequest: Identifiable {
     let id = UUID()
     let documents: [ReceiptDocument]
+}
+
+// Ein Sektor des Rings; der Aussenradius ist animierbar, damit der ausgewaehlte weich waechst.
+private struct FinanceDonutSector: Shape {
+    let center: CGPoint
+    let innerRadius: Double
+    var outerRadius: Double
+    let span: FinanceDonutGeometry.Span
+
+    var animatableData: Double {
+        get { outerRadius }
+        set { outerRadius = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        Path(FinanceDonutGeometry.sectorPath(
+            center: center,
+            innerRadius: innerRadius,
+            outerRadius: outerRadius,
+            span: span,
+            cornerRadius: 4,
+            angularInset: 1.5
+        ))
+    }
 }
 
 private struct CategoryExpenseSlice: Identifiable {

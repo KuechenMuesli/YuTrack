@@ -41,6 +41,16 @@ enum ShoppingPurchaseHistory {
         prune(normalizedItemName: normalizedName, listID: listID, in: context)
     }
 
+    static func records(forListID listID: UUID, in context: ModelContext) -> [ShoppingPurchaseRecord] {
+        let events = (try? context.fetch(
+            FetchDescriptor<ShoppingPurchaseEvent>(
+                predicate: #Predicate { $0.listID == listID },
+                sortBy: [SortDescriptor(\.occurredAt)]
+            )
+        )) ?? []
+        return records(from: events, listID: listID)
+    }
+
     static func records(from events: [ShoppingPurchaseEvent], listID: UUID) -> [ShoppingPurchaseRecord] {
         events
             .filter { $0.listID == listID && !$0.normalizedItemName.isEmpty }

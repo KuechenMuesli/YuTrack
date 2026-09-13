@@ -328,6 +328,7 @@ nonisolated struct SupabaseNutritionProfileRow: Codable, Sendable {
         try container.encode(age_years, forKey: .age_years)
         try container.encode(sex, forKey: .sex)
         try container.encode(activity_factor, forKey: .activity_factor)
+        try container.encode(weekly_change_percent, forKey: .weekly_change_percent)
     }
 
     var user_id: UUID
@@ -336,6 +337,7 @@ nonisolated struct SupabaseNutritionProfileRow: Codable, Sendable {
     var age_years: Int
     var sex: String
     var activity_factor: Double
+    var weekly_change_percent: Double?
     var updated_at: Date?
 
     init(_ value: RemoteNutritionProfile) {
@@ -345,6 +347,7 @@ nonisolated struct SupabaseNutritionProfileRow: Codable, Sendable {
         age_years = value.ageYears
         sex = value.sex
         activity_factor = value.activityFactor
+        weekly_change_percent = value.weeklyChangePercent
         updated_at = nil
     }
 
@@ -356,6 +359,7 @@ nonisolated struct SupabaseNutritionProfileRow: Codable, Sendable {
             ageYears: age_years,
             sex: sex,
             activityFactor: activity_factor,
+            weeklyChangePercent: weekly_change_percent ?? 0,
             updatedAt: updated_at ?? Date.distantPast
         )
     }

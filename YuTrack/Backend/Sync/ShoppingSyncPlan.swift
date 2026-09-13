@@ -190,6 +190,9 @@ nonisolated struct NutritionSyncState: Codable, Equatable, Sendable {
     var recipes: [UUID: String] = [:]
     var iconRules: [UUID: String] = [:]
     var servingRules: [UUID: String] = [:]
+    // Der zuletzt geeinigte Stand des Koerperprofils. Ohne ihn liesse sich "hier geaendert" nicht
+    // von "dort geaendert" unterscheiden -- und das Geraet, das zuletzt tickt, gewaenne jedes Mal.
+    var profile: String?
 
     static func key(for userID: UUID) -> String {
         "nutritionSyncState-\(userID.uuidString)"

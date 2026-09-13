@@ -1459,7 +1459,12 @@ Portionen wieder bei null an.
   jedem Geraet, sonst rechnet jedes etwas anderes.
   **Ein unvollstaendiges Profil wird nie hochgeladen, solange auf dem Server ein vollstaendiges
   steht** -- genau das war der Schadensweg. Umgekehrt holt sich ein Geraet ohne Profil das
-  vorhandene. Die Entscheidung ist rein und per `swift` pruefbar.
+  vorhandene. Die Entscheidung ist rein und per `swift` pruefbar (`NutritionProfileSync`).
+  **Auch das Profil braucht den dritten Stand** (`NutritionSyncState.profile`): vorher gewann bei
+  zwei vollstaendigen, verschiedenen Profilen das Geraet, das gerade tickt -- und der Takt tickt
+  alle acht Sekunden auf beiden. Ein auf dem iPad eingestelltes Tempo war damit vom iPhone
+  ueberschrieben, bevor es der Server je zurueckgab. Jetzt gilt dieselbe Regel wie ueberall: wer
+  sich seit dem geeinigten Stand geaendert hat, gewinnt; haben es beide, der Server.
   **Eine eigene Tabelle und nicht `profiles`**: die ist fuer jeden sichtbar, mit dem man eine Liste
   teilt, und Gewicht, Groesse und Alter gehen die nichts an. Mitgeschickt wird ausdruecklich **nur
   der Koerper** -- Theme, Einheiten und Datumsformat gehoeren zum Geraet und bleiben, wo sie sind.
@@ -1516,9 +1521,20 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   **Das Benachrichtigungsbudget je Buchung bleibt bei 12**: iOS stellt nur 64 offene
   Benachrichtigungen je App zu, und mehrere Erinnerungen vervielfachen sie. `pendingReminders`
   plant deshalb die zeitlich nächsten 12 – mit drei Erinnerungen also vier Termine statt zwölf.
-- **Kalorienziele:** `NutritionTargetCalculator` nimmt den Erhaltungsbedarf primär aus Gewichtstrend +
-  Kalorienhistorie. Nur solange dafür keine Daten da sind, greift `BMR × activityFactor`
-  (Mifflin-St Jeor). Der Aktivitätsgrad kommt aus `UserSettings.activityFactor`, in den Einstellungen
+- **Kalorienziele:** Anker ist `BMR × activityFactor` (Mifflin-St Jeor), **nicht** die
+  Kalorienhistorie. Der aus Gewichtstrend und Protokoll abgeleitete Erhaltungsbedarf darf ihn nur
+  um ±25 % verschieben (`plausibleMaintenance`). Vorher war es umgekehrt, und das ging so schief:
+  `completeLoggedCalorieDays` haelt jeden geloggten Tag fuer vollstaendig, solange er nicht
+  ausdruecklich als unvollstaendig markiert ist -- wer nur das Mittagessen traegt, "erhaelt" sich
+  damit angeblich mit 1500 kcal, und daraus wurde ein Ziel von 1300. Das Defizit bzw. der
+  Ueberschuss kommt aus einem **Tempo in Prozent des Koerpergewichts je Woche**
+  (`WeeklyWeightChangeRate`, 7700 kcal je kg): gespeichert als
+  `UserSettings.weeklyWeightChangePercent`, wobei **0 "Empfehlung" heisst** (0,5 % beim Abnehmen,
+  0,25 % beim Zunehmen) -- ein Wert fuer beide Richtungen, damit ein Wechsel des Ziels nicht das
+  Tempo der anderen Richtung erbt. Die Anpassung aus dem Gewichtstrend ist auf das 1,25-fache des
+  geplanten Defizits begrenzt, und unter den Grundumsatz faellt das Ziel nie. Das Tempo reist im
+  Koerperprofil mit (`weekly_change_percent`), aus demselben Grund wie die uebrigen Profilwerte.
+  Der Aktivitätsgrad kommt aus `UserSettings.activityFactor`, in den Einstellungen
   über `ActivityLevel` wählbar – nicht als Rohzahl in die UI hängen.
 - **Zielwerte immer über `NutritionTargetsCache` beziehen**, nie `NutritionTargetCalculator.targets`
   direkt aus einer View heraus: die Berechnung läuft über bis zu 365 Tage Gewichts- und

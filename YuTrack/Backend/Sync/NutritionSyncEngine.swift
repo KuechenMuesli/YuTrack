@@ -46,7 +46,7 @@ final class NutritionSyncEngine {
         await syncRecipes(userID: userID, state: &state, in: modelContext)
         await syncIconRules(userID: userID, state: &state, in: modelContext)
         await syncServingRules(userID: userID, state: &state, in: modelContext)
-        await syncNutritionProfile(userID: userID, in: modelContext)
+        await syncNutritionProfile(userID: userID, state: &state, in: modelContext)
 
         guard persist(modelContext) else { return }
         state.save(for: userID)
@@ -500,10 +500,9 @@ final class NutritionSyncEngine {
     // Genau das ist der Fall, der den Schaden angerichtet hat: das Geraet ohne Profil haette sein
     // leeres sonst ueber das gepflegte geschoben. Umgekehrt darf es sich das vorhandene holen.
     //
-    // Ohne Grabsteine und ohne Fingerabdruck-Dreiervergleich: es gibt je Konto genau eine Zeile,
-    // sie wird nie geloescht, und bei beidseitiger Aenderung gewinnt der Server -- dieselbe Regel
-    // wie ueberall hier.
-    private func syncNutritionProfile(userID: UUID, in modelContext: ModelContext) async {
+    // Ohne Grabsteine: es gibt je Konto genau eine Zeile, und sie wird nie geloescht. Der
+    // Dreiervergleich bleibt trotzdem, siehe unten.
+    private func syncNutritionProfile(userID: UUID, state: inout NutritionSyncState, in modelContext: ModelContext) async {
         var descriptor = FetchDescriptor<UserSettings>(predicate: #Predicate { $0.id == "singleton" })
         descriptor.fetchLimit = 1
         guard let settings = (try? modelContext.fetch(descriptor))?.first else { return }
@@ -515,6 +514,7 @@ final class NutritionSyncEngine {
             ageYears: settings.ageYears,
             sex: settings.profileSex,
             activityFactor: settings.activityFactor,
+            weeklyChangePercent: settings.weeklyWeightChangePercent,
             updatedAt: Date()
         )
 
@@ -527,32 +527,42 @@ final class NutritionSyncEngine {
             return
         }
 
-        guard let remote else {
-            guard local.isComplete else { return }
-            await push(profile: local)
-            return
-        }
+        // Derselbe Dreiervergleich wie bei allem hier -- hier, dort, zuletzt geeinigt --, nur ueber
+        // genau einen Datensatz. Ohne den mittleren Stand gewaenne bei jedem Takt das Geraet, das
+        // gerade tickt, und eine Aenderung vom anderen Geraet waere acht Sekunden spaeter weg.
+        let decision = NutritionProfileSync.decide(
+            local: local.fingerprint,
+            localIsComplete: local.isComplete,
+            remote: remote?.fingerprint,
+            remoteIsComplete: remote?.isComplete ?? false,
+            known: state.profile
+        )
 
-        if remote.isComplete, !local.isComplete {
+        switch decision {
+        case .push:
+            if await push(profile: local) {
+                state.profile = local.fingerprint
+            }
+        case .apply:
+            guard let remote else { return }
             apply(remote, to: settings)
-            return
-        }
-
-        guard local != remote else { return }
-
-        if local.isComplete {
-            await push(profile: local)
-        } else {
-            apply(remote, to: settings)
+            state.profile = remote.fingerprint
+        case .nothing:
+            if let remote, state.profile == nil, local.fingerprint == remote.fingerprint {
+                state.profile = local.fingerprint
+            }
         }
     }
 
-    private func push(profile: RemoteNutritionProfile) async {
+    @discardableResult
+    private func push(profile: RemoteNutritionProfile) async -> Bool {
         do {
             try await backend.nutrition.upsert(nutritionProfile: profile)
+            return true
         } catch {
             lastFailure = (error as? BackendError)?.errorDescription ?? error.localizedDescription
             print("[YuTrack] Koerperprofil nicht hochgeladen: \(lastFailure ?? "")")
+            return false
         }
     }
 
@@ -562,6 +572,7 @@ final class NutritionSyncEngine {
         settings.ageYears = profile.ageYears
         settings.profileSex = profile.sex
         settings.activityFactor = profile.activityFactor
+        settings.weeklyWeightChangePercent = profile.weeklyChangePercent
     }
 
     private func syncServingRules(userID: UUID, state: inout NutritionSyncState, in modelContext: ModelContext) async {

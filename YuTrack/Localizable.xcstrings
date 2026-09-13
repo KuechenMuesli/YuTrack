@@ -9950,6 +9950,96 @@
           }
         }
       }
+    },
+    "Abnehmen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lose weight"
+          }
+        }
+      }
+    },
+    "Zunehmen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gain weight"
+          }
+        }
+      }
+    },
+    "Entspricht" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equals"
+          }
+        }
+      }
+    },
+    "Tempo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pace"
+          }
+        }
+      }
+    },
+    "Auf Empfehlung zurücksetzen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset to recommendation"
+          }
+        }
+      }
+    },
+    "etwa %@ pro Woche" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "about %@ per week"
+          }
+        }
+      }
+    },
+    "Empfohlen sind 0,5 % je Woche – schnell genug, um voranzukommen, und langsam genug, um vor allem Fett statt Muskulatur zu verlieren. Bis 1 % gilt noch als vertretbar, darüber nimmt der Muskelverlust deutlich zu. Unter deinen Grundumsatz geht die App nie." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0.5% per week is recommended – fast enough to make progress and slow enough to lose mostly fat rather than muscle. Up to 1% is still considered acceptable; beyond that, muscle loss increases noticeably. The app never goes below your basal metabolic rate."
+          }
+        }
+      }
+    },
+    "Empfohlen sind 0,25 % je Woche. Was darüber hinausgeht, wird überwiegend als Fett angesetzt; mehr als 0,5 % bringt beim Aufbau nichts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0.25% per week is recommended. Anything beyond that is mostly gained as fat; more than 0.5% doesn't help build muscle."
+          }
+        }
+      }
+    },
+    "Aus Größe, Gewicht, Alter und Aktivität wird dein Erhaltungsbedarf geschätzt (Mifflin-St Jeor). Gewichtsverlauf und Protokoll verfeinern ihn, können ihn aber nicht beliebig weit verschieben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your maintenance needs are estimated from height, weight, age and activity (Mifflin-St Jeor). Weight history and your log refine it, but can't shift it arbitrarily far."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -62,7 +62,8 @@ struct CalorieView: View {
             heightCentimeters: userSettings?.heightCentimeters ?? 0,
             ageYears: userSettings?.ageYears ?? 0,
             sex: ProfileSex(rawValue: userSettings?.profileSex ?? "") ?? .other,
-            activityFactor: userSettings?.activityFactor ?? ActivityLevel.light.factor
+            activityFactor: userSettings?.activityFactor ?? ActivityLevel.light.factor,
+            weeklyChangePercent: userSettings?.weeklyWeightChangePercent ?? 0
         )
     }
 

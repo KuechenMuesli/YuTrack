@@ -147,7 +147,8 @@ enum YuTrackWidgetSnapshotWriter {
             heightCentimeters: settings?.heightCentimeters ?? 0,
             ageYears: settings?.ageYears ?? 0,
             sex: ProfileSex(rawValue: settings?.profileSex ?? "") ?? .other,
-            activityFactor: settings?.activityFactor ?? ActivityLevel.light.factor
+            activityFactor: settings?.activityFactor ?? ActivityLevel.light.factor,
+            weeklyChangePercent: settings?.weeklyWeightChangePercent ?? 0
         )
 
         // Ueber `NutritionTargetsCache`, nicht direkt: die Berechnung laeuft ueber bis zu ein

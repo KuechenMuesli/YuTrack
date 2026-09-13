@@ -56,11 +56,27 @@ nonisolated struct RemoteNutritionProfile: Codable, Equatable, Sendable {
     var ageYears: Int
     var sex: String
     var activityFactor: Double
+    // Null heisst "nicht gewaehlt" -- siehe `WeeklyWeightChangeRate.effective`. Optional beim
+    // Dekodieren, damit ein Server ohne die Spalte die ganze Antwort nicht scheitern laesst.
+    var weeklyChangePercent: Double = 0
     var updatedAt: Date
 
     // Dieselbe Regel wie in `NutritionGoalProfile`: ohne diese drei rechnet der Zielwert nicht.
     var isComplete: Bool {
         targetWeightKilograms > 0 && heightCentimeters > 0 && ageYears > 0
+    }
+
+    // Der Inhalt ohne Zeitstempel: `updatedAt` setzt der Server, hier steht "jetzt" -- ein
+    // Vergleich der ganzen Struktur waere nie gleich.
+    var fingerprint: String {
+        [
+            String(format: "%.2f", targetWeightKilograms),
+            String(format: "%.1f", heightCentimeters),
+            String(ageYears),
+            sex,
+            String(format: "%.3f", activityFactor),
+            String(format: "%.3f", weeklyChangePercent)
+        ].joined(separator: "\u{1E}")
     }
 }
 

@@ -1,0 +1,302 @@
+import SwiftData
+import SwiftUI
+import UIKit
+
+nonisolated enum FinanceGroupDestination: Hashable {
+    case overview
+}
+
+// Der Einstieg in die geteilten Finanzen, sichtbar in der Uebersicht neben den Budgets.
+struct FinanceGroupLink: View {
+    @Environment(\.appTheme) private var theme: AppTheme
+    @Query(sort: \FinanceGroup.createdAt) private var groups: [FinanceGroup]
+
+    var body: some View {
+        NavigationLink(value: FinanceGroupDestination.overview) {
+            HStack(spacing: 10) {
+                Image(systemName: "person.2.fill")
+                    .foregroundStyle(theme.primaryAccent)
+
+                Text("Gruppen")
+
+                Spacer(minLength: 8)
+
+                if !groups.isEmpty {
+                    Text(groups.count == 1 ? String(localized: "1 Gruppe") : String(format: String(localized: "%lld Gruppen"), groups.count))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+}
+
+// Alle Gruppen mit dem Stand ihrer Kasse und dem, was darin noch offen ist. Angelegt oder
+// beigetreten wird auf demselben Blatt -- der Weg hinein ist derselbe Wunsch wie "neue Gruppe".
+struct FinanceGroupsView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.appTheme) private var theme: AppTheme
+    @Query(sort: \FinanceGroup.createdAt) private var groups: [FinanceGroup]
+    @Query private var transactions: [FinanceGroupTransaction]
+    @Query private var shares: [FinanceGroupShare]
+
+    @State private var showingNewGroup = false
+
+    var body: some View {
+        List {
+            if groups.isEmpty {
+                Section {
+                    ContentUnavailableView(
+                        "Keine Gruppen",
+                        systemImage: "person.2",
+                        description: Text("In einer Gruppe teilt ihr Ausgaben untereinander auf. Die Kasse ist euer gemeinsames Geld; was nicht aus ihr kommt, tragen die Mitglieder als Anteile.")
+                    )
+                }
+            } else {
+                Section {
+                    ForEach(groups) { group in
+                        NavigationLink(value: group) {
+                            FinanceGroupRow(
+                                group: group,
+                                potBalance: potBalance(of: group),
+                                openCount: openCount(of: group)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Section {
+                Button {
+                    showingNewGroup = true
+                } label: {
+                    Label("Gruppe anlegen oder beitreten", systemImage: "plus.circle")
+                }
+            }
+        }
+        .navigationTitle("Gruppen")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(for: FinanceGroup.self) { group in
+            FinanceGroupDetailView(group: group)
+        }
+        .sheet(isPresented: $showingNewGroup) {
+            FinanceGroupNewSheet()
+        }
+    }
+
+    private func potBalance(of group: FinanceGroup) -> Double {
+        FinanceGroupLedger.potBalance(
+            transactions
+                .filter { $0.groupID == group.id }
+                .map { FinanceGroupLedger.Entry(kind: $0.kind, amount: $0.amount, potAmount: $0.potAmount) }
+        )
+    }
+
+    private func openCount(of group: FinanceGroup) -> Int {
+        let sharesByTransaction = Dictionary(grouping: shares.filter { $0.groupID == group.id }, by: \.transactionID)
+        return transactions
+            .filter { $0.groupID == group.id && $0.kind == .expense }
+            .count { transaction in
+                FinanceGroupLedger.openAmount(
+                    amount: transaction.amount,
+                    potAmount: transaction.potAmount,
+                    shares: (sharesByTransaction[transaction.id] ?? []).map(\.amount)
+                ) > 0
+            }
+    }
+}
+
+private struct FinanceGroupRow: View {
+    @Environment(\.appTheme) private var theme: AppTheme
+    let group: FinanceGroup
+    let potBalance: Double
+    let openCount: Int
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(group.emoji.isEmpty ? "👥" : group.emoji)
+                .font(.title2)
+                .frame(width: 40, height: 40)
+                .background(Color.secondary.opacity(0.1), in: Circle())
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(group.name)
+                    .font(.headline)
+                if openCount > 0 {
+                    Text(openCount == 1 ? String(localized: "1 offene Buchung") : String(format: String(localized: "%lld offene Buchungen"), openCount))
+                        .font(.caption)
+                        .foregroundStyle(theme.expenseColor)
+                } else {
+                    Text("Nichts offen")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Spacer()
+
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(potBalance, format: .currency(code: "EUR"))
+                    .font(.body.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(potBalance < 0 ? theme.expenseColor : .primary)
+                Text("Kasse")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+// Anlegen und Beitreten auf einem Blatt: oben der Name fuer eine neue Gruppe, darunter der Code
+// fuer eine bestehende. Sobald die sechste Ziffer steht, laeuft der Beitritt von selbst.
+private struct FinanceGroupNewSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+
+    @State private var name = ""
+    @State private var emoji = ""
+    @State private var code = ""
+    @State private var isJoining = false
+    @State private var errorMessage: String?
+    @State private var autoAttemptedCode: String?
+    @FocusState private var nameFocused: Bool
+
+    private var backend: BackendEnvironment { .shared }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack {
+                        TextField("Symbol", text: $emoji)
+                            .frame(width: 44)
+                            .multilineTextAlignment(.center)
+                            .onChange(of: emoji) { _, newValue in
+                                if let last = newValue.last { emoji = String(last) }
+                            }
+                        TextField("Name der Gruppe", text: $name)
+                            .focused($nameFocused)
+                            .submitLabel(.done)
+                            .onSubmit(createGroup)
+                    }
+                } header: {
+                    Text("Neue Gruppe")
+                } footer: {
+                    Text("Du bist Eigentümer und kannst andere per Code einladen.")
+                }
+
+                Section {
+                    HStack {
+                        TextField("Sechsstelliger Code", text: $code)
+                            .keyboardType(.numberPad)
+                            .font(.system(.title3, design: .rounded, weight: .semibold))
+                            .monospacedDigit()
+                            .onChange(of: code) { _, newValue in
+                                let digits = String(InviteCode.digits(from: newValue).prefix(6))
+                                if digits != newValue { code = digits }
+                                guard digits.count == 6, autoAttemptedCode != digits else { return }
+                                autoAttemptedCode = digits
+                                Task { await join(reporting: false) }
+                            }
+                        if isJoining {
+                            ProgressView()
+                        }
+                    }
+                    Button {
+                        Task { await join(reporting: true) }
+                    } label: {
+                        Label("Gruppe beitreten", systemImage: "person.badge.plus")
+                    }
+                    .disabled(code.count != 6 || isJoining || !backend.isConfigured)
+                } header: {
+                    Text("Bestehender Gruppe beitreten")
+                } footer: {
+                    Text("Den Code bekommst du vom Eigentümer der Gruppe.")
+                }
+            }
+            .navigationTitle("Gruppe")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Anlegen", action: createGroup)
+                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            .onAppear { nameFocused = true }
+            .alert("Das hat nicht geklappt", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(errorMessage ?? "")
+            }
+        }
+    }
+
+    private func createGroup() {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return }
+        let group = FinanceGroup(name: trimmed, emoji: emoji, ownerID: AccountScope.lastUserID)
+        modelContext.insert(group)
+        try? modelContext.save()
+        UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 0.8)
+        Task { await FinanceGroupSyncEngine.shared.pushLocalChanges(in: modelContext) }
+        dismiss()
+    }
+
+    private func join(reporting: Bool) async {
+        guard !isJoining else { return }
+        isJoining = true
+        defer { isJoining = false }
+
+        switch await FinanceGroupInviteAcceptor.shared.join(code: code, in: modelContext) {
+        case .joined:
+            UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 0.8)
+            dismiss()
+        case .failed(let message):
+            if reporting { errorMessage = message }
+        }
+    }
+}
+
+// Der Weg herein per Link oder Code -- die Gruppe kommt mit dem naechsten Abgleich, deshalb wird
+// er sofort angestossen.
+@MainActor
+final class FinanceGroupInviteAcceptor {
+    static let shared = FinanceGroupInviteAcceptor()
+
+    private let backend: BackendEnvironment
+
+    init(backend: BackendEnvironment = .shared) {
+        self.backend = backend
+    }
+
+    func accept(_ url: URL, in modelContext: ModelContext) async -> String? {
+        guard let code = InviteCode.extract(from: url.absoluteString) else {
+            return String(localized: "Dieser Einladungslink ist unvollständig.")
+        }
+        guard case let .failed(message) = await join(code: code, in: modelContext) else { return nil }
+        return message
+    }
+
+    func join(code: String, in modelContext: ModelContext) async -> FinanceGroupInviteOutcome {
+        guard backend.isConfigured else {
+            return .failed(BackendError.notConfigured.errorDescription ?? "")
+        }
+        do {
+            let groupID = try await backend.financeGroups.acceptInvite(code: code)
+            await FinanceGroupSyncEngine.shared.syncIfPossible(in: modelContext)
+            return .joined(groupID)
+        } catch {
+            return .failed(error.localizedDescription)
+        }
+    }
+}
+
+nonisolated enum FinanceGroupInviteOutcome: Sendable {
+    case joined(UUID)
+    case failed(String)
+}

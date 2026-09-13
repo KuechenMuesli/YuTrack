@@ -128,3 +128,6 @@ nonisolated extension RemoteDailyCalorieTarget: RemoteRecord {}
 nonisolated extension RemoteCustomFoodRecipe: RemoteRecord {}
 nonisolated extension RemoteFoodIconRule: RemoteRecord {}
 nonisolated extension RemoteFoodServingRule: RemoteRecord {}
+nonisolated extension RemoteFinanceGroup: RemoteRecord {}
+nonisolated extension RemoteFinanceGroupTransaction: RemoteRecord {}
+nonisolated extension RemoteFinanceGroupShare: RemoteRecord {}

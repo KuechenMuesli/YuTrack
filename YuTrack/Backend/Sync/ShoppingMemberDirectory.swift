@@ -57,6 +57,19 @@ final class ShoppingMemberDirectory {
         }
     }
 
+    // Namen und Farben aus anderen Quellen -- etwa den Mitgliedern einer Finanzgruppe -- ohne die
+    // Listenzugehoerigkeiten anzufassen.
+    func merge(profiles: [RemoteProfile]) {
+        for profile in profiles {
+            if let name = profile.displayName, !name.isEmpty, namesByUser[profile.userID] != name {
+                namesByUser[profile.userID] = name
+            }
+            if let slot = profile.avatarColorSlot, colorSlotsByUser[profile.userID] != slot {
+                colorSlotsByUser[profile.userID] = slot
+            }
+        }
+    }
+
     func reset() {
         currentUserID = nil
         membersByList = [:]

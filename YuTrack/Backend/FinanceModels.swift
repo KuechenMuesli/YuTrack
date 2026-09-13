@@ -14,6 +14,7 @@ nonisolated struct RemoteTransaction: Codable, Equatable, Sendable, Identifiable
     // So, wie sie lokal liegen: zerlegt wird nur einmal, in `FinanceTagList`.
     var tagsRaw: String
     var recurrenceID: UUID?
+    var groupShareID: UUID? = nil
     var updatedAt: Date
     var deletedAt: Date?
 

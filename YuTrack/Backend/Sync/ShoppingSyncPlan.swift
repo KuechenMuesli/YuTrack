@@ -195,6 +195,32 @@ nonisolated struct FinanceSyncState: Codable, Equatable, Sendable {
     }
 }
 
+// Die geteilten Finanzen -- dasselbe Muster, eigener Schluessel. `mirrored` merkt sich, welche
+// Anteile schon einmal als private Buchung angelegt wurden: eine vom Nutzer geloeschte Spiegelung
+// kommt nicht wieder, siehe `FinanceGroupMirror`.
+nonisolated struct FinanceGroupSyncState: Codable, Equatable, Sendable {
+    var groups: [UUID: String] = [:]
+    var transactions: [UUID: String] = [:]
+    var shares: [UUID: String] = [:]
+    var mirrored: Set<UUID> = []
+
+    static func key(for userID: UUID) -> String {
+        "financeGroupSyncState-\(userID.uuidString)"
+    }
+
+    static func load(for userID: UUID, defaults: UserDefaults = .standard) -> FinanceGroupSyncState {
+        guard let data = defaults.data(forKey: key(for: userID)),
+              let state = try? JSONDecoder().decode(FinanceGroupSyncState.self, from: data)
+        else { return FinanceGroupSyncState() }
+        return state
+    }
+
+    func save(for userID: UUID, defaults: UserDefaults = .standard) {
+        guard let data = try? JSONEncoder().encode(self) else { return }
+        defaults.set(data, forKey: Self.key(for: userID))
+    }
+}
+
 // Kalorien, Gewicht und die gelernten Regeln dazu -- dasselbe Muster, eigener Schluessel.
 nonisolated struct NutritionSyncState: Codable, Equatable, Sendable {
     var foodLogs: [UUID: String] = [:]

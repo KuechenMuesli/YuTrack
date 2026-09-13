@@ -295,6 +295,9 @@ struct FinanceView: View {
             .navigationDestination(for: FinanceBudgetDestination.self) { _ in
                 FinanceBudgetOverviewView()
             }
+            .navigationDestination(for: FinanceGroupDestination.self) { _ in
+                FinanceGroupsView()
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     filterToolbarItem
@@ -644,6 +647,7 @@ struct FinanceView: View {
     private var overviewSections: some View {
         Section {
             FinanceBudgetLink()
+            FinanceGroupLink()
         }
         // Sonst steht der uebliche Abschnittsabstand zwischen der Zeile und dem Diagramm
         // darunter -- fuer eine einzelne Zeile ist das zu viel Luft.

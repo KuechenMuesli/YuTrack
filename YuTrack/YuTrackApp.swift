@@ -50,7 +50,10 @@ enum YuTrackModelContainer {
         TransactionAttachment.self,
         TransactionCategory.self,
         RecurringTransaction.self,
-        FinanceBudget.self
+        FinanceBudget.self,
+        FinanceGroup.self,
+        FinanceGroupTransaction.self,
+        FinanceGroupShare.self
     ]
 
     static let shoppingModels: [any PersistentModel.Type] = [

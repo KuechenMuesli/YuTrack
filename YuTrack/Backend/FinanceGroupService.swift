@@ -1,0 +1,114 @@
+import Foundation
+
+// Die Uebertragungsform der geteilten Finanzen -- eigene Typen, nicht die `@Model`-Klassen, wie
+// ueberall im Abgleich.
+nonisolated struct RemoteFinanceGroup: Codable, Equatable, Sendable, Identifiable {
+    var id: UUID
+    var ownerID: UUID
+    var name: String
+    var emoji: String
+    var createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+
+    var isDeleted: Bool { deletedAt != nil }
+}
+
+nonisolated struct RemoteFinanceGroupTransaction: Codable, Equatable, Sendable, Identifiable {
+    var id: UUID
+    var groupID: UUID
+    var createdBy: UUID?
+    var kind: FinanceGroupTransactionKind
+    var title: String
+    var amount: Double
+    var potAmount: Double
+    var date: Date
+    var category: String
+    var notes: String
+    var createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+
+    var isDeleted: Bool { deletedAt != nil }
+}
+
+nonisolated struct RemoteFinanceGroupShare: Codable, Equatable, Sendable, Identifiable {
+    var id: UUID
+    var transactionID: UUID
+    var groupID: UUID
+    var userID: UUID
+    var amount: Double
+    var createdBy: UUID?
+    var createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+
+    var isDeleted: Bool { deletedAt != nil }
+}
+
+nonisolated struct RemoteFinanceGroupMember: Codable, Equatable, Sendable {
+    var groupID: UUID
+    var userID: UUID
+    var role: String
+    var joinedAt: Date
+
+    var isOwner: Bool { role == "owner" }
+}
+
+nonisolated struct FinanceGroupInvite: Codable, Equatable, Sendable {
+    var code: String
+    var groupID: UUID
+    var expiresAt: Date
+
+    // Ein eigener Host, damit ein Gruppencode nie mit einem Listencode verwechselt wird -- beide
+    // sind sechs Ziffern.
+    var url: URL? {
+        var components = URLComponents()
+        components.scheme = "yutrack"
+        components.host = "group-invite"
+        components.queryItems = [URLQueryItem(name: "code", value: code)]
+        return components.url
+    }
+}
+
+nonisolated enum FinanceGroupRecordKind: Sendable {
+    case groups
+    case transactions
+    case shares
+}
+
+nonisolated protocol FinanceGroupService: Sendable {
+    func groups(changedSince: Date?) async throws -> [RemoteFinanceGroup]
+    func transactions(inGroups groupIDs: [UUID], changedSince: Date?) async throws -> [RemoteFinanceGroupTransaction]
+    func shares(inGroups groupIDs: [UUID], changedSince: Date?) async throws -> [RemoteFinanceGroupShare]
+    func members(ofGroups groupIDs: [UUID]) async throws -> [RemoteFinanceGroupMember]
+
+    func upsert(groups: [RemoteFinanceGroup]) async throws
+    func upsert(transactions: [RemoteFinanceGroupTransaction]) async throws
+    func upsert(shares: [RemoteFinanceGroupShare]) async throws
+    func markDeleted(_ ids: [UUID], of kind: FinanceGroupRecordKind) async throws
+    func stamps(of kind: FinanceGroupRecordKind, since: Date) async throws -> [RemoteRowStamp]
+
+    func createInvite(groupID: UUID) async throws -> FinanceGroupInvite
+    func activeInvite(forGroup groupID: UUID) async throws -> FinanceGroupInvite?
+    func revokeInvite(code: String) async throws
+    func acceptInvite(code: String) async throws -> UUID
+    func leaveGroup(_ groupID: UUID) async throws
+}
+
+nonisolated struct UnconfiguredFinanceGroupService: FinanceGroupService {
+    func groups(changedSince: Date?) async throws -> [RemoteFinanceGroup] { throw BackendError.notConfigured }
+    func transactions(inGroups groupIDs: [UUID], changedSince: Date?) async throws -> [RemoteFinanceGroupTransaction] { throw BackendError.notConfigured }
+    func shares(inGroups groupIDs: [UUID], changedSince: Date?) async throws -> [RemoteFinanceGroupShare] { throw BackendError.notConfigured }
+    func members(ofGroups groupIDs: [UUID]) async throws -> [RemoteFinanceGroupMember] { throw BackendError.notConfigured }
+    func upsert(groups: [RemoteFinanceGroup]) async throws { throw BackendError.notConfigured }
+    func upsert(transactions: [RemoteFinanceGroupTransaction]) async throws { throw BackendError.notConfigured }
+    func upsert(shares: [RemoteFinanceGroupShare]) async throws { throw BackendError.notConfigured }
+    func markDeleted(_ ids: [UUID], of kind: FinanceGroupRecordKind) async throws { throw BackendError.notConfigured }
+    func stamps(of kind: FinanceGroupRecordKind, since: Date) async throws -> [RemoteRowStamp] { throw BackendError.notConfigured }
+    func createInvite(groupID: UUID) async throws -> FinanceGroupInvite { throw BackendError.notConfigured }
+    func activeInvite(forGroup groupID: UUID) async throws -> FinanceGroupInvite? { throw BackendError.notConfigured }
+    func revokeInvite(code: String) async throws { throw BackendError.notConfigured }
+    func acceptInvite(code: String) async throws -> UUID { throw BackendError.notConfigured }
+    func leaveGroup(_ groupID: UUID) async throws { throw BackendError.notConfigured }
+}

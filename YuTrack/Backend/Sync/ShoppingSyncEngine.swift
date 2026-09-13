@@ -72,6 +72,7 @@ final class ShoppingSyncEngine {
                 // naechsten Wechsel in den Vordergrund an -- auf einem offen liegenden Geraet also
                 // gar nicht.
                 await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
+                await FinanceGroupSyncEngine.shared.syncIfPossible(in: modelContext)
                 await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
             }
         }

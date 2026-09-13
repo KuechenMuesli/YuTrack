@@ -247,7 +247,7 @@ struct CalorieView: View {
         }
 
         Section("Gewicht") {
-            WeightTrendChart(weightLogs: weightLogs, targetWeight: userSettings?.targetWeightKilograms ?? 0)
+            WeightTrendChart(weightLogs: weightLogs, revision: dataRevision, targetWeight: userSettings?.targetWeightKilograms ?? 0)
 
             NavigationLink {
                 AdditionalNutritionStatisticsView(
@@ -294,7 +294,11 @@ struct CalorieView: View {
             } action: { newWidth in
                 availableWidth = newWidth
             }
-            .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+            // Nur Speicherungen, die in die Zielwerte eingehen: Mahlzeiten, Gewichte, Tagesstatus
+            // und das Profil. Ein Tastendruck in der Einkaufsliste rechnete sonst die ganze
+            // Auswertung neu.
+            .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { notification in
+                guard ModelSaveChanges(notification).affects(anyOf: YuTrackModelContainer.nutritionModels + [UserSettings.self]) else { return }
                 dataRevision += 1
             }
             // Der Tageswechsel gehoert in die Kennung: die Zielwerte haengen am heutigen Datum,
@@ -800,17 +804,24 @@ struct LoggedServingDescription {
 private struct WeightTrendChart: View {
     @Environment(\.measurementSystem) private var measurementSystem
     let weightLogs: [WeightLog]
+    let revision: Int
     let targetWeight: Double
 
     @State private var selectedRange: WeightChartRange = .month
-
-    private var chartData: WeightChartData {
-        WeightChartData(weightLogs: weightLogs, range: selectedRange, system: measurementSystem)
-    }
+    // Gehalten statt gerechnet: die Aufbereitung geht ueber jeden Gewichtseintrag -- Tag
+    // bestimmen, gruppieren, sortieren -- und lief als berechnete Property bei jeder Auswertung
+    // des Bodys darueber, also bei jedem Tastendruck in der Suche.
+    @State private var chartData = WeightChartData.empty
 
     var body: some View {
-        let chartData = chartData
+        chart
+            .task(id: "\(revision)|\(selectedRange.rawValue)|\(measurementSystem)") {
+                chartData = WeightChartData(weightLogs: weightLogs, range: selectedRange, system: measurementSystem)
+            }
+    }
 
+    @ViewBuilder
+    private var chart: some View {
         if chartData.measuredPoints.isEmpty {
             ContentUnavailableView(
                 "Noch keine Gewichtsdaten",
@@ -976,6 +987,20 @@ private struct WeightChartData {
     let trendPoints: [WeightChartPoint]
     let selectionPoints: [WeightChartSelectionPoint]
     let yDomain: ClosedRange<Double>
+
+    static let empty = WeightChartData(measuredPoints: [], trendPoints: [], selectionPoints: [], yDomain: 0...1)
+
+    private init(
+        measuredPoints: [WeightChartPoint],
+        trendPoints: [WeightChartPoint],
+        selectionPoints: [WeightChartSelectionPoint],
+        yDomain: ClosedRange<Double>
+    ) {
+        self.measuredPoints = measuredPoints
+        self.trendPoints = trendPoints
+        self.selectionPoints = selectionPoints
+        self.yDomain = yDomain
+    }
 
     init(weightLogs: [WeightLog], range: WeightChartRange, system: MeasurementSystem) {
         let calendar = Calendar.current

@@ -102,6 +102,11 @@ struct ShoppingListView: View {
 
     @State private var inputFocusToken: UUID?
     @State private var isResolvingCategory = false
+    // Gehalten statt gerechnet: beide Listen gehen ueber alle Regeln, Artikel und die ganze
+    // Kaufhistorie -- und der Body dieser Ansicht laeuft bei jedem Abhaken, jedem Abgleich und
+    // jeder Aenderung im Mitgliederverzeichnis.
+    @State private var cachedSuggestions: [ShoppingSuggestion] = []
+    @State private var cachedDueSuggestions: [ShoppingSuggestion] = []
     @State private var categoryToastMessage: String?
     @State private var categoryToastItemID: UUID?
     @State private var categoryToastID = UUID()
@@ -216,6 +221,9 @@ struct ShoppingListView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) { bottomBar.disabled(!canEdit) }
+            .task(id: suggestionKey) {
+                refreshSuggestions()
+            }
             .receiptCapture(requestedSource: $requestedReceiptSource, pendingBooking: $pendingBooking)
             .sheet(isPresented: $showingLayoutsSheet) {
                 ShoppingLayoutsView()
@@ -430,8 +438,8 @@ struct ShoppingListView: View {
                 quantity: $quantity,
                 selectedUnit: $selectedUnit,
                 inputFocusToken: $inputFocusToken,
-                suggestions: shoppingSuggestions,
-                dueSuggestions: trimmedItemName.isEmpty ? dueSuggestions : [],
+                suggestions: cachedSuggestions,
+                dueSuggestions: trimmedItemName.isEmpty ? cachedDueSuggestions : [],
                 canAdd: !trimmedItemName.isEmpty && !isResolvingCategory,
                 onAdd: addItem,
                 onVoiceInput: { showingVoiceInput = true },
@@ -582,6 +590,25 @@ struct ShoppingListView: View {
 
     private var shoppingSuggestions: [ShoppingSuggestion] {
         ShoppingSuggestionBuilder.build(items: allItems, categoryRules: allCategoryRules)
+    }
+
+    // Der Schluessel, an dem die gehaltenen Vorschlaege haengen: die Generationen der drei
+    // Arten, aus denen sie entstehen, dazu Liste, Layout und Tag -- faellig ist eine Frage der Zeit.
+    private var suggestionKey: String {
+        let log = LocalChangeLog.shared
+        return [
+            String(log.generation(of: ShoppingListItem.self)),
+            String(log.generation(of: ShoppingCategoryRule.self)),
+            String(log.generation(of: ShoppingPurchaseEvent.self)),
+            list.id.uuidString,
+            selectedLayout?.id.uuidString ?? "",
+            String(Calendar.current.startOfDay(for: Date()).timeIntervalSinceReferenceDate)
+        ].joined(separator: "|")
+    }
+
+    private func refreshSuggestions() {
+        cachedSuggestions = shoppingSuggestions
+        cachedDueSuggestions = dueSuggestions
     }
 
     // Was schon auf der Liste steht, ist nicht faellig -- auch nicht, wenn es abgehakt im

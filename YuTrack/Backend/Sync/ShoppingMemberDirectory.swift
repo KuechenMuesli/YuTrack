@@ -25,27 +25,34 @@ final class ShoppingMemberDirectory {
         photos: [UUID: Data] = [:],
         ownerIsProByList: [UUID: Bool] = [:]
     ) {
-        self.currentUserID = currentUserID
+        // Nur schreiben, was sich geaendert hat: das Verzeichnis wird alle acht Sekunden neu
+        // gefuellt, und jede Zuweisung laesst alle Zeilen mit Avataren neu zeichnen -- auch wenn
+        // dieselben Leute mit denselben Bildern darin stehen.
+        if self.currentUserID != currentUserID {
+            self.currentUserID = currentUserID
+        }
 
         var grouped: [UUID: [UUID: RemoteShoppingRole]] = [:]
         for member in members {
             grouped[member.listID, default: [:]][member.userID] = member.role
         }
-        membersByList = grouped
-        if !ownerIsProByList.isEmpty {
+        if membersByList != grouped {
+            membersByList = grouped
+        }
+        if !ownerIsProByList.isEmpty, self.ownerIsProByList != ownerIsProByList {
             self.ownerIsProByList = ownerIsProByList
         }
 
         for profile in profiles {
-            if let name = profile.displayName, !name.isEmpty {
+            if let name = profile.displayName, !name.isEmpty, namesByUser[profile.userID] != name {
                 namesByUser[profile.userID] = name
             }
-            if let slot = profile.avatarColorSlot {
+            if let slot = profile.avatarColorSlot, colorSlotsByUser[profile.userID] != slot {
                 colorSlotsByUser[profile.userID] = slot
             }
         }
 
-        for (userID, data) in photos {
+        for (userID, data) in photos where photosByUser[userID] != data {
             photosByUser[userID] = data
         }
     }

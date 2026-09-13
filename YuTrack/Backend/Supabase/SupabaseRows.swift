@@ -164,12 +164,14 @@ nonisolated struct SupabaseProfileRow: Codable, Equatable, Sendable {
     var display_name: String?
     var avatar_color_slot: Int?
     var avatar_path: String?
+    var updated_at: Date?
 
     init(_ profile: RemoteProfile) {
         id = profile.userID
         display_name = profile.displayName
         avatar_color_slot = profile.avatarColorSlot
         avatar_path = profile.avatarPath
+        updated_at = nil
     }
 
     // Leere Felder ausdruecklich als `null`, sonst laesst sich ein einmal gesetzter Wert nie
@@ -187,7 +189,8 @@ nonisolated struct SupabaseProfileRow: Codable, Equatable, Sendable {
             userID: id,
             displayName: display_name,
             avatarColorSlot: avatar_color_slot,
-            avatarPath: avatar_path
+            avatarPath: avatar_path,
+            updatedAt: updated_at
         )
     }
 }
@@ -291,5 +294,14 @@ nonisolated struct SupabaseUserRow: Decodable, Sendable {
             providers: providers,
             isAnonymous: is_anonymous ?? (providers.isEmpty && (trimmed?.isEmpty ?? true))
         )
+    }
+}
+
+nonisolated struct SupabaseRowStampRow: Codable, Sendable {
+    var id: UUID
+    var updated_at: Date
+
+    var remote: RemoteRowStamp {
+        RemoteRowStamp(id: id, updatedAt: updated_at)
     }
 }

@@ -356,7 +356,11 @@ struct FinanceView: View {
                     context: modelContext
                 )
             }
-            .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+            // Nur Speicherungen der Finanzen zaehlen: jede andere -- ein Tastendruck in der
+            // Einkaufsliste, ein Gewicht aus Health -- liesse sonst Aggregate, Prognose und
+            // Trefferzahl neu rechnen, ohne dass sich eine Buchung geaendert haette.
+            .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { notification in
+                guard ModelSaveChanges(notification).affects(anyOf: YuTrackModelContainer.financeModels) else { return }
                 dataRevision += 1
             }
             .onChange(of: transactionFilter) { _, _ in

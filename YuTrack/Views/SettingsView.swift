@@ -6,9 +6,6 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query private var weightLogs: [WeightLog]
-    @Query private var foodLogs: [FoodLog]
-    @Query private var foodLogDayStatuses: [FoodLogDayStatus]
     @Query(SettingsView.latestWeightDescriptor) private var latestWeightLogs: [WeightLog]
     @Query(sort: \TransactionCategory.sortOrder) private var transactionCategories: [TransactionCategory]
     @Query(sort: \RecurringTransaction.createdAt, order: .reverse) private var recurringTransactions: [RecurringTransaction]
@@ -32,25 +29,6 @@ struct SettingsView: View {
     @State private var selectedPage: SettingsPage? = .profile
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    // Nur das Fenster, das die Zielwerte ueberhaupt auswerten -- der Einstellungen-Tab holte
-    // vorher jeden Eintrag, den es je gab, und das beim blossen Hinschauen.
-    init() {
-        let calendar = Calendar.current
-        let start = calendar.date(
-            byAdding: .day,
-            value: -NutritionTargetCalculator.maximumHistoryDays,
-            to: calendar.startOfDay(for: Date())
-        ) ?? Date.distantPast
-
-        _weightLogs = Query(filter: #Predicate<WeightLog> { $0.date >= start }, sort: \.date, order: .reverse)
-        _foodLogs = Query(filter: #Predicate<FoodLog> { $0.date >= start }, sort: \.date, order: .reverse)
-        _foodLogDayStatuses = Query(
-            filter: #Predicate<FoodLogDayStatus> { $0.date >= start },
-            sort: \.date,
-            order: .reverse
-        )
-    }
-
     // Die aktuelle Wiegung darf aelter sein als das Auswertungsfenster, deshalb eine eigene
     // Abfrage -- eine einzelne Zeile, nicht der Bestand.
     private static var latestWeightDescriptor: FetchDescriptor<WeightLog> {
@@ -62,7 +40,6 @@ struct SettingsView: View {
     private let healthProfileService = HealthProfileService()
     private let targetCalculator = NutritionTargetCalculator()
 
-    @State private var targetsCache = NutritionTargetsCache()
 
     @Environment(FinanceLockController.self) private var financeLock
     @Environment(EntitlementController.self) private var entitlement
@@ -96,24 +73,6 @@ struct SettingsView: View {
             activityFactor: userSettings?.activityFactor ?? ActivityLevel.light.factor,
             weeklyChangePercent: userSettings?.weeklyWeightChangePercent ?? 0
         )
-    }
-
-    private var previewTargets: NutritionTargets {
-        targetsCache.targets(
-            fingerprint: NutritionTargetsFingerprint.make(
-                profile: profile,
-                weightLogs: weightLogs,
-                foodLogs: foodLogs,
-                dayStatuses: foodLogDayStatuses
-            )
-        ) {
-            targetCalculator.targets(
-                profile: profile,
-                weightLogs: weightLogs,
-                foodLogs: foodLogs,
-                dayStatuses: foodLogDayStatuses
-            )
-        }
     }
 
     private var latestWeight: WeightLog? {
@@ -486,24 +445,7 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Dynamische Zielwerte") {
-                    LabeledContent("Kalorien", value: "\(previewTargets.calories) kcal")
-                    LabeledContent("Protein", value: String(format: "%.1f g", previewTargets.proteinGrams))
-                    LabeledContent("Fett", value: String(format: "%.1f g", previewTargets.fatGrams))
-                    LabeledContent("Kohlenhydrate", value: String(format: "%.1f g", previewTargets.carbohydrateGrams))
-
-                    if let trendWeight = previewTargets.currentTrendWeight {
-                        LabeledContent("Trendgewicht", value: BodyMeasurement.formattedWeight(kilograms: trendWeight, system: measurementSystem))
-                    }
-
-                    if let weeklyTrend = previewTargets.weeklyWeightTrend {
-                        LabeledContent("Trend", value: BodyMeasurement.formattedWeeklyTrend(kilograms: weeklyTrend, system: measurementSystem))
-                    }
-
-                    Text(previewTargets.explanation)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                NutritionTargetsPreviewSection(profile: profile, calculator: targetCalculator)
 
                 Section("Rezepte") {
                     NavigationLink {
@@ -1189,6 +1131,89 @@ private struct HeightInputRow: View {
 
 // Der Einstieg ins Profil: Bild, Name und Mail auf einen Blick, so wie das Konto oben in den
 // Systemeinstellungen steht.
+// Die Vorschau der Zielwerte samt den drei Abfragen, die sie braucht -- als eigener View, damit
+// ein Jahr Gewichte und Mahlzeiten nur geladen wird, solange diese Seite offen ist, und nicht
+// am Einstellungen-Tab haengt, der nach dem ersten Besuch dauerhaft steht. Nur das Fenster, das
+// die Zielwerte ueberhaupt auswerten -- nicht jeden Eintrag, den es je gab.
+private struct NutritionTargetsPreviewSection: View {
+    @Environment(\.measurementSystem) private var measurementSystem
+    @Query private var weightLogs: [WeightLog]
+    @Query private var foodLogs: [FoodLog]
+    @Query private var foodLogDayStatuses: [FoodLogDayStatus]
+
+    let profile: NutritionGoalProfile
+    let calculator: NutritionTargetCalculator
+
+    // Gehalten statt gerechnet: die Vorschau ging bei jeder Auswertung des Bodys siebenmal ueber
+    // ein Jahr Gewichte und Mahlzeiten, um festzustellen, dass sich nichts geaendert hat.
+    @State private var targets: NutritionTargets = .fallback
+    @State private var revision = 0
+
+    init(profile: NutritionGoalProfile, calculator: NutritionTargetCalculator) {
+        self.profile = profile
+        self.calculator = calculator
+
+        let calendar = Calendar.current
+        let start = calendar.date(
+            byAdding: .day,
+            value: -NutritionTargetCalculator.maximumHistoryDays,
+            to: calendar.startOfDay(for: Date())
+        ) ?? Date.distantPast
+
+        _weightLogs = Query(filter: #Predicate<WeightLog> { $0.date >= start }, sort: \.date, order: .reverse)
+        _foodLogs = Query(filter: #Predicate<FoodLog> { $0.date >= start }, sort: \.date, order: .reverse)
+        _foodLogDayStatuses = Query(
+            filter: #Predicate<FoodLogDayStatus> { $0.date >= start },
+            sort: \.date,
+            order: .reverse
+        )
+    }
+
+    // Das Profil steht mit im Schluessel, weil ein Schritt am Stepper sofort zaehlen soll -- die
+    // Speicherung dahinter kommt erst mit der Autosave.
+    private var key: String {
+        let day = Calendar.current.startOfDay(for: Date()).timeIntervalSinceReferenceDate
+        return [
+            String(revision), String(day),
+            String(profile.targetWeightKilograms), String(profile.heightCentimeters), String(profile.ageYears),
+            profile.sex.rawValue, String(profile.activityFactor), String(profile.weeklyChangePercent)
+        ].joined(separator: "|")
+    }
+
+    var body: some View {
+        Section("Dynamische Zielwerte") {
+            LabeledContent("Kalorien", value: "\(targets.calories) kcal")
+            LabeledContent("Protein", value: String(format: "%.1f g", targets.proteinGrams))
+            LabeledContent("Fett", value: String(format: "%.1f g", targets.fatGrams))
+            LabeledContent("Kohlenhydrate", value: String(format: "%.1f g", targets.carbohydrateGrams))
+
+            if let trendWeight = targets.currentTrendWeight {
+                LabeledContent("Trendgewicht", value: BodyMeasurement.formattedWeight(kilograms: trendWeight, system: measurementSystem))
+            }
+
+            if let weeklyTrend = targets.weeklyWeightTrend {
+                LabeledContent("Trend", value: BodyMeasurement.formattedWeeklyTrend(kilograms: weeklyTrend, system: measurementSystem))
+            }
+
+            Text(targets.explanation)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { notification in
+            guard ModelSaveChanges(notification).affects(anyOf: YuTrackModelContainer.nutritionModels + [UserSettings.self]) else { return }
+            revision += 1
+        }
+        .task(id: key) {
+            targets = calculator.targets(
+                profile: profile,
+                weightLogs: weightLogs,
+                foodLogs: foodLogs,
+                dayStatuses: foodLogDayStatuses
+            )
+        }
+    }
+}
+
 nonisolated enum SettingsPage: String, Identifiable, CaseIterable {
     case profile
     case app

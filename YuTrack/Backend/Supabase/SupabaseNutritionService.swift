@@ -439,6 +439,20 @@ nonisolated struct SupabaseNutritionService: NutritionSyncService {
         try await transport.markDeleted(ids, in: Self.table(for: kind), accessToken: try await sessions.accessToken())
     }
 
+    func stamps(of kind: NutritionRecordKind, since: Date) async throws -> [RemoteRowStamp] {
+        let request = try transport.restRequest(
+            table: Self.table(for: kind),
+            method: "GET",
+            query: [
+                URLQueryItem(name: "select", value: "id,updated_at"),
+                URLQueryItem(name: "updated_at", value: "gte.\(SupabaseDate.string(from: since))")
+            ],
+            accessToken: try await sessions.accessToken()
+        )
+        let data = try await transport.send(request)
+        return try transport.decode([SupabaseRowStampRow].self, from: data).map(\.remote)
+    }
+
     private static func table(for kind: NutritionRecordKind) -> String {
         switch kind {
         case .foodLogs: "food_logs"

@@ -92,7 +92,25 @@ nonisolated enum ShoppingSyncPlanner {
 // Abgleich eine Aenderung, wo keine ist, und die Daten laufen im Kreis.
 nonisolated enum ShoppingSyncFingerprint {
     static func image(_ data: Data) -> String {
-        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        hex(SHA256.hash(data: data))
+    }
+
+    // Dieselben Zeichen wie `String(format: "%02x")`, aber ohne den Formatierer: der kostete je
+    // Abdruck rund dreissigmal so viel wie das Hashen selbst, und ein Durchgang bildet tausende.
+    static func hex(_ digest: SHA256Digest) -> String {
+        let alphabet: [UInt8] = Array("0123456789abcdef".utf8)
+        var bytes = [UInt8](repeating: 0, count: 64)
+        var index = 0
+        for byte in digest {
+            bytes[index] = alphabet[Int(byte >> 4)]
+            bytes[index + 1] = alphabet[Int(byte & 0x0F)]
+            index += 2
+        }
+        return String(decoding: bytes, as: UTF8.self)
+    }
+
+    static func digest(_ parts: [String]) -> String {
+        hex(SHA256.hash(data: Data(parts.joined(separator: "\u{1E}").utf8)))
     }
 
     static func list(name: String, emoji: String?, layoutName: String?, categoryNames: [String]) -> String {
@@ -117,10 +135,6 @@ nonisolated enum ShoppingSyncFingerprint {
         ])
     }
 
-    private static func digest(_ parts: [String]) -> String {
-        let joined = parts.joined(separator: "\u{1E}")
-        return SHA256.hash(data: Data(joined.utf8)).map { String(format: "%02x", $0) }.joined()
-    }
 }
 
 // Der geeinigte Stand liegt je Konto getrennt: wer das Konto wechselt, faengt bei null an --

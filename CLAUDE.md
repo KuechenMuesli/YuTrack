@@ -344,6 +344,48 @@ Muster: Arbeit, die an der Anzeige haengt statt an einer Aenderung.
   `onAppear` und lief damit, **bevor** die Auswertung gerechnet hatte -- es haette die 2000 kcal des
   Rueckfalls in die abgeglichene Historie geschrieben. Wer eine Auswertung von "sofort gerechnet"
   auf "gehalten" umstellt, muss jede Stelle pruefen, die ihr Ergebnis **schreibt**.
+- **Der Takt arbeitet nur, wenn sich etwas bewegt hat** (`SyncPassMarks`). Vorher ging jeder
+  Takt -- alle acht Sekunden -- ueber den gesamten oertlichen Bestand jeder Art: holen,
+  Fingerabdruecke bilden, planen. Bei knapp dreitausend Gewichten waren das 100 bis 200 ms auf
+  dem Hauptthread, sichtbar als Ruckler auch in den Einstellungen. Jetzt vergleicht jede Art
+  zwei Dinge: eine Signatur der Serverzeilen (Kennung, `updated_at`, `deleted_at`, unabhaengig
+  von der Reihenfolge) und die Generation der oertlichen Speicherungen dieser Art. Sind beide
+  wie beim letzten abgeschlossenen Durchgang, faellt der Durchgang aus. **Ein Durchgang mit
+  Fehler zaehlt nicht als abgeschlossen** (`failureCount`), sonst wuerde ein gescheitertes
+  Hochladen erst beim naechsten Anlass wiederholt. `pushLocalChanges` prueft dasselbe je Art --
+  ein Tastendruck in der Einkaufsliste bildet keine Fingerabdruecke mehr ueber Buchungen.
+- **Was sich hier geaendert hat, sagt `LocalChangeLog`.** `ModelContext.didSave` traegt in
+  `userInfo` die Schluessel `inserted`, `updated`, `deleted` mit je `[PersistentIdentifier]` --
+  gepruefte Tatsache auf diesem SDK, nicht die `rawValue`s von `NotificationKey`; und ein
+  `save()` ohne Aenderungen meldet gar nichts. `ModelSaveChanges` liest das, und eine Meldung
+  ohne lesbare Kennungen gilt als "alles geaendert" -- die sichere Richtung. Die Ansichten
+  fragen dieselbe Stelle: `FinanceView` zaehlt nur Speicherungen der Finanzmodelle,
+  `CalorieView` und die Ernaehrungsseite der Einstellungen nur die der Kalorien samt Profil.
+  Wer eine weitere Auswertung an `didSave` haengt, filtert so.
+- **Inhaltsabdruecke von Dateien werden gehalten** (`BlobDigestCache`, je `persistentModelID`).
+  Belege und Artikelbilder wurden bei jedem Takt vom Datentraeger gelesen und gehasht -- ein
+  paar Dutzend Megabyte alle acht Sekunden fuer nichts. Ungueltig wird ein Eintrag nur, wenn
+  genau dieser Datensatz gespeichert wurde; die Datei selbst wird erst gelesen, wenn sie
+  hinausgeht.
+- **Hex ohne `String(format:)`** (`ShoppingSyncFingerprint.hex`). Der Formatierer kostete je
+  Abdruck das Dreissigfache des Hashens -- 130 ms je Durchgang ueber viertausend Datensaetze,
+  4 ms ohne ihn. Die Zeichen sind dieselben, der geeinigte Stand bleibt gueltig.
+- **Vor dem Holen fragt eine Sonde** (`RemoteReplica`): nur Kennung und Zeitstempel der Zeilen
+  ab dem juengsten bekannten Stand (`gte`, nicht `gt` -- der Server rechnet in Mikrosekunden,
+  die App liest Millisekunden). Kommt dieselbe Handvoll zurueck, gelten die gehaltenen Zeilen
+  weiter, und die Tabelle wird nicht noch einmal geholt und zerlegt. Finanzen und Kalorien
+  gehen so; der Einkauf holt weiter ganz, er ist klein und haengt an Listen und Mitgliedern.
+- **Profilbilder der anderen kommen nur, wenn sich ihr Profil bewegt hat.** Der Pfad bleibt bei
+  einem neuen Bild derselbe, also entscheidet `profiles.updated_at` -- dafuer gibt es jetzt den
+  Trigger `profiles_touch`. Vorher lud jeder Takt jedes fremde Bild aufs Neue.
+- **Das Verzeichnis schreibt nur, was sich geaendert hat** (`ShoppingMemberDirectory.update`).
+  Es wird alle acht Sekunden neu gefuellt, und jede Zuweisung an eine beobachtete Property
+  laesst alle Zeilen mit Avataren neu zeichnen -- auch mit denselben Leuten und Bildern. Der
+  Avatar haelt sein `UIImage` in `@State`: eines aus den Bytes im Body ist bei jedem Zeichnen ein
+  neues und wird jedes Mal neu dekodiert.
+- **Was laenger als ein Bild dauert, steht im Log** (`MainThreadCost.measure`): die oertlichen
+  Teile des Abgleichs melden sich ab 16 ms mit `[YuTrack] Abgleich … ms auf dem Hauptthread`.
+  Ein Ruckler ist sonst nur zu sehen und nirgends zu lesen.
 
 ### Feature-Landkarte
 

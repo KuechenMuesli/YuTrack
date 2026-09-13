@@ -12,9 +12,20 @@ final class ShoppingSyncEngine {
     private var isRunning = false
     // Damit ein fehlgeschlagener Abgleich nicht nur im Log steht: die Freigabe zeigt ihn an,
     // wenn das Einladen daran scheitert.
-    private(set) var lastFailure: String?
+    private(set) var lastFailure: String? {
+        didSet { if lastFailure != nil { failureCount += 1 } }
+    }
+    private var failureCount = 0
     private var liveUpdates: Task<Void, Never>?
     private var tally = (pushed: 0, removed: 0)
+    // Getrennt fuer Takt und Hochladen: der Takt merkt sich dazu den Stand des Servers, das
+    // Hochladen nur, was hier seit dem letzten Mal gespeichert wurde.
+    private var passMarks = SyncPassMarks()
+    private var pushMarks = SyncPassMarks()
+    private let imageDigests = BlobDigestCache()
+    // Die Bilder der anderen, gemerkt mit dem Stand ihres Profils: geholt wird nur noch, wenn
+    // sich die Zeile geaendert hat -- vorher kam jedes Bild bei jedem Takt aufs Neue herunter.
+    private var memberPhotos: [UUID: (updatedAt: Date, data: Data)] = [:]
 
     // Wie oft nachgesehen wird, solange die App vorn ist. Fremde Aenderungen kommen sonst gar
     // nicht an: der eigene Abgleich laeuft nur, wenn man selbst etwas tut.
@@ -144,18 +155,26 @@ final class ShoppingSyncEngine {
         var state = ShoppingSyncState.load(for: userID)
         tally = (0, 0)
 
-        let lists = keyed(ShoppingList.self, \.id, in: modelContext)
-        await pushPending(local: lists.mapValues(Self.fingerprint(of:)), state: &state.lists, kind: .lists) { ids in
-            try await self.backend.shopping.upsert(lists: ids.compactMap { lists[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        if let mark = pushMarks.pending(ShoppingList.self) {
+            let failures = failureCount
+            let lists = keyed(ShoppingList.self, \.id, in: modelContext)
+            await pushPending(local: lists.mapValues(Self.fingerprint(of:)), state: &state.lists, kind: .lists) { ids in
+                try await self.backend.shopping.upsert(lists: ids.compactMap { lists[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+            }
+            pushMarks.settle(ShoppingList.self, mark, succeeded: failureCount == failures)
         }
 
-        // Ein Artikel ohne seine Liste hat auf dem Server nirgends hin.
-        let items = keyed(ShoppingListItem.self, \.id, in: modelContext).filter { $0.value.list != nil }
-        await pushPending(local: items.mapValues(Self.fingerprint(of:)), state: &state.items, kind: .items) { ids in
-            let payloads = ids.compactMap { items[$0] }.compactMap { item in
-                (item.list?.id).map { Self.payload(of: item, listID: $0, userID: userID) }
+        if let mark = pushMarks.pending(ShoppingListItem.self) {
+            let failures = failureCount
+            // Ein Artikel ohne seine Liste hat auf dem Server nirgends hin.
+            let items = keyed(ShoppingListItem.self, \.id, in: modelContext).filter { $0.value.list != nil }
+            await pushPending(local: items.mapValues(Self.fingerprint(of:)), state: &state.items, kind: .items) { ids in
+                let payloads = ids.compactMap { items[$0] }.compactMap { item in
+                    (item.list?.id).map { Self.payload(of: item, listID: $0, userID: userID) }
+                }
+                try await self.backend.shopping.upsert(items: payloads)
             }
-            try await self.backend.shopping.upsert(items: payloads)
+            pushMarks.settle(ShoppingListItem.self, mark, succeeded: failureCount == failures)
         }
 
         state.save(for: userID)
@@ -253,7 +272,10 @@ final class ShoppingSyncEngine {
         await refreshDirectory(userID: userID, listIDs: Array(survivingByID.keys), in: modelContext)
 
         state.save(for: userID)
-        persist(modelContext)
+        // Blieb das Speichern aus, darf sich kein Durchgang als erledigt merken.
+        if !persist(modelContext) {
+            passMarks = SyncPassMarks()
+        }
 
         // Nach dem Speichern: zwei Objekte mit derselben Kennung sind fuer die Oberflaeche
         // derselbe Eintrag -- sie stehen doppelt da, und eine Wischgeste faerbt beide Zeilen rot.
@@ -266,20 +288,23 @@ final class ShoppingSyncEngine {
     // unbestaetigte Einfuegungen liegen -- der naechste Durchgang findet sie nicht und legt sie
     // ein zweites Mal an. Genau so entstehen Doppel, die ein Neustart wieder wegnimmt. Verschluckt
     // sieht das aus wie ein gelungener Abgleich.
-    private func persist(_ modelContext: ModelContext) {
+    @discardableResult
+    private func persist(_ modelContext: ModelContext) -> Bool {
         // **Nur speichern, wenn es etwas zu speichern gibt.** Jede Speicherung meldet sich als
         // `ModelContext.didSave`, und daran haengt einiges: die Aggregate der Finanzen rechnen neu,
         // saemtliche `@Query` werden entwertet, und `pushLocalChanges` bildet Fingerabdruecke ueber
         // den **gesamten** lokalen Bestand. Der Takt laeuft alle acht Sekunden und hat meistens
         // nichts anzuwenden -- bedingungslos gespeichert kostete das genau diese Arbeit im
         // Leerlauf, sichtbar als Ruckler beim Scrollen.
-        guard modelContext.hasChanges else { return }
+        guard modelContext.hasChanges else { return true }
 
         do {
             try modelContext.save()
+            return true
         } catch {
             lastFailure = error.localizedDescription
             print("[YuTrack] Abgleich Einkauf: Speichern fehlgeschlagen -- \(error)")
+            return false
         }
     }
 
@@ -302,20 +327,21 @@ final class ShoppingSyncEngine {
             guard let listID = item.list?.id else { continue }
             let known = state.images[item.id]
 
-            if let data = item.imageData {
-                let digest = ShoppingSyncFingerprint.image(data)
-
+            // Der Abdruck kommt aus dem Zwischenspeicher; das Bild selbst wird erst gelesen, wenn
+            // es wirklich hinausgeht. Sonst laege jedes Bild bei jedem Takt einmal im Speicher.
+            if let digest = imageDigests.digest(of: item, data: { item.imageData }) {
                 // Dort geloescht: wir waren uns ueber dieses Bild einig, und der Server kennt es
                 // nicht mehr. Ein eigener, noch nicht gesendeter Stand sieht anders aus -- dann
                 // steht kein geeinigter Abdruck dahinter.
                 if digest == known, item.remoteImagePath == nil {
                     item.imageData = nil
                     item.imageThumbnailData = nil
+                    imageDigests.remember(item, digest: nil)
                     state.images[item.id] = nil
                     continue
                 }
 
-                guard digest != known else { continue }
+                guard digest != known, let data = item.imageData else { continue }
 
                 do {
                     let path = try await backend.images.upload(data, listID: listID, itemID: item.id)
@@ -351,14 +377,14 @@ final class ShoppingSyncEngine {
                     let data = try await backend.images.download(path: path)
                     // Das Bild kommt so herunter, wie es hochgeladen wurde -- die Vorschau wird
                     // daraus neu gerechnet, statt sie ein zweites Mal zu uebertragen.
-                    if let prepared = ShoppingItemImage.prepare(data) {
-                        item.imageData = prepared.full
+                    let stored = ShoppingItemImage.prepare(data).map { prepared -> Data in
                         item.imageThumbnailData = prepared.thumbnail
-                        state.images[item.id] = ShoppingSyncFingerprint.image(prepared.full)
-                    } else {
-                        item.imageData = data
-                        state.images[item.id] = ShoppingSyncFingerprint.image(data)
-                    }
+                        return prepared.full
+                    } ?? data
+                    item.imageData = stored
+                    let digest = ShoppingSyncFingerprint.image(stored)
+                    imageDigests.remember(item, digest: digest)
+                    state.images[item.id] = digest
                 } catch {
                     ShoppingSyncLog.failure(error)
                 }
@@ -462,9 +488,19 @@ final class ShoppingSyncEngine {
             photos[userID] = own
         }
         for profile in profiles where profile.userID != userID {
-            guard let path = profile.avatarPath else { continue }
+            guard let path = profile.avatarPath else {
+                memberPhotos[profile.userID] = nil
+                continue
+            }
+            if let updatedAt = profile.updatedAt, let cached = memberPhotos[profile.userID], cached.updatedAt == updatedAt {
+                photos[profile.userID] = cached.data
+                continue
+            }
             guard let data = try? await backend.images.downloadProfilePhoto(path: path) else { continue }
             photos[profile.userID] = data
+            if let updatedAt = profile.updatedAt {
+                memberPhotos[profile.userID] = (updatedAt, data)
+            }
         }
         return photos
     }
@@ -542,6 +578,13 @@ final class ShoppingSyncEngine {
     ) async throws {
         guard !lists.isEmpty else { return }
 
+        let remoteItems = try await backend.shopping.items(inLists: Array(lists.keys), changedSince: nil)
+        // Der Stand der Listen gehoert mit hinein: welche Artikel der Server nennt, haengt daran,
+        // welche Listen es gerade gibt.
+        let signature = RemoteSignature.of(remoteItems) &+ UInt64(lists.count)
+        guard let mark = passMarks.pending(ShoppingListItem.self, remote: signature) else { return }
+        let failures = failureCount
+
         let allItems = (try? modelContext.fetch(FetchDescriptor<ShoppingListItem>())) ?? []
         let localItems = allItems.filter { $0.list.map { lists[$0.id] != nil } ?? false }
         let itemsByID = Dictionary(localItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -555,7 +598,6 @@ final class ShoppingSyncEngine {
         // `deduplicateShoppingListsAndItems` dort aufraeumt.
         var knownByID = Dictionary(allItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
-        let remoteItems = try await backend.shopping.items(inLists: Array(lists.keys), changedSince: nil)
         let remoteByID = Dictionary(remoteItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         let plan = ShoppingSyncPlanner.plan(
@@ -650,6 +692,8 @@ final class ShoppingSyncEngine {
             try await backend.shopping.upsert(items: tombstones)
             for payload in tombstones { state.items[payload.id] = nil }
         }
+
+        passMarks.settle(ShoppingListItem.self, mark, succeeded: failureCount == failures)
     }
 
     // Das Layout des Eigentuemers reist als Namensliste mit -- dieselbe Loesung wie beim

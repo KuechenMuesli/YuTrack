@@ -53,6 +53,7 @@ enum AccountScope {
         delete(TransactionCategory.self, in: modelContext)
         delete(RecurringTransaction.self, in: modelContext)
         delete(FinanceBudget.self, in: modelContext)
+        delete(FinanceGroupCategoryRule.self, in: modelContext)
         delete(FinanceGroupShare.self, in: modelContext)
         delete(FinanceGroupTransaction.self, in: modelContext)
         delete(FinanceGroup.self, in: modelContext)

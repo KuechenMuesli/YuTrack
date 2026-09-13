@@ -2410,7 +2410,7 @@ nonisolated struct FinanceFilterChip: Identifiable {
 
 // Das Feld in der unteren Leiste. Es traegt denselben Text wie das Suchfeld im Filterdialog --
 // beide schreiben in denselben Filter, damit nicht zwei Sucheingaben nebeneinander leben.
-private struct FinanceSearchField: View {
+struct FinanceSearchField: View {
     @Binding var text: String
 
     var body: some View {

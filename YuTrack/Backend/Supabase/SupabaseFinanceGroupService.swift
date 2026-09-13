@@ -145,20 +145,82 @@ nonisolated struct SupabaseFinanceGroupMemberRow: Codable, Sendable {
     var group_id: UUID
     var user_id: UUID
     var role: String
-    var joined_at: Date
+    var joined_at: Date?
 
+    init(_ member: RemoteFinanceGroupMember) {
+        group_id = member.groupID
+        user_id = member.userID
+        role = member.role.rawValue
+        joined_at = nil
+    }
+
+    // `joined_at` setzt der Server beim Anlegen; beim Aendern einer Rolle darf es nicht mit.
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(group_id, forKey: .group_id)
+        try container.encode(user_id, forKey: .user_id)
+        try container.encode(role, forKey: .role)
+    }
+
+    // Eine unbekannte Rolle faellt nach unten durch, nie nach oben.
     var remote: RemoteFinanceGroupMember {
-        RemoteFinanceGroupMember(groupID: group_id, userID: user_id, role: role, joinedAt: joined_at)
+        RemoteFinanceGroupMember(
+            groupID: group_id, userID: user_id,
+            role: RemoteShoppingRole(rawValue: role) ?? .viewer,
+            joinedAt: joined_at ?? Date.distantPast
+        )
     }
 }
 
 nonisolated struct SupabaseFinanceGroupInviteRow: Codable, Sendable {
     var code: String
     var group_id: UUID
+    var role: String?
     var expires_at: Date
 
     var remote: FinanceGroupInvite {
-        FinanceGroupInvite(code: code, groupID: group_id, expiresAt: expires_at)
+        FinanceGroupInvite(
+            code: code, groupID: group_id,
+            role: role.flatMap(RemoteShoppingRole.init(rawValue:)) ?? .editor,
+            expiresAt: expires_at
+        )
+    }
+}
+
+nonisolated struct SupabaseFinanceGroupCategoryRuleRow: Codable, Sendable {
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(owner_id, forKey: .owner_id)
+        try container.encode(group_id, forKey: .group_id)
+        try container.encode(group_category, forKey: .group_category)
+        try container.encode(own_category, forKey: .own_category)
+        try container.encode(deleted_at, forKey: .deleted_at)
+    }
+
+    var id: UUID
+    var owner_id: UUID
+    var group_id: UUID
+    var group_category: String
+    var own_category: String
+    var updated_at: Date?
+    var deleted_at: Date?
+
+    init(_ value: RemoteFinanceGroupCategoryRule) {
+        id = value.id
+        owner_id = value.ownerID
+        group_id = value.groupID
+        group_category = value.groupCategory
+        own_category = value.ownCategory
+        updated_at = nil
+        deleted_at = value.deletedAt
+    }
+
+    var remote: RemoteFinanceGroupCategoryRule {
+        RemoteFinanceGroupCategoryRule(
+            id: id, ownerID: owner_id, groupID: group_id, groupCategory: group_category,
+            ownCategory: own_category, updatedAt: updated_at ?? Date.distantPast, deletedAt: deleted_at
+        )
     }
 }
 
@@ -183,6 +245,14 @@ nonisolated struct SupabaseFinanceGroupService: FinanceGroupService {
     func members(ofGroups groupIDs: [UUID]) async throws -> [RemoteFinanceGroupMember] {
         guard !groupIDs.isEmpty else { return [] }
         return try await fetch(SupabaseFinanceGroupMemberRow.self, from: "finance_group_members", groups: groupIDs, changedSince: nil).map(\.remote)
+    }
+
+    func categoryRules(changedSince: Date?) async throws -> [RemoteFinanceGroupCategoryRule] {
+        try await fetch(SupabaseFinanceGroupCategoryRuleRow.self, from: "finance_group_category_rules", groups: nil, changedSince: changedSince).map(\.remote)
+    }
+
+    func upsert(categoryRules: [RemoteFinanceGroupCategoryRule]) async throws {
+        try await upsert(categoryRules.map(SupabaseFinanceGroupCategoryRuleRow.init), into: "finance_group_category_rules")
     }
 
     func upsert(groups: [RemoteFinanceGroup]) async throws {
@@ -215,14 +285,57 @@ nonisolated struct SupabaseFinanceGroupService: FinanceGroupService {
         return try transport.decode([SupabaseRowStampRow].self, from: data).map(\.remote)
     }
 
-    func createInvite(groupID: UUID) async throws -> FinanceGroupInvite {
+    func createInvite(groupID: UUID, role: RemoteShoppingRole) async throws -> FinanceGroupInvite {
         let request = try transport.rpcRequest(
             function: "create_finance_group_invite",
             accessToken: try await sessions.accessToken(),
-            arguments: ["target_group": groupID.uuidString]
+            arguments: ["target_group": groupID.uuidString, "invite_role": role.rawValue]
         )
         let code = try transport.decode(String.self, from: try await transport.send(request))
-        return FinanceGroupInvite(code: code, groupID: groupID, expiresAt: Date().addingTimeInterval(7 * 24 * 3600))
+        return FinanceGroupInvite(code: code, groupID: groupID, role: role, expiresAt: Date().addingTimeInterval(7 * 24 * 3600))
+    }
+
+    func setInviteRole(_ role: RemoteShoppingRole, code: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["role": role.rawValue])
+        let request = try transport.restRequest(
+            table: "finance_group_invites",
+            method: "PATCH",
+            query: [URLQueryItem(name: "code", value: "eq.\(code)")],
+            accessToken: try await sessions.accessToken(),
+            prefer: .minimal,
+            body: body
+        )
+        _ = try await transport.send(request)
+    }
+
+    func setMember(_ member: RemoteFinanceGroupMember) async throws {
+        try await upsert([SupabaseFinanceGroupMemberRow(member)], into: "finance_group_members")
+    }
+
+    func removeMember(userID: UUID, fromGroup groupID: UUID) async throws {
+        let request = try transport.restRequest(
+            table: "finance_group_members",
+            method: "DELETE",
+            query: [
+                URLQueryItem(name: "group_id", value: "eq.\(groupID.uuidString.lowercased())"),
+                URLQueryItem(name: "user_id", value: "eq.\(userID.uuidString.lowercased())")
+            ],
+            accessToken: try await sessions.accessToken(),
+            prefer: .minimal
+        )
+        _ = try await transport.send(request)
+    }
+
+    func transferOwnership(ofGroup groupID: UUID, to userID: UUID) async throws {
+        let request = try transport.rpcRequest(
+            function: "transfer_finance_group_ownership",
+            accessToken: try await sessions.accessToken(),
+            arguments: ["target_group": groupID.uuidString, "new_owner": userID.uuidString]
+        )
+        let data = try await transport.send(request)
+        guard try transport.decode(UUID?.self, from: data) == userID else {
+            throw BackendError.server(status: 200, message: String(localized: "Der Server hat die Übergabe nicht ausgeführt."))
+        }
     }
 
     func activeInvite(forGroup groupID: UUID) async throws -> FinanceGroupInvite? {
@@ -230,7 +343,7 @@ nonisolated struct SupabaseFinanceGroupService: FinanceGroupService {
             table: "finance_group_invites",
             method: "GET",
             query: [
-                URLQueryItem(name: "select", value: "code,group_id,expires_at"),
+                URLQueryItem(name: "select", value: "code,group_id,role,expires_at"),
                 URLQueryItem(name: "group_id", value: "eq.\(groupID.uuidString.lowercased())"),
                 URLQueryItem(name: "revoked_at", value: "is.null"),
                 URLQueryItem(name: "expires_at", value: "gt.\(SupabaseDate.string(from: Date()))"),
@@ -288,6 +401,7 @@ nonisolated struct SupabaseFinanceGroupService: FinanceGroupService {
         case .groups: "finance_groups"
         case .transactions: "finance_group_transactions"
         case .shares: "finance_group_shares"
+        case .categoryRules: "finance_group_category_rules"
         }
     }
 

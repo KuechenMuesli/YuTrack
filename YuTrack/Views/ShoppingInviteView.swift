@@ -419,7 +419,14 @@ private struct ShoppingMemberRow: View {
 struct ShoppingMemberDetailView: View {
     @Environment(\.dismiss) private var dismiss
 
+    // Dieselbe Seite fuer Listen und Finanzgruppen -- nur die Woerter unterscheiden sich.
+    enum Subject {
+        case list
+        case group
+    }
+
     let member: RemoteShoppingMember
+    var subject: Subject = .list
     let name: String?
     let isMe: Bool
     let canManage: Bool
@@ -441,6 +448,7 @@ struct ShoppingMemberDetailView: View {
 
     init(
         member: RemoteShoppingMember,
+        subject: Subject = .list,
         name: String?,
         isMe: Bool,
         canManage: Bool,
@@ -450,6 +458,7 @@ struct ShoppingMemberDetailView: View {
         onRemove: @escaping () async -> String?
     ) {
         self.member = member
+        self.subject = subject
         self.name = name
         self.isMe = isMe
         self.canManage = canManage
@@ -526,7 +535,11 @@ struct ShoppingMemberDetailView: View {
                 } header: {
                     Text("Zugriffsrechte")
                 } footer: {
-                    Text("Ein Admin darf einladen, Mitglieder verwalten und das Layout ändern – das gilt dann auf allen Geräten. Löschen und Übergeben bleiben beim Eigentümer.")
+                    if subject == .group {
+                        Text("Ein Admin darf einladen, Mitglieder verwalten und Name und Symbol ändern. Löschen und Übergeben bleiben beim Eigentümer.")
+                    } else {
+                        Text("Ein Admin darf einladen, Mitglieder verwalten und das Layout ändern – das gilt dann auf allen Geräten. Löschen und Übergeben bleiben beim Eigentümer.")
+                    }
                 }
 
                 Section {
@@ -535,7 +548,11 @@ struct ShoppingMemberDetailView: View {
                     }
                     .disabled(isWorking)
                 } footer: {
-                    Text("Die Liste verschwindet bei dieser Person. Ihre Kopie bleibt stehen, sie wird nur nicht mehr abgeglichen.")
+                    if subject == .group {
+                        Text("Die Gruppe verschwindet bei dieser Person. Ihre eigenen Buchungen bleiben.")
+                    } else {
+                        Text("Die Liste verschwindet bei dieser Person. Ihre Kopie bleibt stehen, sie wird nur nicht mehr abgeglichen.")
+                    }
                 }
             }
         }
@@ -546,13 +563,17 @@ struct ShoppingMemberDetailView: View {
         } message: {
             Text(errorMessage ?? "")
         }
-        .alert("Liste übergeben?", isPresented: $showingTransferConfirmation) {
+        .alert(subject == .group ? "Gruppe übergeben?" : "Liste übergeben?", isPresented: $showingTransferConfirmation) {
             Button("Übertragen", role: .destructive) {
                 perform { await onTransferOwnership() } onSuccess: { dismiss() }
             }
             Button("Abbrechen", role: .cancel) {}
         } message: {
-            Text("\(displayName) wird Eigentümer der Liste. Du wirst Admin und kannst die Liste danach weder löschen noch weitergeben.")
+            if subject == .group {
+                Text("\(displayName) wird Eigentümer der Gruppe. Du wirst Admin und kannst die Gruppe danach weder löschen noch weitergeben.")
+            } else {
+                Text("\(displayName) wird Eigentümer der Liste. Du wirst Admin und kannst die Liste danach weder löschen noch weitergeben.")
+            }
         }
         .alert("Person entfernen?", isPresented: $showingRemovalConfirmation) {
             Button("Entfernen", role: .destructive) {
@@ -560,7 +581,11 @@ struct ShoppingMemberDetailView: View {
             }
             Button("Abbrechen", role: .cancel) {}
         } message: {
-            Text("\(displayName) sieht die Liste danach nicht mehr.")
+            if subject == .group {
+                Text("\(displayName) sieht die Gruppe danach nicht mehr.")
+            } else {
+                Text("\(displayName) sieht die Liste danach nicht mehr.")
+            }
         }
     }
 

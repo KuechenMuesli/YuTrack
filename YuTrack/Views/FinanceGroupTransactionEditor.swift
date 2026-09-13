@@ -2,10 +2,12 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-// Eine Ausgabe der Gruppe samt Aufteilung: was aus der Kasse kommt, was jedes Mitglied traegt --
-// der Rest bleibt offen. Wer sich hier eintraegt (oder eingetragen wird), bekommt dafuer eine
-// Buchung im eigenen Konto, siehe `FinanceGroupMirror`.
-struct FinanceGroupExpenseEditor: View {
+// Eine Buchung der Gruppe -- Ausgabe oder Einnahme, mit derselben Maske wie in den eigenen
+// Finanzen: Art, Betrag, Beschreibung, Kategorie, Datum. Darunter die Aufteilung: bei einer
+// Ausgabe, was aus der Kasse kommt und was jedes Mitglied traegt; bei einer Einnahme, wer
+// eingezahlt hat. Wer einen Anteil traegt, bekommt dafuer eine Buchung im eigenen Konto, siehe
+// `FinanceGroupMirror`.
+struct FinanceGroupTransactionEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(\.appTheme) private var theme: AppTheme
@@ -15,15 +17,17 @@ struct FinanceGroupExpenseEditor: View {
     let group: FinanceGroup
     let transaction: FinanceGroupTransaction?
 
+    @State private var type: TransactionType
     @State private var title: String
     @State private var cents: Int
     @State private var date: Date
     @State private var category: String
     @State private var notes: String
     @State private var potCents: Int
-    // Je Mitglied ein Betrag, in Cent -- eingelesen aus den vorhandenen Anteilen.
     @State private var shareCents: [UUID: Int] = [:]
     @State private var loadedShares = false
+    @State private var showingAddCategory = false
+    @State private var editingCategory: TransactionCategory?
     @FocusState private var titleFocused: Bool
 
     private let directory = FinanceGroupDirectory.shared
@@ -32,6 +36,7 @@ struct FinanceGroupExpenseEditor: View {
     init(group: FinanceGroup, transaction: FinanceGroupTransaction?) {
         self.group = group
         self.transaction = transaction
+        _type = State(initialValue: transaction?.kind == .income ? .income : .expense)
         _title = State(initialValue: transaction?.title ?? "")
         _cents = State(initialValue: FinanceGroupLedger.cents(transaction?.amount ?? 0))
         _date = State(initialValue: transaction?.date ?? Date())
@@ -41,6 +46,8 @@ struct FinanceGroupExpenseEditor: View {
         let transactionID = transaction?.id ?? UUID()
         _existingShares = Query(filter: #Predicate<FinanceGroupShare> { $0.transactionID == transactionID })
     }
+
+    private var isIncome: Bool { type == .income }
 
     private var members: [RemoteFinanceGroupMember] {
         // Man selbst zuerst: der eigene Anteil ist der, den man meistens eintraegt.
@@ -52,12 +59,25 @@ struct FinanceGroupExpenseEditor: View {
         }
     }
 
+    private var sortedCategories: [TransactionCategory] {
+        categories.sorted { $0.sortOrder < $1.sortOrder }
+    }
+
+    private var categoryColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: 86, maximum: 96), spacing: 12)]
+    }
+
+    private var sharesTotalCents: Int { shareCents.values.reduce(0, +) }
+
     private var openCents: Int {
-        max(0, cents - potCents - shareCents.values.reduce(0, +))
+        isIncome ? 0 : max(0, cents - potCents - sharesTotalCents)
     }
 
     private var fits: Bool {
-        FinanceGroupLedger.fits(
+        if isIncome {
+            return sharesTotalCents <= cents && shareCents.values.allSatisfy { $0 >= 0 }
+        }
+        return FinanceGroupLedger.fits(
             amount: FinanceGroupLedger.amount(cents: cents),
             potAmount: FinanceGroupLedger.amount(cents: potCents),
             shares: shareCents.values.map(FinanceGroupLedger.amount(cents:))
@@ -71,28 +91,53 @@ struct FinanceGroupExpenseEditor: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                CentAmountInput(cents: $cents, autoFocus: transaction == nil, onNext: { titleFocused = true })
-                    .padding(.vertical, 24)
-                    .padding(.horizontal)
-                    .frame(maxWidth: .infinity)
-                    .background(Color(uiColor: .systemGroupedBackground))
+                VStack(spacing: 16) {
+                    TransactionTypePicker(selection: $type)
+
+                    CentAmountInput(cents: $cents, autoFocus: transaction == nil, onNext: { titleFocused = true })
+                        .foregroundStyle(isIncome ? theme.incomeColor : .primary)
+                }
+                .padding(.vertical, 32)
+                .padding(.horizontal)
+                .frame(maxWidth: .infinity)
+                .background(Color(uiColor: .systemGroupedBackground))
 
                 Form {
                     Section {
                         TextField("Beschreibung", text: $title)
                             .focused($titleFocused)
-                        DatePicker("Datum", selection: $date, displayedComponents: .date)
-                        Picker("Kategorie", selection: $category) {
-                            Text("Keine").tag("")
-                            ForEach(categories) { category in
-                                Text(verbatim: "\(category.emoji) \(category.name)").tag(category.name)
+                    }
+
+                    Section("Kategorie") {
+                        LazyVGrid(columns: categoryColumns, alignment: .leading, spacing: 12) {
+                            ForEach(sortedCategories) { item in
+                                CategoryTile(
+                                    title: item.name,
+                                    symbol: item.emoji,
+                                    isSelected: category == item.name,
+                                    onLongPress: { editingCategory = item }
+                                ) {
+                                    category = category == item.name ? "" : item.name
+                                }
+                            }
+
+                            AddCategoryTile {
+                                showingAddCategory = true
                             }
                         }
+                        .padding(.vertical, 8)
+                        .listRowBackground(Color.clear)
+                    }
+
+                    Section {
+                        DatePicker("Datum", selection: $date, displayedComponents: .date)
                         TextField("Notiz", text: $notes, axis: .vertical)
                     }
 
                     Section {
-                        FinanceGroupCentRow(title: String(localized: "Aus der Kasse"), symbol: "tray.full", cents: $potCents)
+                        if !isIncome {
+                            FinanceGroupCentRow(title: String(localized: "Aus der Kasse"), symbol: "tray.full", cents: $potCents)
+                        }
 
                         ForEach(members, id: \.userID) { member in
                             FinanceGroupCentRow(
@@ -105,7 +150,7 @@ struct FinanceGroupExpenseEditor: View {
                             )
                         }
 
-                        if openCents > 0, !members.isEmpty {
+                        if !isIncome, openCents > 0, !members.isEmpty {
                             Button {
                                 splitOpenEqually()
                             } label: {
@@ -113,21 +158,14 @@ struct FinanceGroupExpenseEditor: View {
                             }
                         }
                     } header: {
-                        Text("Aufteilung")
+                        Text(isIncome ? "Wer hat eingezahlt" : "Aufteilung")
                     } footer: {
-                        if !fits {
-                            Text("Kasse und Anteile sind zusammen mehr als die Ausgabe.")
-                                .foregroundStyle(theme.expenseColor)
-                        } else if openCents > 0 {
-                            Text("Offen: \(FinanceGroupLedger.amount(cents: openCents).formatted(.currency(code: "EUR"))) – das können Mitglieder später übernehmen.")
-                        } else {
-                            Text("Vollständig aufgeteilt.")
-                        }
+                        splitFooter
                     }
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle(transaction == nil ? "Ausgabe" : "Ausgabe bearbeiten")
+            .navigationTitle(transaction == nil ? "Buchung" : "Buchung bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -138,7 +176,31 @@ struct FinanceGroupExpenseEditor: View {
                         .disabled(!canSave)
                 }
             }
+            .sheet(isPresented: $showingAddCategory) {
+                AddTransactionCategoryView()
+            }
+            .sheet(item: $editingCategory) { item in
+                AddTransactionCategoryView(category: item)
+            }
             .onAppear(perform: loadShares)
+            .onChange(of: type) { _, newType in
+                // Der Kassenanteil gehoert nur zur Ausgabe; eine Einnahme geht ganz hinein.
+                if newType == .income { potCents = 0 }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var splitFooter: some View {
+        if !fits {
+            Text(isIncome ? "Die Anteile sind zusammen mehr als die Einnahme." : "Kasse und Anteile sind zusammen mehr als die Ausgabe.")
+                .foregroundStyle(theme.expenseColor)
+        } else if isIncome {
+            Text("Der ganze Betrag kommt in die Kasse. Wer hier steht, hat aus eigener Tasche eingezahlt und bekommt dafür eine Ausgabe im eigenen Konto.")
+        } else if openCents > 0 {
+            Text("Offen: \(FinanceGroupLedger.amount(cents: openCents).formatted(.currency(code: "EUR"))) – das können Mitglieder später übernehmen.")
+        } else {
+            Text("Vollständig aufgeteilt.")
         }
     }
 
@@ -169,7 +231,7 @@ struct FinanceGroupExpenseEditor: View {
         } else {
             target = FinanceGroupTransaction(
                 groupID: group.id,
-                kind: .expense,
+                kind: isIncome ? .income : .expense,
                 title: "",
                 amount: 0,
                 potAmount: 0,
@@ -178,9 +240,10 @@ struct FinanceGroupExpenseEditor: View {
             )
             modelContext.insert(target)
         }
+        target.kind = isIncome ? .income : .expense
         target.title = title.trimmingCharacters(in: .whitespaces)
         target.amount = FinanceGroupLedger.amount(cents: cents)
-        target.potAmount = FinanceGroupLedger.amount(cents: potCents)
+        target.potAmount = isIncome ? target.amount : FinanceGroupLedger.amount(cents: potCents)
         target.date = date
         target.category = category
         target.notes = notes
@@ -231,81 +294,6 @@ private struct FinanceGroupCentRow: View {
             CentAmountInput(cents: $cents, fontSize: 20, autoFocus: false)
                 .frame(maxWidth: 140)
         }
-    }
-}
-
-// Eine Einzahlung in die Kasse: der Betrag geht ganz hinein, und wer einzahlt, bekommt eine
-// Buchung im eigenen Konto dafuer -- deshalb der Anteil auf den Einzahler.
-struct FinanceGroupDepositEditor: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var modelContext
-
-    let group: FinanceGroup
-
-    @State private var cents = 0
-    @State private var date = Date()
-    @State private var notes = ""
-
-    private let directory = FinanceGroupDirectory.shared
-
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                CentAmountInput(cents: $cents)
-                    .padding(.vertical, 24)
-                    .padding(.horizontal)
-                    .frame(maxWidth: .infinity)
-                    .background(Color(uiColor: .systemGroupedBackground))
-
-                Form {
-                    Section {
-                        DatePicker("Datum", selection: $date, displayedComponents: .date)
-                        TextField("Notiz", text: $notes, axis: .vertical)
-                    } footer: {
-                        Text("Der Betrag kommt in die Kasse der Gruppe und wird in deinem Konto als Ausgabe gebucht.")
-                    }
-                }
-                .scrollDismissesKeyboard(.interactively)
-            }
-            .navigationTitle("Einzahlung")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern", action: save)
-                        .disabled(cents <= 0)
-                }
-            }
-        }
-    }
-
-    private func save() {
-        guard let userID = directory.currentUserID ?? AccountScope.lastUserID else { return }
-        let amount = FinanceGroupLedger.amount(cents: cents)
-        let deposit = FinanceGroupTransaction(
-            groupID: group.id,
-            kind: .deposit,
-            title: String(localized: "Einzahlung"),
-            amount: amount,
-            potAmount: amount,
-            date: date,
-            notes: notes,
-            createdBy: userID
-        )
-        modelContext.insert(deposit)
-        modelContext.insert(FinanceGroupShare(
-            transactionID: deposit.id,
-            groupID: group.id,
-            userID: userID,
-            amount: amount,
-            createdBy: userID
-        ))
-        try? modelContext.save()
-        UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 0.8)
-        Task { await FinanceGroupSyncEngine.shared.pushLocalChanges(in: modelContext) }
-        dismiss()
     }
 }
 

@@ -156,7 +156,7 @@ private struct FinanceGroupNewSheet: View {
     @Environment(\.modelContext) private var modelContext
 
     @State private var name = ""
-    @State private var emoji = ""
+    @State private var emoji = "👥"
     @State private var code = ""
     @State private var isJoining = false
     @State private var errorMessage: String?
@@ -169,13 +169,8 @@ private struct FinanceGroupNewSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    HStack {
-                        TextField("Symbol", text: $emoji)
-                            .frame(width: 44)
-                            .multilineTextAlignment(.center)
-                            .onChange(of: emoji) { _, newValue in
-                                if let last = newValue.last { emoji = String(last) }
-                            }
+                    HStack(spacing: 16) {
+                        EmojiKeyboardButton(emoji: $emoji)
                         TextField("Name der Gruppe", text: $name)
                             .focused($nameFocused)
                             .submitLabel(.done)

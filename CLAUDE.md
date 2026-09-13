@@ -1514,41 +1514,54 @@ Die **Einstellungen** und `ReceiptMerchantRule` sind seit dem Ende von iCloud ge
 
 Neben den eigenen Buchungen gibt es **Gruppen** (`FinanceGroup`), in denen mehrere Leute
 Ausgaben untereinander aufteilen. Einstieg: Finanzen -> Gruppen (`FinanceGroupsView`), je Gruppe
-`FinanceGroupDetailView`. Drei Datensaetze, eigener Motor (`FinanceGroupSyncEngine`, eigener
+`FinanceGroupDetailView`. Vier Datensaetze, eigener Motor (`FinanceGroupSyncEngine`, eigener
 Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergleich, Grabsteine,
-`updated_at` vom Server, Sonde vor dem Holen fuer die Gruppen selbst.
+`updated_at` vom Server, Sonde vor dem Holen.
 
-- **Die Kasse ist das gemeinsame Saldo.** Einzahlungen (`kind = deposit`) fuellen sie, Ausgaben
+- **Die Kasse ist das gemeinsame Saldo.** Einnahmen (`kind = income`) fuellen sie, Ausgaben
   (`kind = expense`) koennen ganz oder teilweise daraus bezahlt werden (`potAmount`). `amount` ist
   immer der positive Betrag; das Vorzeichen steckt in der Art. Der Rest einer Ausgabe sind
   **Anteile** (`FinanceGroupShare`, je Mitglied eine Zeile) -- was niemand traegt, ist **offen**
-  und steht im Reiter "Offen", wo sich jedes Mitglied selbst eintragen kann. Die Rechnung dazu
-  (`FinanceGroupLedger`) ist rein und in Cent, damit "10 durch 3" auf den Cent aufgeht.
+  und steht im Reiter "Offen", wo sich jedes Mitglied selbst eintragen kann. Bei einer Einnahme
+  sagen die Anteile, wer eingezahlt hat. Die Rechnung dazu (`FinanceGroupLedger`, auch die
+  Beitraege je Person und Zeitraum) ist rein und in Cent, damit "10 durch 3" aufgeht.
+- **Dieselbe Maske wie in den eigenen Finanzen** (`FinanceGroupTransactionEditor`): Art oben,
+  Betrag, Beschreibung, Kategorien als Kacheln, Datum -- `TransactionTypePicker`, `CategoryTile`
+  und `AddCategoryTile` sind dafuer aus `AddTransactionView` heraus sichtbar. Angelegt wird ueber
+  die Leiste unten (Suche und Plus), nicht ueber ein Plus in der Leiste oben.
 - **Anteile sind Zeilen, kein Text an der Buchung**: mehrere Leute schreiben gleichzeitig daran,
   und zwei Geraete, die dieselbe Zeichenkette aendern, verlieren einander die Eintraege.
 - **Wer einen Anteil traegt, bekommt eine Buchung im eigenen Konto** (`FinanceGroupMirror`,
-  `Transaction.groupShareID`). Sie folgt dem Anteil (Betrag, Datum, Titel "Pizza · WG",
-  Kategorie) und verschwindet mit ihm. **Angelegt wird sie genau einmal** (`mirrored` im
-  Sync-Stand): loescht der Nutzer die Spiegelung, kommt sie nicht wieder -- eine Buchung, die
-  nach dem Loeschen immer wieder auftaucht, versteht niemand. Eine Einzahlung ist ein Anteil auf
-  den Einzahler und erscheint als Ausgabe "Einzahlung · WG". **Beim Verlassen einer Gruppe und
-  bei einer von aussen verschwundenen Gruppe bleiben die Buchungen** (`detach`): was man getragen
-  hat, hat man getragen; nur die Bindung an den Anteil geht.
-- **Verlassen, nie loeschen** (`leave_finance_group`), wie bei den Listen: erst die Mitgliedschaft
-  auf dem Server, dann der geeinigte Stand, dann der lokale Bestand -- sonst sieht der Planer
-  "hier weg, dort bekannt" und schickt Grabsteine fuer eine Gruppe, die anderen gehoert. Der
-  Letzte nimmt die Gruppe mit; geht der Eigentuemer, erbt das aelteste Mitglied.
+  `Transaction.groupShareID`). Sie folgt dem Anteil (Betrag, Datum, Titel "Pizza · WG") und
+  verschwindet mit ihm. **Angelegt wird sie genau einmal** (`mirrored` im Sync-Stand): loescht
+  der Nutzer die Spiegelung, kommt sie nicht wieder. **Beim Verlassen einer Gruppe und bei einer
+  von aussen verschwundenen Gruppe bleiben die Buchungen** (`detach`).
+  **Die Kategorie der Spiegelung bestimmt der Nutzer selbst** (`FinanceGroupCategoryRule`, je
+  Person und Gruppe, ueber den Server abgeglichen -- lokal allein liefen zwei Geraete mit
+  verschiedenen Zuordnungen gegeneinander). Ohne Regel dieselbe Kategorie, wenn es sie bei ihm
+  gibt, sonst keine; der Spiegel zieht eine geaenderte Regel bei allen Anteilen nach.
+- **Rollen wie bei den Listen**: Eigentuemer, Admin, Bearbeiter, Leser (`RemoteShoppingRole`,
+  bewusst derselbe Typ, damit `ShoppingMemberDetailView` fuer beide dient -- `subject: .group`
+  tauscht nur die Woerter). Leser sehen, Bearbeiter buchen, Admins laden ein, verwalten
+  Mitglieder und aendern Name und Symbol; loeschen und uebergeben bleibt beim Eigentuemer
+  (`guard_finance_group_deletion`, `guard_finance_group_member_roles`). `is_group_member` gibt es
+  in zwei Fassungen (mit und ohne Mindestrolle) statt mit Vorgabewert: sonst ist der Aufruf mit
+  einem Argument fuer Postgres mehrdeutig. Bei der Uebergabe erst die Rollen, dann `owner_id`
+  -- die Sperre prueft die Spalte, nicht die Mitgliedszeile.
+- **Verlassen, nie loeschen** (`leave_finance_group`): erst die Mitgliedschaft auf dem Server,
+  dann der geeinigte Stand, dann der lokale Bestand -- sonst schickt der Planer Grabsteine fuer
+  eine Gruppe, die anderen gehoert. Der Letzte nimmt die Gruppe mit; geht der Eigentuemer, erbt
+  ein Admin, sonst das aelteste Mitglied.
 - **Einladen wie bei den Listen** (`create_finance_group_invite`, sechs Ziffern, sieben Tage,
-  Bremse gegen Raten), aber in **eigenen Tabellen** und mit eigenem Link-Host
+  Rolle am Code, Bremse gegen Raten), aber in **eigenen Tabellen** und mit eigenem Link-Host
   (`yutrack://group-invite?code=`): zwei Tabellen mit sechsstelligen Codes kaemen einander sonst
-  in die Quere. Nur der Eigentuemer laedt ein; Rollen gibt es nicht, alle Mitglieder schreiben
-  Buchungen und Anteile. Name und Symbol aendert der Eigentuemer.
-- **Wer eine Gruppe teilt, sieht die Profile der anderen** -- `shares_list_with` fragt jetzt auch
-  die Gruppenmitglieder; Namen und Farben landen ueber `ShoppingMemberDirectory.merge(profiles:)`
-  im selben Verzeichnis wie bei den Listen, die Zugehoerigkeit in `FinanceGroupDirectory`.
-  Profilbilder der Gruppenmitglieder werden noch nicht geholt (Initialen).
-- **Noch offen**: eine Gruppe direkt aus `AddTransactionView` heraus waehlen ("diese Buchung in
-  Gruppe X aufteilen"), Salden je Mitglied ("wer schuldet wem"), Profilbilder der Mitglieder.
+  in die Quere.
+- **Wer eine Gruppe teilt, sieht die Profile der anderen** -- `shares_list_with` fragt auch die
+  Gruppenmitglieder; Namen und Farben landen ueber `ShoppingMemberDirectory.merge(profiles:)` im
+  selben Verzeichnis wie bei den Listen, die Zugehoerigkeit samt Rolle in
+  `FinanceGroupDirectory`. Profilbilder der Gruppenmitglieder werden noch nicht geholt.
+- **Noch offen**: eine Gruppe direkt aus `AddTransactionView` heraus waehlen, Salden je Mitglied
+  ("wer schuldet wem"), Profilbilder der Mitglieder.
 
 ### Abgleich der Kalorien mit dem Server
 

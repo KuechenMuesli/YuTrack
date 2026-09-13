@@ -131,3 +131,4 @@ nonisolated extension RemoteFoodServingRule: RemoteRecord {}
 nonisolated extension RemoteFinanceGroup: RemoteRecord {}
 nonisolated extension RemoteFinanceGroupTransaction: RemoteRecord {}
 nonisolated extension RemoteFinanceGroupShare: RemoteRecord {}
+nonisolated extension RemoteFinanceGroupCategoryRule: RemoteRecord {}

@@ -10581,6 +10581,306 @@
           }
         }
       }
+    },
+    "%@ an Ausgaben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ in expenses"
+          }
+        }
+      }
+    },
+    "%@ eingezahlt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ deposited"
+          }
+        }
+      }
+    },
+    "Beiträge" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contributions"
+          }
+        }
+      }
+    },
+    "Buchung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Booking"
+          }
+        }
+      }
+    },
+    "Der ganze Betrag kommt in die Kasse. Wer hier steht, hat aus eigener Tasche eingezahlt und bekommt dafür eine Ausgabe im eigenen Konto." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The whole amount goes into the pot. Whoever is listed here paid in out of their own pocket and gets an expense in their own account for it."
+          }
+        }
+      }
+    },
+    "Die Anteile sind zusammen mehr als die Einnahme." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The shares together exceed the income."
+          }
+        }
+      }
+    },
+    "Die Gruppe bleibt bestehen. Ein Admin übernimmt sie, sonst jemand anderes. Deine Buchungen im eigenen Konto bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The group remains. An admin takes it over, otherwise someone else. Your bookings in your own account remain."
+          }
+        }
+      }
+    },
+    "Die Gruppe hat noch keine Buchungen mit Kategorie." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The group has no bookings with a category yet."
+          }
+        }
+      }
+    },
+    "Die Gruppe verschwindet bei dieser Person. Ihre eigenen Buchungen bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The group disappears for this person. Their own bookings remain."
+          }
+        }
+      }
+    },
+    "Dieser Monat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This month"
+          }
+        }
+      }
+    },
+    "Dieses Jahr" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This year"
+          }
+        }
+      }
+    },
+    "Du bist die einzige Person in dieser Gruppe – sie wird damit gelöscht. Deine Buchungen im eigenen Konto bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are the only person in this group – it will be deleted. Your bookings in your own account remain."
+          }
+        }
+      }
+    },
+    "Du siehst die Gruppe danach nicht mehr. Deine Buchungen im eigenen Konto bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You won't see the group anymore. Your bookings in your own account remain."
+          }
+        }
+      }
+    },
+    "Ein Admin darf einladen, Mitglieder verwalten und Name und Symbol ändern. Löschen und Übergeben bleiben beim Eigentümer." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An admin can invite, manage members and change name and symbol. Deleting and handing over stay with the owner."
+          }
+        }
+      }
+    },
+    "Gruppe übergeben?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hand over group?"
+          }
+        }
+      }
+    },
+    "%@ wird Eigentümer der Gruppe. Du wirst Admin und kannst die Gruppe danach weder löschen noch weitergeben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ becomes the group's owner. You become an admin and can then neither delete nor hand over the group."
+          }
+        }
+      }
+    },
+    "%@ sieht die Gruppe danach nicht mehr." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ won't see the group anymore."
+          }
+        }
+      }
+    },
+    "In der Gruppe → bei dir" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the group → for you"
+          }
+        }
+      }
+    },
+    "In die Kasse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Into the pot"
+          }
+        }
+      }
+    },
+    "In diesem Zeitraum hat niemand etwas getragen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nobody carried anything in this period."
+          }
+        }
+      }
+    },
+    "Kategorien in deinen Finanzen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categories in your finances"
+          }
+        }
+      }
+    },
+    "Keine Kategorie" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No category"
+          }
+        }
+      }
+    },
+    "Lege unten eine Buchung an." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a booking below."
+          }
+        }
+      }
+    },
+    "Letzter Monat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last month"
+          }
+        }
+      }
+    },
+    "Name und Symbol ändern Eigentümer und Admins." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name and symbol are changed by owner and admins."
+          }
+        }
+      }
+    },
+    "Ohne Zuordnung bekommt dein Anteil dieselbe Kategorie, wenn es sie bei dir gibt – sonst keine." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without a mapping your share gets the same category if you have it – otherwise none."
+          }
+        }
+      }
+    },
+    "Rolle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Role"
+          }
+        }
+      }
+    },
+    "Was die Gruppe als Kategorie führt, kann bei dir anders heißen – hier legst du fest, wie deine Anteile im eigenen Konto eingeordnet werden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What the group uses as a category may be called differently for you – here you decide how your shares are categorised in your own account."
+          }
+        }
+      }
+    },
+    "Wer hat eingezahlt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who paid in"
+          }
+        }
+      }
+    },
+    "Offen: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open: %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

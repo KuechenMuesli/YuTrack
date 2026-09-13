@@ -24,13 +24,15 @@ final class FinanceGroup {
     }
 }
 
+// Ausgabe oder Einnahme -- dieselben zwei Arten wie in den eigenen Finanzen. Eine Einnahme
+// kommt in die Kasse; traegt ein Mitglied dafuer einen Anteil, hat es eingezahlt.
 nonisolated enum FinanceGroupTransactionKind: String, Codable, Sendable {
     case expense
-    case deposit
+    case income
 }
 
 // `amount` ist immer der positive Betrag; die Art sagt, wohin das Geld floss. Bei einer Ausgabe
-// ist `potAmount` der Teil aus der Kasse, bei einer Einzahlung geht alles hinein.
+// ist `potAmount` der Teil aus der Kasse, bei einer Einnahme geht alles hinein.
 @Model
 final class FinanceGroupTransaction {
     var id: UUID = UUID()
@@ -101,5 +103,21 @@ final class FinanceGroupShare {
         self.amount = amount
         self.createdBy = createdBy
         self.createdAt = createdAt
+    }
+}
+
+// Wie eine Kategorie der Gruppe in den **eigenen** Finanzen heisst. Je Person -- der Ersteller
+// waehlt aus seinen Kategorien, und die muss es bei den anderen nicht geben.
+@Model
+final class FinanceGroupCategoryRule {
+    var id: UUID = UUID()
+    var groupID: UUID = UUID()
+    var groupCategory: String = ""
+    var ownCategory: String = ""
+
+    init(groupID: UUID, groupCategory: String, ownCategory: String) {
+        self.groupID = groupID
+        self.groupCategory = groupCategory
+        self.ownCategory = ownCategory
     }
 }

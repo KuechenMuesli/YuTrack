@@ -47,6 +47,7 @@ final class FinanceGroupSyncEngine {
         removeOrphans(outside: Set(groupIDs), state: &state, in: modelContext)
         await syncTransactions(groupIDs: groupIDs, userID: userID, state: &state, in: modelContext)
         await syncShares(groupIDs: groupIDs, userID: userID, state: &state, in: modelContext)
+        await syncCategoryRules(userID: userID, state: &state, in: modelContext)
         await refreshMembers(groupIDs: groupIDs, userID: userID)
 
         FinanceGroupMirror.reconcile(userID: userID, mirrored: &state.mirrored, in: modelContext)
@@ -99,6 +100,15 @@ final class FinanceGroupSyncEngine {
                 try await self.backend.financeGroups.upsert(shares: ids.compactMap { shares[$0] }.map(Self.payload(of:)))
             }
             pushMarks.settle(FinanceGroupShare.self, mark, succeeded: failureCount == failures)
+        }
+
+        if let mark = pushMarks.pending(FinanceGroupCategoryRule.self) {
+            let failures = failureCount
+            let rules = keyed(FinanceGroupCategoryRule.self, \.id, in: modelContext)
+            await pushPending(local: rules.mapValues(Self.fingerprint(of:)), state: &state.categoryRules, kind: .categoryRules) { ids in
+                try await self.backend.financeGroups.upsert(categoryRules: ids.compactMap { rules[$0] }.map { Self.payload(of: $0, userID: userID) })
+            }
+            pushMarks.settle(FinanceGroupCategoryRule.self, mark, succeeded: failureCount == failures)
         }
 
         // Ein eigener Anteil, gerade hier angelegt, soll sofort im eigenen Konto stehen -- nicht
@@ -350,6 +360,70 @@ final class FinanceGroupSyncEngine {
         }
     }
 
+    private let remoteCategoryRules = RemoteReplica<RemoteFinanceGroupCategoryRule>()
+
+    private func syncCategoryRules(userID: UUID, state: inout FinanceGroupSyncState, in modelContext: ModelContext) async {
+        guard let remote = await loaded({
+            try await self.remoteCategoryRules.rows(
+                probe: { try await self.backend.financeGroups.stamps(of: .categoryRules, since: $0) },
+                fetch: { try await self.backend.financeGroups.categoryRules(changedSince: nil) }
+            )
+        }, "Kategoriezuordnungen") else { return }
+        guard let mark = passMarks.pending(FinanceGroupCategoryRule.self, remote: RemoteSignature.of(remote)) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(FinanceGroupCategoryRule.self, mark, succeeded: failureCount == failures) }
+
+        let byID = keyed(FinanceGroupCategoryRule.self, \.id, in: modelContext)
+        let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+        guard let plan = plan(
+            local: byID.mapValues(Self.fingerprint(of:)),
+            known: state.categoryRules,
+            remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
+            remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id)),
+            localCount: byID.count,
+            remoteCount: remoteByID.count
+        ) else { return }
+
+        for id in plan.apply {
+            guard let payload = remoteByID[id] else { continue }
+            let rule = byID[id] ?? {
+                let created = FinanceGroupCategoryRule(groupID: payload.groupID, groupCategory: payload.groupCategory, ownCategory: payload.ownCategory)
+                created.id = payload.id
+                modelContext.insert(created)
+                return created
+            }()
+            rule.groupID = payload.groupID
+            rule.groupCategory = payload.groupCategory
+            rule.ownCategory = payload.ownCategory
+            state.categoryRules[id] = Self.fingerprint(of: payload)
+            tally.applied += 1
+        }
+
+        for id in plan.deleteLocally {
+            guard let rule = byID[id] else { continue }
+            modelContext.delete(rule)
+            state.categoryRules[id] = nil
+            tally.removed += 1
+        }
+
+        for id in plan.push {
+            guard let rule = byID[id] else { continue }
+            let payload = Self.payload(of: rule, userID: userID)
+            await push(state: &state.categoryRules, id: id, fingerprint: Self.fingerprint(of: payload)) {
+                try await self.backend.financeGroups.upsert(categoryRules: [payload])
+            }
+        }
+
+        for id in plan.deleteOnServer {
+            guard var payload = remoteByID[id] else { continue }
+            payload.deletedAt = Date()
+            await push(state: &state.categoryRules, id: id, fingerprint: nil) {
+                try await self.backend.financeGroups.upsert(categoryRules: [payload])
+            }
+        }
+    }
+
     // Mitglieder samt Namen -- fuer die Anzeige, nicht fuer den Bestand. Faellt es aus, bleibt das
     // Verzeichnis, wie es war.
     private func refreshMembers(groupIDs: [UUID], userID: UUID) async {
@@ -527,6 +601,21 @@ final class FinanceGroupSyncEngine {
         ShoppingSyncFingerprint.digest([
             payload.transactionID.uuidString, payload.groupID.uuidString, payload.userID.uuidString, money(payload.amount)
         ])
+    }
+
+    private static func fingerprint(of rule: FinanceGroupCategoryRule) -> String {
+        ShoppingSyncFingerprint.digest([rule.groupID.uuidString, rule.groupCategory, rule.ownCategory])
+    }
+
+    private static func fingerprint(of payload: RemoteFinanceGroupCategoryRule) -> String {
+        ShoppingSyncFingerprint.digest([payload.groupID.uuidString, payload.groupCategory, payload.ownCategory])
+    }
+
+    private static func payload(of rule: FinanceGroupCategoryRule, userID: UUID) -> RemoteFinanceGroupCategoryRule {
+        RemoteFinanceGroupCategoryRule(
+            id: rule.id, ownerID: userID, groupID: rule.groupID, groupCategory: rule.groupCategory,
+            ownCategory: rule.ownCategory, updatedAt: Date(), deletedAt: nil
+        )
     }
 
     private static func payload(of group: FinanceGroup, userID: UUID) -> RemoteFinanceGroup {

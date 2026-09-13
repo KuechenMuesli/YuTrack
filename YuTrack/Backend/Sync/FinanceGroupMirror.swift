@@ -27,6 +27,7 @@ enum FinanceGroupMirror {
             ((try? modelContext.fetch(FetchDescriptor<FinanceGroup>())) ?? []).map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
+        let mapping = CategoryMapping(in: modelContext)
 
         let mirrors = ((try? modelContext.fetch(
             FetchDescriptor<Transaction>(predicate: #Predicate { $0.groupShareID != nil })
@@ -51,12 +52,13 @@ enum FinanceGroupMirror {
             guard let transaction = transactionsByID[share.transactionID] else { continue }
             let title = title(for: transaction, group: groupsByID[transaction.groupID])
             let amount = -abs(share.amount)
+            let category = mapping.ownCategory(for: transaction.category, in: transaction.groupID)
 
             if let mirror = mirrorsByShare[share.id] {
                 if mirror.title != title { mirror.title = title }
                 if mirror.amount != amount { mirror.amount = amount }
                 if mirror.date != transaction.date { mirror.date = transaction.date }
-                if mirror.category != transaction.category { mirror.category = transaction.category }
+                if mirror.category != category { mirror.category = category }
                 continue
             }
 
@@ -65,7 +67,7 @@ enum FinanceGroupMirror {
                 title: title,
                 amount: amount,
                 date: transaction.date,
-                category: transaction.category,
+                category: category,
                 notes: transaction.notes
             )
             created.groupShareID = share.id
@@ -87,10 +89,31 @@ enum FinanceGroupMirror {
     }
 
     static func title(for transaction: FinanceGroupTransaction, group: FinanceGroup?) -> String {
-        let base = transaction.kind == .deposit
-            ? String(localized: "Einzahlung")
+        let base = transaction.title.trimmingCharacters(in: .whitespaces).isEmpty
+            ? (transaction.kind == .income ? String(localized: "Einzahlung") : String(localized: "Ausgabe"))
             : transaction.title
         guard let group, !group.name.isEmpty else { return base }
         return "\(base) · \(group.name)"
+    }
+
+    // Welche eigene Kategorie eine Kategorie der Gruppe bekommt: die Zuordnung der Person, sonst
+    // dieselbe, wenn es sie bei ihr gibt, sonst keine.
+    struct CategoryMapping {
+        private let rules: [UUID: [String: String]]
+        private let ownCategories: Set<String>
+
+        init(in modelContext: ModelContext) {
+            var rules: [UUID: [String: String]] = [:]
+            for rule in (try? modelContext.fetch(FetchDescriptor<FinanceGroupCategoryRule>())) ?? [] {
+                rules[rule.groupID, default: [:]][rule.groupCategory] = rule.ownCategory
+            }
+            self.rules = rules
+            ownCategories = Set(((try? modelContext.fetch(FetchDescriptor<TransactionCategory>())) ?? []).map(\.name))
+        }
+
+        func ownCategory(for groupCategory: String, in groupID: UUID) -> String {
+            if let mapped = rules[groupID]?[groupCategory] { return mapped }
+            return ownCategories.contains(groupCategory) ? groupCategory : ""
+        }
     }
 }

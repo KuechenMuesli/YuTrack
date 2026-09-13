@@ -2,8 +2,9 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-// Eine Gruppe: oben die Kasse und wer dabei ist, darunter die Buchungen -- alle oder nur die,
-// von denen noch etwas offen ist. Was offen ist, kann jedes Mitglied selbst uebernehmen.
+// Eine Gruppe: oben die Kasse und wer dabei ist, darunter die Buchungen -- alle, nur die noch
+// offenen, oder die Beitraege je Person in einem Zeitraum. Angelegt wird ueber die Leiste unten,
+// wie in den eigenen Finanzen.
 struct FinanceGroupDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.appTheme) private var theme: AppTheme
@@ -15,9 +16,12 @@ struct FinanceGroupDetailView: View {
     @Query private var allShares: [FinanceGroupShare]
 
     @State private var tab: Tab = .all
-    @State private var editingExpense: FinanceGroupTransaction?
-    @State private var showingNewExpense = false
-    @State private var showingDeposit = false
+    @State private var searchText = ""
+    @State private var period: FinanceGroupPeriod = .thisMonth
+    @State private var customStart = Calendar.current.date(byAdding: .month, value: -1, to: Date()) ?? Date()
+    @State private var customEnd = Date()
+    @State private var editing: FinanceGroupTransaction?
+    @State private var showingNew = false
     @State private var claiming: FinanceGroupTransaction?
     @State private var showingManagement = false
 
@@ -27,6 +31,7 @@ struct FinanceGroupDetailView: View {
     private enum Tab: String, CaseIterable, Identifiable {
         case all
         case open
+        case contributions
         var id: String { rawValue }
     }
 
@@ -40,6 +45,8 @@ struct FinanceGroupDetailView: View {
         )
         _allShares = Query(filter: #Predicate<FinanceGroupShare> { $0.groupID == groupID })
     }
+
+    private var canEdit: Bool { directory.canEdit(group.id) }
 
     private var sharesByTransaction: [UUID: [FinanceGroupShare]] {
         Dictionary(grouping: allShares, by: \.transactionID)
@@ -60,11 +67,27 @@ struct FinanceGroupDetailView: View {
         )
     }
 
+    private var activeInterval: DateInterval? {
+        period.interval(customStart: customStart, customEnd: customEnd)
+    }
+
+    private var contributions: [FinanceGroupLedger.Contribution] {
+        let byID = Dictionary(allTransactions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let entries = allShares.compactMap { share -> FinanceGroupLedger.ShareEntry? in
+            guard let transaction = byID[share.transactionID] else { return nil }
+            return FinanceGroupLedger.ShareEntry(userID: share.userID, kind: transaction.kind, amount: share.amount, date: transaction.date)
+        }
+        return FinanceGroupLedger.contributions(entries, in: activeInterval)
+    }
+
     var body: some View {
         let shares = sharesByTransaction
-        let visible = tab == .open
-            ? allTransactions.filter { openAmount(of: $0, shares: shares) > 0 }
-            : allTransactions
+        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let visible = allTransactions.filter { transaction in
+            if tab == .open, openAmount(of: transaction, shares: shares) <= 0 { return false }
+            if !trimmed.isEmpty, !transaction.title.localizedCaseInsensitiveContains(trimmed) { return false }
+            return true
+        }
 
         List {
             Section {
@@ -76,16 +99,19 @@ struct FinanceGroupDetailView: View {
                 Picker("Anzeige", selection: $tab) {
                     Text("Buchungen").tag(Tab.all)
                     Text("Offen").tag(Tab.open)
+                    Text("Beiträge").tag(Tab.contributions)
                 }
                 .pickerStyle(.segmented)
                 .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                 .listRowBackground(Color.clear)
 
-                if visible.isEmpty {
+                if tab == .contributions {
+                    contributionsSection
+                } else if visible.isEmpty {
                     ContentUnavailableView(
                         tab == .open ? "Nichts offen" : "Keine Buchungen",
                         systemImage: tab == .open ? "checkmark.circle" : "list.bullet.rectangle",
-                        description: Text(tab == .open ? "Alle Ausgaben sind aufgeteilt." : "Lege eine Ausgabe an oder zahle in die Kasse ein.")
+                        description: Text(tab == .open ? "Alle Ausgaben sind aufgeteilt." : "Lege unten eine Buchung an.")
                     )
                     .frame(minHeight: 160)
                 } else {
@@ -95,55 +121,41 @@ struct FinanceGroupDetailView: View {
                             shares: shares[transaction.id] ?? [],
                             openAmount: openAmount(of: transaction, shares: shares),
                             currentUserID: directory.currentUserID,
+                            canClaim: canEdit,
                             onClaim: { claiming = transaction }
                         )
                         .contentShape(Rectangle())
                         .onTapGesture {
-                            guard transaction.kind == .expense else { return }
-                            editingExpense = transaction
+                            guard canEdit else { return }
+                            editing = transaction
                         }
                     }
                     .onDelete { offsets in
+                        guard canEdit else { return }
                         delete(offsets.compactMap { visible.indices.contains($0) ? visible[$0] : nil })
                     }
                 }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(group.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button {
-                        showingNewExpense = true
-                    } label: {
-                        Label("Ausgabe", systemImage: "cart")
-                    }
-                    Button {
-                        showingDeposit = true
-                    } label: {
-                        Label("Einzahlung in die Kasse", systemImage: "tray.and.arrow.down")
-                    }
-                } label: {
-                    Image(systemName: "plus")
-                }
-            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     showingManagement = true
                 } label: {
                     Image(systemName: "person.2")
                 }
+                .accessibilityLabel("Gruppe verwalten")
             }
         }
-        .sheet(isPresented: $showingNewExpense) {
-            FinanceGroupExpenseEditor(group: group, transaction: nil)
+        .safeAreaInset(edge: .bottom) { actionBar }
+        .sheet(isPresented: $showingNew) {
+            FinanceGroupTransactionEditor(group: group, transaction: nil)
         }
-        .sheet(item: $editingExpense) { transaction in
-            FinanceGroupExpenseEditor(group: group, transaction: transaction)
-        }
-        .sheet(isPresented: $showingDeposit) {
-            FinanceGroupDepositEditor(group: group)
+        .sheet(item: $editing) { transaction in
+            FinanceGroupTransactionEditor(group: group, transaction: transaction)
         }
         .sheet(item: $claiming) { transaction in
             FinanceGroupClaimSheet(
@@ -160,6 +172,84 @@ struct FinanceGroupDetailView: View {
         }
     }
 
+    // Dieselbe Leiste wie in der Finanzuebersicht: Suche links, der Knopf rechts.
+    private var actionBar: some View {
+        HStack(spacing: InputBarStyle.barSpacing) {
+            FinanceSearchField(text: $searchText)
+                .inputFieldSurface()
+
+            AccentCircleButton(systemImage: "plus", accent: theme.primaryAccent, isEnabled: canEdit) {
+                showingNew = true
+            }
+            .accessibilityLabel("Buchung hinzufügen")
+        }
+        .inputBarContainer()
+    }
+
+    @ViewBuilder
+    private var contributionsSection: some View {
+        Picker("Zeitraum", selection: $period) {
+            ForEach(FinanceGroupPeriod.allCases) { option in
+                Text(option.title).tag(option)
+            }
+        }
+
+        if period == .custom {
+            DatePicker("Von", selection: $customStart, displayedComponents: .date)
+            DatePicker("Bis", selection: $customEnd, displayedComponents: .date)
+        }
+
+        let rows = contributions
+        if rows.isEmpty {
+            Text("In diesem Zeitraum hat niemand etwas getragen.")
+                .foregroundStyle(.secondary)
+        } else {
+            ForEach(rows, id: \.userID) { contribution in
+                HStack(spacing: 12) {
+                    ShoppingParticipantAvatar(
+                        displayName: name(of: contribution.userID),
+                        identityKey: contribution.userID.uuidString,
+                        colorSlot: people.colorSlot(for: contribution.userID),
+                        photoData: people.photo(for: contribution.userID),
+                        diameter: 28
+                    )
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(name(of: contribution.userID))
+                            .font(.headline)
+                        Text(contributionDetail(contribution))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text(contribution.total, format: .currency(code: "EUR"))
+                        .font(.body.weight(.semibold))
+                        .monospacedDigit()
+                }
+                .padding(.vertical, 2)
+            }
+
+            let total = rows.reduce(0) { $0 + $1.total }
+            LabeledContent("Gesamt", value: total.formatted(.currency(code: "EUR")))
+                .font(.subheadline.weight(.semibold))
+        }
+    }
+
+    private func contributionDetail(_ contribution: FinanceGroupLedger.Contribution) -> String {
+        var parts: [String] = []
+        if contribution.paid > 0 {
+            parts.append(String(format: String(localized: "%@ an Ausgaben"), contribution.paid.formatted(.currency(code: "EUR"))))
+        }
+        if contribution.contributed > 0 {
+            parts.append(String(format: String(localized: "%@ eingezahlt"), contribution.contributed.formatted(.currency(code: "EUR"))))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private func name(of userID: UUID) -> String {
+        if people.isCurrentUser(userID) || userID == directory.currentUserID { return String(localized: "Du") }
+        return people.displayName(for: userID) ?? String(localized: "Mitglied")
+    }
+
     private func delete(_ transactions: [FinanceGroupTransaction]) {
         let shares = sharesByTransaction
         for transaction in transactions {
@@ -170,6 +260,46 @@ struct FinanceGroupDetailView: View {
         }
         try? modelContext.save()
         Task { await FinanceGroupSyncEngine.shared.pushLocalChanges(in: modelContext) }
+    }
+}
+
+// Die Zeitraeume fuer die Beitraege -- dieselben, die man in den Finanzen erwartet, dazu ein
+// eigener.
+nonisolated enum FinanceGroupPeriod: String, CaseIterable, Identifiable, Sendable {
+    case thisMonth
+    case lastMonth
+    case thisYear
+    case all
+    case custom
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .thisMonth: String(localized: "Dieser Monat")
+        case .lastMonth: String(localized: "Letzter Monat")
+        case .thisYear: String(localized: "Dieses Jahr")
+        case .all: String(localized: "Gesamt")
+        case .custom: String(localized: "Eigener Zeitraum")
+        }
+    }
+
+    func interval(customStart: Date, customEnd: Date, now: Date = Date(), calendar: Calendar = .current) -> DateInterval? {
+        switch self {
+        case .thisMonth:
+            return calendar.dateInterval(of: .month, for: now)
+        case .lastMonth:
+            guard let previous = calendar.date(byAdding: .month, value: -1, to: now) else { return nil }
+            return calendar.dateInterval(of: .month, for: previous)
+        case .thisYear:
+            return calendar.dateInterval(of: .year, for: now)
+        case .all:
+            return nil
+        case .custom:
+            let start = calendar.startOfDay(for: customStart)
+            let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: customEnd)) ?? customEnd
+            return end > start ? DateInterval(start: start, end: end) : nil
+        }
     }
 }
 
@@ -237,9 +367,12 @@ private struct FinanceGroupTransactionRow: View {
     let shares: [FinanceGroupShare]
     let openAmount: Double
     let currentUserID: UUID?
+    let canClaim: Bool
     let onClaim: () -> Void
 
     private let people = ShoppingMemberDirectory.shared
+
+    private var isIncome: Bool { transaction.kind == .income }
 
     private var ownShare: Double {
         shares.filter { $0.userID == currentUserID }.reduce(0) { $0 + $1.amount }
@@ -247,24 +380,22 @@ private struct FinanceGroupTransactionRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: transaction.kind == .deposit ? "tray.and.arrow.down" : "cart")
-                .foregroundStyle(transaction.kind == .deposit ? theme.incomeColor : theme.primaryAccent)
+            Image(systemName: isIncome ? "arrow.down.circle" : "arrow.up.circle")
+                .foregroundStyle(isIncome ? theme.incomeColor : theme.expenseColor)
                 .frame(width: 28)
                 .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(transaction.kind == .deposit ? String(localized: "Einzahlung") : transaction.title)
+                Text(transaction.title)
                     .font(.headline)
                 Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                if transaction.kind == .expense {
-                    Text(splitSummary)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
-                if openAmount > 0 {
+                Text(splitSummary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                if openAmount > 0, canClaim {
                     Button(action: onClaim) {
                         Label {
                             Text("Offen: \(openAmount.formatted(.currency(code: "EUR"))) – übernehmen")
@@ -276,16 +407,20 @@ private struct FinanceGroupTransactionRow: View {
                     .buttonStyle(.borderless)
                     .tint(theme.expenseColor)
                     .padding(.top, 2)
+                } else if openAmount > 0 {
+                    Text("Offen: \(openAmount.formatted(.currency(code: "EUR")))")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(theme.expenseColor)
                 }
             }
 
             Spacer()
 
             VStack(alignment: .trailing, spacing: 2) {
-                Text(transaction.amount, format: .currency(code: "EUR"))
+                Text(isIncome ? transaction.amount : -transaction.amount, format: .currency(code: "EUR"))
                     .font(.body.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(transaction.kind == .deposit ? theme.incomeColor : Color.primary)
+                    .foregroundStyle(isIncome ? theme.incomeColor : Color.primary)
                 if ownShare > 0 {
                     Text("Du: \(ownShare.formatted(.currency(code: "EUR")))")
                         .font(.caption2)
@@ -309,7 +444,7 @@ private struct FinanceGroupTransactionRow: View {
 
     private var splitSummary: String {
         var parts: [String] = []
-        if transaction.potAmount > 0 {
+        if !isIncome, transaction.potAmount > 0 {
             parts.append(String(format: String(localized: "Kasse %@"), transaction.potAmount.formatted(.currency(code: "EUR"))))
         }
         for share in shares.sorted(by: { $0.createdAt < $1.createdAt }) where share.amount > 0 {
@@ -318,6 +453,9 @@ private struct FinanceGroupTransactionRow: View {
                 : (people.displayName(for: share.userID) ?? String(localized: "Mitglied"))
             parts.append("\(name) \(share.amount.formatted(.currency(code: "EUR")))")
         }
-        return parts.isEmpty ? String(localized: "Noch nicht aufgeteilt") : parts.joined(separator: " · ")
+        if parts.isEmpty {
+            return isIncome ? String(localized: "In die Kasse") : String(localized: "Noch nicht aufgeteilt")
+        }
+        return parts.joined(separator: " · ")
     }
 }

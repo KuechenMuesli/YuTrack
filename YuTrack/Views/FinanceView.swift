@@ -284,6 +284,7 @@ struct FinanceView: View {
     // Hochkant ist die Uebersicht ein langer Streifen, quer bliebe rechts sonst die halbe Flaeche
     // leer. Beide Layouts zeigen dieselben Bausteine, nur anders angeordnet.
     var body: some View {
+        let _ = MainThreadHangWatch.note("FinanceView.body")
         NavigationStack {
             content
             .onGeometryChange(for: CGFloat.self) { proxy in
@@ -703,6 +704,7 @@ struct FinanceView: View {
                 limit: visibleLimit,
                 sort: transactionSort,
                 categories: categories,
+                headerKey: "\(displayedCount)|\(selectedCategory ?? "")|\(chartDateSelection?.label ?? "")",
                 onSelect: { editingTransaction = $0 },
                 onOpenReceipts: showReceipts(for:),
                 onDelete: deleteTransactions,
@@ -718,6 +720,7 @@ struct FinanceView: View {
                     sort: sortBinding
                 )
             }
+            .equatable()
         }
     }
 
@@ -876,6 +879,7 @@ private struct FinanceOverviewHeader: View {
     }
 
     var body: some View {
+        let _ = MainThreadHangWatch.note("FinanceOverviewHeader.body")
         VStack(alignment: .leading, spacing: 16) {
             Picker("Zeitraum", selection: $selectedPeriod) {
                 ForEach(FinancePeriod.allCases) { period in
@@ -1411,6 +1415,7 @@ private struct FinanceCategoryPieChart: View {
     }
 
     var body: some View {
+        let _ = MainThreadHangWatch.note("FinanceCategoryPieChart.body")
         VStack(alignment: .leading, spacing: 10) {
             ChartTitle(title: side.chartTitle, subtitle: "\(subtitle)")
 
@@ -2036,9 +2041,26 @@ private struct FinanceAggregateRefreshKey: Hashable {
 // Jeder Monat ist ein eigener Abschnitt, keine Zwischenzeile in einer durchgehenden Liste: die
 // Liste soll an der Monatsgrenze sichtbar abreissen, und der Monat steht als Kopf ueber seinem
 // Block. Den Kopf der Liste (Anzahl, Filter, Sortierung) traegt der erste Abschnitt mit.
-private struct FinanceTransactionRows<Header: View>: View {
+// `Equatable`, damit der Body nur laeuft, wenn sich Abfrage, Sortierung oder Kategorien geaendert
+// haben -- nicht bei jeder Auswertung des Finanzbildschirms darueber. Die Closures schliessen
+// eine Gleichheit sonst aus, und so wurde die Liste beim ersten Erscheinen ein Dutzend Mal neu
+// gebaut, ohne dass eine Buchung anders war. Die Closures schreiben nur in `@State` des
+// Elternviews, den erreichen sie auch aus einer aelteren Kopie.
+private struct FinanceTransactionRows<Header: View>: View, Equatable {
     @Query private var transactions: [Transaction]
     @Environment(\.dateDisplayFormat) private var dateDisplayFormat
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.filter == rhs.filter
+            && lhs.limit == rhs.limit
+            && lhs.sort == rhs.sort
+            && lhs.categoryKey == rhs.categoryKey
+            && lhs.headerKey == rhs.headerKey
+    }
+
+    private var categoryKey: [String] {
+        categories.map { $0.name + $0.emoji }
+    }
 
     let filter: FinanceTransactionFilter
     let limit: Int
@@ -2050,12 +2072,16 @@ private struct FinanceTransactionRows<Header: View>: View {
     let onReachEnd: (Int) -> Void
     // Bekommt den Monatstitel, sobald die Liste geteilt ist -- sonst nil.
     let header: (String?) -> Header
+    // Was die Kopfzeile zeigt, steckt nicht in den uebrigen Eingaben -- sonst bliebe sie stehen,
+    // wenn nur die Anzahl oder die Auswahl darin wechselt.
+    let headerKey: String
 
     init(
         filter: FinanceTransactionFilter,
         limit: Int,
         sort: FinanceTransactionSort,
         categories: [TransactionCategory],
+        headerKey: String,
         onSelect: @escaping (Transaction) -> Void,
         onOpenReceipts: @escaping (Transaction) -> Void,
         onDelete: @escaping ([Transaction]) -> Void,
@@ -2067,6 +2093,7 @@ private struct FinanceTransactionRows<Header: View>: View {
         self.limit = limit
         self.sort = sort
         self.categories = categories
+        self.headerKey = headerKey
         self.onSelect = onSelect
         self.onOpenReceipts = onOpenReceipts
         self.onDelete = onDelete
@@ -2085,6 +2112,7 @@ private struct FinanceTransactionRows<Header: View>: View {
         let visible = visibleTransactions
         let groups = FinanceTransactionMonthGrouping.groups(visible) { $0.date }
         let _ = AppearanceClock.log("Buchungsliste gebaut (\(visible.count) Zeilen)")
+        let _ = MainThreadHangWatch.note("FinanceTransactionRows.body")
 
         // Ein Zeitraum innerhalb eines Monats braucht keine Ueberschrift -- sie stuende dann
         // einmal ganz oben und sagte nichts, was der Zeitraum-Schalter nicht schon sagt.

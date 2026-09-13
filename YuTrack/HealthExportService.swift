@@ -38,9 +38,12 @@ final class HealthExportService {
     func exportIfEnabled(in modelContext: ModelContext, verifyingHealthContents: Bool = false) async {
         guard Self.isSupported, !isRunning else { return }
 
-        let settings = try? modelContext.fetch(
-            FetchDescriptor<UserSettings>(predicate: #Predicate { $0.id == "singleton" })
-        )
+        MainThreadHangWatch.note("Health-Export: Einstellungen lesen")
+        let settings = MainThreadCost.measure("Health-Export: Einstellungen lesen") {
+            try? modelContext.fetch(
+                FetchDescriptor<UserSettings>(predicate: #Predicate { $0.id == "singleton" })
+            )
+        }
         guard settings?.first?.healthExportEnabled == true else { return }
 
         isRunning = true
@@ -50,9 +53,11 @@ final class HealthExportService {
     }
 
     private func export(in modelContext: ModelContext, verifying: Bool) async {
+        MainThreadHangWatch.note("Health-Export: Berechtigungen")
         let authorized = Self.authorizedKinds(in: healthStore)
         guard !authorized.isEmpty else { return }
 
+        MainThreadHangWatch.note("Health-Export: Bestand lesen")
         let foods = (try? modelContext.fetch(FetchDescriptor<FoodLog>())) ?? []
         // Was aus Health kam, geht nicht zurueck -- sonst schriebe die App fremde Messungen als
         // eigene noch einmal hinein.
@@ -81,12 +86,14 @@ final class HealthExportService {
             }
         }
 
+        MainThreadHangWatch.note("Health-Export: Health lesen")
         let plan = HealthExportPlanner.plan(
             desired: desired,
             stored: stored,
             presentInHealth: verifying ? await presentIdentifiers(authorized: authorized) : nil
         )
         guard !plan.isEmpty else { return }
+        MainThreadHangWatch.note("Health-Export: schreiben (\(plan.save.count) neu, \(plan.delete.count) weg)")
 
         let version = Int(Date().timeIntervalSince1970)
         var objects: [HKObject] = []

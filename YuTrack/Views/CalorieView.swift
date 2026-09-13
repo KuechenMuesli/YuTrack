@@ -287,6 +287,7 @@ struct CalorieView: View {
     }
 
     var body: some View {
+        let _ = MainThreadHangWatch.note("CalorieView.body")
         NavigationStack {
             content
             .onGeometryChange(for: CGFloat.self) { proxy in

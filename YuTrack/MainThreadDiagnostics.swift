@@ -19,7 +19,7 @@ nonisolated enum MainThreadHangWatch {
                 let waited = sent.duration(to: .now)
                 if waited > .milliseconds(Int(threshold * 1000)) {
                     let milliseconds = Int(waited / .milliseconds(1))
-                    print("[YuTrack] Hauptthread hing \(milliseconds) ms\(AppearanceClock.context)")
+                    print("[YuTrack] Hauptthread hing \(milliseconds) ms\(AppearanceClock.context), zuletzt: \(lastNote)")
                 }
             }
         }
@@ -29,6 +29,15 @@ nonisolated enum MainThreadHangWatch {
     }
 
     nonisolated(unsafe) private static var retained: DispatchSourceTimer?
+    nonisolated(unsafe) private static var lastNote = "-"
+
+    // Was der Hauptthread zuletzt angefangen hat. Steht im Haenger-Log: der Schritt, der gerade
+    // lief, als es stockte -- oder der davor, wenn es das Zeichnen danach war.
+    static func note(_ label: String) {
+        #if DEBUG
+        lastNote = label
+        #endif
+    }
 }
 
 // Stoppuhr fuer das Erscheinen von Ansichten: `mark` setzt den Nullpunkt (etwa beim

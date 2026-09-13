@@ -680,13 +680,27 @@ final class NutritionSyncEngine {
         }
     }
 
+    // Nur schreiben, was anders ist: jede Zuweisung gilt als Aenderung, und eine Speicherung der
+    // Einstellungen stoesst die iCloud-Spiegelung des alten Speichers an.
     private func apply(_ profile: RemoteNutritionProfile, to settings: UserSettings) {
-        settings.targetWeightKilograms = profile.targetWeightKilograms
-        settings.heightCentimeters = profile.heightCentimeters
-        settings.ageYears = profile.ageYears
-        settings.profileSex = profile.sex
-        settings.activityFactor = profile.activityFactor
-        settings.weeklyWeightChangePercent = profile.weeklyChangePercent
+        if settings.targetWeightKilograms != profile.targetWeightKilograms {
+            settings.targetWeightKilograms = profile.targetWeightKilograms
+        }
+        if settings.heightCentimeters != profile.heightCentimeters {
+            settings.heightCentimeters = profile.heightCentimeters
+        }
+        if settings.ageYears != profile.ageYears {
+            settings.ageYears = profile.ageYears
+        }
+        if settings.profileSex != profile.sex {
+            settings.profileSex = profile.sex
+        }
+        if settings.activityFactor != profile.activityFactor {
+            settings.activityFactor = profile.activityFactor
+        }
+        if settings.weeklyWeightChangePercent != profile.weeklyChangePercent {
+            settings.weeklyWeightChangePercent = profile.weeklyChangePercent
+        }
     }
 
     private func syncServingRules(userID: UUID, state: inout NutritionSyncState, in modelContext: ModelContext) async {

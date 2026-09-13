@@ -866,6 +866,7 @@ private struct WeightTrendChartContent: View {
     @Binding var selectedRange: WeightChartRange
 
     @State private var selectedDate: Date?
+    @State private var scrub = ChartScrubState()
 
     private var selectedPoint: WeightChartSelectionPoint? {
         guard !chartData.selectionPoints.isEmpty else { return nil }
@@ -980,6 +981,22 @@ private struct WeightTrendChartContent: View {
                 WeightSeriesLabel.trend: theme.proteinColor
             ])
             .chartXSelection(value: $selectedDate)
+            // Ein Tipp waehlt den Tag (derselbe noch einmal hebt auf), Halten und Ziehen wandert,
+            // Ziehen allein scrollt die Seite.
+            .chartTapOrHoldSelection(
+                scrub,
+                tap: { proxy, location in
+                    guard let date: Date = proxy.value(atX: location.x) else { return }
+                    if let current = selectedDate,
+                       chartData.selectionPoints.nearest(to: current)?.date == chartData.selectionPoints.nearest(to: date)?.date {
+                        selectedDate = nil
+                    } else {
+                        selectedDate = date
+                    }
+                },
+                scrub: { proxy, location in proxy.selectXValue(at: location.x) },
+                scrubEnded: { _ in }
+            )
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine()
@@ -1137,6 +1154,7 @@ private struct EnergyExpenditureChartContent: View {
     @Binding var selectedRange: WeightChartRange
 
     @State private var selectedDate: Date?
+    @State private var scrub = ChartScrubState()
 
     private var selectedPoint: EnergyExpenditurePoint? {
         guard !chartData.points.isEmpty else { return nil }
@@ -1209,6 +1227,22 @@ private struct EnergyExpenditureChartContent: View {
             .frame(height: 210)
             .chartYScale(domain: chartData.yDomain)
             .chartXSelection(value: $selectedDate)
+            // Ein Tipp waehlt den Tag (derselbe noch einmal hebt auf), Halten und Ziehen wandert,
+            // Ziehen allein scrollt die Seite.
+            .chartTapOrHoldSelection(
+                scrub,
+                tap: { proxy, location in
+                    guard let date: Date = proxy.value(atX: location.x) else { return }
+                    if let current = selectedDate,
+                       chartData.points.nearest(to: current)?.date == chartData.points.nearest(to: date)?.date {
+                        selectedDate = nil
+                    } else {
+                        selectedDate = date
+                    }
+                },
+                scrub: { proxy, location in proxy.selectXValue(at: location.x) },
+                scrubEnded: { _ in }
+            )
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine()
@@ -1361,6 +1395,7 @@ private struct CalorieIntakeChartContent: View {
     @Binding var selectedRange: WeightChartRange
 
     @State private var selectedDate: Date?
+    @State private var scrub = ChartScrubState()
 
     private var selectedPoint: CalorieIntakePoint? {
         guard !chartData.points.isEmpty else { return nil }
@@ -1457,6 +1492,22 @@ private struct CalorieIntakeChartContent: View {
             .frame(height: 210)
             .chartYScale(domain: chartData.yDomain)
             .chartXSelection(value: $selectedDate)
+            // Ein Tipp waehlt den Tag (derselbe noch einmal hebt auf), Halten und Ziehen wandert,
+            // Ziehen allein scrollt die Seite.
+            .chartTapOrHoldSelection(
+                scrub,
+                tap: { proxy, location in
+                    guard let date: Date = proxy.value(atX: location.x) else { return }
+                    if let current = selectedDate,
+                       chartData.points.nearest(to: current)?.date == chartData.points.nearest(to: date)?.date {
+                        selectedDate = nil
+                    } else {
+                        selectedDate = date
+                    }
+                },
+                scrub: { proxy, location in proxy.selectXValue(at: location.x) },
+                scrubEnded: { _ in }
+            )
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine()

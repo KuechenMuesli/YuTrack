@@ -680,6 +680,17 @@ und nur er erzeugt die Spanne.
   (Stacktrace ohne Swift-Meldung, nur ein Frame in einer Systembibliothek). Muster: Auswahl **zuerst**
   auf `nil` setzen, die Zustandsänderung dann in `Task { @MainActor in … }` auf den nächsten Turn
   legen.
+- **Diagramme in scrollenden Listen nehmen keine Wischgeste an sich** (`ChartScrubGesture`).
+  Die eingebaute Auswahlgeste (`chartXSelection`, frueher `chartAngleSelection`) fing jede
+  Beruehrung ab -- wer nach unten zu den Buchungen wollte, musste ums Diagramm herumgreifen.
+  Jetzt gilt ueberall dasselbe: ein **Tipp** waehlt, **Halten und Ziehen** wandert mit (leichte
+  Haptik beim Einrasten), Ziehen allein scrollt. `chartTapOrHoldSelection` ersetzt die Geste
+  ueber `chartGesture`; `chartXSelection` bleibt daneben stehen, weil `proxy.selectXValue` dort
+  hineinschreibt. Tipp und Halten laufen **nebeneinander**, nicht exklusiv: ein liegender Finger
+  ist fuer die Tipp-Geste bis zum Loslassen ein moeglicher Tipp, exklusiv kaeme das Halten nie an
+  die Reihe -- deshalb der Merker `isScrubbing`, der den Tipp nach einem Halten verschluckt.
+  In den Finanzen ist das `nil` nach einem Tipp fuer `chartSelectionBinding` das Ende der Geste;
+  in den Kalorien hebt ein zweiter Tipp auf denselben Punkt die Auswahl auf.
 - **Der Kuchen der Finanzen ist kein Chart mehr** (`FinanceDonutGeometry`, rein und per `swift`
   pruefbar). Charts brauchte fuer sieben Sektoren bei **jedem** Erscheinen des Tabs rund eine
   halbe Sekunde auf dem Hauptthread -- die Kopfzeile der `List` wird beim Wiederkommen neu

@@ -1331,8 +1331,8 @@ private struct FinanceCategoryPieChart: View {
     @Binding var selectedCategory: String?
 
     @State private var isExpanded = false
-    @State private var isContinuingSelection = false
     @State private var touchedSliceID: String?
+    @State private var scrub = ChartScrubState()
 
     private static let maxVisibleSlices = 6
     /// Ab dieser Restanzahl lohnt sich das Bündeln überhaupt.
@@ -1471,25 +1471,20 @@ private struct FinanceCategoryPieChart: View {
             .frame(width: geometry.size.width, height: geometry.size.height)
             .contentShape(Rectangle())
             .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        guard let index = FinanceDonutGeometry.index(at: value.location, center: center, spans: spans),
-                              donutSlices.indices.contains(index)
+                ChartScrubGesture.make(
+                    scrub,
+                    tap: { location in
+                        handleTap(on: slice(at: location, center: center, spans: spans))
+                    },
+                    scrub: { location in
+                        guard let touched = slice(at: location, center: center, spans: spans),
+                              touchedSliceID != touched.id
                         else { return }
-                        let touched = donutSlices[index]
-                        if !isContinuingSelection {
-                            isContinuingSelection = true
-                            touchedSliceID = touched.id
-                            handleTap(on: touched)
-                        } else if touchedSliceID != touched.id {
-                            touchedSliceID = touched.id
-                            moveSelection(to: touched)
-                        }
-                    }
-                    .onEnded { _ in
-                        isContinuingSelection = false
-                        touchedSliceID = nil
-                    }
+                        touchedSliceID = touched.id
+                        moveSelection(to: touched)
+                    },
+                    scrubEnded: { touchedSliceID = nil }
+                )
             )
         }
     }
@@ -1640,9 +1635,8 @@ private struct FinanceCategoryPieChart: View {
 
     // MARK: - Interaktion
 
-    // Die Geste meldet waehrend einer Beruehrung fortlaufend neue Sektoren. Wuerde jeder davon
-    // wie ein Tap umschalten, blinkte die Auswahl im Takt dieser Meldungen. Umgeschaltet wird
-    // deshalb nur der erste, danach folgt die Auswahl dem Finger.
+    // Beim Halten und Ziehen folgt die Auswahl dem Finger, ohne umzuschalten -- sonst blinkte sie
+    // im Takt der Bewegung. Umgeschaltet wird nur durch einen Tipp.
     private func moveSelection(to slice: CategoryExpenseSlice) {
         guard !slice.isOther else { return }
         selectedCategory = slice.category
@@ -1691,15 +1685,11 @@ private struct FinanceCategoryPieChart: View {
         return slice.category != selectedCategory
     }
 
-    private func slice(for selectedValue: Double) -> CategoryExpenseSlice? {
-        var runningTotal = 0.0
-        for slice in donutSlices {
-            runningTotal += slice.amount
-            if selectedValue <= runningTotal {
-                return slice
-            }
-        }
-        return donutSlices.last
+    private func slice(at location: CGPoint, center: CGPoint, spans: [FinanceDonutGeometry.Span]) -> CategoryExpenseSlice? {
+        guard let index = FinanceDonutGeometry.index(at: location, center: center, spans: spans),
+              donutSlices.indices.contains(index)
+        else { return nil }
+        return donutSlices[index]
     }
 
     private func percentText(for amount: Double) -> String {
@@ -1794,6 +1784,7 @@ private struct FinanceIncomeExpenseLineChart: View {
     let points: [FinanceCumulativePoint]
     let activePoint: FinanceCumulativePoint?
     @Binding var selectedDate: Date?
+    @State private var scrub = ChartScrubState()
 
     var body: some View {
         let cumulativePoints = points
@@ -1848,11 +1839,17 @@ private struct FinanceIncomeExpenseLineChart: View {
                     }
                 }
                 .chartXSelection(value: $selectedDate)
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 0)
-                        .onEnded { _ in
-                            selectedDate = nil
-                        }
+                // Ein Tipp waehlt den Tag, Halten und Ziehen wandert, Ziehen allein scrollt die
+                // Liste. Das `nil` danach ist fuer `chartSelectionBinding` das Ende der Geste --
+                // die Auswahl selbst bleibt stehen.
+                .chartTapOrHoldSelection(
+                    scrub,
+                    tap: { proxy, location in
+                        proxy.selectXValue(at: location.x)
+                        selectedDate = nil
+                    },
+                    scrub: { proxy, location in proxy.selectXValue(at: location.x) },
+                    scrubEnded: { _ in selectedDate = nil }
                 )
                 .chartLegend(position: .bottom)
                 .chartYAxis {
@@ -1903,6 +1900,7 @@ private enum FixedVariableSeriesLabel {
 private struct FinanceMonthlyBalanceChart: View {
     @Environment(\.appTheme) private var theme: AppTheme
     @Binding var selectedDate: Date?
+    @State private var scrub = ChartScrubState()
     let buckets: [FinanceBalanceBucket]
     let granularity: FinanceBalanceGranularity
 
@@ -1964,6 +1962,15 @@ private struct FinanceMonthlyBalanceChart: View {
                     FinanceSeriesLabel.expenses: theme.expenseColor
                 ])
                 .chartXSelection(value: $selectedDate)
+                .chartTapOrHoldSelection(
+                    scrub,
+                    tap: { proxy, location in
+                        proxy.selectXValue(at: location.x)
+                        selectedDate = nil
+                    },
+                    scrub: { proxy, location in proxy.selectXValue(at: location.x) },
+                    scrubEnded: { _ in selectedDate = nil }
+                )
                 .chartYAxis {
                     AxisMarks(position: .leading)
                 }

@@ -266,6 +266,7 @@ struct NutritionTargetsFingerprint {
         hasher.combine(profile.ageYears)
         hasher.combine(profile.sex)
         hasher.combine(profile.activityFactor)
+        hasher.combine(profile.weeklyChangePercent)
 
         for log in foodLogs {
             hasher.combine(log.date)

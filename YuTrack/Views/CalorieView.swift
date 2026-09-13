@@ -25,10 +25,24 @@ struct CalorieView: View {
     }
     let onOpenShoppingItem: (UUID) -> Void
 
+    init(onOpenShoppingItem: @escaping (UUID) -> Void) {
+        self.onOpenShoppingItem = onOpenShoppingItem
+        let calendar = Calendar.current
+        let start = calendar.date(
+            byAdding: .day,
+            value: -(NutritionTargetCalculator.maximumHistoryDays + 7),
+            to: calendar.startOfDay(for: Date())
+        ) ?? Date.distantPast
+        _weightLogs = Query(filter: #Predicate<WeightLog> { $0.date >= start }, sort: \.date, order: .reverse)
+    }
+
     @Query(sort: \FoodLog.date, order: .reverse) private var logs: [FoodLog]
     @Query(sort: \FoodLogDayStatus.date, order: .reverse) private var foodLogDayStatuses: [FoodLogDayStatus]
     @Query(sort: \DailyCalorieTargetLog.date, order: .reverse) private var dailyCalorieTargets: [DailyCalorieTargetLog]
-    @Query(sort: \WeightLog.date, order: .reverse) private var weightLogs: [WeightLog]
+    // Nur das Fenster, das die Zielwerte auswerten: jede Speicherung irgendwo in der App laesst
+    // jede `@Query` neu laden, und tausende Gewichte aus Jahren davor braucht hier niemand --
+    // das Diagramm holt sich fuer "Max" den ganzen Bestand selbst.
+    @Query private var weightLogs: [WeightLog]
     @Query(sort: \CustomFoodRecipe.createdAt, order: .reverse) private var recipes: [CustomFoodRecipe]
     @Query(sort: \FoodIconRule.updatedAt, order: .reverse) private var foodIconRules: [FoodIconRule]
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
@@ -247,7 +261,7 @@ struct CalorieView: View {
         }
 
         Section("Gewicht") {
-            WeightTrendChart(weightLogs: weightLogs, targetWeight: userSettings?.targetWeightKilograms ?? 0)
+            WeightTrendChart(weightLogs: weightLogs, revision: dataRevision, targetWeight: userSettings?.targetWeightKilograms ?? 0)
 
             NavigationLink {
                 AdditionalNutritionStatisticsView(
@@ -287,6 +301,7 @@ struct CalorieView: View {
     }
 
     var body: some View {
+        let _ = MainThreadHangWatch.note("CalorieView.body")
         NavigationStack {
             content
             .onGeometryChange(for: CGFloat.self) { proxy in
@@ -294,7 +309,11 @@ struct CalorieView: View {
             } action: { newWidth in
                 availableWidth = newWidth
             }
-            .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+            // Nur Speicherungen, die in die Zielwerte eingehen: Mahlzeiten, Gewichte, Tagesstatus
+            // und das Profil. Ein Tastendruck in der Einkaufsliste rechnete sonst die ganze
+            // Auswertung neu.
+            .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { notification in
+                guard ModelSaveChanges(notification).affects(anyOf: YuTrackModelContainer.nutritionModels + [UserSettings.self]) else { return }
                 dataRevision += 1
             }
             // Der Tageswechsel gehoert in die Kennung: die Zielwerte haengen am heutigen Datum,
@@ -799,18 +818,31 @@ struct LoggedServingDescription {
 
 private struct WeightTrendChart: View {
     @Environment(\.measurementSystem) private var measurementSystem
+    @Environment(\.modelContext) private var modelContext
     let weightLogs: [WeightLog]
+    let revision: Int
     let targetWeight: Double
 
     @State private var selectedRange: WeightChartRange = .month
-
-    private var chartData: WeightChartData {
-        WeightChartData(weightLogs: weightLogs, range: selectedRange, system: measurementSystem)
-    }
+    // Gehalten statt gerechnet: die Aufbereitung geht ueber jeden Gewichtseintrag -- Tag
+    // bestimmen, gruppieren, sortieren -- und lief als berechnete Property bei jeder Auswertung
+    // des Bodys darueber, also bei jedem Tastendruck in der Suche.
+    @State private var chartData = WeightChartData.empty
 
     var body: some View {
-        let chartData = chartData
+        chart
+            .task(id: "\(revision)|\(selectedRange.rawValue)|\(measurementSystem)") {
+                // "Max" reicht weiter zurueck als das Fenster der Zielwerte -- dafuer den ganzen
+                // Bestand holen, und nur dann.
+                let logs = selectedRange == .max
+                    ? (try? modelContext.fetch(FetchDescriptor<WeightLog>(sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? weightLogs
+                    : weightLogs
+                chartData = WeightChartData(weightLogs: logs, range: selectedRange, system: measurementSystem)
+            }
+    }
 
+    @ViewBuilder
+    private var chart: some View {
         if chartData.measuredPoints.isEmpty {
             ContentUnavailableView(
                 "Noch keine Gewichtsdaten",
@@ -976,6 +1008,20 @@ private struct WeightChartData {
     let trendPoints: [WeightChartPoint]
     let selectionPoints: [WeightChartSelectionPoint]
     let yDomain: ClosedRange<Double>
+
+    static let empty = WeightChartData(measuredPoints: [], trendPoints: [], selectionPoints: [], yDomain: 0...1)
+
+    private init(
+        measuredPoints: [WeightChartPoint],
+        trendPoints: [WeightChartPoint],
+        selectionPoints: [WeightChartSelectionPoint],
+        yDomain: ClosedRange<Double>
+    ) {
+        self.measuredPoints = measuredPoints
+        self.trendPoints = trendPoints
+        self.selectionPoints = selectionPoints
+        self.yDomain = yDomain
+    }
 
     init(weightLogs: [WeightLog], range: WeightChartRange, system: MeasurementSystem) {
         let calendar = Calendar.current

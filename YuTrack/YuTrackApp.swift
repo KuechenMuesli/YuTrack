@@ -19,6 +19,9 @@ struct YuTrackApp: App {
         if #available(iOS 17.0, *) {
             YuTrackAppShortcuts.updateAppShortcutParameters()
         }
+        // Vor der ersten Speicherung: was danach gesichert wird, soll gezaehlt sein.
+        LocalChangeLog.shared.start()
+        MainThreadHangWatch.start()
         // Vor allem anderen: der Einkauf muss in seinem neuen Speicher stehen, bevor irgendeine
         // Ansicht ihn liest -- sonst sieht der Nutzer einmal eine leere App.
         ShoppingStoreMigration.runIfNeeded(into: YuTrackModelContainer.shared)

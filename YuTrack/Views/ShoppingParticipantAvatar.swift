@@ -188,12 +188,16 @@ struct ShoppingParticipantAvatar: View {
     var photoData: Data?
     var diameter: CGFloat = 22
 
+    // Einmal entpackt, dann behalten: ein `UIImage` aus den Bytes im Body war bei jedem Zeichnen
+    // ein neues -- und jedes neue wird beim Zeichnen erneut dekodiert.
+    @State private var image: UIImage?
+
     var body: some View {
         Circle()
             .fill(photoData == nil ? color : Color.clear)
             .frame(width: diameter, height: diameter)
             .overlay {
-                if let photoData, let uiImage = UIImage(data: photoData) {
+                if let uiImage = image {
                     Image(uiImage: uiImage)
                         .resizable()
                         .scaledToFill()
@@ -206,6 +210,9 @@ struct ShoppingParticipantAvatar: View {
                 }
             }
             .accessibilityLabel(displayName)
+            .task(id: photoData) {
+                image = photoData.flatMap(UIImage.init(data:))
+            }
     }
 
     private var initials: String {

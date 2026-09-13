@@ -11,9 +11,24 @@ final class NutritionSyncEngine {
     private let backend: BackendEnvironment
     private var isRunning = false
 
-    private(set) var lastFailure: String?
+    private(set) var lastFailure: String? {
+        didSet { if lastFailure != nil { failureCount += 1 } }
+    }
+    private var failureCount = 0
 
     private var tally = (pushed: 0, applied: 0, removed: 0)
+    // Getrennt fuer Takt und Hochladen: der Takt merkt sich dazu den Stand des Servers, das
+    // Hochladen nur, was hier seit dem letzten Mal gespeichert wurde.
+    private var passMarks = SyncPassMarks()
+    private var pushMarks = SyncPassMarks()
+    // Der gehaltene Stand des Servers je Art, siehe `RemoteReplica`.
+    private let remoteFoodLogs = RemoteReplica<RemoteFoodLog>()
+    private let remoteWeightLogs = RemoteReplica<RemoteWeightLog>()
+    private let remoteDayStatuses = RemoteReplica<RemoteFoodLogDayStatus>()
+    private let remoteCalorieTargets = RemoteReplica<RemoteDailyCalorieTarget>()
+    private let remoteRecipes = RemoteReplica<RemoteCustomFoodRecipe>()
+    private let remoteIconRules = RemoteReplica<RemoteFoodIconRule>()
+    private let remoteServingRules = RemoteReplica<RemoteFoodServingRule>()
 
     init(backend: BackendEnvironment = .shared) {
         self.backend = backend
@@ -48,7 +63,12 @@ final class NutritionSyncEngine {
         await syncServingRules(userID: userID, state: &state, in: modelContext)
         await syncNutritionProfile(userID: userID, state: &state, in: modelContext)
 
-        guard persist(modelContext) else { return }
+        // Blieb das Speichern aus, ist der geeinigte Stand nicht geschrieben -- dann darf sich
+        // auch kein Durchgang als erledigt merken.
+        guard persist(modelContext) else {
+            passMarks = SyncPassMarks()
+            return
+        }
         state.save(for: userID)
 
         // Ein stummer Abgleich sieht aus wie ein gelungener. Nur melden, wenn sich etwas bewegt
@@ -80,39 +100,67 @@ final class NutritionSyncEngine {
         var state = NutritionSyncState.load(for: userID)
         tally = (0, 0, 0)
 
-        let logs = fetched(FoodLog.self, \.id, in: modelContext)
-        await pushPending(local: logs.mapValues(Self.fingerprint(of:)), state: &state.foodLogs, kind: .foodLogs) { ids in
-            try await self.backend.nutrition.upsert(foodLogs: ids.compactMap { logs[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        if let mark = pushMarks.pending(FoodLog.self) {
+            let failures = failureCount
+            let logs = fetched(FoodLog.self, \.id, in: modelContext)
+            await pushPending(local: logs.mapValues(Self.fingerprint(of:)), state: &state.foodLogs, kind: .foodLogs) { ids in
+                try await self.backend.nutrition.upsert(foodLogs: ids.compactMap { logs[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+            }
+            pushMarks.settle(FoodLog.self, mark, succeeded: failureCount == failures)
         }
 
-        let weights = fetched(WeightLog.self, \.id, in: modelContext)
-        await pushPending(local: weights.mapValues(Self.fingerprint(of:)), state: &state.weightLogs, kind: .weightLogs) { ids in
-            try await self.backend.nutrition.upsert(weightLogs: ids.compactMap { weights[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        if let mark = pushMarks.pending(WeightLog.self) {
+            let failures = failureCount
+            let weights = fetched(WeightLog.self, \.id, in: modelContext)
+            await pushPending(local: weights.mapValues(Self.fingerprint(of:)), state: &state.weightLogs, kind: .weightLogs) { ids in
+                try await self.backend.nutrition.upsert(weightLogs: ids.compactMap { weights[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+            }
+            pushMarks.settle(WeightLog.self, mark, succeeded: failureCount == failures)
         }
 
-        let statuses = fetched(FoodLogDayStatus.self, \.id, in: modelContext)
-        await pushPending(local: statuses.mapValues(Self.fingerprint(of:)), state: &state.dayStatuses, kind: .dayStatuses) { ids in
-            try await self.backend.nutrition.upsert(dayStatuses: ids.compactMap { statuses[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        if let mark = pushMarks.pending(FoodLogDayStatus.self) {
+            let failures = failureCount
+            let statuses = fetched(FoodLogDayStatus.self, \.id, in: modelContext)
+            await pushPending(local: statuses.mapValues(Self.fingerprint(of:)), state: &state.dayStatuses, kind: .dayStatuses) { ids in
+                try await self.backend.nutrition.upsert(dayStatuses: ids.compactMap { statuses[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+            }
+            pushMarks.settle(FoodLogDayStatus.self, mark, succeeded: failureCount == failures)
         }
 
-        let targets = fetched(DailyCalorieTargetLog.self, \.id, in: modelContext)
-        await pushPending(local: targets.mapValues(Self.fingerprint(of:)), state: &state.calorieTargets, kind: .calorieTargets) { ids in
-            try await self.backend.nutrition.upsert(calorieTargets: ids.compactMap { targets[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        if let mark = pushMarks.pending(DailyCalorieTargetLog.self) {
+            let failures = failureCount
+            let targets = fetched(DailyCalorieTargetLog.self, \.id, in: modelContext)
+            await pushPending(local: targets.mapValues(Self.fingerprint(of:)), state: &state.calorieTargets, kind: .calorieTargets) { ids in
+                try await self.backend.nutrition.upsert(calorieTargets: ids.compactMap { targets[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+            }
+            pushMarks.settle(DailyCalorieTargetLog.self, mark, succeeded: failureCount == failures)
         }
 
-        let recipes = fetched(CustomFoodRecipe.self, \.id, in: modelContext)
-        await pushPending(local: recipes.mapValues(Self.fingerprint(of:)), state: &state.recipes, kind: .recipes) { ids in
-            try await self.backend.nutrition.upsert(recipes: ids.compactMap { recipes[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        if let mark = pushMarks.pending(CustomFoodRecipe.self) {
+            let failures = failureCount
+            let recipes = fetched(CustomFoodRecipe.self, \.id, in: modelContext)
+            await pushPending(local: recipes.mapValues(Self.fingerprint(of:)), state: &state.recipes, kind: .recipes) { ids in
+                try await self.backend.nutrition.upsert(recipes: ids.compactMap { recipes[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+            }
+            pushMarks.settle(CustomFoodRecipe.self, mark, succeeded: failureCount == failures)
         }
 
-        let iconRules = fetched(FoodIconRule.self, \.id, in: modelContext)
-        await pushPending(local: iconRules.mapValues(Self.fingerprint(of:)), state: &state.iconRules, kind: .iconRules) { ids in
-            try await self.backend.nutrition.upsert(iconRules: ids.compactMap { iconRules[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        if let mark = pushMarks.pending(FoodIconRule.self) {
+            let failures = failureCount
+            let iconRules = fetched(FoodIconRule.self, \.id, in: modelContext)
+            await pushPending(local: iconRules.mapValues(Self.fingerprint(of:)), state: &state.iconRules, kind: .iconRules) { ids in
+                try await self.backend.nutrition.upsert(iconRules: ids.compactMap { iconRules[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+            }
+            pushMarks.settle(FoodIconRule.self, mark, succeeded: failureCount == failures)
         }
 
-        let servingRules = fetched(FoodServingRule.self, \.id, in: modelContext)
-        await pushPending(local: servingRules.mapValues(Self.fingerprint(of:)), state: &state.servingRules, kind: .servingRules) { ids in
-            try await self.backend.nutrition.upsert(servingRules: ids.compactMap { servingRules[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        if let mark = pushMarks.pending(FoodServingRule.self) {
+            let failures = failureCount
+            let servingRules = fetched(FoodServingRule.self, \.id, in: modelContext)
+            await pushPending(local: servingRules.mapValues(Self.fingerprint(of:)), state: &state.servingRules, kind: .servingRules) { ids in
+                try await self.backend.nutrition.upsert(servingRules: ids.compactMap { servingRules[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+            }
+            pushMarks.settle(FoodServingRule.self, mark, succeeded: failureCount == failures)
         }
 
         state.save(for: userID)
@@ -165,12 +213,23 @@ final class NutritionSyncEngine {
     }
 
     private func syncFoodLogs(userID: UUID, state: inout NutritionSyncState, in modelContext: ModelContext) async {
-        let byID = fetched(FoodLog.self, \.id, in: modelContext)
-        guard let remote = await loaded({ try await self.backend.nutrition.foodLogs(changedSince: nil) }, "Mahlzeiten") else { return }
+        guard let remote = await loaded({
+            try await self.remoteFoodLogs.rows(
+                probe: { try await self.backend.nutrition.stamps(of: .foodLogs, since: $0) },
+                fetch: { try await self.backend.nutrition.foodLogs(changedSince: nil) }
+            )
+        }, "Mahlzeiten") else { return }
+        guard let mark = passMarks.pending(FoodLog.self, remote: RemoteSignature.of(remote)) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(FoodLog.self, mark, succeeded: failureCount == failures) }
+        let (byID, localPrints) = MainThreadCost.measure("Abgleich Kalorien (Mahlzeiten)") {
+            let byID = fetched(FoodLog.self, \.id, in: modelContext)
+            return (byID, byID.mapValues(Self.fingerprint(of:)))
+        }
         let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         guard let plan = plan(
-            local: byID.mapValues(Self.fingerprint(of:)),
+            local: localPrints,
             known: state.foodLogs,
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id)),
@@ -222,12 +281,23 @@ final class NutritionSyncEngine {
     }
 
     private func syncWeightLogs(userID: UUID, state: inout NutritionSyncState, in modelContext: ModelContext) async {
-        let byID = fetched(WeightLog.self, \.id, in: modelContext)
-        guard let remote = await loaded({ try await self.backend.nutrition.weightLogs(changedSince: nil) }, "Gewicht") else { return }
+        guard let remote = await loaded({
+            try await self.remoteWeightLogs.rows(
+                probe: { try await self.backend.nutrition.stamps(of: .weightLogs, since: $0) },
+                fetch: { try await self.backend.nutrition.weightLogs(changedSince: nil) }
+            )
+        }, "Gewicht") else { return }
+        guard let mark = passMarks.pending(WeightLog.self, remote: RemoteSignature.of(remote)) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(WeightLog.self, mark, succeeded: failureCount == failures) }
+        let (byID, localPrints) = MainThreadCost.measure("Abgleich Kalorien (Gewicht)") {
+            let byID = fetched(WeightLog.self, \.id, in: modelContext)
+            return (byID, byID.mapValues(Self.fingerprint(of:)))
+        }
         let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         guard let plan = plan(
-            local: byID.mapValues(Self.fingerprint(of:)),
+            local: localPrints,
             known: state.weightLogs,
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id)),
@@ -273,12 +343,23 @@ final class NutritionSyncEngine {
     }
 
     private func syncDayStatuses(userID: UUID, state: inout NutritionSyncState, in modelContext: ModelContext) async {
-        let byID = fetched(FoodLogDayStatus.self, \.id, in: modelContext)
-        guard let remote = await loaded({ try await self.backend.nutrition.dayStatuses(changedSince: nil) }, "Tagesstatus") else { return }
+        guard let remote = await loaded({
+            try await self.remoteDayStatuses.rows(
+                probe: { try await self.backend.nutrition.stamps(of: .dayStatuses, since: $0) },
+                fetch: { try await self.backend.nutrition.dayStatuses(changedSince: nil) }
+            )
+        }, "Tagesstatus") else { return }
+        guard let mark = passMarks.pending(FoodLogDayStatus.self, remote: RemoteSignature.of(remote)) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(FoodLogDayStatus.self, mark, succeeded: failureCount == failures) }
+        let (byID, localPrints) = MainThreadCost.measure("Abgleich Kalorien (Tagesstatus)") {
+            let byID = fetched(FoodLogDayStatus.self, \.id, in: modelContext)
+            return (byID, byID.mapValues(Self.fingerprint(of:)))
+        }
         let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         guard let plan = plan(
-            local: byID.mapValues(Self.fingerprint(of:)),
+            local: localPrints,
             known: state.dayStatuses,
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id)),
@@ -323,12 +404,23 @@ final class NutritionSyncEngine {
     }
 
     private func syncCalorieTargets(userID: UUID, state: inout NutritionSyncState, in modelContext: ModelContext) async {
-        let byID = fetched(DailyCalorieTargetLog.self, \.id, in: modelContext)
-        guard let remote = await loaded({ try await self.backend.nutrition.calorieTargets(changedSince: nil) }, "Kalorienziele") else { return }
+        guard let remote = await loaded({
+            try await self.remoteCalorieTargets.rows(
+                probe: { try await self.backend.nutrition.stamps(of: .calorieTargets, since: $0) },
+                fetch: { try await self.backend.nutrition.calorieTargets(changedSince: nil) }
+            )
+        }, "Kalorienziele") else { return }
+        guard let mark = passMarks.pending(DailyCalorieTargetLog.self, remote: RemoteSignature.of(remote)) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(DailyCalorieTargetLog.self, mark, succeeded: failureCount == failures) }
+        let (byID, localPrints) = MainThreadCost.measure("Abgleich Kalorien (Kalorienziele)") {
+            let byID = fetched(DailyCalorieTargetLog.self, \.id, in: modelContext)
+            return (byID, byID.mapValues(Self.fingerprint(of:)))
+        }
         let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         guard let plan = plan(
-            local: byID.mapValues(Self.fingerprint(of:)),
+            local: localPrints,
             known: state.calorieTargets,
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id)),
@@ -375,12 +467,23 @@ final class NutritionSyncEngine {
     }
 
     private func syncRecipes(userID: UUID, state: inout NutritionSyncState, in modelContext: ModelContext) async {
-        let byID = fetched(CustomFoodRecipe.self, \.id, in: modelContext)
-        guard let remote = await loaded({ try await self.backend.nutrition.recipes(changedSince: nil) }, "Rezepte") else { return }
+        guard let remote = await loaded({
+            try await self.remoteRecipes.rows(
+                probe: { try await self.backend.nutrition.stamps(of: .recipes, since: $0) },
+                fetch: { try await self.backend.nutrition.recipes(changedSince: nil) }
+            )
+        }, "Rezepte") else { return }
+        guard let mark = passMarks.pending(CustomFoodRecipe.self, remote: RemoteSignature.of(remote)) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(CustomFoodRecipe.self, mark, succeeded: failureCount == failures) }
+        let (byID, localPrints) = MainThreadCost.measure("Abgleich Kalorien (Rezepte)") {
+            let byID = fetched(CustomFoodRecipe.self, \.id, in: modelContext)
+            return (byID, byID.mapValues(Self.fingerprint(of:)))
+        }
         let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         guard let plan = plan(
-            local: byID.mapValues(Self.fingerprint(of:)),
+            local: localPrints,
             known: state.recipes,
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id)),
@@ -433,12 +536,23 @@ final class NutritionSyncEngine {
     }
 
     private func syncIconRules(userID: UUID, state: inout NutritionSyncState, in modelContext: ModelContext) async {
-        let byID = fetched(FoodIconRule.self, \.id, in: modelContext)
-        guard let remote = await loaded({ try await self.backend.nutrition.iconRules(changedSince: nil) }, "Symbolregeln") else { return }
+        guard let remote = await loaded({
+            try await self.remoteIconRules.rows(
+                probe: { try await self.backend.nutrition.stamps(of: .iconRules, since: $0) },
+                fetch: { try await self.backend.nutrition.iconRules(changedSince: nil) }
+            )
+        }, "Symbolregeln") else { return }
+        guard let mark = passMarks.pending(FoodIconRule.self, remote: RemoteSignature.of(remote)) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(FoodIconRule.self, mark, succeeded: failureCount == failures) }
+        let (byID, localPrints) = MainThreadCost.measure("Abgleich Kalorien (Symbolregeln)") {
+            let byID = fetched(FoodIconRule.self, \.id, in: modelContext)
+            return (byID, byID.mapValues(Self.fingerprint(of:)))
+        }
         let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         guard let plan = plan(
-            local: byID.mapValues(Self.fingerprint(of:)),
+            local: localPrints,
             known: state.iconRules,
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id)),
@@ -566,22 +680,47 @@ final class NutritionSyncEngine {
         }
     }
 
+    // Nur schreiben, was anders ist: jede Zuweisung gilt als Aenderung, und eine Speicherung der
+    // Einstellungen stoesst die iCloud-Spiegelung des alten Speichers an.
     private func apply(_ profile: RemoteNutritionProfile, to settings: UserSettings) {
-        settings.targetWeightKilograms = profile.targetWeightKilograms
-        settings.heightCentimeters = profile.heightCentimeters
-        settings.ageYears = profile.ageYears
-        settings.profileSex = profile.sex
-        settings.activityFactor = profile.activityFactor
-        settings.weeklyWeightChangePercent = profile.weeklyChangePercent
+        if settings.targetWeightKilograms != profile.targetWeightKilograms {
+            settings.targetWeightKilograms = profile.targetWeightKilograms
+        }
+        if settings.heightCentimeters != profile.heightCentimeters {
+            settings.heightCentimeters = profile.heightCentimeters
+        }
+        if settings.ageYears != profile.ageYears {
+            settings.ageYears = profile.ageYears
+        }
+        if settings.profileSex != profile.sex {
+            settings.profileSex = profile.sex
+        }
+        if settings.activityFactor != profile.activityFactor {
+            settings.activityFactor = profile.activityFactor
+        }
+        if settings.weeklyWeightChangePercent != profile.weeklyChangePercent {
+            settings.weeklyWeightChangePercent = profile.weeklyChangePercent
+        }
     }
 
     private func syncServingRules(userID: UUID, state: inout NutritionSyncState, in modelContext: ModelContext) async {
-        let byID = fetched(FoodServingRule.self, \.id, in: modelContext)
-        guard let remote = await loaded({ try await self.backend.nutrition.servingRules(changedSince: nil) }, "Portionsregeln") else { return }
+        guard let remote = await loaded({
+            try await self.remoteServingRules.rows(
+                probe: { try await self.backend.nutrition.stamps(of: .servingRules, since: $0) },
+                fetch: { try await self.backend.nutrition.servingRules(changedSince: nil) }
+            )
+        }, "Portionsregeln") else { return }
+        guard let mark = passMarks.pending(FoodServingRule.self, remote: RemoteSignature.of(remote)) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(FoodServingRule.self, mark, succeeded: failureCount == failures) }
+        let (byID, localPrints) = MainThreadCost.measure("Abgleich Kalorien (Portionsregeln)") {
+            let byID = fetched(FoodServingRule.self, \.id, in: modelContext)
+            return (byID, byID.mapValues(Self.fingerprint(of:)))
+        }
         let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         guard let plan = plan(
-            local: byID.mapValues(Self.fingerprint(of:)),
+            local: localPrints,
             known: state.servingRules,
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id)),
@@ -724,8 +863,7 @@ final class NutritionSyncEngine {
 // Aenderung, wo keine ist, und die Daten laufen im Kreis.
 extension NutritionSyncEngine {
     private static func digest(_ parts: [String]) -> String {
-        SHA256.hash(data: Data(parts.joined(separator: "\u{1E}").utf8))
-            .map { String(format: "%02x", $0) }.joined()
+        ShoppingSyncFingerprint.digest(parts)
     }
 
     private static func number(_ value: Double?) -> String {

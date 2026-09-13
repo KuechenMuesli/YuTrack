@@ -47,7 +47,6 @@ struct ShoppingListView: View {
     @Query(sort: \ShoppingCategory.sortOrder) private var allCategories: [ShoppingCategory]
     @Query(sort: \ShoppingListItem.createdAt, order: .reverse) private var allItems: [ShoppingListItem]
     @Query(sort: \ShoppingCategoryRule.updatedAt, order: .reverse) private var allCategoryRules: [ShoppingCategoryRule]
-    @Query(sort: \ShoppingPurchaseEvent.occurredAt) private var allPurchaseEvents: [ShoppingPurchaseEvent]
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
 
     @State private var showingLayoutsSheet = false
@@ -102,6 +101,11 @@ struct ShoppingListView: View {
 
     @State private var inputFocusToken: UUID?
     @State private var isResolvingCategory = false
+    // Gehalten statt gerechnet: beide Listen gehen ueber alle Regeln, Artikel und die ganze
+    // Kaufhistorie -- und der Body dieser Ansicht laeuft bei jedem Abhaken, jedem Abgleich und
+    // jeder Aenderung im Mitgliederverzeichnis.
+    @State private var cachedSuggestions: [ShoppingSuggestion] = []
+    @State private var cachedDueSuggestions: [ShoppingSuggestion] = []
     @State private var categoryToastMessage: String?
     @State private var categoryToastItemID: UUID?
     @State private var categoryToastID = UUID()
@@ -179,6 +183,7 @@ struct ShoppingListView: View {
     }
 
     var body: some View {
+        let _ = MainThreadHangWatch.note("ShoppingListView.body")
         ScrollViewReader { scrollProxy in
                 ScrollView {
                 listContent
@@ -216,6 +221,9 @@ struct ShoppingListView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) { bottomBar.disabled(!canEdit) }
+            .task(id: suggestionKey) {
+                refreshSuggestions()
+            }
             .receiptCapture(requestedSource: $requestedReceiptSource, pendingBooking: $pendingBooking)
             .sheet(isPresented: $showingLayoutsSheet) {
                 ShoppingLayoutsView()
@@ -430,8 +438,8 @@ struct ShoppingListView: View {
                 quantity: $quantity,
                 selectedUnit: $selectedUnit,
                 inputFocusToken: $inputFocusToken,
-                suggestions: shoppingSuggestions,
-                dueSuggestions: trimmedItemName.isEmpty ? dueSuggestions : [],
+                suggestions: cachedSuggestions,
+                dueSuggestions: trimmedItemName.isEmpty ? cachedDueSuggestions : [],
                 canAdd: !trimmedItemName.isEmpty && !isResolvingCategory,
                 onAdd: addItem,
                 onVoiceInput: { showingVoiceInput = true },
@@ -584,13 +592,35 @@ struct ShoppingListView: View {
         ShoppingSuggestionBuilder.build(items: allItems, categoryRules: allCategoryRules)
     }
 
+    // Der Schluessel, an dem die gehaltenen Vorschlaege haengen: die Generationen der drei
+    // Arten, aus denen sie entstehen, dazu Liste, Layout und Tag -- faellig ist eine Frage der Zeit.
+    private var suggestionKey: String {
+        let log = LocalChangeLog.shared
+        return [
+            String(log.generation(of: ShoppingListItem.self)),
+            String(log.generation(of: ShoppingCategoryRule.self)),
+            String(log.generation(of: ShoppingPurchaseEvent.self)),
+            list.id.uuidString,
+            selectedLayout?.id.uuidString ?? "",
+            String(Calendar.current.startOfDay(for: Date()).timeIntervalSinceReferenceDate)
+        ].joined(separator: "|")
+    }
+
+    private func refreshSuggestions() {
+        cachedSuggestions = shoppingSuggestions
+        cachedDueSuggestions = dueSuggestions
+    }
+
     // Was schon auf der Liste steht, ist nicht faellig -- auch nicht, wenn es abgehakt im
     // laufenden Einkauf haengt. Ausgewertet wird nur bei leerem Eingabefeld (siehe
     // Aufrufstelle), sonst liefe die Kaufhistorie bei jedem Tastendruck erneut durch.
+    // Die Kaufhistorie wird geholt, wenn die Vorschlaege neu gerechnet werden -- nicht als
+    // `@Query` gehalten: die haette jede Speicherung irgendwo in der App die ganze Historie neu
+    // laden lassen, und dieser Body laeuft ohnehin oft genug.
     private var dueSuggestions: [ShoppingSuggestion] {
         let onList = Set(items.map { ShoppingCategoryDefaults.normalized($0.name) })
         let due = ShoppingDueSuggestionRanker.rank(
-            records: ShoppingPurchaseHistory.records(from: allPurchaseEvents, listID: list.id),
+            records: ShoppingPurchaseHistory.records(forListID: list.id, in: modelContext),
             excludedNormalizedNames: onList
         )
         return ShoppingSuggestionBuilder.dueSuggestions(due, categoryRules: allCategoryRules)

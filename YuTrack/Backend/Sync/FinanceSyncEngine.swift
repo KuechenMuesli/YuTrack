@@ -11,9 +11,23 @@ final class FinanceSyncEngine {
     private let backend: BackendEnvironment
     private var isRunning = false
 
-    private(set) var lastFailure: String?
+    private(set) var lastFailure: String? {
+        didSet { if lastFailure != nil { failureCount += 1 } }
+    }
+    private var failureCount = 0
 
     private var tally = (pushed: 0, removed: 0)
+    // Getrennt fuer Takt und Hochladen: der Takt merkt sich dazu den Stand des Servers, das
+    // Hochladen nur, was hier seit dem letzten Mal gespeichert wurde.
+    private var passMarks = SyncPassMarks()
+    private var pushMarks = SyncPassMarks()
+    // Der gehaltene Stand des Servers je Art, siehe `RemoteReplica`.
+    private let remoteCategories = RemoteReplica<RemoteTransactionCategory>()
+    private let remoteTransactions = RemoteReplica<RemoteTransaction>()
+    private let remoteRecurring = RemoteReplica<RemoteRecurringTransaction>()
+    private let remoteBudgets = RemoteReplica<RemoteFinanceBudget>()
+    private let remoteAttachments = RemoteReplica<RemoteTransactionAttachment>()
+    private let attachmentDigests = BlobDigestCache()
 
     init(backend: BackendEnvironment = .shared) {
         self.backend = backend
@@ -44,7 +58,12 @@ final class FinanceSyncEngine {
         await syncBudgets(userID: userID, state: &state, in: modelContext)
         await syncAttachments(userID: userID, state: &state, in: modelContext)
 
-        guard persist(modelContext) else { return }
+        // Blieb das Speichern aus, ist der geeinigte Stand nicht geschrieben -- dann darf sich
+        // auch kein Durchgang als erledigt merken.
+        guard persist(modelContext) else {
+            passMarks = SyncPassMarks()
+            return
+        }
         state.save(for: userID)
     }
 
@@ -70,35 +89,55 @@ final class FinanceSyncEngine {
         var state = FinanceSyncState.load(for: userID)
         tally = (0, 0)
 
-        let categories = keyed(TransactionCategory.self, \.id, in: modelContext)
-        await pushPending(local: categories.mapValues(Self.fingerprint(of:)), state: &state.categories, kind: .categories) { ids in
-            try await self.backend.finance.upsert(categories: ids.compactMap { categories[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        if let mark = pushMarks.pending(TransactionCategory.self) {
+            let failures = failureCount
+            let categories = keyed(TransactionCategory.self, \.id, in: modelContext)
+            await pushPending(local: categories.mapValues(Self.fingerprint(of:)), state: &state.categories, kind: .categories) { ids in
+                try await self.backend.finance.upsert(categories: ids.compactMap { categories[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+            }
+            pushMarks.settle(TransactionCategory.self, mark, succeeded: failureCount == failures)
         }
 
-        let transactions = keyed(Transaction.self, \.id, in: modelContext)
-        await pushPending(local: transactions.mapValues(Self.fingerprint(of:)), state: &state.transactions, kind: .transactions) { ids in
-            try await self.backend.finance.upsert(transactions: ids.compactMap { transactions[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        if let mark = pushMarks.pending(Transaction.self) {
+            let failures = failureCount
+            let transactions = keyed(Transaction.self, \.id, in: modelContext)
+            await pushPending(local: transactions.mapValues(Self.fingerprint(of:)), state: &state.transactions, kind: .transactions) { ids in
+                try await self.backend.finance.upsert(transactions: ids.compactMap { transactions[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+            }
+            pushMarks.settle(Transaction.self, mark, succeeded: failureCount == failures)
         }
 
-        let recurring = keyed(RecurringTransaction.self, \.id, in: modelContext)
-        await pushPending(local: recurring.mapValues(Self.fingerprint(of:)), state: &state.recurring, kind: .recurring) { ids in
-            try await self.backend.finance.upsert(recurring: ids.compactMap { recurring[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        if let mark = pushMarks.pending(RecurringTransaction.self) {
+            let failures = failureCount
+            let recurring = keyed(RecurringTransaction.self, \.id, in: modelContext)
+            await pushPending(local: recurring.mapValues(Self.fingerprint(of:)), state: &state.recurring, kind: .recurring) { ids in
+                try await self.backend.finance.upsert(recurring: ids.compactMap { recurring[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+            }
+            pushMarks.settle(RecurringTransaction.self, mark, succeeded: failureCount == failures)
         }
 
-        let budgets = keyed(FinanceBudget.self, \.id, in: modelContext)
-        await pushPending(local: budgets.mapValues(Self.fingerprint(of:)), state: &state.budgets, kind: .budgets) { ids in
-            try await self.backend.finance.upsert(budgets: ids.compactMap { budgets[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+        if let mark = pushMarks.pending(FinanceBudget.self) {
+            let failures = failureCount
+            let budgets = keyed(FinanceBudget.self, \.id, in: modelContext)
+            await pushPending(local: budgets.mapValues(Self.fingerprint(of:)), state: &state.budgets, kind: .budgets) { ids in
+                try await self.backend.finance.upsert(budgets: ids.compactMap { budgets[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+            }
+            pushMarks.settle(FinanceBudget.self, mark, succeeded: failureCount == failures)
         }
 
         // Nur die Zeile, nicht die Datei: ein Beleg hat mehrere Megabyte, und ob er hochgeladen
         // ist, entscheidet der volle Abgleich anhand des Inhaltsabdrucks.
-        let attachments = keyed(TransactionAttachment.self, \.id, in: modelContext)
-        await pushPending(local: attachments.mapValues(Self.fingerprint(of:)), state: &state.attachments, kind: .attachments) { ids in
-            let payloads = ids.compactMap { attachments[$0] }.compactMap { attachment -> RemoteTransactionAttachment? in
-                guard let transactionID = attachment.transaction?.id else { return nil }
-                return Self.payload(of: attachment, transactionID: transactionID, ownerID: userID)
+        if let mark = pushMarks.pending(TransactionAttachment.self) {
+            let failures = failureCount
+            let attachments = keyed(TransactionAttachment.self, \.id, in: modelContext)
+            await pushPending(local: attachments.mapValues(Self.fingerprint(of:)), state: &state.attachments, kind: .attachments) { ids in
+                let payloads = ids.compactMap { attachments[$0] }.compactMap { attachment -> RemoteTransactionAttachment? in
+                    guard let transactionID = attachment.transaction?.id else { return nil }
+                    return Self.payload(of: attachment, transactionID: transactionID, ownerID: userID)
+                }
+                try await self.backend.finance.upsert(attachments: payloads)
             }
-            try await self.backend.finance.upsert(attachments: payloads)
+            pushMarks.settle(TransactionAttachment.self, mark, succeeded: failureCount == failures)
         }
 
         state.save(for: userID)
@@ -184,14 +223,25 @@ final class FinanceSyncEngine {
     }
 
     private func syncCategories(userID: UUID, state: inout FinanceSyncState, in modelContext: ModelContext) async {
-        let local = (try? modelContext.fetch(FetchDescriptor<TransactionCategory>())) ?? []
-        let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        guard let remote = await fetched({
+            try await self.remoteCategories.rows(
+                probe: { try await self.backend.finance.stamps(of: .categories, since: $0) },
+                fetch: { try await self.backend.finance.categories(changedSince: nil) }
+            )
+        }, "Kategorien") else { return }
+        guard let mark = passMarks.pending(TransactionCategory.self, remote: RemoteSignature.of(remote)) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(TransactionCategory.self, mark, succeeded: failureCount == failures) }
 
-        guard let remote = await fetched({ try await self.backend.finance.categories(changedSince: nil) }, "Kategorien") else { return }
+        let (byID, localPrints) = MainThreadCost.measure("Abgleich Finanzen (Kategorien)") {
+            let local = (try? modelContext.fetch(FetchDescriptor<TransactionCategory>())) ?? []
+            let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            return (byID, byID.mapValues(Self.fingerprint(of:)))
+        }
         let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         let plan = ShoppingSyncPlanner.plan(
-            local: byID.mapValues(Self.fingerprint(of:)),
+            local: localPrints,
             known: state.categories,
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id))
@@ -242,14 +292,25 @@ final class FinanceSyncEngine {
     }
 
     private func syncTransactions(userID: UUID, state: inout FinanceSyncState, in modelContext: ModelContext) async {
-        let local = (try? modelContext.fetch(FetchDescriptor<Transaction>())) ?? []
-        let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        guard let remote = await fetched({
+            try await self.remoteTransactions.rows(
+                probe: { try await self.backend.finance.stamps(of: .transactions, since: $0) },
+                fetch: { try await self.backend.finance.transactions(changedSince: nil) }
+            )
+        }, "Buchungen") else { return }
+        guard let mark = passMarks.pending(Transaction.self, remote: RemoteSignature.of(remote)) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(Transaction.self, mark, succeeded: failureCount == failures) }
 
-        guard let remote = await fetched({ try await self.backend.finance.transactions(changedSince: nil) }, "Buchungen") else { return }
+        let (byID, localPrints) = MainThreadCost.measure("Abgleich Finanzen (Buchungen)") {
+            let local = (try? modelContext.fetch(FetchDescriptor<Transaction>())) ?? []
+            let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            return (byID, byID.mapValues(Self.fingerprint(of:)))
+        }
         let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         let plan = ShoppingSyncPlanner.plan(
-            local: byID.mapValues(Self.fingerprint(of:)),
+            local: localPrints,
             known: state.transactions,
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id))
@@ -303,14 +364,25 @@ final class FinanceSyncEngine {
     }
 
     private func syncRecurring(userID: UUID, state: inout FinanceSyncState, in modelContext: ModelContext) async {
-        let local = (try? modelContext.fetch(FetchDescriptor<RecurringTransaction>())) ?? []
-        let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        guard let remote = await fetched({
+            try await self.remoteRecurring.rows(
+                probe: { try await self.backend.finance.stamps(of: .recurring, since: $0) },
+                fetch: { try await self.backend.finance.recurring(changedSince: nil) }
+            )
+        }, "wiederkehrende Buchungen") else { return }
+        guard let mark = passMarks.pending(RecurringTransaction.self, remote: RemoteSignature.of(remote)) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(RecurringTransaction.self, mark, succeeded: failureCount == failures) }
 
-        guard let remote = await fetched({ try await self.backend.finance.recurring(changedSince: nil) }, "wiederkehrende Buchungen") else { return }
+        let (byID, localPrints) = MainThreadCost.measure("Abgleich Finanzen (wiederkehrende Buchungen)") {
+            let local = (try? modelContext.fetch(FetchDescriptor<RecurringTransaction>())) ?? []
+            let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            return (byID, byID.mapValues(Self.fingerprint(of:)))
+        }
         let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         let plan = ShoppingSyncPlanner.plan(
-            local: byID.mapValues(Self.fingerprint(of:)),
+            local: localPrints,
             known: state.recurring,
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id))
@@ -373,14 +445,25 @@ final class FinanceSyncEngine {
     }
 
     private func syncBudgets(userID: UUID, state: inout FinanceSyncState, in modelContext: ModelContext) async {
-        let local = (try? modelContext.fetch(FetchDescriptor<FinanceBudget>())) ?? []
-        let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        guard let remote = await fetched({
+            try await self.remoteBudgets.rows(
+                probe: { try await self.backend.finance.stamps(of: .budgets, since: $0) },
+                fetch: { try await self.backend.finance.budgets(changedSince: nil) }
+            )
+        }, "Budgets") else { return }
+        guard let mark = passMarks.pending(FinanceBudget.self, remote: RemoteSignature.of(remote)) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(FinanceBudget.self, mark, succeeded: failureCount == failures) }
 
-        guard let remote = await fetched({ try await self.backend.finance.budgets(changedSince: nil) }, "Budgets") else { return }
+        let (byID, localPrints) = MainThreadCost.measure("Abgleich Finanzen (Budgets)") {
+            let local = (try? modelContext.fetch(FetchDescriptor<FinanceBudget>())) ?? []
+            let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            return (byID, byID.mapValues(Self.fingerprint(of:)))
+        }
         let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         let plan = ShoppingSyncPlanner.plan(
-            local: byID.mapValues(Self.fingerprint(of:)),
+            local: localPrints,
             known: state.budgets,
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id))
@@ -437,8 +520,7 @@ final class FinanceSyncEngine {
     // jeder Abgleich eine Aenderung, wo keine ist, und die Daten laufen im Kreis.
 
     private static func digest(_ parts: [String]) -> String {
-        SHA256.hash(data: Data(parts.joined(separator: "\u{1E}").utf8))
-            .map { String(format: "%02x", $0) }.joined()
+        ShoppingSyncFingerprint.digest(parts)
     }
 
     private static func money(_ value: Double) -> String { String(format: "%.2f", value) }
@@ -542,17 +624,28 @@ final class FinanceSyncEngine {
     // dann die Dateien selbst. Getrennt, weil eine Datei mehrere Megabyte hat und der Abgleich
     // alle acht Sekunden laeuft.
     private func syncAttachments(userID: UUID, state: inout FinanceSyncState, in modelContext: ModelContext) async {
-        let local = (try? modelContext.fetch(FetchDescriptor<TransactionAttachment>())) ?? []
-        let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        guard let remote = await fetched({
+            try await self.remoteAttachments.rows(
+                probe: { try await self.backend.finance.stamps(of: .attachments, since: $0) },
+                fetch: { try await self.backend.finance.attachments(changedSince: nil) }
+            )
+        }, "Belege") else { return }
+        guard let mark = passMarks.pending(TransactionAttachment.self, remote: RemoteSignature.of(remote)) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(TransactionAttachment.self, mark, succeeded: failureCount == failures) }
 
-        guard let remote = await fetched({ try await self.backend.finance.attachments(changedSince: nil) }, "Belege") else { return }
+        let (byID, localPrints) = MainThreadCost.measure("Abgleich Finanzen (Belege)") {
+            let local = (try? modelContext.fetch(FetchDescriptor<TransactionAttachment>())) ?? []
+            let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            return (byID, byID.mapValues(Self.fingerprint(of:)))
+        }
         let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         let transactions = (try? modelContext.fetch(FetchDescriptor<Transaction>())) ?? []
         let transactionsByID = Dictionary(transactions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         let plan = ShoppingSyncPlanner.plan(
-            local: byID.mapValues(Self.fingerprint(of:)),
+            local: localPrints,
             known: state.attachments,
             remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
             remotelyDeleted: Set(remote.filter(\.isDeleted).map(\.id))
@@ -652,16 +745,17 @@ final class FinanceSyncEngine {
             let known = state.attachmentFiles[attachment.id]
             let remotePath = remotePaths[attachment.id] ?? attachment.remoteStoragePath
 
-            if let data = attachment.data {
-                let digest = ShoppingSyncFingerprint.image(data)
-
+            // Der Abdruck kommt aus dem Zwischenspeicher, die Datei selbst wird erst gelesen, wenn
+            // sie wirklich hinausgeht.
+            if let digest = attachmentDigests.digest(of: attachment, data: { attachment.data }) {
                 if digest == known, remotePath == nil {
                     // Dort geloescht: wir waren uns einig, und der Server kennt die Datei nicht mehr.
                     attachment.data = nil
+                    attachmentDigests.remember(attachment, digest: nil)
                     state.attachmentFiles[attachment.id] = nil
                     continue
                 }
-                guard digest != known else { continue }
+                guard digest != known, let data = attachment.data else { continue }
 
                 do {
                     let path = try await backend.finance.uploadAttachment(data, ownerID: userID, attachmentID: attachment.id)
@@ -697,7 +791,9 @@ final class FinanceSyncEngine {
                     let data = try await backend.finance.downloadAttachment(path: path)
                     attachment.data = data
                     attachment.remoteStoragePath = path
-                    state.attachmentFiles[attachment.id] = ShoppingSyncFingerprint.image(data)
+                    let digest = ShoppingSyncFingerprint.image(data)
+                    attachmentDigests.remember(attachment, digest: digest)
+                    state.attachmentFiles[attachment.id] = digest
                 } catch {
                     lastFailure = (error as? BackendError)?.errorDescription ?? error.localizedDescription
                     print("[YuTrack] Abgleich Finanzen (Belegdatei laden): \(error.localizedDescription)")
@@ -705,7 +801,7 @@ final class FinanceSyncEngine {
             }
         }
 
-        try? modelContext.save()
+        _ = persist(modelContext)
     }
 
     private static func fingerprint(of attachment: TransactionAttachment) -> String {

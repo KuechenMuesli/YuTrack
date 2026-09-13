@@ -90,6 +90,13 @@ nonisolated struct RemoteEntitlement: Equatable, Sendable {
     static let unrestricted = RemoteEntitlement(isEnforced: false, isPro: true, hasSubscription: false)
 }
 
+// Kennung und Zeitstempel einer Zeile -- alles, was die Frage "hat sich dort etwas getan?"
+// braucht, und ein Bruchteil dessen, was die Zeile selbst wiegt.
+nonisolated struct RemoteRowStamp: Codable, Hashable, Sendable {
+    var id: UUID
+    var updatedAt: Date
+}
+
 // Was ein Geraet braucht, um erreichbar zu sein. Die Umgebung reist mit, weil ein Token nur in
 // der gilt, in der es entstanden ist: aus Xcode ist es die Sandbox, aus TestFlight die Produktion.
 nonisolated struct RemotePushToken: Codable, Equatable, Sendable {
@@ -107,6 +114,9 @@ nonisolated struct RemoteProfile: Codable, Equatable, Sendable {
     var displayName: String?
     var avatarColorSlot: Int?
     var avatarPath: String?
+    // Vom Server, bei jeder Aenderung der Zeile neu: sagt, ob ein Bild noch einmal zu holen
+    // ist -- der Pfad bleibt bei einem neuen Bild derselbe.
+    var updatedAt: Date? = nil
 }
 
 nonisolated struct ShoppingInvite: Codable, Equatable, Sendable {

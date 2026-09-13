@@ -33,7 +33,6 @@ struct FinanceView: View {
     // Das Feld haelt seinen eigenen Text: die Buchungsliste haengt an einer Abfrage, und die
     // wuerde sonst bei jedem Tastendruck neu aufgebaut.
     @State private var searchInput = ""
-    @State private var selectedPieValue: Double?
     @State private var selectedTrendDate: Date?
     @State private var selectedBucketDate: Date?
     @State private var chartGestureEnded = true
@@ -284,6 +283,7 @@ struct FinanceView: View {
     // Hochkant ist die Uebersicht ein langer Streifen, quer bliebe rechts sonst die halbe Flaeche
     // leer. Beide Layouts zeigen dieselben Bausteine, nur anders angeordnet.
     var body: some View {
+        let _ = MainThreadHangWatch.note("FinanceView.body")
         NavigationStack {
             content
             .onGeometryChange(for: CGFloat.self) { proxy in
@@ -337,13 +337,16 @@ struct FinanceView: View {
                 )
             }
             .task(id: refreshKey) {
-                aggregateStore.refreshEarliestTransactionDate(revision: dataRevision, context: modelContext)
-                aggregateStore.refresh(
-                    filter: chartFilter,
-                    interval: activeInterval,
-                    revision: dataRevision,
-                    context: modelContext
-                )
+                MainThreadCost.measure("Finanz-Aggregate") {
+                    aggregateStore.refreshEarliestTransactionDate(revision: dataRevision, context: modelContext)
+                    aggregateStore.refresh(
+                        filter: chartFilter,
+                        interval: activeInterval,
+                        revision: dataRevision,
+                        context: modelContext
+                    )
+                }
+                AppearanceClock.log("Finanz-Aggregate gerechnet")
             }
             .task(id: "\(selectedChart.rawValue)|\(forecastHorizon.rawValue)|\(dataRevision)") {
                 guard selectedChart == .forecast else { return }
@@ -356,16 +359,22 @@ struct FinanceView: View {
                     context: modelContext
                 )
             }
-            .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+            // Nur Speicherungen der Finanzen zaehlen: jede andere -- ein Tastendruck in der
+            // Einkaufsliste, ein Gewicht aus Health -- liesse sonst Aggregate, Prognose und
+            // Trefferzahl neu rechnen, ohne dass sich eine Buchung geaendert haette.
+            .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { notification in
+                guard ModelSaveChanges(notification).affects(anyOf: YuTrackModelContainer.financeModels) else { return }
                 dataRevision += 1
             }
             .onChange(of: transactionFilter) { _, _ in
                 visibleLimit = Self.pageSize
             }
             .onAppear {
+                AppearanceClock.log("FinanceView erschienen")
                 seedCategoriesIfNeeded()
-                materializeRecurringTransactions()
-                rescheduleRecurringTransactionReminders()
+                MainThreadCost.measure("Wiederkehrende Buchungen anlegen") {
+                    materializeRecurringTransactions()
+                }
             }
             .onChange(of: selectedPeriod) { _, _ in
                 clearCategoryFilter()
@@ -648,7 +657,6 @@ struct FinanceView: View {
                 selectedPeriod: $selectedPeriod,
                 selectedChart: $selectedChart,
                 selectedCategory: $selectedCategory,
-                selectedPieValue: $selectedPieValue,
                 selectedTrendDate: chartSelectionBinding($selectedTrendDate) {
                     aggregates.trendSelection(at: $0, periodStart: activeInterval.start)
                 },
@@ -721,7 +729,6 @@ struct FinanceView: View {
     
     private func clearCategoryFilter() {
         selectedCategory = nil
-        selectedPieValue = nil
     }
 
     private func clearChartDateSelection() {
@@ -748,6 +755,10 @@ struct FinanceView: View {
         }
     }
     
+    // Die Erinnerungen werden nur neu geplant, wenn hier wirklich eine Buchung entstanden ist.
+    // Beim Start plant `NotificationScheduler` ohnehin alles, und beim Anlegen oder Aendern
+    // einer Vorlage plant die jeweilige Maske -- bei jedem Erscheinen dieses Tabs alle Vorlagen
+    // durch das Mitteilungszentrum zu schicken waren an die hundert Systemaufrufe fuer nichts.
     private func materializeRecurringTransactions() {
         let descriptor = FetchDescriptor<Transaction>(predicate: #Predicate<Transaction> { $0.recurrenceID != nil })
         RecurringTransactionService().materializeDueTransactions(
@@ -755,7 +766,9 @@ struct FinanceView: View {
             existingTransactions: (try? modelContext.fetch(descriptor)) ?? [],
             in: modelContext
         )
+        guard modelContext.hasChanges else { return }
         persistChanges()
+        rescheduleRecurringTransactionReminders()
     }
 
     private func rescheduleRecurringTransactionReminders() {
@@ -773,7 +786,6 @@ private struct FinanceOverviewHeader: View {
     @Binding var selectedPeriod: FinancePeriod
     @Binding var selectedChart: FinanceChartKind
     @Binding var selectedCategory: String?
-    @Binding var selectedPieValue: Double?
     @Binding var selectedTrendDate: Date?
     @Binding var selectedBucketDate: Date?
     
@@ -846,7 +858,6 @@ private struct FinanceOverviewHeader: View {
     private func showCategories(for side: FinanceCategorySide) {
         UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
         selectedCategory = nil
-        selectedPieValue = nil
 
         guard selectedSide != side else {
             selectedSide = nil
@@ -861,6 +872,7 @@ private struct FinanceOverviewHeader: View {
     }
 
     var body: some View {
+        let _ = MainThreadHangWatch.note("FinanceOverviewHeader.body")
         VStack(alignment: .leading, spacing: 16) {
             Picker("Zeitraum", selection: $selectedPeriod) {
                 ForEach(FinancePeriod.allCases) { period in
@@ -905,8 +917,10 @@ private struct FinanceOverviewHeader: View {
 
                 chart
                     .frame(height: selectedChart.hasFixedHeight ? 340 : nil)
+                    .onAppear { AppearanceClock.log("Diagramm erschienen") }
             }
         }
+        .onAppear { AppearanceClock.log("Uebersicht erschienen") }
     }
 
     // Zugeklappt wird das Diagramm gar nicht erst gebaut -- Swift Charts rechnet sonst im
@@ -920,7 +934,6 @@ private struct FinanceOverviewHeader: View {
                         side: selectedSide ?? .expenses,
                         slices: categorySlices,
                         selectedCategory: $selectedCategory,
-                        selectedPieValue: $selectedPieValue
                     )
                 case .trend:
                     FinanceIncomeExpenseLineChart(
@@ -1322,11 +1335,10 @@ private struct FinanceCategoryPieChart: View {
     let side: FinanceCategorySide
     let slices: [CategoryExpenseSlice]
     @Binding var selectedCategory: String?
-    @Binding var selectedPieValue: Double?
 
     @State private var isExpanded = false
     @State private var isContinuingSelection = false
-    @GestureState private var isPressingDonut = false
+    @State private var touchedSliceID: String?
 
     private static let maxVisibleSlices = 6
     /// Ab dieser Restanzahl lohnt sich das Bündeln überhaupt.
@@ -1384,16 +1396,13 @@ private struct FinanceCategoryPieChart: View {
         donutSlices
     }
 
-    private var donutColors: [Color] {
-        donutSlices.map(color(for:))
-    }
-
     private var selectedSlice: CategoryExpenseSlice? {
         guard let selectedCategory else { return nil }
         return slices.first { $0.category == selectedCategory }
     }
 
     var body: some View {
+        let _ = MainThreadHangWatch.note("FinanceCategoryPieChart.body")
         VStack(alignment: .leading, spacing: 10) {
             ChartTitle(title: side.chartTitle, subtitle: "\(subtitle)")
 
@@ -1440,59 +1449,55 @@ private struct FinanceCategoryPieChart: View {
 
     // MARK: - Donut
 
+    // Ohne Swift Charts: der Ring sind ein paar Kreisboegen, siehe `FinanceDonutGeometry`.
+    // Charts brauchte fuer dieselben sieben Sektoren bei jedem Erscheinen des Tabs eine halbe
+    // Sekunde auf dem Hauptthread. Ausgewaehlt wird wie vorher: nach dem Winkel unter dem Finger,
+    // ein Tipp schaltet um, ein Wischen ueber den Ring wandert mit.
     private var donut: some View {
-        Chart(donutSlices) { slice in
-            SectorMark(
-                angle: .value("Betrag", slice.amount),
-                innerRadius: .ratio(0.62),
-                outerRadius: selectedCategory == slice.category ? .ratio(1.0) : .ratio(0.94),
-                angularInset: 1.5
+        GeometryReader { geometry in
+            let side = min(geometry.size.width, geometry.size.height)
+            let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
+            let radius = Double(side / 2)
+            let spans = FinanceDonutGeometry.spans(amounts: donutSlices.map(\.amount))
+
+            ZStack {
+                ForEach(Array(donutSlices.enumerated()), id: \.element.id) { index, slice in
+                    FinanceDonutSector(
+                        center: center,
+                        innerRadius: radius * 0.62,
+                        outerRadius: radius * (selectedCategory == slice.category ? 1.0 : 0.94),
+                        span: spans[index]
+                    )
+                    .fill(color(for: slice))
+                    .opacity(dimmed(slice) ? 0.28 : 1)
+                }
+
+                donutCenter
+                    .frame(width: side * 0.5)
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        guard let index = FinanceDonutGeometry.index(at: value.location, center: center, spans: spans),
+                              donutSlices.indices.contains(index)
+                        else { return }
+                        let touched = donutSlices[index]
+                        if !isContinuingSelection {
+                            isContinuingSelection = true
+                            touchedSliceID = touched.id
+                            handleTap(on: touched)
+                        } else if touchedSliceID != touched.id {
+                            touchedSliceID = touched.id
+                            moveSelection(to: touched)
+                        }
+                    }
+                    .onEnded { _ in
+                        isContinuingSelection = false
+                        touchedSliceID = nil
+                    }
             )
-            .cornerRadius(4)
-            .foregroundStyle(by: .value("Kategorie", slice.scaleValue))
-            .opacity(dimmed(slice) ? 0.28 : 1)
-        }
-        .chartForegroundStyleScale(
-            domain: donutSlices.map(\.scaleValue),
-            range: donutColors
-        )
-        .chartAngleSelection(value: $selectedPieValue)
-        .chartLegend(.hidden)
-        .chartBackground { proxy in
-            GeometryReader { geometry in
-                if let plotFrame = proxy.plotFrame {
-                    let frame = geometry[plotFrame]
-                    donutCenter
-                        .frame(width: frame.width * 0.5)
-                        .position(x: frame.midX, y: frame.midY)
-                }
-            }
-        }
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .updating($isPressingDonut) { _, isPressing, _ in isPressing = true }
-        )
-        .onChange(of: isPressingDonut) { _, isPressing in
-            if !isPressing {
-                isContinuingSelection = false
-            }
-        }
-        .onChange(of: selectedPieValue) { _, newValue in
-            guard let newValue else { return }
-            let touchedSlice = slice(for: newValue)
-            selectedPieValue = nil
-
-            guard let touchedSlice else { return }
-            let continuesTouch = isContinuingSelection
-            isContinuingSelection = true
-
-            Task { @MainActor in
-                if continuesTouch {
-                    moveSelection(to: touchedSlice)
-                } else {
-                    handleTap(on: touchedSlice)
-                }
-            }
         }
     }
 
@@ -1642,9 +1647,9 @@ private struct FinanceCategoryPieChart: View {
 
     // MARK: - Interaktion
 
-    // chartAngleSelection meldet während einer Berührung fortlaufend neue Werte. Würde jeder davon
+    // Die Geste meldet waehrend einer Beruehrung fortlaufend neue Sektoren. Wuerde jeder davon
     // wie ein Tap umschalten, blinkte die Auswahl im Takt dieser Meldungen. Umgeschaltet wird
-    // deshalb nur der erste Wert, danach folgt die Auswahl dem Finger.
+    // deshalb nur der erste, danach folgt die Auswahl dem Finger.
     private func moveSelection(to slice: CategoryExpenseSlice) {
         guard !slice.isOther else { return }
         selectedCategory = slice.category
@@ -2019,6 +2024,10 @@ private struct FinanceAggregateRefreshKey: Hashable {
 // Jeder Monat ist ein eigener Abschnitt, keine Zwischenzeile in einer durchgehenden Liste: die
 // Liste soll an der Monatsgrenze sichtbar abreissen, und der Monat steht als Kopf ueber seinem
 // Block. Den Kopf der Liste (Anzahl, Filter, Sortierung) traegt der erste Abschnitt mit.
+// **Nicht `Equatable` machen und nicht in `.equatable()` wickeln.** Der Versuch, den Body nur bei
+// geaenderten Eingaben laufen zu lassen, hat die Liste zerlegt: eine `List` sieht durch
+// `EquatableView` hindurch keine Abschnitte und Zeilen mehr, sondern eine einzige Zelle -- alle
+// Buchungen standen in einem Block statt als einzelne Zeilen.
 private struct FinanceTransactionRows<Header: View>: View {
     @Query private var transactions: [Transaction]
     @Environment(\.dateDisplayFormat) private var dateDisplayFormat
@@ -2067,6 +2076,8 @@ private struct FinanceTransactionRows<Header: View>: View {
     var body: some View {
         let visible = visibleTransactions
         let groups = FinanceTransactionMonthGrouping.groups(visible) { $0.date }
+        let _ = AppearanceClock.log("Buchungsliste gebaut (\(visible.count) Zeilen)")
+        let _ = MainThreadHangWatch.note("FinanceTransactionRows.body")
 
         // Ein Zeitraum innerhalb eines Monats braucht keine Ueberschrift -- sie stuende dann
         // einmal ganz oben und sagte nichts, was der Zeitraum-Schalter nicht schon sagt.
@@ -2332,6 +2343,30 @@ struct FinanceTagStrip: View {
 private struct ReceiptViewerRequest: Identifiable {
     let id = UUID()
     let documents: [ReceiptDocument]
+}
+
+// Ein Sektor des Rings; der Aussenradius ist animierbar, damit der ausgewaehlte weich waechst.
+private struct FinanceDonutSector: Shape {
+    let center: CGPoint
+    let innerRadius: Double
+    var outerRadius: Double
+    let span: FinanceDonutGeometry.Span
+
+    var animatableData: Double {
+        get { outerRadius }
+        set { outerRadius = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        Path(FinanceDonutGeometry.sectorPath(
+            center: center,
+            innerRadius: innerRadius,
+            outerRadius: outerRadius,
+            span: span,
+            cornerRadius: 4,
+            angularInset: 1.5
+        ))
+    }
 }
 
 private struct CategoryExpenseSlice: Identifiable {

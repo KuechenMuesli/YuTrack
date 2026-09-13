@@ -32,6 +32,10 @@ nonisolated protocol NutritionSyncService: Sendable {
     func upsert(nutritionProfile: RemoteNutritionProfile) async throws
 
     func markDeleted(_ ids: [UUID], of kind: NutritionRecordKind) async throws
+
+    // Nur Kennung und Zeitstempel der Zeilen ab einem Zeitpunkt: die Sonde, mit der der Takt
+    // entscheidet, ob er die Tabelle ueberhaupt noch einmal holen muss.
+    func stamps(of kind: NutritionRecordKind, since: Date) async throws -> [RemoteRowStamp]
 }
 
 nonisolated struct UnconfiguredNutritionSyncService: NutritionSyncService {
@@ -54,4 +58,5 @@ nonisolated struct UnconfiguredNutritionSyncService: NutritionSyncService {
     func upsert(nutritionProfile: RemoteNutritionProfile) async throws { throw BackendError.notConfigured }
 
     func markDeleted(_ ids: [UUID], of kind: NutritionRecordKind) async throws { throw BackendError.notConfigured }
+    func stamps(of kind: NutritionRecordKind, since: Date) async throws -> [RemoteRowStamp] { throw BackendError.notConfigured }
 }

@@ -28,6 +28,10 @@ nonisolated protocol FinanceSyncService: Sendable {
     func deleteAttachment(path: String) async throws
 
     func markDeleted(_ ids: [UUID], of kind: FinanceRecordKind) async throws
+
+    // Nur Kennung und Zeitstempel der Zeilen ab einem Zeitpunkt: die Sonde, mit der der Takt
+    // entscheidet, ob er die Tabelle ueberhaupt noch einmal holen muss.
+    func stamps(of kind: FinanceRecordKind, since: Date) async throws -> [RemoteRowStamp]
 }
 
 nonisolated struct UnconfiguredFinanceSyncService: FinanceSyncService {
@@ -48,4 +52,5 @@ nonisolated struct UnconfiguredFinanceSyncService: FinanceSyncService {
     func deleteAttachment(path: String) async throws { throw BackendError.notConfigured }
 
     func markDeleted(_ ids: [UUID], of kind: FinanceRecordKind) async throws { throw BackendError.notConfigured }
+    func stamps(of kind: FinanceRecordKind, since: Date) async throws -> [RemoteRowStamp] { throw BackendError.notConfigured }
 }

@@ -123,6 +123,7 @@ final class BackendEnvironment {
     let invites: ShoppingInviteService
     let images: ShoppingImageService
     let finance: FinanceSyncService
+    let financeGroups: FinanceGroupService
     let nutrition: NutritionSyncService
     let communityLayouts: CommunityLayoutService
     let sessions: BackendSessionProvider?
@@ -137,6 +138,7 @@ final class BackendEnvironment {
             invites = UnconfiguredShoppingInviteService()
             images = UnconfiguredShoppingImageService()
             finance = UnconfiguredFinanceSyncService()
+            financeGroups = UnconfiguredFinanceGroupService()
             nutrition = UnconfiguredNutritionSyncService()
             communityLayouts = UnconfiguredCommunityLayoutService()
             sessions = nil
@@ -158,6 +160,7 @@ final class BackendEnvironment {
         invites = SupabaseInviteService(transport: transport, sessions: sessionProvider)
         images = SupabaseImageService(transport: transport, sessions: sessionProvider)
         finance = SupabaseFinanceService(transport: transport, sessions: sessionProvider)
+        financeGroups = SupabaseFinanceGroupService(transport: transport, sessions: sessionProvider)
         nutrition = SupabaseNutritionService(transport: transport, sessions: sessionProvider)
         communityLayouts = SupabaseCommunityLayoutService(transport: transport, sessions: sessionProvider)
         sessions = sessionProvider

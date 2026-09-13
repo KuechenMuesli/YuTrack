@@ -128,6 +128,16 @@
     "%@ %@" : {
       "shouldTranslate" : false
     },
+    "%@ an Ausgaben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ in expenses"
+          }
+        }
+      }
+    },
     "%@ bis %@" : {
       "localizations" : {
         "de" : {
@@ -140,6 +150,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ to %@"
+          }
+        }
+      }
+    },
+    "%@ eingezahlt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ deposited"
           }
         }
       }
@@ -176,6 +196,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ is on %@."
+          }
+        }
+      }
+    },
+    "%@ sieht die Gruppe danach nicht mehr." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ won't see the group anymore."
           }
         }
       }
@@ -271,6 +301,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ will be booked on %@."
+          }
+        }
+      }
+    },
+    "%@ wird Eigentümer der Gruppe. Du wirst Admin und kannst die Gruppe danach weder löschen noch weitergeben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ becomes the group's owner. You become an admin and can then neither delete nor hand over the group."
           }
         }
       }
@@ -640,6 +680,16 @@
         }
       }
     },
+    "%lld Gruppen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld groups"
+          }
+        }
+      }
+    },
     "%lld im Rahmen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -754,6 +804,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld open"
+          }
+        }
+      }
+    },
+    "%lld offene Buchungen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld open bookings"
           }
         }
       }
@@ -884,6 +944,16 @@
         }
       }
     },
+    "1 Gruppe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 group"
+          }
+        }
+      }
+    },
     "1 Jahr" : {
       "localizations" : {
         "en" : {
@@ -911,6 +981,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 month"
+          }
+        }
+      }
+    },
+    "1 offene Buchung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 open booking"
           }
         }
       }
@@ -1255,6 +1335,16 @@
         }
       }
     },
+    "Alle Ausgaben sind aufgeteilt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All expenses are split."
+          }
+        }
+      }
+    },
     "Alle Buchungen" : {
       "localizations" : {
         "en" : {
@@ -1442,6 +1532,16 @@
         }
       }
     },
+    "Anlegen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create"
+          }
+        }
+      }
+    },
     "Anmelden" : {
       "localizations" : {
         "en" : {
@@ -1458,6 +1558,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apply"
+          }
+        }
+      }
+    },
+    "Anzeige" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View"
           }
         }
       }
@@ -1636,6 +1746,16 @@
         }
       }
     },
+    "Aufteilung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split"
+          }
+        }
+      }
+    },
     "Aus „%@“" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1664,6 +1784,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Amount, merchant and category are read from the receipt."
+          }
+        }
+      }
+    },
+    "Aus der Kasse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the pot"
           }
         }
       }
@@ -1705,6 +1835,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Expense"
+          }
+        }
+      }
+    },
+    "Ausgabe bearbeiten" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit expense"
           }
         }
       }
@@ -1913,6 +2054,16 @@
         }
       }
     },
+    "Beiträge" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contributions"
+          }
+        }
+      }
+    },
     "Beitreten" : {
       "localizations" : {
         "en" : {
@@ -2088,6 +2239,16 @@
         }
       }
     },
+    "Bestehender Gruppe beitreten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join an existing group"
+          }
+        }
+      }
+    },
     "Betrag" : {
       "localizations" : {
         "en" : {
@@ -2207,6 +2368,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "British"
+          }
+        }
+      }
+    },
+    "Buchung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Booking"
           }
         }
       }
@@ -2687,6 +2858,16 @@
         }
       }
     },
+    "Dein Anteil wird in deinem Konto als Ausgabe gebucht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your share is booked as an expense in your own account."
+          }
+        }
+      }
+    },
     "Dein Konto ist jetzt gesichert." : {
       "localizations" : {
         "en" : {
@@ -2738,6 +2919,17 @@
         }
       }
     },
+    "Deine Buchungen im eigenen Konto bleiben. Verlässt der Letzte die Gruppe, ist sie weg." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your bookings in your own account remain. When the last member leaves, the group is gone."
+          }
+        }
+      }
+    },
     "Deine Daten liegen weiterhin auf dem Gerät und in deiner iCloud. Die Anmeldung ist die Grundlage für ein Konto, an dem sie später hängen." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2755,6 +2947,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your lists, transactions and meals live in this account — on every device you sign in on."
+          }
+        }
+      }
+    },
+    "Den Code bekommst du vom Eigentümer der Gruppe." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You get the code from the group's owner."
           }
         }
       }
@@ -2800,12 +3002,43 @@
         }
       }
     },
+    "Der Betrag kommt in die Kasse der Gruppe und wird in deinem Konto als Ausgabe gebucht." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The amount goes into the group's pot and is booked as an expense in your own account."
+          }
+        }
+      }
+    },
+    "Der Code gilt sieben Tage und kann von mehreren Personen benutzt werden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The code is valid for seven days and can be used by several people."
+          }
+        }
+      }
+    },
     "Der Code steht bei der Person, die dich einlädt, unter „Freigabe verwalten“. Du kannst den Link auch einfach hier einfügen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The person inviting you finds the code under “Manage sharing”. You can also just paste the link here."
+          }
+        }
+      }
+    },
+    "Der ganze Betrag kommt in die Kasse. Wer hier steht, hat aus eigener Tasche eingezahlt und bekommt dafür eine Ausgabe im eigenen Konto." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The whole amount goes into the pot. Whoever is listed here paid in out of their own pocket and gets an expense in their own account for it."
           }
         }
       }
@@ -3049,6 +3282,16 @@
         }
       }
     },
+    "Die Anteile sind zusammen mehr als die Einnahme." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The shares together exceed the income."
+          }
+        }
+      }
+    },
     "Die Antwort des Servers passte nicht: %@" : {
       "localizations" : {
         "en" : {
@@ -3189,6 +3432,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The stored file could not be opened."
+          }
+        }
+      }
+    },
+    "Die Gruppe bleibt bestehen. Ein Admin übernimmt sie, sonst jemand anderes. Deine Buchungen im eigenen Konto bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The group remains. An admin takes it over, otherwise someone else. Your bookings in your own account remain."
+          }
+        }
+      }
+    },
+    "Die Gruppe hat noch keine Buchungen mit Kategorie." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The group has no bookings with a category yet."
+          }
+        }
+      }
+    },
+    "Die Gruppe verschwindet bei dieser Person. Ihre eigenen Buchungen bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The group disappears for this person. Their own bookings remain."
           }
         }
       }
@@ -3497,6 +3770,16 @@
         }
       }
     },
+    "Dieser Monat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This month"
+          }
+        }
+      }
+    },
     "Dieser Tag wird nicht für dynamische Zielwerte verwendet." : {
       "localizations" : {
         "en" : {
@@ -3535,6 +3818,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "this year"
+          }
+        }
+      }
+    },
+    "Dieses Jahr" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This year"
           }
         }
       }
@@ -3612,6 +3905,16 @@
         }
       }
     },
+    "Du bist die einzige Person in dieser Gruppe – sie wird damit gelöscht. Deine Buchungen im eigenen Konto bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are the only person in this group – it will be deleted. Your bookings in your own account remain."
+          }
+        }
+      }
+    },
     "Du bist die einzige Person in dieser Liste – sie wird damit gelöscht." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3619,6 +3922,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You are the only person in this list — it will be deleted."
+          }
+        }
+      }
+    },
+    "Du bist Eigentümer und kannst andere per Code einladen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are the owner and can invite others with a code."
           }
         }
       }
@@ -3643,6 +3956,16 @@
         }
       }
     },
+    "Du siehst die Gruppe danach nicht mehr. Deine Buchungen im eigenen Konto bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You won't see the group anymore. Your bookings in your own account remain."
+          }
+        }
+      }
+    },
     "Du siehst die Liste danach nicht mehr. Für alle anderen bleibt sie unverändert." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3650,6 +3973,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You will no longer see the list. For everyone else it stays unchanged."
+          }
+        }
+      }
+    },
+    "Du: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You: %@"
           }
         }
       }
@@ -3859,6 +4192,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "An admin may invite people, manage members and change the layout — that then applies on every device. Deleting and handing on stay with the owner."
+          }
+        }
+      }
+    },
+    "Ein Admin darf einladen, Mitglieder verwalten und Name und Symbol ändern. Löschen und Übergeben bleiben beim Eigentümer." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An admin can invite, manage members and change name and symbol. Deleting and handing over stay with the owner."
           }
         }
       }
@@ -4124,12 +4467,32 @@
         }
       }
     },
+    "Einladen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite"
+          }
+        }
+      }
+    },
     "Einladung" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invitation"
+          }
+        }
+      }
+    },
+    "Einladung angenommen. Die Gruppe steht unter Finanzen › Gruppen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitation accepted. The group is under Finances › Groups."
           }
         }
       }
@@ -4172,6 +4535,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invite code"
+          }
+        }
+      }
+    },
+    "Einladungscode erstellen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create invitation code"
           }
         }
       }
@@ -4294,6 +4667,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entries"
+          }
+        }
+      }
+    },
+    "Einzahlung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deposit"
+          }
+        }
+      }
+    },
+    "Einzahlung in die Kasse" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deposit into the pot"
           }
         }
       }
@@ -5389,6 +5783,86 @@
         }
       }
     },
+    "Gruppe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group"
+          }
+        }
+      }
+    },
+    "Gruppe anlegen oder beitreten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create or join a group"
+          }
+        }
+      }
+    },
+    "Gruppe beitreten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join group"
+          }
+        }
+      }
+    },
+    "Gruppe übergeben?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hand over group?"
+          }
+        }
+      }
+    },
+    "Gruppe verlassen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave group"
+          }
+        }
+      }
+    },
+    "Gruppe verlassen?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave group?"
+          }
+        }
+      }
+    },
+    "Gruppe verwalten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage group"
+          }
+        }
+      }
+    },
+    "Gruppen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Groups"
+          }
+        }
+      }
+    },
     "Gültig bis %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5396,6 +5870,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Valid until %@."
+          }
+        }
+      }
+    },
+    "Gültig bis %@. Der Code kann von mehreren Personen benutzt werden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valid until %@. The code can be used by several people."
           }
         }
       }
@@ -5647,6 +6131,46 @@
         }
       }
     },
+    "In der Gruppe → bei dir" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the group → for you"
+          }
+        }
+      }
+    },
+    "In die Kasse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Into the pot"
+          }
+        }
+      }
+    },
+    "In diesem Zeitraum hat niemand etwas getragen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nobody carried anything in this period."
+          }
+        }
+      }
+    },
+    "In einer Gruppe teilt ihr Ausgaben untereinander auf. Die Kasse ist euer gemeinsames Geld; was nicht aus ihr kommt, tragen die Mitglieder als Anteile." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In a group you split expenses among each other. The pot is your shared money; whatever doesn't come from it, members carry as shares."
+          }
+        }
+      }
+    },
     "Ist Einnahme" : {
       "localizations" : {
         "en" : {
@@ -5792,6 +6316,36 @@
         }
       }
     },
+    "Kasse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pot"
+          }
+        }
+      }
+    },
+    "Kasse %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pot %@"
+          }
+        }
+      }
+    },
+    "Kasse und Anteile sind zusammen mehr als die Ausgabe." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pot and shares together exceed the expense."
+          }
+        }
+      }
+    },
     "Kategorie" : {
       "localizations" : {
         "en" : {
@@ -5849,6 +6403,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Categories"
+          }
+        }
+      }
+    },
+    "Kategorien in deinen Finanzen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categories in your finances"
           }
         }
       }
@@ -6006,12 +6570,32 @@
         }
       }
     },
+    "Keine Gruppen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No groups"
+          }
+        }
+      }
+    },
     "Keine Kamera verfügbar." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No camera available."
+          }
+        }
+      }
+    },
+    "Keine Kategorie" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No category"
           }
         }
       }
@@ -6392,6 +6976,27 @@
         }
       }
     },
+    "Lege eine Ausgabe an oder zahle in die Kasse ein." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add an expense or deposit into the pot."
+          }
+        }
+      }
+    },
+    "Lege unten eine Buchung an." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a booking below."
+          }
+        }
+      }
+    },
     "Legt fest, welche Kategorien und deren Reihenfolge diese Liste verwendet – für alle." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6486,6 +7091,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Last page"
+          }
+        }
+      }
+    },
+    "Letzter Monat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last month"
           }
         }
       }
@@ -6964,6 +7579,16 @@
         }
       }
     },
+    "Mitglied" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Member"
+          }
+        }
+      }
+    },
     "Mitglieder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7132,6 +7757,37 @@
         }
       }
     },
+    "Name der Gruppe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group name"
+          }
+        }
+      }
+    },
+    "Name und Symbol ändern Eigentümer und Admins." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name and symbol are changed by owner and admins."
+          }
+        }
+      }
+    },
+    "Name und Symbol ändert der Eigentümer." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name and symbol are changed by the owner."
+          }
+        }
+      }
+    },
     "Nein" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7182,6 +7838,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "New transaction"
+          }
+        }
+      }
+    },
+    "Neue Gruppe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New group"
           }
         }
       }
@@ -7323,6 +7989,16 @@
         }
       }
     },
+    "Nichts offen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing open"
+          }
+        }
+      }
+    },
     "Noch kein Konto? Mit dieser Adresse registrieren" : {
       "localizations" : {
         "en" : {
@@ -7396,6 +8072,26 @@
         }
       }
     },
+    "Noch nicht abgeglichen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not synced yet."
+          }
+        }
+      }
+    },
+    "Noch nicht aufgeteilt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not split yet"
+          }
+        }
+      }
+    },
     "Noch nichts getrackt. Tippe einen Namen, um zu suchen." : {
       "localizations" : {
         "en" : {
@@ -7432,6 +8128,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tap again to clear the filter"
+          }
+        }
+      }
+    },
+    "Notiz" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note"
           }
         }
       }
@@ -7649,6 +8355,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "or"
+          }
+        }
+      }
+    },
+    "Offen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
+          }
+        }
+      }
+    },
+    "Offen: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open: %@"
+          }
+        }
+      }
+    },
+    "Offen: %@ – das können Mitglieder später übernehmen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open: %@ – members can take this over later."
+          }
+        }
+      }
+    },
+    "Offen: %@ – übernehmen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open: %@ – take over"
           }
         }
       }
@@ -8046,6 +8792,16 @@
         }
       }
     },
+    "Rest gleich aufteilen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split the rest equally"
+          }
+        }
+      }
+    },
     "Rezept" : {
       "localizations" : {
         "en" : {
@@ -8112,6 +8868,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recipe name"
+          }
+        }
+      }
+    },
+    "Rolle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Role"
           }
         }
       }
@@ -8575,6 +9341,17 @@
         }
       }
     },
+    "Symbol" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbol"
+          }
+        }
+      }
+    },
     "Symbol und Name legt der Eigentümer der Liste fest." : {
 
     },
@@ -8900,6 +9677,16 @@
         }
       }
     },
+    "Übernehmen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take over"
+          }
+        }
+      }
+    },
     "Übertragen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9204,6 +9991,16 @@
         }
       }
     },
+    "Vollständig aufgeteilt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fully split."
+          }
+        }
+      }
+    },
     "Vollständige Food-Log-Tage und Gewichtsdaten werden benötigt, um den Verbrauch über mehrere Wochen zu schätzen." : {
       "localizations" : {
         "en" : {
@@ -9224,12 +10021,32 @@
         }
       }
     },
+    "von %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "by %@"
+          }
+        }
+      }
+    },
     "Von %@ freigegeben" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shared by %@"
+          }
+        }
+      }
+    },
+    "von dir" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "by you"
           }
         }
       }
@@ -9302,6 +10119,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pick a section on the left."
+          }
+        }
+      }
+    },
+    "Was die Gruppe als Kategorie führt, kann bei dir anders heißen – hier legst du fest, wie deine Anteile im eigenen Konto eingeordnet werden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What the group uses as a category may be called differently for you – here you decide how your shares are categorised in your own account."
           }
         }
       }
@@ -9436,6 +10263,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Whoever shares a list with you sends a link or a six-digit code. Either one belongs here."
+          }
+        }
+      }
+    },
+    "Wer hat eingezahlt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who paid in"
           }
         }
       }
@@ -10038,6 +10875,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingredients"
+          }
+        }
+      }
+    },
+    "Kategorien prüfen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check categories"
+          }
+        }
+      }
+    },
+    "%@ → keine Kategorie" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ → no category"
+          }
+        }
+      }
+    },
+    "Automatisch zugeordnet – bitte prüfen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapped automatically – please check"
+          }
+        }
+      }
+    },
+    "Gibt es die Kategorie bei dir nicht, wird die ähnlichste gewählt – anhand des Namens und, wenn nötig, mit dem Modell auf dem Gerät. Deine Wahl gilt auch für bestehende Buchungen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you don't have the category, the closest one is chosen – by name and, if needed, with the on-device model. Your choice also applies to existing bookings."
           }
         }
       }

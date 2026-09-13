@@ -337,6 +337,7 @@ final class FinanceSyncEngine {
             transaction.notes = payload.notes
             transaction.tagsRaw = payload.tagsRaw
             transaction.recurrenceID = payload.recurrenceID
+            transaction.groupShareID = payload.groupShareID
             state.transactions[id] = Self.fingerprint(of: payload)
         }
 
@@ -540,7 +541,8 @@ final class FinanceSyncEngine {
         digest([
             transaction.title, money(transaction.amount), moment(transaction.date),
             transaction.category, transaction.notes, transaction.tagsRaw,
-            transaction.recurrenceID?.uuidString ?? ""
+            transaction.recurrenceID?.uuidString ?? "",
+            transaction.groupShareID?.uuidString ?? ""
         ])
     }
 
@@ -548,7 +550,8 @@ final class FinanceSyncEngine {
         digest([
             payload.title, money(payload.amount), moment(payload.date),
             payload.category, payload.notes, payload.tagsRaw,
-            payload.recurrenceID?.uuidString ?? ""
+            payload.recurrenceID?.uuidString ?? "",
+            payload.groupShareID?.uuidString ?? ""
         ])
     }
 
@@ -595,6 +598,7 @@ final class FinanceSyncEngine {
             id: transaction.id, ownerID: ownerID, title: transaction.title, amount: transaction.amount,
             date: transaction.date, category: transaction.category, notes: transaction.notes,
             tagsRaw: transaction.tagsRaw, recurrenceID: transaction.recurrenceID,
+            groupShareID: transaction.groupShareID,
             updatedAt: Date(), deletedAt: nil
         )
     }

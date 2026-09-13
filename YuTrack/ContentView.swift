@@ -88,6 +88,7 @@ struct ContentView: View {
                 Task {
                     await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                     await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
+                await FinanceGroupSyncEngine.shared.syncIfPossible(in: modelContext)
                     await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
                     await entitlement.refresh()
                     await appleSignIn.refreshAccountDetails()
@@ -150,6 +151,7 @@ struct ContentView: View {
                 await entitlement.refresh()
                 await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                 await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
+                await FinanceGroupSyncEngine.shared.syncIfPossible(in: modelContext)
                 await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
                 await syncHealthDataIfPossible(settings: settings)
                 await HealthExportService.shared.exportIfEnabled(in: modelContext, verifyingHealthContents: true)
@@ -171,6 +173,7 @@ struct ContentView: View {
                     guard !Task.isCancelled else { return }
                     await ShoppingSyncEngine.shared.pushLocalChanges(in: modelContext)
                     await FinanceSyncEngine.shared.pushLocalChanges(in: modelContext)
+                    await FinanceGroupSyncEngine.shared.pushLocalChanges(in: modelContext)
                     await NutritionSyncEngine.shared.pushLocalChanges(in: modelContext)
                 }
             }
@@ -193,6 +196,7 @@ struct ContentView: View {
                     Task {
                         await HealthExportService.shared.exportIfEnabled(in: modelContext)
                         await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
+                await FinanceGroupSyncEngine.shared.syncIfPossible(in: modelContext)
                         await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
                     }
                 }
@@ -206,6 +210,7 @@ struct ContentView: View {
                 Task {
                     await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                     await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
+                await FinanceGroupSyncEngine.shared.syncIfPossible(in: modelContext)
                     await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
                     await syncHealthDataIfPossible(settings: settings)
                     // Beim Wechsel in den Hintergrund bleibt der App oft keine Zeit mehr dafuer --
@@ -239,6 +244,14 @@ struct ContentView: View {
                     Task {
                         inviteMessage = await ShoppingInviteAcceptor.shared.accept(url, in: modelContext)
                             ?? String(localized: "Einladung angenommen. Die Liste erscheint gleich.")
+                    }
+                    return
+                }
+                if url.host == "group-invite" {
+                    selectedTab = .finance
+                    Task {
+                        inviteMessage = await FinanceGroupInviteAcceptor.shared.accept(url, in: modelContext)
+                            ?? String(localized: "Einladung angenommen. Die Gruppe steht unter Finanzen › Gruppen.")
                     }
                     return
                 }

@@ -12,6 +12,9 @@ class Transaction {
 	var notes: String = ""
 	// Frei vergebene Schlagworte, als eine Zeichenkette am Datensatz -- siehe `FinanceTagList`.
 	var tagsRaw: String = ""
+	// Der Anteil an einer Gruppenausgabe, aus dem diese Buchung entstand -- siehe
+	// `FinanceGroupMirror`. Sie folgt ihm und verschwindet mit ihm.
+	var groupShareID: UUID?
 
 	var tags: [String] {
 		get { FinanceTagList.decode(tagsRaw) }

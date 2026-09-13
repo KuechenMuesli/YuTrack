@@ -53,6 +53,10 @@ enum AccountScope {
         delete(TransactionCategory.self, in: modelContext)
         delete(RecurringTransaction.self, in: modelContext)
         delete(FinanceBudget.self, in: modelContext)
+        delete(FinanceGroupCategoryRule.self, in: modelContext)
+        delete(FinanceGroupShare.self, in: modelContext)
+        delete(FinanceGroupTransaction.self, in: modelContext)
+        delete(FinanceGroup.self, in: modelContext)
 
         delete(FoodLog.self, in: modelContext)
         delete(FoodLogDayStatus.self, in: modelContext)
@@ -95,6 +99,7 @@ enum AccountScope {
         for key in defaults.dictionaryRepresentation().keys
         where key.hasPrefix("shoppingSyncState-")
             || key.hasPrefix("financeSyncState-")
+            || key.hasPrefix("financeGroupSyncState-")
             || key.hasPrefix("nutritionSyncState-") {
             defaults.removeObject(forKey: key)
         }

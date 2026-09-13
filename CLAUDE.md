@@ -81,11 +81,17 @@ gegen echte Eingaben laufen – das ist der bevorzugte Weg für Parser, Formatie
 
 - Ein einziger Container: `YuTrackModelContainer.shared` in [YuTrackApp.swift](YuTrack/YuTrackApp.swift).
   **Jedes neue `@Model` muss dort ins `Schema` eingetragen werden**, sonst crasht die App beim Start.
-- **CloudKit ist an** (`cloudKitDatabase: .private("iCloud.Paul-Simon.YuTrack")`). Damit gilt für
-  jedes `@Model` verbindlich und ohne Ausnahme: jede Property entweder **optional** oder mit
-  **Default-Wert**, **keine** `@Attribute(.unique)`, und **jede to-many-`@Relationship` optional** –
-  ein leerer Array-Default genügt dort *nicht*, CloudKit lehnt ihn ab. Ein Verstoß fällt nicht beim
-  Bauen auf, sondern erst beim Start – dann scheitert der Container.
+- **CloudKit ist aus, ueberall** (seit 13.09.2026). Der letzte Speicher daran -- `default.store`
+  mit `UserSettings` und `ReceiptMerchantRule` -- liess sich mit dem Schema der geteilten Finanzen
+  nicht mehr migrieren (`UNIQUE constraint failed: ANSCKRECORDMETADATA`), und die App kam gar
+  nicht mehr hoch; seine Spiegelung hielt ausserdem beim Start sekundenlang den Hauptthread. Die
+  Einstellungen liegen jetzt in `settings.store` (`cloudKitDatabase: .none`), herueberkopiert von
+  `SettingsStoreMigration` -- **per SQLite**, nicht per Core Data, denn genau das Oeffnen des alten
+  Speichers ist es, was nicht mehr geht. Die alte Datei bleibt liegen und wird nie mehr geoeffnet;
+  wer einen weiteren Umzug aus ihr braucht, liest sie mit `SQLiteReader`.
+  Die alten CloudKit-Regeln bleiben als Konvention bestehen, weil der Code darauf gebaut ist:
+  jede Property entweder **optional** oder mit **Default-Wert**, **keine** `@Attribute(.unique)`,
+  to-many-`@Relationship` optional.
   Damit die Aufrufstellen davon nichts merken, liegt die Beziehung als `…Value: [X]?` und daneben
   steht eine berechnete `[X]`-Sicht (`categories`, `rules`, `lists`, `items`, `attachments`) –
   dasselbe Muster wie `appearanceValue` in `UserSettings`. Neue to-many-Beziehungen genauso anlegen.
@@ -109,9 +115,9 @@ gegen echte Eingaben laufen – das ist der bevorzugte Weg für Parser, Formatie
   deshalb nach Rang *und* danach nach `id` – ohne diesen zweiten Schlüssel behält Gerät A die eine
   und Gerät B die andere Kopie, und nach dem nächsten Abgleich sind beide weg. Die Funktion ist
   bewusst rein und ohne SwiftData, damit sich genau das isoliert prüfen lässt.
-  **Scheitert CloudKit, startet die App lokal weiter** (Rückfall in `YuTrackModelContainer.shared`):
-  ohne iCloud-Account oder bei einem unpassenden Schema wäre der Start sonst tot. Der Rückfall
-  darf nicht verschwinden – ein `fatalError` beim Start ist bei einer App ohne Sicherung fatal.
+  **Ein Schemawechsel migriert jede Datei des Containers**, auch die, deren Modelle sich nicht
+  geaendert haben -- die Speicherdatei traegt den Hash des ganzen Modells. Deshalb traf der
+  Zusatz der Gruppenmodelle den Einstellungs-Speicher, obwohl dort nichts dazukam.
 - **Eindeutigkeit ohne `.unique`** erzwingt der Code, nicht das Schema – Vorlage ist
   `DailyCalorieTargetLog.upsert(calories:for:in:)`: per `FetchDescriptor` suchen, den ältesten Treffer
   behalten, alle weiteren löschen, sonst neu einfügen. Wer solche Datensätze anschließend in ein
@@ -395,6 +401,7 @@ Muster: Arbeit, die an der Anzeige haengt statt an einer Aenderung.
 | Geteilte Listen | `ShoppingShareView` | `ShoppingShareSyncService`, `ShoppingShareCoordinator`, `ShoppingShareRecords` |
 | Community Layouts | `ShoppingLayoutsView` → `CommunityLayoutsView` | `CommunityLayoutService`, `SupabaseCommunityLayoutService` |
 | Finanzen | `FinanceView` → `AddTransactionView` | `RecurringTransactionService`, `FinanceImportService` |
+| Finanzen teilen | `FinanceGroupsView` → `FinanceGroupDetailView` | `FinanceGroupLedger`, `FinanceGroupSyncEngine`, `FinanceGroupMirror` |
 | Kalorien | `CalorieView` → `MealJournalView` → `FoodMacroDetailView` | `FoodProductLookup`, `NutritionTargets`, `NutritionImportService` |
 | Einstellungen | `SettingsView` | Import, Kategorien, wiederkehrende Buchungen, Design |
 | Sperre Finanzen | `FinanceLockGate` | `FinanceLockController`, `FinanceLockMethod` |
@@ -1399,11 +1406,9 @@ Anmeldung tut er nichts.
   scheitert das Einladen zu genau der Liste, die man eben erstellt hat -- der haeufigste Fall.
 - **Artikel erst nach den Listen**, und nur fuer Listen, die es danach noch gibt: ein Artikel ohne
   seine Liste hat nirgends hin.
-- **Der Einkauf ist aus iCloud heraus.** CloudKit haengt an der *Konfiguration*, nicht am
-  einzelnen Modell -- deshalb hat der Container jetzt **zwei**: eine mit iCloud fuer Finanzen und
-  Kalorien (`cloudModels`, alter Speicher `default.store`) und eine rein lokale fuer den Einkauf
-  (`shoppingModels`, `shopping.store`). Ziel ist, dass auch die erste verschwindet, sobald
-  Finanzen und Kalorien ihren eigenen Abgleich haben.
+- **Der Einkauf ist aus iCloud heraus** -- inzwischen alles: der Container hat vier rein lokale
+  Konfigurationen (`settings.store`, `finance.store`, `shopping.store`, `nutrition.store`), der
+  alte `default.store` wird nicht mehr geoeffnet.
   **Beide Konfigurationen sind benannt**, und das Gesamtschema entsteht aus ihren Teilmengen
   (`allModels`), nicht daneben von Hand. Mit mehreren Speichern entscheidet SwiftData anhand der
   Konfiguration, wohin ein neu eingefuegtes Objekt gehoert; findet es keine, wirft es
@@ -1481,9 +1486,8 @@ heraus**: sie liegen in `finance.store` mit `cloudKitDatabase: .none`, der Umzug
 beim Start (`FinanceStoreMigration`, dieselbe Machart wie beim Einkauf -- aus einer Kopie gelesen,
 der alte Speicher bleibt unangetastet liegen).
 
-An iCloud haengen jetzt nur noch die **Einstellungen** und `ReceiptMerchantRule`: die gelernten
-Bon-Zuordnungen traegt der Server noch nicht, und ohne iCloud waeren sie ab sofort
-geraetegebunden.
+Die **Einstellungen** und `ReceiptMerchantRule` sind seit dem Ende von iCloud geraetegebunden
+(`settings.store`): die gelernten Bon-Zuordnungen traegt der Server noch nicht.
 
 - **Finanzen gehoeren einer Person.** Es gibt keine Mitglieder und keine Freigabe; die Richtlinien
   fragen ausschliesslich `owner_id = auth.uid()`. Ein Berechtigungsmodell fuer geteilte Konten
@@ -1505,6 +1509,67 @@ geraetegebunden.
   angelegt: er haette nirgends hin, und beim naechsten Durchgang ist sie da.
 - Zeichenketten-Felder wie `reminderLeadTimesRaw` oder `limitsRaw` reisen **so, wie sie lokal
   liegen**. Sie hier zu zerlegen hiesse, dieselbe Kodierung an zwei Stellen zu pflegen.
+
+### Finanzen teilen (Gruppen)
+
+Neben den eigenen Buchungen gibt es **Gruppen** (`FinanceGroup`), in denen mehrere Leute
+Ausgaben untereinander aufteilen. Einstieg: Finanzen -> Gruppen (`FinanceGroupsView`), je Gruppe
+`FinanceGroupDetailView`. Vier Datensaetze, eigener Motor (`FinanceGroupSyncEngine`, eigener
+Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergleich, Grabsteine,
+`updated_at` vom Server, Sonde vor dem Holen.
+
+- **Die Kasse ist das gemeinsame Saldo.** Einnahmen (`kind = income`) fuellen sie, Ausgaben
+  (`kind = expense`) koennen ganz oder teilweise daraus bezahlt werden (`potAmount`). `amount` ist
+  immer der positive Betrag; das Vorzeichen steckt in der Art. Der Rest einer Ausgabe sind
+  **Anteile** (`FinanceGroupShare`, je Mitglied eine Zeile) -- was niemand traegt, ist **offen**
+  und steht im Reiter "Offen", wo sich jedes Mitglied selbst eintragen kann. Bei einer Einnahme
+  sagen die Anteile, wer eingezahlt hat. Die Rechnung dazu (`FinanceGroupLedger`, auch die
+  Beitraege je Person und Zeitraum) ist rein und in Cent, damit "10 durch 3" aufgeht.
+- **Dieselbe Maske wie in den eigenen Finanzen** (`FinanceGroupTransactionEditor`): Art oben,
+  Betrag, Beschreibung, Kategorien als Kacheln, Datum -- `TransactionTypePicker`, `CategoryTile`
+  und `AddCategoryTile` sind dafuer aus `AddTransactionView` heraus sichtbar. Angelegt wird ueber
+  die Leiste unten (Suche und Plus), nicht ueber ein Plus in der Leiste oben.
+- **Anteile sind Zeilen, kein Text an der Buchung**: mehrere Leute schreiben gleichzeitig daran,
+  und zwei Geraete, die dieselbe Zeichenkette aendern, verlieren einander die Eintraege.
+- **Wer einen Anteil traegt, bekommt eine Buchung im eigenen Konto** (`FinanceGroupMirror`,
+  `Transaction.groupShareID`). Sie folgt dem Anteil (Betrag, Datum, Titel "Pizza · WG") und
+  verschwindet mit ihm. **Angelegt wird sie genau einmal** (`mirrored` im Sync-Stand): loescht
+  der Nutzer die Spiegelung, kommt sie nicht wieder. **Beim Verlassen einer Gruppe und bei einer
+  von aussen verschwundenen Gruppe bleiben die Buchungen** (`detach`).
+  **Die Kategorie der Spiegelung bestimmt der Nutzer selbst** (`FinanceGroupCategoryRule`, je
+  Person und Gruppe, ueber den Server abgeglichen -- lokal allein liefen zwei Geraete mit
+  verschiedenen Zuordnungen gegeneinander). Ohne Regel die gleichnamige Kategorie; gibt es die
+  nicht, sucht `FinanceGroupCategoryResolver` die **aehnlichste** (`FinanceGroupCategoryMatcher`:
+  gleicher Name, gemeinsame Woerter -- "Essen" trifft "Essen gehen" --, dann das Modell auf dem
+  Geraet mit den Buchungstiteln als Beispiel) und schreibt sie als **automatische** Regel fest
+  (`isAutomatic`), damit alle Geraete dasselbe sagen und das Modell nicht bei jedem Takt gefragt
+  wird. Findet auch das Modell nichts: "Sonstiges", sonst keine. Die Gruppe zeigt "Kategorien
+  pruefen" mit allen automatischen Zuordnungen, bis der Nutzer sie einmal selbst gewaehlt hat.
+  **Keine Wortvektoren** (`NLEmbedding`) dafuer: fuer einzelne deutsche Kategorienamen lieferten
+  sie Abstaende ohne Bedeutung -- "tanken" lag naeher an "essen gehen" als an "auto". Und keine
+  Auffangkategorie: eine erfundene Kategorie "Gruppe" war ausdruecklich nicht gewollt.
+- **Rollen wie bei den Listen**: Eigentuemer, Admin, Bearbeiter, Leser (`RemoteShoppingRole`,
+  bewusst derselbe Typ, damit `ShoppingMemberDetailView` fuer beide dient -- `subject: .group`
+  tauscht nur die Woerter). Leser sehen, Bearbeiter buchen, Admins laden ein, verwalten
+  Mitglieder und aendern Name und Symbol; loeschen und uebergeben bleibt beim Eigentuemer
+  (`guard_finance_group_deletion`, `guard_finance_group_member_roles`). `is_group_member` gibt es
+  in zwei Fassungen (mit und ohne Mindestrolle) statt mit Vorgabewert: sonst ist der Aufruf mit
+  einem Argument fuer Postgres mehrdeutig. Bei der Uebergabe erst die Rollen, dann `owner_id`
+  -- die Sperre prueft die Spalte, nicht die Mitgliedszeile.
+- **Verlassen, nie loeschen** (`leave_finance_group`): erst die Mitgliedschaft auf dem Server,
+  dann der geeinigte Stand, dann der lokale Bestand -- sonst schickt der Planer Grabsteine fuer
+  eine Gruppe, die anderen gehoert. Der Letzte nimmt die Gruppe mit; geht der Eigentuemer, erbt
+  ein Admin, sonst das aelteste Mitglied.
+- **Einladen wie bei den Listen** (`create_finance_group_invite`, sechs Ziffern, sieben Tage,
+  Rolle am Code, Bremse gegen Raten), aber in **eigenen Tabellen** und mit eigenem Link-Host
+  (`yutrack://group-invite?code=`): zwei Tabellen mit sechsstelligen Codes kaemen einander sonst
+  in die Quere.
+- **Wer eine Gruppe teilt, sieht die Profile der anderen** -- `shares_list_with` fragt auch die
+  Gruppenmitglieder; Namen und Farben landen ueber `ShoppingMemberDirectory.merge(profiles:)` im
+  selben Verzeichnis wie bei den Listen, die Zugehoerigkeit samt Rolle in
+  `FinanceGroupDirectory`. Profilbilder der Gruppenmitglieder werden noch nicht geholt.
+- **Noch offen**: eine Gruppe direkt aus `AddTransactionView` heraus waehlen, Salden je Mitglied
+  ("wer schuldet wem"), Profilbilder der Mitglieder.
 
 ### Abgleich der Kalorien mit dem Server
 

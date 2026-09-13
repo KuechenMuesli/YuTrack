@@ -610,7 +610,7 @@ struct AddTransactionView: View {
     }
 }
 
-private enum TransactionType: String, CaseIterable, Identifiable {
+enum TransactionType: String, CaseIterable, Identifiable {
     case expense = "Ausgabe"
     case income = "Einnahme"
 
@@ -644,7 +644,7 @@ private enum RecurrencePreset: String, CaseIterable, Identifiable {
     }
 }
 
-private struct TransactionTypePicker: View {
+struct TransactionTypePicker: View {
     @Binding var selection: TransactionType
     
     var body: some View {
@@ -702,7 +702,7 @@ private struct RecurrenceEditor: View {
     }
 }
 
-private struct CategoryTile: View {
+struct CategoryTile: View {
     let title: String
     let symbol: String
     let isSelected: Bool
@@ -733,7 +733,7 @@ private struct CategoryTile: View {
     }
 }
 
-private struct AddCategoryTile: View {
+struct AddCategoryTile: View {
     let action: () -> Void
     
     var body: some View {

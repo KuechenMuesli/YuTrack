@@ -1,0 +1,485 @@
+import SwiftData
+import SwiftUI
+
+// Alles zu einer Gruppe: Symbol und Name (Admins), die Kategorien in den eigenen Finanzen, die
+// Einladung als Unterseite, die Mitglieder mit ihren Rollen, und ganz unten der Weg hinaus --
+// dieselbe Ordnung wie bei den Listen.
+struct FinanceGroupManagementView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+
+    let group: FinanceGroup
+
+    @State private var name: String
+    @State private var emoji: String
+    @State private var members: [RemoteFinanceGroupMember] = []
+    @State private var isLeaving = false
+    @State private var confirmingLeave = false
+    @State private var errorMessage: String?
+
+    private var backend: BackendEnvironment { .shared }
+    private let directory = FinanceGroupDirectory.shared
+    private let people = ShoppingMemberDirectory.shared
+
+    init(group: FinanceGroup) {
+        self.group = group
+        _name = State(initialValue: group.name)
+        _emoji = State(initialValue: group.emoji.isEmpty ? "👥" : group.emoji)
+    }
+
+    private var ownRole: RemoteShoppingRole { directory.ownRole(in: group.id) }
+    private var isOwner: Bool { ownRole == .owner }
+    private var canManage: Bool { ownRole.canManageMembers }
+    private var currentUserID: UUID? { directory.currentUserID ?? AccountScope.lastUserID }
+
+    private var isLastMember: Bool { members.count <= 1 }
+
+    private var leaveFooter: String {
+        if isLastMember {
+            return String(localized: "Du bist die einzige Person in dieser Gruppe – sie wird damit gelöscht. Deine Buchungen im eigenen Konto bleiben.")
+        }
+        if isOwner {
+            return String(localized: "Die Gruppe bleibt bestehen. Ein Admin übernimmt sie, sonst jemand anderes. Deine Buchungen im eigenen Konto bleiben.")
+        }
+        return String(localized: "Du siehst die Gruppe danach nicht mehr. Deine Buchungen im eigenen Konto bleiben.")
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack(spacing: 16) {
+                        EmojiKeyboardButton(emoji: $emoji, diameter: 56)
+                            .disabled(!canManage)
+                        TextField("Name", text: $name)
+                            .disabled(!canManage)
+                    }
+                } footer: {
+                    if !canManage {
+                        Text("Name und Symbol ändern Eigentümer und Admins.")
+                    }
+                }
+
+                Section {
+                    NavigationLink {
+                        FinanceGroupCategoryRulesView(group: group)
+                    } label: {
+                        Label("Kategorien in deinen Finanzen", systemImage: "tag")
+                    }
+                } footer: {
+                    Text("Was die Gruppe als Kategorie führt, kann bei dir anders heißen – hier legst du fest, wie deine Anteile im eigenen Konto eingeordnet werden.")
+                }
+
+                if canManage {
+                    Section {
+                        NavigationLink {
+                            FinanceGroupInviteView(group: group)
+                        } label: {
+                            Label("Einladen", systemImage: "person.badge.plus")
+                        }
+                    }
+                }
+
+                Section("Mitglieder") {
+                    if members.isEmpty {
+                        Text("Noch nicht abgeglichen.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(members, id: \.userID) { member in
+                        NavigationLink {
+                            ShoppingMemberDetailView(
+                                member: RemoteShoppingMember(listID: member.groupID, userID: member.userID, role: member.role, displayName: nil),
+                                subject: .group,
+                                name: people.displayName(for: member.userID),
+                                isMe: member.userID == currentUserID,
+                                canManage: canManage,
+                                canTransferOwnership: isOwner,
+                                onChangeRole: { role in await change(member, to: role) },
+                                onTransferOwnership: { await transferOwnership(to: member) },
+                                onRemove: { await remove(member) }
+                            )
+                        } label: {
+                            HStack(spacing: 12) {
+                                ShoppingParticipantAvatar(
+                                    displayName: name(of: member.userID),
+                                    identityKey: member.userID.uuidString,
+                                    colorSlot: people.colorSlot(for: member.userID),
+                                    photoData: people.photo(for: member.userID),
+                                    diameter: 28
+                                )
+                                Text(name(of: member.userID))
+                                Spacer()
+                                Text(member.role.displayName)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+
+                Section {
+                    DestructiveRowButton(title: "Gruppe verlassen", systemImage: "rectangle.portrait.and.arrow.right") {
+                        confirmingLeave = true
+                    }
+                    .disabled(isLeaving)
+                } footer: {
+                    Text(leaveFooter)
+                }
+            }
+            .navigationTitle("Gruppe verwalten")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") {
+                        saveDetails()
+                        dismiss()
+                    }
+                }
+            }
+            .task { await loadMembers() }
+            .confirmationDialog("Gruppe verlassen?", isPresented: $confirmingLeave, titleVisibility: .visible) {
+                Button("Verlassen", role: .destructive) {
+                    Task { await leave() }
+                }
+                Button("Abbrechen", role: .cancel) {}
+            }
+            .alert("Das hat nicht geklappt", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(errorMessage ?? "")
+            }
+        }
+    }
+
+    private func name(of userID: UUID) -> String {
+        if userID == currentUserID { return String(localized: "Du") }
+        return people.displayName(for: userID) ?? String(localized: "Mitglied")
+    }
+
+    private func loadMembers() async {
+        members = directory.members(of: group.id)
+        guard backend.isConfigured else { return }
+        do {
+            let loaded = try await backend.financeGroups.members(ofGroups: [group.id])
+            let profiles = try await backend.shopping.profiles(ids: loaded.map(\.userID))
+            people.merge(profiles: profiles)
+            if let userID = currentUserID {
+                directory.update(currentUserID: userID, members: directory.allMembers(replacing: group.id, with: loaded))
+            }
+            members = loaded.sorted { lhs, rhs in
+                if lhs.role == .owner { return true }
+                if rhs.role == .owner { return false }
+                return lhs.joinedAt < rhs.joinedAt
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func change(_ member: RemoteFinanceGroupMember, to role: RemoteShoppingRole) async -> String? {
+        var updated = member
+        updated.role = role
+        do {
+            try await backend.financeGroups.setMember(updated)
+            await loadMembers()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    private func transferOwnership(to member: RemoteFinanceGroupMember) async -> String? {
+        do {
+            try await backend.financeGroups.transferOwnership(ofGroup: group.id, to: member.userID)
+            group.ownerID = member.userID
+            try? modelContext.save()
+            await loadMembers()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    private func remove(_ member: RemoteFinanceGroupMember) async -> String? {
+        do {
+            try await backend.financeGroups.removeMember(userID: member.userID, fromGroup: group.id)
+            await loadMembers()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    private func saveDetails() {
+        guard canManage else { return }
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return }
+        var changed = false
+        if group.name != trimmed { group.name = trimmed; changed = true }
+        if group.emoji != emoji { group.emoji = emoji; changed = true }
+        guard changed else { return }
+        try? modelContext.save()
+        Task { await FinanceGroupSyncEngine.shared.pushLocalChanges(in: modelContext) }
+    }
+
+    private func leave() async {
+        isLeaving = true
+        defer { isLeaving = false }
+        do {
+            try await FinanceGroupSyncEngine.shared.leave(group: group, in: modelContext)
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+// Der Code fuer neue Mitglieder -- wie bei den Listen: mit der Rolle, die neue Mitglieder
+// bekommen, und ohne eigenes "Link kopieren", das bietet das Teilen-Blatt selbst an.
+struct FinanceGroupInviteView: View {
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
+
+    let group: FinanceGroup
+
+    @State private var role: RemoteShoppingRole = .editor
+    @State private var invite: FinanceGroupInvite?
+    @State private var isWorking = false
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+
+    private var backend: BackendEnvironment { .shared }
+
+    var body: some View {
+        Form {
+            if isLoading {
+                Section {
+                    HStack {
+                        Spacer()
+                        ProgressView()
+                        Spacer()
+                    }
+                }
+            } else if let invite, let url = invite.url {
+                Section {
+                    Text(InviteCode.spaced(invite.code))
+                        .font(.system(.largeTitle, design: .rounded, weight: .semibold))
+                        .monospacedDigit()
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+
+                Section {
+                    ShareLink(item: url) {
+                        Label("Link teilen", systemImage: "square.and.arrow.up")
+                    }
+                } footer: {
+                    Text("Gültig bis \(invite.expiresAt.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat))). Der Code kann von mehreren Personen benutzt werden.")
+                }
+
+                Section {
+                    rolePicker
+                } header: {
+                    Text("Wer neu beitritt")
+                } footer: {
+                    Text("Gilt für alle, die ab jetzt beitreten. Wer schon dabei ist, behält seine Rechte – die lassen sich je Person ändern.")
+                }
+
+                Section {
+                    Button {
+                        Task { await createInvite() }
+                    } label: {
+                        if isWorking {
+                            ProgressView()
+                        } else {
+                            Label("Neuen Code erstellen", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                    }
+                    .disabled(isWorking)
+
+                    DestructiveRowButton(title: "Einladung zurückziehen", systemImage: "link.badge.plus") {
+                        Task { await revokeInvite() }
+                    }
+                    .disabled(isWorking)
+                }
+            } else {
+                Section {
+                    rolePicker
+                } header: {
+                    Text("Wer den Link öffnet")
+                } footer: {
+                    Text("Der Code gilt sieben Tage und kann von mehreren Personen benutzt werden.")
+                }
+
+                Section {
+                    Button {
+                        Task { await createInvite() }
+                    } label: {
+                        if isWorking {
+                            ProgressView()
+                        } else {
+                            Label("Einladungscode erstellen", systemImage: "link.badge.plus")
+                        }
+                    }
+                    .disabled(isWorking || !backend.isConfigured)
+                }
+            }
+        }
+        .navigationTitle("Einladen")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await loadInvite() }
+        .onChange(of: role) { _, newRole in
+            guard let invite, invite.role != newRole else { return }
+            Task { await updateRole(newRole) }
+        }
+        .alert("Das hat nicht geklappt", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage ?? "")
+        }
+    }
+
+    private var rolePicker: some View {
+        Picker("Rolle", selection: $role) {
+            Text(RemoteShoppingRole.editor.displayName).tag(RemoteShoppingRole.editor)
+            Text(RemoteShoppingRole.viewer.displayName).tag(RemoteShoppingRole.viewer)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .disabled(isWorking)
+    }
+
+    private func loadInvite() async {
+        defer { isLoading = false }
+        guard backend.isConfigured else { return }
+        do {
+            invite = try await backend.financeGroups.activeInvite(forGroup: group.id)
+            if let invite { role = invite.role }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func createInvite() async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            invite = try await backend.financeGroups.createInvite(groupID: group.id, role: role)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func updateRole(_ newRole: RemoteShoppingRole) async {
+        guard let invite else { return }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await backend.financeGroups.setInviteRole(newRole, code: invite.code)
+            self.invite?.role = newRole
+        } catch {
+            role = invite.role
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func revokeInvite() async {
+        guard let invite else { return }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await backend.financeGroups.revokeInvite(code: invite.code)
+            self.invite = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+// Wie die Kategorien der Gruppe in den eigenen Finanzen heissen. Aufgezaehlt wird, was in den
+// Buchungen der Gruppe vorkommt; die Wahl gilt fuer die eigenen Anteile -- auch rueckwirkend,
+// der Spiegel zieht sie nach.
+struct FinanceGroupCategoryRulesView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
+    @Query private var transactions: [FinanceGroupTransaction]
+    @Query private var rules: [FinanceGroupCategoryRule]
+
+    let group: FinanceGroup
+
+    init(group: FinanceGroup) {
+        self.group = group
+        let groupID = group.id
+        _transactions = Query(filter: #Predicate<FinanceGroupTransaction> { $0.groupID == groupID })
+        _rules = Query(filter: #Predicate<FinanceGroupCategoryRule> { $0.groupID == groupID })
+    }
+
+    private var groupCategories: [String] {
+        Array(Set(transactions.map(\.category).filter { !$0.isEmpty })).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    var body: some View {
+        Form {
+            if groupCategories.isEmpty {
+                Section {
+                    Text("Die Gruppe hat noch keine Buchungen mit Kategorie.")
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Section {
+                    ForEach(groupCategories, id: \.self) { groupCategory in
+                        Picker(selection: binding(for: groupCategory)) {
+                            Text("Keine Kategorie").tag("")
+                            ForEach(categories) { category in
+                                Text(verbatim: "\(category.emoji) \(category.name)").tag(category.name)
+                            }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(groupCategory)
+                                if let rule = rule(for: groupCategory), rule.isAutomatic {
+                                    Text("Automatisch zugeordnet – bitte prüfen")
+                                        .font(.caption)
+                                        .foregroundStyle(.orange)
+                                }
+                            }
+                        }
+                    }
+                } header: {
+                    Text("In der Gruppe → bei dir")
+                } footer: {
+                    Text("Gibt es die Kategorie bei dir nicht, wird die ähnlichste gewählt – anhand des Namens und, wenn nötig, mit dem Modell auf dem Gerät. Deine Wahl gilt auch für bestehende Buchungen.")
+                }
+            }
+        }
+        .navigationTitle("Kategorien")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func rule(for groupCategory: String) -> FinanceGroupCategoryRule? {
+        rules.first { $0.groupCategory == groupCategory }
+    }
+
+    private func binding(for groupCategory: String) -> Binding<String> {
+        Binding(
+            get: {
+                if let rule = rule(for: groupCategory) { return rule.ownCategory }
+                return FinanceGroupCategoryMatcher.exactMatch(groupCategory, in: categories.map(\.name)) ?? ""
+            },
+            set: { newValue in
+                // Eine Wahl von Hand -- auch dieselbe wie die automatische -- macht die Regel zur
+                // eigenen; damit verschwindet der Hinweis zum Pruefen.
+                let existing = rules.filter { $0.groupCategory == groupCategory }
+                if let first = existing.first {
+                    first.ownCategory = newValue
+                    first.isAutomatic = false
+                    for duplicate in existing.dropFirst() { modelContext.delete(duplicate) }
+                } else {
+                    modelContext.insert(FinanceGroupCategoryRule(groupID: group.id, groupCategory: groupCategory, ownCategory: newValue))
+                }
+                try? modelContext.save()
+                Task { await FinanceGroupSyncEngine.shared.pushLocalChanges(in: modelContext) }
+            }
+        )
+    }
+}

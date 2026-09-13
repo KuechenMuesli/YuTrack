@@ -195,6 +195,7 @@ nonisolated struct SupabaseFinanceGroupCategoryRuleRow: Codable, Sendable {
         try container.encode(group_id, forKey: .group_id)
         try container.encode(group_category, forKey: .group_category)
         try container.encode(own_category, forKey: .own_category)
+        try container.encode(is_automatic, forKey: .is_automatic)
         try container.encode(deleted_at, forKey: .deleted_at)
     }
 
@@ -203,6 +204,7 @@ nonisolated struct SupabaseFinanceGroupCategoryRuleRow: Codable, Sendable {
     var group_id: UUID
     var group_category: String
     var own_category: String
+    var is_automatic: Bool?
     var updated_at: Date?
     var deleted_at: Date?
 
@@ -212,6 +214,7 @@ nonisolated struct SupabaseFinanceGroupCategoryRuleRow: Codable, Sendable {
         group_id = value.groupID
         group_category = value.groupCategory
         own_category = value.ownCategory
+        is_automatic = value.isAutomatic
         updated_at = nil
         deleted_at = value.deletedAt
     }
@@ -219,7 +222,8 @@ nonisolated struct SupabaseFinanceGroupCategoryRuleRow: Codable, Sendable {
     var remote: RemoteFinanceGroupCategoryRule {
         RemoteFinanceGroupCategoryRule(
             id: id, ownerID: owner_id, groupID: group_id, groupCategory: group_category,
-            ownCategory: own_category, updatedAt: updated_at ?? Date.distantPast, deletedAt: deleted_at
+            ownCategory: own_category, isAutomatic: is_automatic ?? false,
+            updatedAt: updated_at ?? Date.distantPast, deletedAt: deleted_at
         )
     }
 }

@@ -51,6 +51,11 @@ final class FinanceGroupSyncEngine {
         await refreshMembers(groupIDs: groupIDs, userID: userID)
 
         FinanceGroupMirror.reconcile(userID: userID, mirrored: &state.mirrored, in: modelContext)
+        // Was sich nicht beim Namen zuordnen liess, bekommt jetzt seine Kategorie -- danach
+        // zieht der Spiegel sie nach. Das Modell braucht einen `await`, deshalb nicht im Spiegel.
+        if await FinanceGroupCategoryResolver.resolvePending(in: modelContext) {
+            FinanceGroupMirror.reconcile(userID: userID, mirrored: &state.mirrored, in: modelContext)
+        }
 
         guard persist(modelContext) else {
             passMarks = SyncPassMarks()
@@ -114,6 +119,15 @@ final class FinanceGroupSyncEngine {
         // Ein eigener Anteil, gerade hier angelegt, soll sofort im eigenen Konto stehen -- nicht
         // erst beim naechsten Takt.
         FinanceGroupMirror.reconcile(userID: userID, mirrored: &state.mirrored, in: modelContext)
+        if await FinanceGroupCategoryResolver.resolvePending(in: modelContext) {
+            FinanceGroupMirror.reconcile(userID: userID, mirrored: &state.mirrored, in: modelContext)
+            // Die eben entstandene Zuordnung soll mit hinaus, sonst waere sie beim naechsten
+            // Takt nur hier.
+            let rules = keyed(FinanceGroupCategoryRule.self, \.id, in: modelContext)
+            await pushPending(local: rules.mapValues(Self.fingerprint(of:)), state: &state.categoryRules, kind: .categoryRules) { ids in
+                try await self.backend.financeGroups.upsert(categoryRules: ids.compactMap { rules[$0] }.map { Self.payload(of: $0, userID: userID) })
+            }
+        }
         _ = persist(modelContext)
         state.save(for: userID)
 
@@ -396,6 +410,7 @@ final class FinanceGroupSyncEngine {
             rule.groupID = payload.groupID
             rule.groupCategory = payload.groupCategory
             rule.ownCategory = payload.ownCategory
+            rule.isAutomatic = payload.isAutomatic
             state.categoryRules[id] = Self.fingerprint(of: payload)
             tally.applied += 1
         }
@@ -604,17 +619,17 @@ final class FinanceGroupSyncEngine {
     }
 
     private static func fingerprint(of rule: FinanceGroupCategoryRule) -> String {
-        ShoppingSyncFingerprint.digest([rule.groupID.uuidString, rule.groupCategory, rule.ownCategory])
+        ShoppingSyncFingerprint.digest([rule.groupID.uuidString, rule.groupCategory, rule.ownCategory, rule.isAutomatic ? "1" : "0"])
     }
 
     private static func fingerprint(of payload: RemoteFinanceGroupCategoryRule) -> String {
-        ShoppingSyncFingerprint.digest([payload.groupID.uuidString, payload.groupCategory, payload.ownCategory])
+        ShoppingSyncFingerprint.digest([payload.groupID.uuidString, payload.groupCategory, payload.ownCategory, payload.isAutomatic ? "1" : "0"])
     }
 
     private static func payload(of rule: FinanceGroupCategoryRule, userID: UUID) -> RemoteFinanceGroupCategoryRule {
         RemoteFinanceGroupCategoryRule(
             id: rule.id, ownerID: userID, groupID: rule.groupID, groupCategory: rule.groupCategory,
-            ownCategory: rule.ownCategory, updatedAt: Date(), deletedAt: nil
+            ownCategory: rule.ownCategory, isAutomatic: rule.isAutomatic, updatedAt: Date(), deletedAt: nil
         )
     }
 

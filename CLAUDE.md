@@ -1538,11 +1538,16 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
   von aussen verschwundenen Gruppe bleiben die Buchungen** (`detach`).
   **Die Kategorie der Spiegelung bestimmt der Nutzer selbst** (`FinanceGroupCategoryRule`, je
   Person und Gruppe, ueber den Server abgeglichen -- lokal allein liefen zwei Geraete mit
-  verschiedenen Zuordnungen gegeneinander). Ohne Regel dieselbe Kategorie, wenn es sie bei ihm
-  gibt, sonst **"Gruppe"** (👥, einmalig angelegt) -- ausdruecklich und nicht "keine": eine
-  Buchung ohne Kategorie stand leer vorn in Liste und Kuchen und sah aus wie zufaellig
-  einsortiert. Die Gruppe zeigt oben "Kategorien zuordnen", solange Kategorien ohne Regel und
-  ohne Namensvetter vorkommen; der Spiegel zieht eine geaenderte Regel bei allen Anteilen nach.
+  verschiedenen Zuordnungen gegeneinander). Ohne Regel die gleichnamige Kategorie; gibt es die
+  nicht, sucht `FinanceGroupCategoryResolver` die **aehnlichste** (`FinanceGroupCategoryMatcher`:
+  gleicher Name, gemeinsame Woerter -- "Essen" trifft "Essen gehen" --, dann das Modell auf dem
+  Geraet mit den Buchungstiteln als Beispiel) und schreibt sie als **automatische** Regel fest
+  (`isAutomatic`), damit alle Geraete dasselbe sagen und das Modell nicht bei jedem Takt gefragt
+  wird. Findet auch das Modell nichts: "Sonstiges", sonst keine. Die Gruppe zeigt "Kategorien
+  pruefen" mit allen automatischen Zuordnungen, bis der Nutzer sie einmal selbst gewaehlt hat.
+  **Keine Wortvektoren** (`NLEmbedding`) dafuer: fuer einzelne deutsche Kategorienamen lieferten
+  sie Abstaende ohne Bedeutung -- "tanken" lag naeher an "essen gehen" als an "auto". Und keine
+  Auffangkategorie: eine erfundene Kategorie "Gruppe" war ausdruecklich nicht gewollt.
 - **Rollen wie bei den Listen**: Eigentuemer, Admin, Bearbeiter, Leser (`RemoteShoppingRole`,
   bewusst derselbe Typ, damit `ShoppingMemberDetailView` fuer beide dient -- `subject: .group`
   tauscht nur die Woerter). Leser sehen, Bearbeiter buchen, Admins laden ein, verwalten

@@ -114,10 +114,13 @@ final class FinanceGroupCategoryRule {
     var groupID: UUID = UUID()
     var groupCategory: String = ""
     var ownCategory: String = ""
+    // Von selbst entstanden (Namensvergleich oder Modell) -- die Gruppe zeigt solche zum Pruefen.
+    var isAutomatic: Bool = false
 
-    init(groupID: UUID, groupCategory: String, ownCategory: String) {
+    init(groupID: UUID, groupCategory: String, ownCategory: String, isAutomatic: Bool = false) {
         self.groupID = groupID
         self.groupCategory = groupCategory
         self.ownCategory = ownCategory
+        self.isAutomatic = isAutomatic
     }
 }

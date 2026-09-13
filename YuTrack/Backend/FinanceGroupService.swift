@@ -63,6 +63,7 @@ nonisolated struct RemoteFinanceGroupCategoryRule: Codable, Equatable, Sendable,
     var groupID: UUID
     var groupCategory: String
     var ownCategory: String
+    var isAutomatic: Bool
     var updatedAt: Date
     var deletedAt: Date?
 

@@ -15,7 +15,6 @@ struct FinanceGroupDetailView: View {
     @Query private var allTransactions: [FinanceGroupTransaction]
     @Query private var allShares: [FinanceGroupShare]
     @Query private var categoryRules: [FinanceGroupCategoryRule]
-    @Query(sort: \TransactionCategory.sortOrder) private var ownCategories: [TransactionCategory]
 
     @State private var tab: Tab = .all
     @State private var searchText = ""
@@ -51,14 +50,18 @@ struct FinanceGroupDetailView: View {
 
     private var canEdit: Bool { directory.canEdit(group.id) }
 
-    // Kategorien der Gruppe, die bei dieser Person weder eine Regel noch einen Namensvetter haben
-    // -- deren Anteile landen in "Gruppe", und das soll man sehen, nicht raten.
-    private var unresolvedCategories: [String] {
-        let ruled = Set(categoryRules.map(\.groupCategory))
-        let own = Set(ownCategories.map(\.name))
-        return Array(Set(allTransactions.map(\.category)))
-            .filter { !$0.isEmpty && !ruled.contains($0) && !own.contains($0) }
-            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    // Kategorien, die von selbst zugeordnet wurden (oder gar nicht): das soll man sehen und
+    // bestaetigen, nicht erst in den eigenen Buchungen entdecken.
+    private var automaticMappings: [String] {
+        let used = Set(allTransactions.map(\.category))
+        return categoryRules
+            .filter { $0.isAutomatic && used.contains($0.groupCategory) }
+            .sorted { $0.groupCategory.localizedStandardCompare($1.groupCategory) == .orderedAscending }
+            .map { rule in
+                rule.ownCategory.isEmpty
+                    ? String(format: String(localized: "%@ → keine Kategorie"), rule.groupCategory)
+                    : "\(rule.groupCategory) → \(rule.ownCategory)"
+            }
     }
 
     private var sharesByTransaction: [UUID: [FinanceGroupShare]] {
@@ -108,16 +111,16 @@ struct FinanceGroupDetailView: View {
                     .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
             }
 
-            if !unresolvedCategories.isEmpty {
+            if !automaticMappings.isEmpty {
                 Section {
                     NavigationLink {
                         FinanceGroupCategoryRulesView(group: group)
                     } label: {
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Kategorien zuordnen")
+                                Text("Kategorien prüfen")
                                     .font(.subheadline.weight(.semibold))
-                                Text("Deine Anteile aus \(unresolvedCategories.joined(separator: ", ")) stehen bei dir unter „Gruppe“.")
+                                Text(verbatim: automaticMappings.joined(separator: " · "))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }

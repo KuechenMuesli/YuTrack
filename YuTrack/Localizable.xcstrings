@@ -8481,16 +8481,6 @@
         }
       }
     },
-    "Ohne Zuordnung bekommt dein Anteil dieselbe Kategorie, wenn es sie bei dir gibt – sonst keine." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Without a mapping your share gets the same category if you have it – otherwise none."
-          }
-        }
-      }
-    },
     "OK" : {
       "localizations" : {
         "en" : {
@@ -10889,42 +10879,42 @@
         }
       }
     },
-    "Kategorien zuordnen" : {
+    "Kategorien prüfen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Map categories"
+            "value" : "Check categories"
           }
         }
       }
     },
-    "Deine Anteile aus %@ stehen bei dir unter „Gruppe“." : {
+    "%@ → keine Kategorie" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your shares from %@ are filed under “Group” for you."
+            "value" : "%@ → no category"
           }
         }
       }
     },
-    "Noch nicht zugeordnet" : {
+    "Automatisch zugeordnet – bitte prüfen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not mapped yet"
+            "value" : "Mapped automatically – please check"
           }
         }
       }
     },
-    "Ohne Zuordnung bekommt dein Anteil dieselbe Kategorie, wenn es sie bei dir gibt – sonst landet er unter „Gruppe“. Eine Änderung gilt auch für bestehende Buchungen." : {
+    "Gibt es die Kategorie bei dir nicht, wird die ähnlichste gewählt – anhand des Namens und, wenn nötig, mit dem Modell auf dem Gerät. Deine Wahl gilt auch für bestehende Buchungen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Without a mapping your share gets the same category if you have it – otherwise it goes under “Group”. A change also applies to existing bookings."
+            "value" : "If you don't have the category, the closest one is chosen – by name and, if needed, with the on-device model. Your choice also applies to existing bookings."
           }
         }
       }

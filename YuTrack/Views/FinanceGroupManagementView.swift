@@ -431,20 +431,16 @@ struct FinanceGroupCategoryRulesView: View {
                     ForEach(groupCategories, id: \.self) { groupCategory in
                         Picker(selection: binding(for: groupCategory)) {
                             Text("Keine Kategorie").tag("")
-                            if !categories.contains(where: { $0.name == FinanceGroupMirror.fallbackCategoryName }) {
-                                Text(verbatim: "\(FinanceGroupMirror.fallbackCategoryEmoji) \(FinanceGroupMirror.fallbackCategoryName)")
-                                    .tag(FinanceGroupMirror.fallbackCategoryName)
-                            }
                             ForEach(categories) { category in
                                 Text(verbatim: "\(category.emoji) \(category.name)").tag(category.name)
                             }
                         } label: {
-                            HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
                                 Text(groupCategory)
-                                if !isResolved(groupCategory) {
-                                    Image(systemName: "exclamationmark.circle.fill")
+                                if let rule = rule(for: groupCategory), rule.isAutomatic {
+                                    Text("Automatisch zugeordnet – bitte prüfen")
+                                        .font(.caption)
                                         .foregroundStyle(.orange)
-                                        .accessibilityLabel("Noch nicht zugeordnet")
                                 }
                             }
                         }
@@ -452,7 +448,7 @@ struct FinanceGroupCategoryRulesView: View {
                 } header: {
                     Text("In der Gruppe → bei dir")
                 } footer: {
-                    Text("Ohne Zuordnung bekommt dein Anteil dieselbe Kategorie, wenn es sie bei dir gibt – sonst landet er unter „Gruppe“. Eine Änderung gilt auch für bestehende Buchungen.")
+                    Text("Gibt es die Kategorie bei dir nicht, wird die ähnlichste gewählt – anhand des Namens und, wenn nötig, mit dem Modell auf dem Gerät. Deine Wahl gilt auch für bestehende Buchungen.")
                 }
             }
         }
@@ -460,20 +456,23 @@ struct FinanceGroupCategoryRulesView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func isResolved(_ groupCategory: String) -> Bool {
-        rules.contains { $0.groupCategory == groupCategory } || categories.contains { $0.name == groupCategory }
+    private func rule(for groupCategory: String) -> FinanceGroupCategoryRule? {
+        rules.first { $0.groupCategory == groupCategory }
     }
 
     private func binding(for groupCategory: String) -> Binding<String> {
         Binding(
             get: {
-                if let rule = rules.first(where: { $0.groupCategory == groupCategory }) { return rule.ownCategory }
-                return categories.contains { $0.name == groupCategory } ? groupCategory : FinanceGroupMirror.fallbackCategoryName
+                if let rule = rule(for: groupCategory) { return rule.ownCategory }
+                return FinanceGroupCategoryMatcher.exactMatch(groupCategory, in: categories.map(\.name)) ?? ""
             },
             set: { newValue in
+                // Eine Wahl von Hand -- auch dieselbe wie die automatische -- macht die Regel zur
+                // eigenen; damit verschwindet der Hinweis zum Pruefen.
                 let existing = rules.filter { $0.groupCategory == groupCategory }
                 if let first = existing.first {
                     first.ownCategory = newValue
+                    first.isAutomatic = false
                     for duplicate in existing.dropFirst() { modelContext.delete(duplicate) }
                 } else {
                     modelContext.insert(FinanceGroupCategoryRule(groupID: group.id, groupCategory: groupCategory, ownCategory: newValue))

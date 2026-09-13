@@ -27,7 +27,7 @@ enum FinanceGroupMirror {
             ((try? modelContext.fetch(FetchDescriptor<FinanceGroup>())) ?? []).map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
-        var mapping = CategoryMapping(in: modelContext)
+        let mapping = CategoryMapping(in: modelContext)
 
         let mirrors = ((try? modelContext.fetch(
             FetchDescriptor<Transaction>(predicate: #Predicate { $0.groupShareID != nil })
@@ -52,7 +52,7 @@ enum FinanceGroupMirror {
             guard let transaction = transactionsByID[share.transactionID] else { continue }
             let title = title(for: transaction, group: groupsByID[transaction.groupID])
             let amount = -abs(share.amount)
-            let category = mapping.ownCategory(for: transaction.category, in: transaction.groupID, creatingFallbackIn: modelContext)
+            let category = mapping.ownCategory(for: transaction.category, in: transaction.groupID)
 
             if let mirror = mirrorsByShare[share.id] {
                 if mirror.title != title { mirror.title = title }
@@ -96,18 +96,12 @@ enum FinanceGroupMirror {
         return "\(base) · \(group.name)"
     }
 
-    // Alles, was sich nicht zuordnen laesst, landet in **einer** eigenen Kategorie -- ausdruecklich
-    // und sichtbar, nicht in "keiner": ohne Kategorie stand die Buchung leer in Liste und Kuchen
-    // und sah aus wie zufaellig einsortiert. Von hier aus ordnet man sie ueber die Regeln um.
-    static let fallbackCategoryName = String(localized: "Gruppe")
-    static let fallbackCategoryEmoji = "👥"
-
-    // Welche eigene Kategorie eine Kategorie der Gruppe bekommt: die Zuordnung der Person, sonst
-    // dieselbe, wenn es sie bei ihr gibt, sonst "Gruppe".
+    // Welche eigene Kategorie eine Kategorie der Gruppe bekommt: die Zuordnung der Person (von
+    // Hand oder automatisch, siehe `FinanceGroupCategoryResolver`), sonst die gleichnamige, sonst
+    // vorerst keine -- bis der Resolver sie gefunden hat.
     struct CategoryMapping {
         private let rules: [UUID: [String: String]]
-        private var ownCategories: Set<String>
-        private var highestSortOrder: Int
+        private let ownCategories: [String]
 
         init(in modelContext: ModelContext) {
             var rules: [UUID: [String: String]] = [:]
@@ -115,35 +109,60 @@ enum FinanceGroupMirror {
                 rules[rule.groupID, default: [:]][rule.groupCategory] = rule.ownCategory
             }
             self.rules = rules
-            let categories = (try? modelContext.fetch(FetchDescriptor<TransactionCategory>())) ?? []
-            ownCategories = Set(categories.map(\.name))
-            highestSortOrder = categories.map(\.sortOrder).max() ?? -1
-        }
-
-        // Ob eine Kategorie der Gruppe ohne Regel bei dieser Person auskommt.
-        func isResolved(_ groupCategory: String, in groupID: UUID) -> Bool {
-            rules[groupID]?[groupCategory] != nil || ownCategories.contains(groupCategory)
+            ownCategories = ((try? modelContext.fetch(FetchDescriptor<TransactionCategory>())) ?? []).map(\.name)
         }
 
         func ownCategory(for groupCategory: String, in groupID: UUID) -> String {
             if let mapped = rules[groupID]?[groupCategory] { return mapped }
-            if groupCategory.isEmpty { return "" }
-            return ownCategories.contains(groupCategory) ? groupCategory : FinanceGroupMirror.fallbackCategoryName
+            return FinanceGroupCategoryMatcher.exactMatch(groupCategory, in: ownCategories) ?? ""
         }
+    }
+}
 
-        // Dasselbe, legt aber die Kategorie "Gruppe" an, sobald sie zum ersten Mal gebraucht wird.
-        mutating func ownCategory(for groupCategory: String, in groupID: UUID, creatingFallbackIn modelContext: ModelContext) -> String {
-            let name = ownCategory(for: groupCategory, in: groupID)
-            if name == FinanceGroupMirror.fallbackCategoryName, !ownCategories.contains(name) {
-                highestSortOrder += 1
-                modelContext.insert(TransactionCategory(
-                    name: name,
-                    emoji: FinanceGroupMirror.fallbackCategoryEmoji,
-                    sortOrder: highestSortOrder
-                ))
-                ownCategories.insert(name)
-            }
-            return name
+// Findet fuer Kategorien der Gruppe, die bei dieser Person weder eine Regel noch einen
+// Namensvetter haben, die passende eigene -- und schreibt sie als automatische Regel fest, damit
+// alle Geraete dasselbe sagen und das Modell nicht bei jedem Takt gefragt wird. Gibt zurueck, ob
+// etwas entstanden ist.
+@MainActor
+enum FinanceGroupCategoryResolver {
+    static func resolvePending(in modelContext: ModelContext) async -> Bool {
+        let transactions = (try? modelContext.fetch(FetchDescriptor<FinanceGroupTransaction>())) ?? []
+        let rules = (try? modelContext.fetch(FetchDescriptor<FinanceGroupCategoryRule>())) ?? []
+        let ownCategories = ((try? modelContext.fetch(FetchDescriptor<TransactionCategory>())) ?? []).map(\.name)
+        guard !ownCategories.isEmpty else { return false }
+
+        let ruled = Set(rules.map { "\($0.groupID)|\($0.groupCategory)" })
+        var pending: [String: (groupID: UUID, category: String, titles: [String])] = [:]
+        for transaction in transactions where !transaction.category.isEmpty {
+            let key = "\(transaction.groupID)|\(transaction.category)"
+            guard !ruled.contains(key) else { continue }
+            guard FinanceGroupCategoryMatcher.exactMatch(transaction.category, in: ownCategories) == nil else { continue }
+            pending[key, default: (transaction.groupID, transaction.category, [])].titles.append(transaction.title)
         }
+        guard !pending.isEmpty else { return false }
+
+        var created = false
+        for item in pending.values {
+            let match = await FinanceGroupCategoryMatcher.resolve(
+                groupCategory: item.category,
+                sampleTitles: item.titles,
+                ownCategories: ownCategories,
+                classify: { text, candidates in
+                    await FoundationFinanceCategoryClassifier.classify(text: text, categoryNames: candidates, fallbackName: "Keine")
+                }
+            )
+            // Findet auch das Modell nichts, bleibt "Sonstiges", wenn es das gibt -- und sonst
+            // eine Regel ohne Kategorie, damit nicht bei jedem Takt erneut gefragt wird. Die Gruppe
+            // zeigt beides zum Pruefen.
+            let chosen = match ?? ownCategories.first { FinanceGroupCategoryMatcher.normalized($0) == "sonstiges" } ?? ""
+            modelContext.insert(FinanceGroupCategoryRule(
+                groupID: item.groupID,
+                groupCategory: item.category,
+                ownCategory: chosen,
+                isAutomatic: true
+            ))
+            created = true
+        }
+        return created
     }
 }

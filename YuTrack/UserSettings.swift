@@ -173,6 +173,9 @@ class UserSettings {
     var ageYears: Int = 0
     var profileSex: String = "Andere"
     var activityFactor: Double = 1.35
+    // Wie schnell es gehen soll, in Prozent des Koerpergewichts je Woche. Der Anteil und nicht
+    // das Kilogramm: ein Kilo je Woche ist fuer 60 kg etwas anderes als fuer 110 kg.
+    var weeklyWeightChangePercent: Double = 0
     var financeRequiresBiometrics: Bool = false
     var healthExportEnabled: Bool = false
 
@@ -282,6 +285,7 @@ class UserSettings {
         ageYears: Int = 0,
         profileSex: String = "Andere",
         activityFactor: Double = 1.35,
+        weeklyWeightChangePercent: Double = 0,
         financeRequiresBiometrics: Bool = false,
         appearance: AppAppearance = .system,
         theme: AppTheme = .standard,
@@ -295,6 +299,7 @@ class UserSettings {
         self.ageYears = ageYears
         self.profileSex = profileSex
         self.activityFactor = activityFactor
+        self.weeklyWeightChangePercent = weeklyWeightChangePercent
         self.financeRequiresBiometrics = financeRequiresBiometrics
         self.appearanceValue = appearance
         self.themeValue = theme

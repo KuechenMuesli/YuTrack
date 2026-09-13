@@ -93,7 +93,8 @@ struct SettingsView: View {
             heightCentimeters: userSettings?.heightCentimeters ?? 0,
             ageYears: userSettings?.ageYears ?? 0,
             sex: ProfileSex(rawValue: userSettings?.profileSex ?? "") ?? .other,
-            activityFactor: userSettings?.activityFactor ?? ActivityLevel.light.factor
+            activityFactor: userSettings?.activityFactor ?? ActivityLevel.light.factor,
+            weeklyChangePercent: userSettings?.weeklyWeightChangePercent ?? 0
         )
     }
 
@@ -420,8 +421,13 @@ struct SettingsView: View {
                 } header: {
                     Text("Aktivität")
                 } footer: {
-                    Text("Wird nur genutzt, solange noch keine vollständig geloggten Tage vorliegen. Danach wird dein Erhaltungsbedarf aus Gewichtsverlauf und Kalorienhistorie berechnet.")
+                    Text("Aus Größe, Gewicht, Alter und Aktivität wird dein Erhaltungsbedarf geschätzt (Mifflin-St Jeor). Gewichtsverlauf und Protokoll verfeinern ihn, können ihn aber nicht beliebig weit verschieben.")
                 }
+
+                WeeklyChangeRateSection(
+                    settings: bindableSettings,
+                    currentWeight: latestWeightLogs.first?.weightKilograms
+                )
 
                 Section {
                     NavigationLink {
@@ -1036,6 +1042,96 @@ private struct WeightGoalSection: View {
                         .foregroundStyle(.secondary)
                 }
             }
+        }
+    }
+}
+
+// Wie schnell es gehen soll. Steht nur da, wenn es eine Richtung gibt -- wer sein Gewicht halten
+// will, hat kein Tempo einzustellen, und eine Zeile dafuer waere eine Frage ohne Sinn.
+//
+// In Prozent des Koerpergewichts je Woche, nicht in Kilogramm: darauf beziehen sich die
+// Empfehlungen, und ein Kilo ist fuer 60 kg etwas anderes als fuer 110 kg. Das Kilogramm steht
+// trotzdem daneben -- es ist die Zahl, die man auf der Waage sieht.
+private struct WeeklyChangeRateSection: View {
+    @Environment(\.measurementSystem) private var measurementSystem
+    @Bindable var settings: UserSettings
+    let currentWeight: Double?
+
+    private var direction: WeightGoalDirection {
+        guard let currentWeight, settings.targetWeightKilograms > 0 else { return .maintain }
+        return NutritionTargetCalculator.goalDirection(
+            currentWeight: currentWeight,
+            targetWeight: settings.targetWeightKilograms
+        )
+    }
+
+    private var effectivePercent: Double {
+        WeeklyWeightChangeRate.effective(settings.weeklyWeightChangePercent, for: direction)
+    }
+
+    private var isRecommended: Bool {
+        settings.weeklyWeightChangePercent <= 0
+            || abs(effectivePercent - WeeklyWeightChangeRate.default(for: direction)) < 0.001
+    }
+
+    private var percentBinding: Binding<Double> {
+        Binding(
+            get: { effectivePercent },
+            set: { settings.weeklyWeightChangePercent = WeeklyWeightChangeRate.clamped($0, for: direction) }
+        )
+    }
+
+    var body: some View {
+        if direction != .maintain, let currentWeight {
+            Section {
+                Stepper(
+                    value: percentBinding,
+                    in: WeeklyWeightChangeRate.minimum...WeeklyWeightChangeRate.maximum(for: direction),
+                    step: 0.05
+                ) {
+                    LabeledContent(direction == .lose ? "Abnehmen" : "Zunehmen") {
+                        Text(effectivePercent.formatted(.percent.scale(1).precision(.fractionLength(0...2))))
+                            .monospacedDigit()
+                        + Text(verbatim: " / ")
+                        + Text("Woche")
+                    }
+                }
+
+                LabeledContent("Entspricht") {
+                    Text(kilogramsText)
+                        .monospacedDigit()
+                }
+
+                if !isRecommended {
+                    Button("Auf Empfehlung zurücksetzen") {
+                        settings.weeklyWeightChangePercent = 0
+                    }
+                }
+            } header: {
+                Text("Tempo")
+            } footer: {
+                Text(footer)
+            }
+        }
+    }
+
+    private var kilogramsText: String {
+        guard let currentWeight else { return "" }
+        let kilograms = WeeklyWeightChangeRate.kilogramsPerWeek(percent: effectivePercent, bodyWeight: currentWeight)
+        return String(
+            format: String(localized: "etwa %@ pro Woche"),
+            BodyMeasurement.formattedWeight(kilograms: kilograms, fractionDigits: 2, system: measurementSystem)
+        )
+    }
+
+    private var footer: String {
+        switch direction {
+        case .lose:
+            String(localized: "Empfohlen sind 0,5 % je Woche – schnell genug, um voranzukommen, und langsam genug, um vor allem Fett statt Muskulatur zu verlieren. Bis 1 % gilt noch als vertretbar, darüber nimmt der Muskelverlust deutlich zu. Unter deinen Grundumsatz geht die App nie.")
+        case .gain:
+            String(localized: "Empfohlen sind 0,25 % je Woche. Was darüber hinausgeht, wird überwiegend als Fett angesetzt; mehr als 0,5 % bringt beim Aufbau nichts.")
+        case .maintain:
+            ""
         }
     }
 }

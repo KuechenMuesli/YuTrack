@@ -1332,7 +1332,6 @@ private struct FinanceCategoryPieChart: View {
 
     @State private var isExpanded = false
     @State private var touchedSliceID: String?
-    @State private var scrub = ChartScrubState()
 
     private static let maxVisibleSlices = 6
     /// Ab dieser Restanzahl lohnt sich das Bündeln überhaupt.
@@ -1469,23 +1468,26 @@ private struct FinanceCategoryPieChart: View {
                     .frame(width: side * 0.5)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
-            .contentShape(Rectangle())
-            .gesture(
-                ChartScrubGesture.make(
-                    scrub,
-                    tap: { location in
+            .overlay {
+                ChartScrubRecognizer(
+                    onTap: { location in
                         handleTap(on: slice(at: location, center: center, spans: spans))
                     },
-                    scrub: { location in
+                    onScrubBegan: { location in
+                        let touched = slice(at: location, center: center, spans: spans)
+                        touchedSliceID = touched?.id
+                        handleTap(on: touched)
+                    },
+                    onScrubChanged: { location in
                         guard let touched = slice(at: location, center: center, spans: spans),
                               touchedSliceID != touched.id
                         else { return }
                         touchedSliceID = touched.id
                         moveSelection(to: touched)
                     },
-                    scrubEnded: { touchedSliceID = nil }
+                    onScrubEnded: { touchedSliceID = nil }
                 )
-            )
+            }
         }
     }
 
@@ -1784,7 +1786,6 @@ private struct FinanceIncomeExpenseLineChart: View {
     let points: [FinanceCumulativePoint]
     let activePoint: FinanceCumulativePoint?
     @Binding var selectedDate: Date?
-    @State private var scrub = ChartScrubState()
 
     var body: some View {
         let cumulativePoints = points
@@ -1843,12 +1844,12 @@ private struct FinanceIncomeExpenseLineChart: View {
                 // Liste. Das `nil` danach ist fuer `chartSelectionBinding` das Ende der Geste --
                 // die Auswahl selbst bleibt stehen.
                 .chartTapOrHoldSelection(
-                    scrub,
-                    tap: { proxy, location in
-                        proxy.selectXValue(at: location.x)
+                    tap: { proxy, x in
+                        proxy.selectXValue(at: x)
                         selectedDate = nil
                     },
-                    scrub: { proxy, location in proxy.selectXValue(at: location.x) },
+                    scrubBegan: { proxy, x in proxy.selectXValue(at: x) },
+                    scrubChanged: { proxy, x in proxy.selectXValue(at: x) },
                     scrubEnded: { _ in selectedDate = nil }
                 )
                 .chartLegend(position: .bottom)
@@ -1900,7 +1901,6 @@ private enum FixedVariableSeriesLabel {
 private struct FinanceMonthlyBalanceChart: View {
     @Environment(\.appTheme) private var theme: AppTheme
     @Binding var selectedDate: Date?
-    @State private var scrub = ChartScrubState()
     let buckets: [FinanceBalanceBucket]
     let granularity: FinanceBalanceGranularity
 
@@ -1963,12 +1963,12 @@ private struct FinanceMonthlyBalanceChart: View {
                 ])
                 .chartXSelection(value: $selectedDate)
                 .chartTapOrHoldSelection(
-                    scrub,
-                    tap: { proxy, location in
-                        proxy.selectXValue(at: location.x)
+                    tap: { proxy, x in
+                        proxy.selectXValue(at: x)
                         selectedDate = nil
                     },
-                    scrub: { proxy, location in proxy.selectXValue(at: location.x) },
+                    scrubBegan: { proxy, x in proxy.selectXValue(at: x) },
+                    scrubChanged: { proxy, x in proxy.selectXValue(at: x) },
                     scrubEnded: { _ in selectedDate = nil }
                 )
                 .chartYAxis {

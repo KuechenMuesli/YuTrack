@@ -866,13 +866,23 @@ private struct WeightTrendChartContent: View {
     @Binding var selectedRange: WeightChartRange
 
     @State private var selectedDate: Date?
-    @State private var scrub = ChartScrubState()
 
     private var selectedPoint: WeightChartSelectionPoint? {
         guard !chartData.selectionPoints.isEmpty else { return nil }
         guard let selectedDate else { return chartData.selectionPoints.last }
 
         return chartData.selectionPoints.nearest(to: selectedDate)
+    }
+
+    // Derselbe Punkt noch einmal hebt die Auswahl auf, jeder andere wird gewaehlt.
+    private func toggleSelection(_ proxy: ChartProxy, _ x: CGFloat) {
+        guard let date: Date = proxy.value(atX: x) else { return }
+        if let current = selectedDate,
+           chartData.selectionPoints.nearest(to: current)?.date == chartData.selectionPoints.nearest(to: date)?.date {
+            selectedDate = nil
+        } else {
+            selectedDate = date
+        }
     }
 
     var body: some View {
@@ -984,17 +994,9 @@ private struct WeightTrendChartContent: View {
             // Ein Tipp waehlt den Tag (derselbe noch einmal hebt auf), Halten und Ziehen wandert,
             // Ziehen allein scrollt die Seite.
             .chartTapOrHoldSelection(
-                scrub,
-                tap: { proxy, location in
-                    guard let date: Date = proxy.value(atX: location.x) else { return }
-                    if let current = selectedDate,
-                       chartData.selectionPoints.nearest(to: current)?.date == chartData.selectionPoints.nearest(to: date)?.date {
-                        selectedDate = nil
-                    } else {
-                        selectedDate = date
-                    }
-                },
-                scrub: { proxy, location in proxy.selectXValue(at: location.x) },
+                tap: { proxy, x in toggleSelection(proxy, x) },
+                scrubBegan: { proxy, x in toggleSelection(proxy, x) },
+                scrubChanged: { proxy, x in proxy.selectXValue(at: x) },
                 scrubEnded: { _ in }
             )
             .chartXAxis {
@@ -1154,12 +1156,22 @@ private struct EnergyExpenditureChartContent: View {
     @Binding var selectedRange: WeightChartRange
 
     @State private var selectedDate: Date?
-    @State private var scrub = ChartScrubState()
 
     private var selectedPoint: EnergyExpenditurePoint? {
         guard !chartData.points.isEmpty else { return nil }
         guard let selectedDate else { return chartData.points.last }
         return chartData.points.nearest(to: selectedDate)
+    }
+
+    // Derselbe Punkt noch einmal hebt die Auswahl auf, jeder andere wird gewaehlt.
+    private func toggleSelection(_ proxy: ChartProxy, _ x: CGFloat) {
+        guard let date: Date = proxy.value(atX: x) else { return }
+        if let current = selectedDate,
+           chartData.points.nearest(to: current)?.date == chartData.points.nearest(to: date)?.date {
+            selectedDate = nil
+        } else {
+            selectedDate = date
+        }
     }
 
     var body: some View {
@@ -1230,17 +1242,9 @@ private struct EnergyExpenditureChartContent: View {
             // Ein Tipp waehlt den Tag (derselbe noch einmal hebt auf), Halten und Ziehen wandert,
             // Ziehen allein scrollt die Seite.
             .chartTapOrHoldSelection(
-                scrub,
-                tap: { proxy, location in
-                    guard let date: Date = proxy.value(atX: location.x) else { return }
-                    if let current = selectedDate,
-                       chartData.points.nearest(to: current)?.date == chartData.points.nearest(to: date)?.date {
-                        selectedDate = nil
-                    } else {
-                        selectedDate = date
-                    }
-                },
-                scrub: { proxy, location in proxy.selectXValue(at: location.x) },
+                tap: { proxy, x in toggleSelection(proxy, x) },
+                scrubBegan: { proxy, x in toggleSelection(proxy, x) },
+                scrubChanged: { proxy, x in proxy.selectXValue(at: x) },
                 scrubEnded: { _ in }
             )
             .chartXAxis {
@@ -1395,12 +1399,22 @@ private struct CalorieIntakeChartContent: View {
     @Binding var selectedRange: WeightChartRange
 
     @State private var selectedDate: Date?
-    @State private var scrub = ChartScrubState()
 
     private var selectedPoint: CalorieIntakePoint? {
         guard !chartData.points.isEmpty else { return nil }
         guard let selectedDate else { return chartData.points.last }
         return chartData.points.nearest(to: selectedDate)
+    }
+
+    // Derselbe Punkt noch einmal hebt die Auswahl auf, jeder andere wird gewaehlt.
+    private func toggleSelection(_ proxy: ChartProxy, _ x: CGFloat) {
+        guard let date: Date = proxy.value(atX: x) else { return }
+        if let current = selectedDate,
+           chartData.points.nearest(to: current)?.date == chartData.points.nearest(to: date)?.date {
+            selectedDate = nil
+        } else {
+            selectedDate = date
+        }
     }
 
     var body: some View {
@@ -1495,17 +1509,9 @@ private struct CalorieIntakeChartContent: View {
             // Ein Tipp waehlt den Tag (derselbe noch einmal hebt auf), Halten und Ziehen wandert,
             // Ziehen allein scrollt die Seite.
             .chartTapOrHoldSelection(
-                scrub,
-                tap: { proxy, location in
-                    guard let date: Date = proxy.value(atX: location.x) else { return }
-                    if let current = selectedDate,
-                       chartData.points.nearest(to: current)?.date == chartData.points.nearest(to: date)?.date {
-                        selectedDate = nil
-                    } else {
-                        selectedDate = date
-                    }
-                },
-                scrub: { proxy, location in proxy.selectXValue(at: location.x) },
+                tap: { proxy, x in toggleSelection(proxy, x) },
+                scrubBegan: { proxy, x in toggleSelection(proxy, x) },
+                scrubChanged: { proxy, x in proxy.selectXValue(at: x) },
                 scrubEnded: { _ in }
             )
             .chartXAxis {

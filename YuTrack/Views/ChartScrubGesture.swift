@@ -2,76 +2,96 @@ import Charts
 import SwiftUI
 import UIKit
 
-// Diagramme in einer scrollenden Liste: ein Tipp waehlt, Halten und Ziehen wandert mit, ein
-// blosses Ziehen scrollt weiter. Die eingebaute Auswahlgeste von Charts nimmt jede Beruehrung an
-// sich -- wer nach unten zu den Buchungen wollte, musste ums Diagramm herumgreifen.
+// Diagramme in einer scrollenden Liste: ein Tipp waehlt, Halten waehlt sofort und wandert dann
+// mit dem Finger, ein blosses Ziehen scrollt weiter.
 //
-// Beide Gesten laufen nebeneinander, weil ein Tipp sonst nie faellt: ein Finger, der liegen
-// bleibt, ist fuer die Tipp-Geste bis zum Loslassen noch ein moeglicher Tipp, und die Halte-Geste
-// kaeme nie an die Reihe. Das Loslassen nach dem Halten meldet deshalb auch die Tipp-Geste --
-// `isScrubbing` bleibt bis zum naechsten Durchlauf stehen, damit der Tipp dann nichts tut.
-@MainActor
-final class ChartScrubState {
-    fileprivate var isScrubbing = false
-
-    init() {}
-}
-
-enum ChartScrubGesture {
+// Bewusst UIKit-Erkenner und keine SwiftUI-Gesten: `LongPressGesture` und `DragGesture` halten
+// die Beruehrung fest, bevor irgendetwas erkannt ist -- die Liste darunter bekam sie nie, und
+// ueber dem Diagramm liess sich nicht scrollen. Ein `UILongPressGestureRecognizer` laesst den
+// Wisch der Liste durch, solange er nicht eingerastet ist, und sperrt ihn erst danach.
+struct ChartScrubRecognizer: UIViewRepresentable {
     static let holdDuration: TimeInterval = 0.3
 
-    static func make(
-        _ state: ChartScrubState,
-        tap: @escaping (CGPoint) -> Void,
-        scrub: @escaping (CGPoint) -> Void,
-        scrubEnded: @escaping () -> Void
-    ) -> some Gesture {
-        let hold = LongPressGesture(minimumDuration: holdDuration, maximumDistance: 12)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
-            .onChanged { value in
-                guard case .second(true, let drag) = value else { return }
-                if !state.isScrubbing {
-                    state.isScrubbing = true
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.6)
-                }
-                if let drag {
-                    scrub(drag.location)
-                }
-            }
-            .onEnded { _ in
-                guard state.isScrubbing else { return }
-                scrubEnded()
-                Task { @MainActor in
-                    state.isScrubbing = false
-                }
-            }
+    var onTap: (CGPoint) -> Void
+    var onScrubBegan: (CGPoint) -> Void
+    var onScrubChanged: (CGPoint) -> Void
+    var onScrubEnded: () -> Void
 
-        let tapGesture = SpatialTapGesture(coordinateSpace: .local)
-            .onEnded { value in
-                guard !state.isScrubbing else { return }
-                tap(value.location)
-            }
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
 
-        return hold.simultaneously(with: tapGesture)
+        let hold = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.hold(_:)))
+        hold.minimumPressDuration = Self.holdDuration
+        hold.allowableMovement = 12
+        view.addGestureRecognizer(hold)
+
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tap(_:)))
+        tap.require(toFail: hold)
+        view.addGestureRecognizer(tap)
+
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.recognizer = self
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(recognizer: self)
+    }
+
+    final class Coordinator: NSObject {
+        var recognizer: ChartScrubRecognizer
+        private let haptic = UIImpactFeedbackGenerator(style: .medium)
+
+        init(recognizer: ChartScrubRecognizer) {
+            self.recognizer = recognizer
+        }
+
+        @objc func tap(_ gesture: UITapGestureRecognizer) {
+            guard gesture.state == .ended else { return }
+            recognizer.onTap(gesture.location(in: gesture.view))
+        }
+
+        @objc func hold(_ gesture: UILongPressGestureRecognizer) {
+            let location = gesture.location(in: gesture.view)
+            switch gesture.state {
+            case .began:
+                haptic.impactOccurred(intensity: 0.9)
+                recognizer.onScrubBegan(location)
+            case .changed:
+                recognizer.onScrubChanged(location)
+            case .ended, .cancelled, .failed:
+                recognizer.onScrubEnded()
+            default:
+                break
+            }
+        }
     }
 }
 
 extension View {
-    // Fuer Charts: ersetzt die eingebaute Auswahlgeste. `chartXSelection` bleibt daneben stehen,
-    // denn dort hinein schreibt `proxy.selectXValue`.
+    // Fuer Charts: legt den Erkenner ueber das Diagramm und rechnet die Beruehrung in die
+    // x-Koordinate der Zeichenflaeche um -- `selectXValue` und `value(atX:)` rechnen dort, nicht
+    // am linken Rand der Achse. `chartXSelection` bleibt daneben stehen, denn dort hinein
+    // schreibt `proxy.selectXValue`.
     func chartTapOrHoldSelection(
-        _ state: ChartScrubState,
-        tap: @escaping (ChartProxy, CGPoint) -> Void,
-        scrub: @escaping (ChartProxy, CGPoint) -> Void,
+        tap: @escaping (ChartProxy, CGFloat) -> Void,
+        scrubBegan: @escaping (ChartProxy, CGFloat) -> Void,
+        scrubChanged: @escaping (ChartProxy, CGFloat) -> Void,
         scrubEnded: @escaping (ChartProxy) -> Void
     ) -> some View {
-        chartGesture { proxy in
-            ChartScrubGesture.make(
-                state,
-                tap: { tap(proxy, $0) },
-                scrub: { scrub(proxy, $0) },
-                scrubEnded: { scrubEnded(proxy) }
-            )
+        chartOverlay { proxy in
+            GeometryReader { geometry in
+                let plotOriginX = proxy.plotFrame.map { geometry[$0].origin.x } ?? 0
+                ChartScrubRecognizer(
+                    onTap: { tap(proxy, $0.x - plotOriginX) },
+                    onScrubBegan: { scrubBegan(proxy, $0.x - plotOriginX) },
+                    onScrubChanged: { scrubChanged(proxy, $0.x - plotOriginX) },
+                    onScrubEnded: { scrubEnded(proxy) }
+                )
+            }
         }
     }
 }

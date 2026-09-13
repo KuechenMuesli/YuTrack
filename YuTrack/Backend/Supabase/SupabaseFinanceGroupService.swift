@@ -228,7 +228,96 @@ nonisolated struct SupabaseFinanceGroupCategoryRuleRow: Codable, Sendable {
     }
 }
 
+nonisolated struct SupabaseFinanceGroupCategoryRow: Codable, Sendable {
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(group_id, forKey: .group_id)
+        try container.encode(name, forKey: .name)
+        try container.encode(emoji, forKey: .emoji)
+        try container.encode(sort_order, forKey: .sort_order)
+        try container.encode(created_at, forKey: .created_at)
+        try container.encode(deleted_at, forKey: .deleted_at)
+    }
+
+    var id: UUID
+    var group_id: UUID
+    var name: String
+    var emoji: String
+    var sort_order: Int
+    var created_at: Date
+    var updated_at: Date?
+    var deleted_at: Date?
+
+    init(_ value: RemoteFinanceGroupCategory) {
+        id = value.id
+        group_id = value.groupID
+        name = value.name
+        emoji = value.emoji
+        sort_order = value.sortOrder
+        created_at = value.createdAt
+        updated_at = nil
+        deleted_at = value.deletedAt
+    }
+
+    var remote: RemoteFinanceGroupCategory {
+        RemoteFinanceGroupCategory(
+            id: id, groupID: group_id, name: name, emoji: emoji, sortOrder: sort_order,
+            createdAt: created_at, updatedAt: updated_at ?? Date.distantPast, deletedAt: deleted_at
+        )
+    }
+}
+
+nonisolated struct SupabaseFinanceGroupAttachmentRow: Codable, Sendable {
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(transaction_id, forKey: .transaction_id)
+        try container.encode(group_id, forKey: .group_id)
+        try container.encode(created_by, forKey: .created_by)
+        try container.encode(file_name, forKey: .file_name)
+        try container.encode(type_identifier, forKey: .type_identifier)
+        try container.encode(storage_path, forKey: .storage_path)
+        try container.encode(created_at, forKey: .created_at)
+        try container.encode(deleted_at, forKey: .deleted_at)
+    }
+
+    var id: UUID
+    var transaction_id: UUID
+    var group_id: UUID
+    var created_by: UUID?
+    var file_name: String
+    var type_identifier: String
+    var storage_path: String?
+    var created_at: Date
+    var updated_at: Date?
+    var deleted_at: Date?
+
+    init(_ value: RemoteFinanceGroupAttachment) {
+        id = value.id
+        transaction_id = value.transactionID
+        group_id = value.groupID
+        created_by = value.createdBy
+        file_name = value.fileName
+        type_identifier = value.typeIdentifier
+        storage_path = value.storagePath
+        created_at = value.createdAt
+        updated_at = nil
+        deleted_at = value.deletedAt
+    }
+
+    var remote: RemoteFinanceGroupAttachment {
+        RemoteFinanceGroupAttachment(
+            id: id, transactionID: transaction_id, groupID: group_id, createdBy: created_by,
+            fileName: file_name, typeIdentifier: type_identifier, storagePath: storage_path,
+            createdAt: created_at, updatedAt: updated_at ?? Date.distantPast, deletedAt: deleted_at
+        )
+    }
+}
+
 nonisolated struct SupabaseFinanceGroupService: FinanceGroupService {
+    static let attachmentBucket = "finance-group-attachments"
+
     let transport: SupabaseTransport
     let sessions: SupabaseSessionProviding
 
@@ -257,6 +346,60 @@ nonisolated struct SupabaseFinanceGroupService: FinanceGroupService {
 
     func upsert(categoryRules: [RemoteFinanceGroupCategoryRule]) async throws {
         try await upsert(categoryRules.map(SupabaseFinanceGroupCategoryRuleRow.init), into: "finance_group_category_rules")
+    }
+
+    func categories(inGroups groupIDs: [UUID], changedSince: Date?) async throws -> [RemoteFinanceGroupCategory] {
+        guard !groupIDs.isEmpty else { return [] }
+        return try await fetch(SupabaseFinanceGroupCategoryRow.self, from: "finance_group_categories", groups: groupIDs, changedSince: changedSince).map(\.remote)
+    }
+
+    func attachments(inGroups groupIDs: [UUID], changedSince: Date?) async throws -> [RemoteFinanceGroupAttachment] {
+        guard !groupIDs.isEmpty else { return [] }
+        return try await fetch(SupabaseFinanceGroupAttachmentRow.self, from: "finance_group_attachments", groups: groupIDs, changedSince: changedSince).map(\.remote)
+    }
+
+    func upsert(categories: [RemoteFinanceGroupCategory]) async throws {
+        try await upsert(categories.map(SupabaseFinanceGroupCategoryRow.init), into: "finance_group_categories")
+    }
+
+    func upsert(attachments: [RemoteFinanceGroupAttachment]) async throws {
+        try await upsert(attachments.map(SupabaseFinanceGroupAttachmentRow.init), into: "finance_group_attachments")
+    }
+
+    // Der Pfad traegt die Gruppe voran, damit die Berechtigung im Namen steht -- wie bei den
+    // Artikelbildern, die unter ihrer Liste liegen. Klein geschrieben, siehe `SupabaseFinanceService`.
+    func uploadAttachment(_ data: Data, groupID: UUID, attachmentID: UUID) async throws -> String {
+        let path = "\(groupID.uuidString.lowercased())/\(attachmentID.uuidString.lowercased())"
+        let request = try transport.storageRequest(
+            bucket: Self.attachmentBucket,
+            objectPath: path,
+            method: "POST",
+            accessToken: try await sessions.accessToken(),
+            contentType: "application/octet-stream",
+            body: data
+        )
+        _ = try await transport.send(request)
+        return path
+    }
+
+    func downloadAttachment(path: String) async throws -> Data {
+        let request = try transport.storageRequest(
+            bucket: Self.attachmentBucket,
+            objectPath: path,
+            method: "GET",
+            accessToken: try await sessions.accessToken()
+        )
+        return try await transport.send(request)
+    }
+
+    func deleteAttachment(path: String) async throws {
+        let request = try transport.storageRequest(
+            bucket: Self.attachmentBucket,
+            objectPath: path,
+            method: "DELETE",
+            accessToken: try await sessions.accessToken()
+        )
+        _ = try await transport.send(request)
     }
 
     func upsert(groups: [RemoteFinanceGroup]) async throws {
@@ -406,6 +549,8 @@ nonisolated struct SupabaseFinanceGroupService: FinanceGroupService {
         case .transactions: "finance_group_transactions"
         case .shares: "finance_group_shares"
         case .categoryRules: "finance_group_category_rules"
+        case .categories: "finance_group_categories"
+        case .attachments: "finance_group_attachments"
         }
     }
 

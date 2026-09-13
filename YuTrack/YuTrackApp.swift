@@ -33,6 +33,9 @@ struct YuTrackApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                // Jede Tastatur in der App geht mit einem Wisch nach unten zu -- ausnahmslos.
+                // Der Wert wandert als Umgebung in jede Liste, jedes Formular und jedes Blatt.
+                .scrollDismissesKeyboard(.interactively)
         }
         .modelContainer(sharedModelContainer)
     }
@@ -55,7 +58,9 @@ enum YuTrackModelContainer {
         FinanceGroup.self,
         FinanceGroupTransaction.self,
         FinanceGroupShare.self,
-        FinanceGroupCategoryRule.self
+        FinanceGroupCategoryRule.self,
+        FinanceGroupCategory.self,
+        FinanceGroupAttachment.self
     ]
 
     static let shoppingModels: [any PersistentModel.Type] = [

@@ -59,7 +59,7 @@ final class ShoppingMemberDirectory {
 
     // Namen und Farben aus anderen Quellen -- etwa den Mitgliedern einer Finanzgruppe -- ohne die
     // Listenzugehoerigkeiten anzufassen.
-    func merge(profiles: [RemoteProfile]) {
+    func merge(profiles: [RemoteProfile], photos: [UUID: Data] = [:]) {
         for profile in profiles {
             if let name = profile.displayName, !name.isEmpty, namesByUser[profile.userID] != name {
                 namesByUser[profile.userID] = name
@@ -67,6 +67,9 @@ final class ShoppingMemberDirectory {
             if let slot = profile.avatarColorSlot, colorSlotsByUser[profile.userID] != slot {
                 colorSlotsByUser[profile.userID] = slot
             }
+        }
+        for (userID, data) in photos where photosByUser[userID] != data {
+            photosByUser[userID] = data
         }
     }
 

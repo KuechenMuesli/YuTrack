@@ -397,14 +397,15 @@ struct FinanceGroupInviteView: View {
     }
 }
 
-// Wie die Kategorien der Gruppe in den eigenen Finanzen heissen. Aufgezaehlt wird, was in den
-// Buchungen der Gruppe vorkommt; die Wahl gilt fuer die eigenen Anteile -- auch rueckwirkend,
-// der Spiegel zieht sie nach.
+// Wie die Kategorien der Gruppe in den eigenen Finanzen heissen. Aufgezaehlt werden die
+// Kategorien der Gruppe und dazu, was in ihren Buchungen sonst noch vorkommt; die Wahl gilt
+// fuer die eigenen Anteile -- auch rueckwirkend, der Spiegel zieht sie nach.
 struct FinanceGroupCategoryRulesView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
     @Query private var transactions: [FinanceGroupTransaction]
     @Query private var rules: [FinanceGroupCategoryRule]
+    @Query private var sharedCategories: [FinanceGroupCategory]
 
     let group: FinanceGroup
 
@@ -413,17 +414,28 @@ struct FinanceGroupCategoryRulesView: View {
         let groupID = group.id
         _transactions = Query(filter: #Predicate<FinanceGroupTransaction> { $0.groupID == groupID })
         _rules = Query(filter: #Predicate<FinanceGroupCategoryRule> { $0.groupID == groupID })
+        _sharedCategories = Query(filter: #Predicate<FinanceGroupCategory> { $0.groupID == groupID }, sort: \.sortOrder)
     }
 
     private var groupCategories: [String] {
-        Array(Set(transactions.map(\.category).filter { !$0.isEmpty })).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        var seen = Set<String>()
+        var result: [String] = []
+        for name in sharedCategories.map(\.name) + transactions.map(\.category).sorted(by: { $0.localizedStandardCompare($1) == .orderedAscending })
+        where !name.isEmpty && seen.insert(name).inserted {
+            result.append(name)
+        }
+        return result
+    }
+
+    private func emoji(for groupCategory: String) -> String? {
+        sharedCategories.first { $0.name == groupCategory }?.emoji
     }
 
     var body: some View {
         Form {
             if groupCategories.isEmpty {
                 Section {
-                    Text("Die Gruppe hat noch keine Buchungen mit Kategorie.")
+                    Text("Die Gruppe hat noch keine Kategorien.")
                         .foregroundStyle(.secondary)
                 }
             } else {
@@ -436,7 +448,7 @@ struct FinanceGroupCategoryRulesView: View {
                             }
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(groupCategory)
+                                Text(verbatim: [emoji(for: groupCategory), groupCategory].compactMap { $0 }.joined(separator: " "))
                                 if let rule = rule(for: groupCategory), rule.isAutomatic {
                                     Text("Automatisch zugeordnet – bitte prüfen")
                                         .font(.caption)

@@ -18,8 +18,6 @@ struct AddTransactionView: View {
     @State private var date: Date
     @State private var selectedCategory: TransactionCategory?
     @State private var transactionType: TransactionType
-    @State private var showingAddCategory = false
-    @State private var editingCategory: TransactionCategory?
     @State private var isRecurring: Bool
     @State private var recurrencePreset: RecurrencePreset = .monthly
     @State private var customRecurrenceValue = 1
@@ -159,8 +157,18 @@ struct AddTransactionView: View {
         )
     }
 
-    private var categoryColumns: [GridItem] {
-        [GridItem(.adaptive(minimum: 86, maximum: 96), spacing: 12)]
+    private var categoryChoices: [CategoryChoice] {
+        sortedCategories.map { CategoryChoice(name: $0.name, emoji: $0.emoji) }
+    }
+
+    private var categorySelection: Binding<String?> {
+        Binding(
+            get: { selectedCategory?.name },
+            set: { newValue in
+                selectedCategory = newValue.flatMap { name in categories.first { $0.name == name } }
+                hasUserPickedCategory = true
+            }
+        )
     }
     
     private var sortedCategories: [TransactionCategory] {
@@ -215,7 +223,28 @@ struct AddTransactionView: View {
                             onSelect: applySuggestion,
                             onSubmit: {}
                         )
-                        
+                    }
+
+                    Section("Kategorie") {
+                        CategoryChipPicker(choices: categoryChoices, selection: categorySelection) { choice in
+                            AddTransactionCategoryView(category: choice.flatMap { choice in categories.first { $0.name == choice.name } })
+                        }
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                    }
+
+                    ReceiptAttachmentsSection(
+                        existing: existingAttachments.map {
+                            StoredReceiptAttachment(id: $0.id, fileName: $0.fileName, typeIdentifier: $0.typeIdentifier, data: $0.data)
+                        },
+                        pending: $pendingAttachments,
+                        isReading: isReadingReceipt,
+                        onDeleteExisting: deleteExistingAttachments,
+                        onSelectSource: handleSourceSelection,
+                        onOpenDocument: { openedReceipt = $0 }
+                    )
+
+                    Section {
                         DatePicker("Datum", selection: $date, displayedComponents: .date)
 
                         TextField("Notizen", text: $notes, axis: .vertical)
@@ -230,15 +259,6 @@ struct AddTransactionView: View {
                     )
                     .task(id: title) { await refreshTagDistances() }
 
-                    ReceiptAttachmentsSection(
-                        existing: existingAttachments,
-                        pending: $pendingAttachments,
-                        isReading: isReadingReceipt,
-                        onDeleteExisting: deleteExistingAttachments,
-                        onSelectSource: handleSourceSelection,
-                        onOpenDocument: { openedReceipt = $0 }
-                    )
-                    
                     if transaction == nil {
                         Section {
                             Toggle("Wiederkehrende Buchung", isOn: $isRecurring.animation())
@@ -252,35 +272,6 @@ struct AddTransactionView: View {
                                 )
                             }
                         }
-                    }
-                    
-                    Section("Kategorie") {
-                        if categories.isEmpty {
-                            Text("Keine Kategorien vorhanden.")
-                                .foregroundStyle(.secondary)
-                        }
-                        
-                        LazyVGrid(columns: categoryColumns, alignment: .leading, spacing: 12) {
-                            ForEach(sortedCategories) { category in
-                                CategoryTile(
-                                    title: category.name,
-                                    symbol: category.emoji,
-                                    isSelected: selectedCategory?.id == category.id,
-                                    onLongPress: {
-                                        editingCategory = category
-                                    }
-                                ) {
-                                    selectedCategory = category
-                                    hasUserPickedCategory = true
-                                }
-                            }
-                            
-                            AddCategoryTile {
-                                showingAddCategory = true
-                            }
-                        }
-                        .padding(.vertical, 8)
-                        .listRowBackground(Color.clear)
                     }
                 }
                 .scrollDismissesKeyboard(.interactively)
@@ -322,12 +313,6 @@ struct AddTransactionView: View {
             }
             .sheet(item: $openedReceipt) { document in
                 ReceiptViewer(documents: receiptDocuments, initialSelection: document.id)
-            }
-            .sheet(isPresented: $showingAddCategory) {
-                AddTransactionCategoryView()
-            }
-            .sheet(item: $editingCategory) { category in
-                AddTransactionCategoryView(category: category)
             }
             .onAppear {
                 if selectedCategory == nil {
@@ -702,63 +687,6 @@ private struct RecurrenceEditor: View {
     }
 }
 
-struct CategoryTile: View {
-    let title: String
-    let symbol: String
-    let isSelected: Bool
-    let onLongPress: () -> Void
-    let action: () -> Void
-    
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 8) {
-                Text(symbol)
-                    .font(.title2)
-                Text(title)
-                    .font(.caption.weight(.medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-            }
-            .frame(width: 86, height: 82)
-            .background(isSelected ? Color.blue.opacity(0.15) : Color(uiColor: .secondarySystemGroupedBackground))
-            .overlay {
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(isSelected ? Color.blue : Color.clear, lineWidth: 2)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .foregroundStyle(isSelected ? .blue : .primary)
-        }
-        .buttonStyle(.plain)
-        .onLongPressGesture(perform: onLongPress)
-    }
-}
-
-struct AddCategoryTile: View {
-    let action: () -> Void
-    
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 8) {
-                Image(systemName: "plus.circle.fill")
-                    .font(.title2)
-                Text("Hinzufügen")
-                    .font(.caption.weight(.medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-            }
-            .frame(width: 86, height: 82)
-            .background(Color(uiColor: .secondarySystemGroupedBackground))
-            .overlay {
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color.secondary.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [5]))
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .foregroundStyle(.blue)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 struct AddTransactionCategoryView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
@@ -922,7 +850,7 @@ private extension UIKeyboardType {
 // Der Bon gehoert dorthin, wo die Buchung entsteht: ueber die Zahlentastatur, die beim Oeffnen
 // ohnehin schon steht. Ein Tap scannt, der lange Druck bietet Foto und Datei an -- der haeufige
 // Fall kostet damit keinen Auswahlschritt und keinen Weg durch das Formular.
-private struct ReceiptKeyboardButton: View {
+struct ReceiptKeyboardButton: View {
     let accent: Color
     let onSelect: (ReceiptSourceOption) -> Void
 
@@ -1123,8 +1051,22 @@ struct FinanceTagFlow: Layout {
     }
 }
 
-private struct ReceiptAttachmentsSection: View {
-    let existing: [TransactionAttachment]
+// Ein schon gespeicherter Beleg, so wie die Liste ihn braucht -- unabhaengig davon, ob er an
+// einer eigenen Buchung oder an einer der Gruppe haengt.
+struct StoredReceiptAttachment: Identifiable {
+    let id: UUID
+    let fileName: String
+    let typeIdentifier: String
+    let data: Data?
+
+    var document: ReceiptDocument? {
+        guard let data else { return nil }
+        return ReceiptDocument(id: id, fileName: fileName, typeIdentifier: typeIdentifier, data: data)
+    }
+}
+
+struct ReceiptAttachmentsSection: View {
+    let existing: [StoredReceiptAttachment]
     @Binding var pending: [PendingReceiptAttachment]
     let isReading: Bool
     let onDeleteExisting: (IndexSet) -> Void
@@ -1148,7 +1090,7 @@ private struct ReceiptAttachmentsSection: View {
                     data: attachment.data,
                     fileName: attachment.fileName,
                     onOpen: {
-                        if let document = ReceiptDocument(attachment) { onOpenDocument(document) }
+                        if let document = attachment.document { onOpenDocument(document) }
                     }
                 )
             }

@@ -203,6 +203,11 @@ nonisolated struct FinanceGroupSyncState: Codable, Equatable, Sendable {
     var transactions: [UUID: String] = [:]
     var shares: [UUID: String] = [:]
     var categoryRules: [UUID: String] = [:]
+    var categories: [UUID: String] = [:]
+    var attachments: [UUID: String] = [:]
+    // Der Inhaltsabdruck der Belegdatei, ueber die man sich zuletzt einig war -- derselbe dritte
+    // Stand wie bei den eigenen Belegen.
+    var attachmentFiles: [UUID: String] = [:]
     var mirrored: Set<UUID> = []
 
     static func key(for userID: UUID) -> String {

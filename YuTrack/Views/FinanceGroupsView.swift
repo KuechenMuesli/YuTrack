@@ -154,6 +154,7 @@ private struct FinanceGroupRow: View {
 private struct FinanceGroupNewSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @Query(sort: \TransactionCategory.sortOrder) private var ownCategories: [TransactionCategory]
 
     @State private var name = ""
     @State private var emoji = "👥"
@@ -236,6 +237,11 @@ private struct FinanceGroupNewSheet: View {
         guard !trimmed.isEmpty else { return }
         let group = FinanceGroup(name: trimmed, emoji: emoji, ownerID: AccountScope.lastUserID)
         modelContext.insert(group)
+        // Die Gruppe faengt mit den eigenen Kategorien an -- Name und Symbol wie in den eigenen
+        // Finanzen. Wer sie anlegt, kennt sie; die anderen ordnen sie sich beim Abgleich zu.
+        for (index, category) in ownCategories.enumerated() {
+            modelContext.insert(FinanceGroupCategory(groupID: group.id, name: category.name, emoji: category.emoji, sortOrder: index))
+        }
         try? modelContext.save()
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 0.8)
         Task { await FinanceGroupSyncEngine.shared.pushLocalChanges(in: modelContext) }

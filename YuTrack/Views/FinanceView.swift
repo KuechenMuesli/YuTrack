@@ -16,6 +16,9 @@ struct FinanceView: View {
     @Binding var requestsAddTransaction: Bool
 
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
+    // Angeboten wird im Filter, was schon vergeben ist -- ein Filter auf ein Schlagwort, das
+    // keine Buchung traegt, zeigte nie etwas.
+    @Query(filter: #Predicate<Transaction> { $0.tagsRaw != "" }) private var taggedTransactions: [Transaction]
     @Query(sort: \RecurringTransaction.createdAt, order: .reverse) private var recurringTransactions: [RecurringTransaction]
     @Environment(\.appTheme) private var theme: AppTheme
     @Environment(\.modelContext) private var modelContext
@@ -208,6 +211,17 @@ struct FinanceView: View {
         FinanceAggregateRefreshKey(filter: chartFilter, revision: dataRevision)
     }
 
+    // Altbestand kann mehrfach sortOrder 0 haben; ohne den Namen als zweites Kriterium waere die
+    // Reihenfolge dort undefiniert und die Farben wechselten zwischen App-Starts.
+    private var categoryOrder: [String] {
+        categories
+            .sorted { lhs, rhs in
+                if lhs.sortOrder != rhs.sortOrder { return lhs.sortOrder < rhs.sortOrder }
+                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+            }
+            .map(\.name)
+    }
+
     private var categorySlices: [CategoryExpenseSlice] {
         aggregates.categoryTotals
             .compactMap { categoryName, totals -> CategoryExpenseSlice? in
@@ -223,6 +237,22 @@ struct FinanceView: View {
                 if lhs.amount != rhs.amount { return lhs.amount > rhs.amount }
                 return lhs.category.localizedStandardCompare(rhs.category) == .orderedAscending
             }
+    }
+
+    private var availableTags: [String] {
+        var counts: [String: (tag: String, count: Int)] = [:]
+        for transaction in taggedTransactions {
+            for tag in transaction.tags {
+                counts[FinanceTagList.comparisonKey(tag), default: (tag, 0)].count += 1
+            }
+        }
+        return counts.values
+            .sorted { lhs, rhs in
+                lhs.count == rhs.count
+                    ? lhs.tag.localizedStandardCompare(rhs.tag) == .orderedAscending
+                    : lhs.count > rhs.count
+            }
+            .map(\.tag)
     }
 
     private var activeFilterSummary: [String] {
@@ -334,9 +364,14 @@ struct FinanceView: View {
             .sheet(isPresented: $showingAdvancedFilters) {
                 FinanceAdvancedFilterView(
                     filterState: $filterState,
-                    categories: categories,
+                    categories: categories.map { CategoryChoice(name: $0.name, emoji: $0.emoji) },
+                    tags: availableTags,
                     defaultInterval: selectedPeriodInterval
-                )
+                ) { choice in
+                    if let category = categories.first(where: { $0.name == choice.name }) {
+                        AddTransactionCategoryView(category: category)
+                    }
+                }
             }
             .task(id: refreshKey) {
                 MainThreadCost.measure("Finanz-Aggregate") {
@@ -669,6 +704,7 @@ struct FinanceView: View {
                 forecastResult: forecastStore.result,
                 selectedSide: $selectedSide,
                 categorySlices: categorySlices,
+                categoryOrder: categoryOrder,
                 isCollapsed: $isChartCollapsed,
                 canCollapse: !isWideLayout
             )
@@ -796,6 +832,7 @@ private struct FinanceOverviewHeader: View {
     let forecastResult: FinanceForecast.Result
     @Binding var selectedSide: FinanceCategorySide?
     let categorySlices: [CategoryExpenseSlice]
+    let categoryOrder: [String]
     @Binding var isCollapsed: Bool
     // Im breiten Layout steht die Uebersicht in einer eigenen Spalte neben den Buchungen --
     // dort verdeckt das Diagramm nichts, und Zuklappen liesse die Spalte bloss leer stehen.
@@ -931,7 +968,8 @@ private struct FinanceOverviewHeader: View {
                     FinanceCategoryPieChart(
                         side: selectedSide ?? .expenses,
                         slices: categorySlices,
-                        selectedCategory: $selectedCategory,
+                        categoryOrder: categoryOrder,
+                        selectedCategory: $selectedCategory
                     )
                 case .trend:
                     FinanceIncomeExpenseLineChart(
@@ -986,17 +1024,19 @@ private struct FinanceOverviewHeader: View {
     }
 }
 
-private struct FinanceAdvancedFilterView: View {
+// Der Filterdialog -- fuer die eigenen Finanzen und fuer die Gruppen derselbe, damit sich beides
+// gleich anfuehlt. Kategorien und Schlagworte kommen von aussen, weil sie aus verschiedenen
+// Modellen stammen; das Blatt zum Bearbeiten einer Kategorie baut der Aufrufer.
+struct FinanceAdvancedFilterView<CategoryEditor: View>: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var filterState: FinanceFilterState
-    let categories: [TransactionCategory]
+    let categories: [CategoryChoice]
+    let tags: [String]
     let defaultInterval: DateInterval
-    
+    @ViewBuilder let categoryEditor: (CategoryChoice) -> CategoryEditor
+
     @State private var draft: FinanceFilterState
-    @State private var editingCategory: TransactionCategory?
-    // Angeboten wird, was schon vergeben ist -- dieselbe Ueberlegung wie im Budget-Editor: ein
-    // Filter auf ein Schlagwort, das keine Buchung traegt, zeigte nie etwas.
-    @Query private var taggedTransactions: [Transaction]
+    @State private var editingCategory: CategoryChoice?
 
     private var categoryColumns: [GridItem] {
         [GridItem(.adaptive(minimum: 92, maximum: 110), spacing: 12)]
@@ -1009,32 +1049,25 @@ private struct FinanceAdvancedFilterView: View {
     // Die gewaehlten stehen mit dabei, auch wenn sie an keiner Buchung mehr haengen -- sonst
     // liesse sich ein Filter auf ein geloeschtes Schlagwort hier nicht mehr aufheben.
     private var availableTags: [String] {
-        var counts: [String: (tag: String, count: Int)] = [:]
-        for transaction in taggedTransactions {
-            for tag in transaction.tags {
-                counts[FinanceTagList.comparisonKey(tag), default: (tag, 0)].count += 1
-            }
+        var result = tags
+        for tag in draft.tagStates.keys where draft.tagStates[tag] != .neutral && !result.contains(tag) {
+            result.append(tag)
         }
-        for tag in draft.tagStates.keys where draft.tagStates[tag] != .neutral {
-            counts[FinanceTagList.comparisonKey(tag), default: (tag, 0)].count += 0
-        }
-        return counts.values
-            .sorted { lhs, rhs in
-                lhs.count == rhs.count
-                    ? lhs.tag.localizedStandardCompare(rhs.tag) == .orderedAscending
-                    : lhs.count > rhs.count
-            }
-            .map(\.tag)
+        return result
     }
-    
+
     init(
         filterState: Binding<FinanceFilterState>,
-        categories: [TransactionCategory],
-        defaultInterval: DateInterval
+        categories: [CategoryChoice],
+        tags: [String],
+        defaultInterval: DateInterval,
+        @ViewBuilder categoryEditor: @escaping (CategoryChoice) -> CategoryEditor
     ) {
         _filterState = filterState
         self.categories = categories
+        self.tags = tags
         self.defaultInterval = defaultInterval
+        self.categoryEditor = categoryEditor
         var initialDraft = filterState.wrappedValue
         if !initialDraft.usesCustomDateRange {
             initialDraft.customStartDate = defaultInterval.start
@@ -1042,7 +1075,7 @@ private struct FinanceAdvancedFilterView: View {
         }
         _draft = State(initialValue: initialDraft)
     }
-    
+
     var body: some View {
         NavigationStack {
             Form {
@@ -1140,7 +1173,7 @@ private struct FinanceAdvancedFilterView: View {
                 }
             }
             .sheet(item: $editingCategory) { category in
-                AddTransactionCategoryView(category: category)
+                categoryEditor(category)
             }
         }
     }
@@ -1222,7 +1255,7 @@ private struct FinanceFilterTagTile: View {
 }
 
 private struct FinanceFilterCategoryTile: View {
-    let category: TransactionCategory
+    let category: CategoryChoice
     let state: FinanceCategoryFilterState
     let onLongPress: () -> Void
     let action: () -> Void
@@ -1279,7 +1312,7 @@ private struct FinanceDatePickerRow: View {
 // unterschiedlich stark. Die Groesse steht jetzt fest (dieselbe wie in `FinanceInlineMetric`),
 // der Rest an Spielraum faengt nur noch besonders lange Betraege ab, und `fixedSize` haelt die
 // Hoehe unabhaengig davon, was daneben oder darunter liegt.
-private struct FinanceMetric: View {
+struct FinanceMetric: View {
     let title: LocalizedStringResource
     let amount: Double
     let color: Color
@@ -1327,11 +1360,14 @@ private struct FinanceMetric: View {
     }
 }
 
-private struct FinanceCategoryPieChart: View {
+// Der Ring nach Kategorie -- fuer die eigenen Finanzen und fuer die Gruppen derselbe. Die
+// Reihenfolge der Kategorien kommt von aussen, weil sie dort aus verschiedenen Modellen stammt;
+// aus ihr ergibt sich die feste Farbe jeder Kategorie.
+struct FinanceCategoryPieChart: View {
     @Environment(\.appTheme) private var theme: AppTheme
-    @Query(sort: \TransactionCategory.sortOrder) private var orderedCategories: [TransactionCategory]
     let side: FinanceCategorySide
     let slices: [CategoryExpenseSlice]
+    let categoryOrder: [String]
     @Binding var selectedCategory: String?
 
     @State private var isExpanded = false
@@ -1340,17 +1376,6 @@ private struct FinanceCategoryPieChart: View {
     private static let maxVisibleSlices = 6
     /// Ab dieser Restanzahl lohnt sich das Bündeln überhaupt.
     private static let minCollapsedRemainder = 2
-
-    // Altbestand kann mehrfach sortOrder 0 haben; ohne den Namen als zweites Kriterium waere die
-    // Reihenfolge dort undefiniert und die Farben wechselten zwischen App-Starts.
-    private var categoryOrder: [String] {
-        orderedCategories
-            .sorted { lhs, rhs in
-                if lhs.sortOrder != rhs.sortOrder { return lhs.sortOrder < rhs.sortOrder }
-                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
-            }
-            .map(\.name)
-    }
 
     private var total: Double {
         slices.reduce(0) { $0 + $1.amount }
@@ -1906,7 +1931,7 @@ private enum FixedVariableSeriesLabel {
 
 // MARK: - Einnahmen & Ausgaben je Periode
 
-private struct FinanceMonthlyBalanceChart: View {
+struct FinanceMonthlyBalanceChart: View {
     @Environment(\.appTheme) private var theme: AppTheme
     @Binding var selectedDate: Date?
     let buckets: [FinanceBalanceBucket]
@@ -2000,7 +2025,7 @@ private enum FinanceSeriesLabel {
     static let expenses = String(localized: "Ausgaben")
 }
 
-private struct ChartTitle: View {
+struct ChartTitle: View {
     let title: LocalizedStringResource
     let subtitle: LocalizedStringResource
     
@@ -2204,7 +2229,7 @@ struct FinanceTransactionSortMenu: View {
     }
 }
 
-private struct FinanceTransactionsHeader: View {
+struct FinanceTransactionsHeader: View {
     // Ist die Liste nach Monaten geteilt, ist der Monat die Ueberschrift -- sonst stuenden zwei
     // Ueberschriften uebereinander. Die Anzahl entfaellt dann: neben einem Monatsnamen laese man
     // sie als Anzahl dieses Monats, gezaehlt ist aber der ganze Zeitraum.
@@ -2381,7 +2406,7 @@ private struct FinanceDonutSector: Shape {
     }
 }
 
-private struct CategoryExpenseSlice: Identifiable {
+struct CategoryExpenseSlice: Identifiable {
     /// Sentinel für das gebündelte "Sonstige"-Segment – kann nie ein echter Kategoriename sein.
     static let otherCategoryID = "__yutrack_other__"
 
@@ -2439,7 +2464,7 @@ struct FinanceSearchField: View {
     }
 }
 
-private struct FinanceActiveFilters: View {
+struct FinanceActiveFilters: View {
     let chips: [FinanceFilterChip]
     let accent: Color
     let reset: () -> Void
@@ -2477,7 +2502,7 @@ private struct FinanceActiveFilters: View {
     }
 }
 
-private struct FinanceFilterState: Equatable {
+struct FinanceFilterState: Equatable {
     var customStartDate: Date?
     var customEndDate: Date?
     var searchText = ""
@@ -2551,7 +2576,7 @@ private struct FinanceFilterState: Equatable {
     }
 }
 
-private enum FinanceCategoryFilterState: Equatable {
+enum FinanceCategoryFilterState: Equatable {
     case neutral
     case included
     case excluded
@@ -2633,7 +2658,7 @@ private enum FinanceChartKind: Int, CaseIterable, Identifiable {
     }
 }
 
-private enum FinancePeriod: String, CaseIterable, Identifiable {
+enum FinancePeriod: String, CaseIterable, Identifiable {
     case last7Days
     case last30Days
     case currentMonth

@@ -144,25 +144,16 @@ struct ContentView: View {
                 // `.task` wird abgebrochen, sobald seine Ansicht verschwindet. Stand der Start am
                 // Ende, lief der Abgleich danach gar nicht mehr von selbst.
                 ShoppingSyncEngine.shared.startLiveUpdates(in: modelContext)
-                MainThreadHangWatch.note("Start: Widget-Schnappschuss")
                 MainThreadCost.measure("Widget-Schnappschuss") {
                     YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
                 }
-                MainThreadHangWatch.note("Start: Berechtigung")
                 await entitlement.refresh()
-                MainThreadHangWatch.note("Start: Abgleich Einkauf")
                 await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
-                MainThreadHangWatch.note("Start: Abgleich Finanzen")
                 await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
-                MainThreadHangWatch.note("Start: Abgleich Kalorien")
                 await NutritionSyncEngine.shared.syncIfPossible(in: modelContext)
-                MainThreadHangWatch.note("Start: Health-Import")
                 await syncHealthDataIfPossible(settings: settings)
-                MainThreadHangWatch.note("Start: Health-Export")
                 await HealthExportService.shared.exportIfEnabled(in: modelContext, verifyingHealthContents: true)
-                MainThreadHangWatch.note("Start: Kontodaten")
                 await appleSignIn.refreshAccountDetails()
-                MainThreadHangWatch.note("Start: fertig")
             }
             // Jede Speicherung geht sofort hinaus. Der Takt weiter unten holt nur noch, was von
             // anderswo kam -- Hochladen an ihn zu haengen hiess, dass ein Essen, eine Buchung oder
@@ -208,7 +199,6 @@ struct ContentView: View {
                 guard newPhase == .active else { return }
                 // Der Abgleich liefert Doppel auch dann, wenn die App schon laeuft -- beim Start
                 // allein aufzuraeumen liesse sie bis zum naechsten Kaltstart stehen.
-                MainThreadHangWatch.note("Vordergrund: Kategorien aufraeumen")
                 MainThreadCost.measure("Kategorien aufraeumen") {
                     ShoppingDataMigrations.deduplicateCategories(in: modelContext)
                 }
@@ -230,7 +220,6 @@ struct ContentView: View {
             }
             .onChange(of: selectedTab) { _, newTab in
                 guard let newTab else { return }
-                AppearanceClock.mark("Tab \(newTab.rawValue)")
                 guard newTab != .settings else { return }
                 lastUsedTabRaw = newTab.rawValue
             }
@@ -363,14 +352,12 @@ struct ContentView: View {
     // neuen Gewichtseintrag neu auswerten.
     @MainActor
     private func apply(_ imported: ImportedHealthProfile, to settings: UserSettings) {
-        MainThreadHangWatch.note("Health-Import: Gewichte lesen")
         let existingLogs = MainThreadCost.measure("Health-Import: Gewichte lesen") {
             (try? modelContext.fetch(
                 FetchDescriptor<WeightLog>(sortBy: [SortDescriptor(\.date, order: .reverse)])
             )) ?? []
         }
 
-        MainThreadHangWatch.note("Health-Import: Gewichte abgleichen")
         MainThreadCost.measure("Health-Import: Gewichte abgleichen (\(imported.weightSamples.count) Werte)") {
             _ = HealthDataSync.mergeWeightSamples(
                 imported.weightSamples,
@@ -381,7 +368,6 @@ struct ContentView: View {
 
         // Nur schreiben, was anders ist: jede Zuweisung gilt als Aenderung, und eine Speicherung
         // der Einstellungen stoesst die iCloud-Spiegelung des alten Speichers an.
-        MainThreadHangWatch.note("Health-Import: Profil uebernehmen")
         if let height = imported.heightCentimeters, settings.heightCentimeters != height {
             settings.heightCentimeters = height
         }

@@ -680,6 +680,25 @@ und nur er erzeugt die Spanne.
   (Stacktrace ohne Swift-Meldung, nur ein Frame in einer Systembibliothek). Muster: Auswahl **zuerst**
   auf `nil` setzen, die Zustandsänderung dann in `Task { @MainActor in … }` auf den nächsten Turn
   legen.
+- **Diagramme in scrollenden Listen nehmen keine Wischgeste an sich** (`ChartScrubRecognizer`).
+  Die eingebaute Auswahlgeste (`chartXSelection`, frueher `chartAngleSelection`) fing jede
+  Beruehrung ab -- wer nach unten zu den Buchungen wollte, musste ums Diagramm herumgreifen.
+  Jetzt gilt ueberall dasselbe: ein **Tipp** waehlt, **Halten** waehlt sofort unter dem Finger
+  (mittlere Haptik) und wandert dann mit -- mit einem leichten Tick bei jedem Wechsel des
+  Elements unter dem Finger (`scrubKey`: Sektor, Tag, Balken, Abschnitt) --, Ziehen allein
+  scrollt. Das gilt fuer **alle** Diagramme: Kuchen, Trend und Monate der Finanzen, die drei
+  der Kalorien und die Budget-Historie (dort scrollt ein waagerechter Wisch weiter das Diagramm).
+  **Bewusst UIKit-Erkenner, keine SwiftUI-Gesten.** Der erste Versuch mit
+  `LongPressGesture.sequenced(before: DragGesture)` scrollte weiterhin nicht: SwiftUI haelt die
+  Beruehrung fest, bevor irgendetwas erkannt ist, und die Liste darunter bekam sie nie. Ein
+  `UILongPressGestureRecognizer` auf einer durchsichtigen Ansicht laesst den Wisch der Liste
+  durch, solange er nicht eingerastet ist, und sperrt ihn erst danach -- das ist das Zusammenspiel,
+  das UIKit fuer Scrollansichten definiert. Fuer Charts liegt er per `chartOverlay` ueber dem
+  Diagramm und rechnet die Beruehrung in die x-Koordinate der **Zeichenflaeche** um
+  (`plotFrame`); `chartXSelection` bleibt daneben stehen, weil `proxy.selectXValue` dort
+  hineinschreibt. In den Finanzen ist das `nil` nach Tipp oder Loslassen fuer
+  `chartSelectionBinding` das Ende der Geste; in den Kalorien hebt ein zweiter Tipp auf denselben
+  Punkt die Auswahl auf.
 - **Der Kuchen der Finanzen ist kein Chart mehr** (`FinanceDonutGeometry`, rein und per `swift`
   pruefbar). Charts brauchte fuer sieben Sektoren bei **jedem** Erscheinen des Tabs rund eine
   halbe Sekunde auf dem Hauptthread -- die Kopfzeile der `List` wird beim Wiederkommen neu

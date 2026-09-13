@@ -301,7 +301,6 @@ struct CalorieView: View {
     }
 
     var body: some View {
-        let _ = MainThreadHangWatch.note("CalorieView.body")
         NavigationStack {
             content
             .onGeometryChange(for: CGFloat.self) { proxy in
@@ -875,6 +874,21 @@ private struct WeightTrendChartContent: View {
         return chartData.selectionPoints.nearest(to: selectedDate)
     }
 
+    // Derselbe Punkt noch einmal hebt die Auswahl auf, jeder andere wird gewaehlt.
+    private func toggleSelection(_ proxy: ChartProxy, _ x: CGFloat) {
+        guard let date: Date = proxy.value(atX: x) else { return }
+        if let current = selectedDate,
+           chartData.selectionPoints.nearest(to: current)?.date == chartData.selectionPoints.nearest(to: date)?.date {
+            selectedDate = nil
+        } else {
+            selectedDate = date
+        }
+    }
+
+    private func nearestDate(_ proxy: ChartProxy, _ x: CGFloat) -> Date? {
+        (proxy.value(atX: x) as Date?).flatMap { chartData.selectionPoints.nearest(to: $0)?.date }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
@@ -981,6 +995,15 @@ private struct WeightTrendChartContent: View {
                 WeightSeriesLabel.trend: theme.proteinColor
             ])
             .chartXSelection(value: $selectedDate)
+            // Ein Tipp waehlt den Tag (derselbe noch einmal hebt auf), Halten und Ziehen wandert,
+            // Ziehen allein scrollt die Seite.
+            .chartTapOrHoldSelection(
+                tap: { proxy, x in toggleSelection(proxy, x) },
+                scrubBegan: { proxy, x in toggleSelection(proxy, x) },
+                scrubChanged: { proxy, x in proxy.selectXValue(at: x) },
+                scrubEnded: { _ in },
+                scrubKey: { proxy, x in nearestDate(proxy, x) }
+            )
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine()
@@ -1145,6 +1168,21 @@ private struct EnergyExpenditureChartContent: View {
         return chartData.points.nearest(to: selectedDate)
     }
 
+    // Derselbe Punkt noch einmal hebt die Auswahl auf, jeder andere wird gewaehlt.
+    private func toggleSelection(_ proxy: ChartProxy, _ x: CGFloat) {
+        guard let date: Date = proxy.value(atX: x) else { return }
+        if let current = selectedDate,
+           chartData.points.nearest(to: current)?.date == chartData.points.nearest(to: date)?.date {
+            selectedDate = nil
+        } else {
+            selectedDate = date
+        }
+    }
+
+    private func nearestDate(_ proxy: ChartProxy, _ x: CGFloat) -> Date? {
+        (proxy.value(atX: x) as Date?).flatMap { chartData.points.nearest(to: $0)?.date }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
@@ -1210,6 +1248,15 @@ private struct EnergyExpenditureChartContent: View {
             .frame(height: 210)
             .chartYScale(domain: chartData.yDomain)
             .chartXSelection(value: $selectedDate)
+            // Ein Tipp waehlt den Tag (derselbe noch einmal hebt auf), Halten und Ziehen wandert,
+            // Ziehen allein scrollt die Seite.
+            .chartTapOrHoldSelection(
+                tap: { proxy, x in toggleSelection(proxy, x) },
+                scrubBegan: { proxy, x in toggleSelection(proxy, x) },
+                scrubChanged: { proxy, x in proxy.selectXValue(at: x) },
+                scrubEnded: { _ in },
+                scrubKey: { proxy, x in nearestDate(proxy, x) }
+            )
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine()
@@ -1369,6 +1416,21 @@ private struct CalorieIntakeChartContent: View {
         return chartData.points.nearest(to: selectedDate)
     }
 
+    // Derselbe Punkt noch einmal hebt die Auswahl auf, jeder andere wird gewaehlt.
+    private func toggleSelection(_ proxy: ChartProxy, _ x: CGFloat) {
+        guard let date: Date = proxy.value(atX: x) else { return }
+        if let current = selectedDate,
+           chartData.points.nearest(to: current)?.date == chartData.points.nearest(to: date)?.date {
+            selectedDate = nil
+        } else {
+            selectedDate = date
+        }
+    }
+
+    private func nearestDate(_ proxy: ChartProxy, _ x: CGFloat) -> Date? {
+        (proxy.value(atX: x) as Date?).flatMap { chartData.points.nearest(to: $0)?.date }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
@@ -1458,6 +1520,15 @@ private struct CalorieIntakeChartContent: View {
             .frame(height: 210)
             .chartYScale(domain: chartData.yDomain)
             .chartXSelection(value: $selectedDate)
+            // Ein Tipp waehlt den Tag (derselbe noch einmal hebt auf), Halten und Ziehen wandert,
+            // Ziehen allein scrollt die Seite.
+            .chartTapOrHoldSelection(
+                tap: { proxy, x in toggleSelection(proxy, x) },
+                scrubBegan: { proxy, x in toggleSelection(proxy, x) },
+                scrubChanged: { proxy, x in proxy.selectXValue(at: x) },
+                scrubEnded: { _ in },
+                scrubKey: { proxy, x in nearestDate(proxy, x) }
+            )
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine()

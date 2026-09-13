@@ -183,7 +183,6 @@ struct ShoppingListView: View {
     }
 
     var body: some View {
-        let _ = MainThreadHangWatch.note("ShoppingListView.body")
         ScrollViewReader { scrollProxy in
                 ScrollView {
                 listContent

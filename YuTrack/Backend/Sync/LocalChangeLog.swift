@@ -1,4 +1,3 @@
-import CoreData
 import Foundation
 import SwiftData
 
@@ -29,29 +28,10 @@ final class LocalChangeLog {
                 LocalChangeLog.shared.record(changes)
             }
         }
-        #if DEBUG
-        // Was von aussen in den Speicher kommt -- die iCloud-Spiegelung des alten Speichers --
-        // sieht keine Speicherung, entwertet aber ebenso jede `@Query`.
-        remoteObserver = NotificationCenter.default.addObserver(
-            forName: .NSPersistentStoreRemoteChange,
-            object: nil,
-            queue: .main
-        ) { _ in
-            Self.remoteChanges += 1
-            print("[YuTrack] Speicher von aussen geaendert #\(Self.remoteChanges)")
-        }
-        #endif
     }
-
-    private var remoteObserver: NSObjectProtocol?
-    nonisolated(unsafe) private static var remoteChanges = 0
 
     private func record(_ changes: ModelSaveChanges) {
         generation += 1
-        #if DEBUG
-        let names = changes.entityNames.map { $0.sorted().joined(separator: ", ") } ?? "unbekannt"
-        print("[YuTrack] Speicherung #\(generation): \(names) (\(changes.identifiers?.count ?? -1) Datensaetze)")
-        #endif
         if let names = changes.entityNames {
             for name in names {
                 generations[name] = generation

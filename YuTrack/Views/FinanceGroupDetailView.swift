@@ -35,6 +35,7 @@ struct FinanceGroupDetailView: View {
     @AppStorage(FinanceTransactionSortStorage.key) private var transactionSort: FinanceTransactionSort = .default
     @State private var editing: FinanceGroupTransaction?
     @State private var showingNew = false
+    @State private var requestedReceiptSource: ReceiptSourceOption?
     @State private var claiming: FinanceGroupTransaction?
     @State private var showingManagement = false
     @State private var shownReceipts: FinanceGroupReceiptRequest?
@@ -383,6 +384,9 @@ struct FinanceGroupDetailView: View {
             }
         }
         .safeAreaInset(edge: .bottom) { actionBar }
+        // Der gescannte Bon landet in der Gruppe: die Buchungsmaske beginnt mit dieser Gruppe
+        // vorgewaehlt, umschaltbar wie aus einer verknuepften Liste heraus.
+        .receiptCapture(requestedSource: $requestedReceiptSource, defaultGroupID: group.id)
         .sheet(isPresented: $showingNew) {
             FinanceGroupTransactionEditor(group: group, transaction: nil)
         }
@@ -547,6 +551,13 @@ struct FinanceGroupDetailView: View {
         HStack(spacing: InputBarStyle.barSpacing) {
             FinanceSearchField(text: $searchInput)
                 .inputFieldSurface()
+
+            if ReceiptSourceOption.scanner.isAvailable {
+                AccentCircleButton(systemImage: "doc.viewfinder", accent: theme.primaryAccent, isEnabled: canEdit) {
+                    requestedReceiptSource = .scanner
+                }
+                .accessibilityLabel("Bon scannen")
+            }
 
             AccentCircleButton(systemImage: "plus", accent: theme.primaryAccent, isEnabled: canEdit) {
                 showingNew = true

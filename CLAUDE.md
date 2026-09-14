@@ -1588,8 +1588,10 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
 - **Dieselbe Maske wie in den eigenen Finanzen** (`FinanceGroupTransactionEditor`): Art oben,
   Betrag, Beschreibung, Kategorien als Kacheln, Datum, Belege -- `TransactionTypePicker`,
   `CategoryTile`, `AddCategoryTile`, `ReceiptAttachmentsSection` und `ReceiptKeyboardButton` sind
-  dafuer aus `AddTransactionView` heraus sichtbar. Angelegt wird ueber die Leiste unten (Suche und
-  Plus), nicht ueber ein Plus in der Leiste oben.
+  dafuer aus `AddTransactionView` heraus sichtbar. Angelegt wird ueber die Leiste unten -- Suche,
+  Bon scannen, Plus, dieselbe wie in den Finanzen --, nicht ueber ein Plus in der Leiste oben.
+  Der Scan laeuft ueber `receiptCapture(defaultGroupID:)`: die Maske beginnt mit dieser Gruppe
+  vorgewaehlt.
 - **Die Kategorien gehoeren der Gruppe** (`FinanceGroupCategory`, Tabelle
   `finance_group_categories`): Name und Symbol sind fuer alle Mitglieder dieselben, und die
   Zeile zeigt das Symbol statt eines Pfeils. Vorher waehlte jeder aus seinen eigenen, und die

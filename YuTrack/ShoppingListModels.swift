@@ -89,8 +89,13 @@ class ShoppingList {
     }
 
     @MainActor
-    var isLockedByOwnerSubscription: Bool {
-        ShoppingMemberDirectory.shared.isLockedByOwnerSubscription(listID: id)
+    var seatStatus: RemoteSeatStatus? {
+        ShoppingMemberDirectory.shared.seats(of: id)
+    }
+
+    @MainActor
+    var isLockedBySeats: Bool {
+        ShoppingMemberDirectory.shared.isLockedBySeats(listID: id)
     }
 
     @MainActor

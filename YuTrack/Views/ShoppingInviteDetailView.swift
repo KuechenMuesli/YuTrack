@@ -49,7 +49,10 @@ struct ShoppingInviteDetailView: View {
                     }
                     ShoppingCopyButton(title: "Code kopieren", systemImage: "number", value: invite.code)
                 } footer: {
-                    Text("Gültig bis \(invite.expiresAt.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat))).")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Gültig bis \(invite.expiresAt.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat))).")
+                        SeatStatusFooter(seats: ShoppingMemberDirectory.shared.seats(of: list.id), context: .invite)
+                    }
                 }
 
                 Section {

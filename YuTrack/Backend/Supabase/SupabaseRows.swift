@@ -11,8 +11,6 @@ nonisolated struct SupabaseShoppingListRow: Codable, Equatable, Sendable {
     var category_names: [String]
     var finance_group_id: UUID?
     var updated_at: Date?
-    // Berechnete Spalte, nur beim Lesen dabei -- deshalb optional und beim Senden nicht kodiert.
-    var owner_is_pro: Bool?
     var deleted_at: Date?
 
     init(_ list: RemoteShoppingList) {
@@ -26,7 +24,6 @@ nonisolated struct SupabaseShoppingListRow: Codable, Equatable, Sendable {
         // Beim Senden bewusst weggelassen: den Zeitstempel setzt der Server, sonst entscheidet
         // eine falsch gestellte Geraeteuhr, wessen Aenderung gewinnt.
         updated_at = nil
-        owner_is_pro = nil
         deleted_at = list.deletedAt
     }
 
@@ -56,7 +53,6 @@ nonisolated struct SupabaseShoppingListRow: Codable, Equatable, Sendable {
             categoryNames: category_names,
             financeGroupID: finance_group_id,
             updatedAt: updated_at ?? Date.distantPast,
-            ownerIsPro: owner_is_pro ?? true,
             deletedAt: deleted_at
         )
     }

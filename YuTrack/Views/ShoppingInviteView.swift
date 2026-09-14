@@ -194,8 +194,11 @@ struct ShoppingListManagementView: View {
             } header: {
                 Text("Mitglieder")
             } footer: {
-                if canManage {
-                    Text("Tippe auf eine Person, um ihre Rechte zu ändern.")
+                VStack(alignment: .leading, spacing: 6) {
+                    SeatStatusFooter(seats: ShoppingMemberDirectory.shared.seats(of: list.id))
+                    if canManage {
+                        Text("Tippe auf eine Person, um ihre Rechte zu ändern.")
+                    }
                 }
             }
         }

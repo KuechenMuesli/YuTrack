@@ -12,11 +12,6 @@ nonisolated struct RemoteShoppingList: Codable, Equatable, Sendable, Identifiabl
     var categoryNames: [String]
     var financeGroupID: UUID? = nil
     var updatedAt: Date
-    // Ob der Eigentuemer gerade zahlt. Kommt als berechnete Spalte vom Server und steht in keiner
-    // Zeile -- er ist die einzige Stelle, die das weiss, und er entscheidet es ohnehin bei jedem
-    // Schreibversuch neu. Fehlt sie (aeltere Server-Fassung), gilt die Liste als schreibbar:
-    // im Zweifel offen, wie beim Berechtigungsstand selbst.
-    var ownerIsPro: Bool = true
     // Ein Grabstein statt einer geloeschten Zeile: ohne ihn erfaehrt ein Geraet nie, dass etwas
     // weg ist -- es kennt den Eintrag noch und legt ihn beim naechsten Senden wieder an.
     var deletedAt: Date?
@@ -89,6 +84,24 @@ nonisolated struct RemoteEntitlement: Equatable, Sendable {
     // sperren: eine Schranke, die aus einem Netzfehler entsteht, nimmt dem Nutzer seine eigenen
     // Daten weg.
     static let unrestricted = RemoteEntitlement(isEnforced: false, isPro: true, hasSubscription: false)
+}
+
+// Plaetze fuer Personen ohne Pro in einer Liste oder Gruppe: je Mitglied mit Pro drei. Nur
+// Zahlen -- wer davon Pro hat, geht die anderen nichts an.
+nonisolated struct RemoteSeatStatus: Codable, Equatable, Sendable {
+    enum Kind: String, Codable, Sendable {
+        case list
+        case group
+    }
+
+    var kind: Kind
+    var id: UUID
+    var proMembers: Int
+    var taken: Int
+    var capacity: Int
+
+    var isOverCapacity: Bool { taken > capacity }
+    var freeSeats: Int { max(0, capacity - taken) }
 }
 
 // Kennung und Zeitstempel einer Zeile -- alles, was die Frage "hat sich dort etwas getan?"

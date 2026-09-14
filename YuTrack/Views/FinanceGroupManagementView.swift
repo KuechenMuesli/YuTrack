@@ -85,7 +85,7 @@ struct FinanceGroupManagementView: View {
                     }
                 }
 
-                Section("Mitglieder") {
+                Section {
                     if members.isEmpty {
                         Text("Noch nicht abgeglichen.")
                             .foregroundStyle(.secondary)
@@ -120,6 +120,10 @@ struct FinanceGroupManagementView: View {
                             }
                         }
                     }
+                } header: {
+                    Text("Mitglieder")
+                } footer: {
+                    SeatStatusFooter(seats: directory.seats(of: group.id))
                 }
 
                 Section {
@@ -337,7 +341,10 @@ struct FinanceGroupInviteView: View {
                         Label("Link teilen", systemImage: "square.and.arrow.up")
                     }
                 } footer: {
-                    Text("Gültig bis \(invite.expiresAt.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat))). Der Code kann von mehreren Personen benutzt werden.")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Gültig bis \(invite.expiresAt.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat))). Der Code kann von mehreren Personen benutzt werden.")
+                        SeatStatusFooter(seats: FinanceGroupDirectory.shared.seats(of: group.id), context: .invite)
+                    }
                 }
 
                 Section {

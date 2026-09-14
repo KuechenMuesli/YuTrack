@@ -696,6 +696,7 @@ final class FinanceGroupSyncEngine {
             let photos = await profilePhotos(for: profiles, userID: userID, in: modelContext)
             FinanceGroupDirectory.shared.update(currentUserID: userID, members: members)
             ShoppingMemberDirectory.shared.merge(profiles: profiles, photos: photos)
+            await SeatStatusRefresher.shared.refresh(using: backend)
         } catch {
             report(error, "Mitglieder")
         }

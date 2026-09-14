@@ -78,7 +78,7 @@ struct ProPaywallView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(true)
 
-                    Text("Die Einkaufsliste bleibt kostenlos: Wer zu einer Liste eingeladen wird, kann sie ohne Pro benutzen.")
+                    Text("Einkaufslisten und Finanzgruppen bleiben kostenlos, wenn du eingeladen wirst: Je Mitglied mit Pro haben dort drei Personen ohne Pro Platz.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)

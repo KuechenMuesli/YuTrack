@@ -10,6 +10,7 @@ final class FinanceGroupDirectory {
 
     private(set) var currentUserID: UUID?
     private var membersByGroup: [UUID: [RemoteFinanceGroupMember]] = [:]
+    private var seatsByGroup: [UUID: RemoteSeatStatus] = [:]
 
     func update(currentUserID: UUID, members: [RemoteFinanceGroupMember]) {
         if self.currentUserID != currentUserID {
@@ -25,6 +26,24 @@ final class FinanceGroupDirectory {
     func reset() {
         currentUserID = nil
         membersByGroup = [:]
+        seatsByGroup = [:]
+    }
+
+    func setSeats(_ seats: [RemoteSeatStatus]) {
+        let byGroup = Dictionary(seats.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        if seatsByGroup != byGroup {
+            seatsByGroup = byGroup
+        }
+    }
+
+    func seats(of groupID: UUID) -> RemoteSeatStatus? {
+        seatsByGroup[groupID]
+    }
+
+    // Dieselbe Regel wie bei den Listen: ohne Pro nur, solange die Plaetze reichen.
+    func isLockedBySeats(groupID: UUID) -> Bool {
+        guard ProEntitlement.current.blocksPaidFeatures else { return false }
+        return seatsByGroup[groupID]?.isOverCapacity ?? false
     }
 
     // Alle Mitglieder aller Gruppen, mit einer Gruppe frisch ersetzt -- fuer `update`, das den
@@ -54,7 +73,7 @@ final class FinanceGroupDirectory {
         role(of: currentUserID ?? AccountScope.lastUserID, in: groupID)
     }
 
-    func canEdit(_ groupID: UUID) -> Bool { ownRole(in: groupID).canEdit }
+    func canEdit(_ groupID: UUID) -> Bool { ownRole(in: groupID).canEdit && !isLockedBySeats(groupID: groupID) }
     func canManageMembers(_ groupID: UUID) -> Bool { ownRole(in: groupID).canManageMembers }
     func isOwner(of groupID: UUID) -> Bool { ownRole(in: groupID) == .owner }
 }

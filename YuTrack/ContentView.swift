@@ -400,21 +400,29 @@ struct ContentView: View {
 // Als eigener View und nicht inline: `ContentView.body` steht mit der `TabView` schon dicht an
 // der Grenze des Typecheckers, und eine weitere Verschachtelungsebene meldet er als "Cannot find
 // X in scope" an voellig gesunden Stellen.
+// Ohne Pro bleiben die Gruppen: wer eingeladen wird, macht dort kostenlos mit -- dieselbe Regel
+// wie bei den Einkaufslisten. Die eigenen Finanzen dahinter sind der bezahlte Teil.
 private struct FinanceTab: View {
     let settings: UserSettings
     let isActive: Bool
     let lock: FinanceLockController
     @Binding var requestsAddTransaction: Bool
 
+    @Environment(EntitlementController.self) private var entitlement
+
     var body: some View {
-        ProGate(feature: .finance, accent: settings.theme.primaryAccent) {
-            FinanceLockGate(
-                isEnabled: settings.financeRequiresBiometrics,
-                isActive: isActive,
-                accent: settings.theme.primaryAccent,
-                lock: lock
-            ) {
+        FinanceLockGate(
+            isEnabled: settings.financeRequiresBiometrics,
+            isActive: isActive,
+            accent: settings.theme.primaryAccent,
+            lock: lock
+        ) {
+            if entitlement.allows(.finance) {
                 FinanceView(requestsAddTransaction: $requestsAddTransaction)
+            } else {
+                NavigationStack {
+                    FinanceGroupsView(showsProHint: true)
+                }
             }
         }
     }

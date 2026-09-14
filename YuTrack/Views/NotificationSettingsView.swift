@@ -51,6 +51,14 @@ struct NotificationSettingsView: View {
             }
 
             Section {
+                Toggle("Wenn ich markiert werde", isOn: $settings.mentionNotificationsEnabled)
+            } header: {
+                Text("Gruppen")
+            } footer: {
+                Text("Meldet, wenn dich jemand an einer Gruppenbuchung markiert – etwa weil du noch etwas begleichen sollst. Für einzelne Gruppen abschaltbar unter „Gruppe verwalten“.")
+            }
+
+            Section {
                 DatePicker(
                     "Uhrzeit",
                     selection: time(\.recurringReminderMinutes),

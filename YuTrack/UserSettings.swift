@@ -186,6 +186,7 @@ class UserSettings {
     var expenseReminderEnabled: Bool = true
     var expenseReminderMinutes: Int = 20 * 60
     var shoppingItemNotificationsEnabled: Bool = true
+    var mentionNotificationsEnabled: Bool = true
     
     // Make these optional to handle migration from old records smoothly
     var appearanceValue: AppAppearance? = AppAppearance.system
@@ -260,7 +261,8 @@ class UserSettings {
                 recurringTransactionMinutes: recurringReminderMinutes,
                 expenseReminderEnabled: expenseReminderEnabled,
                 expenseReminderMinutes: expenseReminderMinutes,
-                shoppingItemsEnabled: shoppingItemNotificationsEnabled
+                shoppingItemsEnabled: shoppingItemNotificationsEnabled,
+                mentionsEnabled: mentionNotificationsEnabled
             )
         }
         set {
@@ -268,6 +270,7 @@ class UserSettings {
             expenseReminderEnabled = newValue.expenseReminderEnabled
             expenseReminderMinutes = NotificationTimeOfDay.clamped(newValue.expenseReminderMinutes)
             shoppingItemNotificationsEnabled = newValue.shoppingItemsEnabled
+            mentionNotificationsEnabled = newValue.mentionsEnabled
         }
     }
 

@@ -19,6 +19,8 @@ struct FinanceGroupManagementView: View {
     @State private var isLeaving = false
     @State private var confirmingLeave = false
     @State private var errorMessage: String?
+    @State private var mentionNotificationsEnabled = true
+    @AppStorage(FinanceGroupPins.key) private var pinnedRaw = ""
 
     private var backend: BackendEnvironment { .shared }
     private let directory = FinanceGroupDirectory.shared
@@ -69,8 +71,23 @@ struct FinanceGroupManagementView: View {
                     } label: {
                         Label("Kategorien in deinen Finanzen", systemImage: "tag")
                     }
+
+                    Toggle("In der Finanzübersicht anpinnen", isOn: Binding(
+                        get: { FinanceGroupPins.contains(pinnedRaw, group.id) },
+                        set: { _ in pinnedRaw = FinanceGroupPins.toggled(pinnedRaw, group.id) }
+                    ))
+
+                    Toggle("Mitteilung, wenn ich markiert werde", isOn: Binding(
+                        get: { mentionNotificationsEnabled },
+                        set: { isEnabled in
+                            mentionNotificationsEnabled = isEnabled
+                            setMentionNotifications(isEnabled)
+                        }
+                    ))
+                } header: {
+                    Text("Nur für dich")
                 } footer: {
-                    Text("Was die Gruppe als Kategorie führt, kann bei dir anders heißen – hier legst du fest, wie deine Anteile im eigenen Konto eingeordnet werden.")
+                    Text("Was die Gruppe als Kategorie führt, kann bei dir anders heißen – hier legst du fest, wie deine Anteile im eigenen Konto eingeordnet werden. Die Mitteilung meldet, wenn dich jemand an einer Buchung markiert; unter Einstellungen → Mitteilungen für alle Gruppen zugleich abschaltbar.")
                 }
 
                 shoppingListsSection
@@ -237,8 +254,22 @@ struct FinanceGroupManagementView: View {
                 if rhs.role == .owner { return false }
                 return lhs.joinedAt < rhs.joinedAt
             }
+            if let own = loaded.first(where: { $0.userID == currentUserID }) {
+                mentionNotificationsEnabled = own.notifiesMentions
+            }
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    private func setMentionNotifications(_ isEnabled: Bool) {
+        Task {
+            do {
+                try await backend.financeGroups.setNotifications(isEnabled, forGroup: group.id)
+            } catch {
+                mentionNotificationsEnabled = !isEnabled
+                errorMessage = error.localizedDescription
+            }
         }
     }
 

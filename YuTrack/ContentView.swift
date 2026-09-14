@@ -13,6 +13,7 @@ struct ContentView: View {
     @State private var isSyncingHealth = false
     @State private var incomingReceipt: ReceiptFileRequest?
     @State private var pendingFinanceAddTransaction = false
+    @State private var pendingFinanceGroupID: UUID?
     @State private var financeLock = FinanceLockController()
     @State private var entitlement = EntitlementController()
     // Der zusammengefasste Upload. Ein neuer Anlass ersetzt den wartenden, statt einen zweiten
@@ -48,7 +49,8 @@ struct ContentView: View {
                         settings: settings,
                         isActive: selectedTab == .finance,
                         lock: financeLock,
-                        requestsAddTransaction: gatedAddTransaction(for: settings)
+                        requestsAddTransaction: gatedAddTransaction(for: settings),
+                        requestedGroupID: $pendingFinanceGroupID
                     )
                 }
 
@@ -264,6 +266,9 @@ struct ContentView: View {
                 case "finance":
                     selectedTab = .finance
                     pendingFinanceAddTransaction = FinanceQuickAction(url: url) == .addTransaction
+                    if let groupID = FinanceQuickAction.groupID(from: url) {
+                        pendingFinanceGroupID = groupID
+                    }
                 default:
                     break
                 }
@@ -407,8 +412,10 @@ private struct FinanceTab: View {
     let isActive: Bool
     let lock: FinanceLockController
     @Binding var requestsAddTransaction: Bool
+    @Binding var requestedGroupID: UUID?
 
     @Environment(EntitlementController.self) private var entitlement
+    @State private var groupsPath = NavigationPath()
 
     var body: some View {
         FinanceLockGate(
@@ -418,10 +425,19 @@ private struct FinanceTab: View {
             lock: lock
         ) {
             if entitlement.allows(.finance) {
-                FinanceView(requestsAddTransaction: $requestsAddTransaction)
+                FinanceView(requestsAddTransaction: $requestsAddTransaction, requestedGroupID: $requestedGroupID)
             } else {
-                NavigationStack {
+                NavigationStack(path: $groupsPath) {
                     FinanceGroupsView(showsProHint: true)
+                        .navigationDestination(for: FinanceGroupDestination.self) { destination in
+                            FinanceGroupDestinationView(destination: destination)
+                        }
+                }
+                .onChange(of: requestedGroupID, initial: true) { _, groupID in
+                    guard let groupID else { return }
+                    requestedGroupID = nil
+                    groupsPath = NavigationPath()
+                    groupsPath.append(FinanceGroupDestination.group(groupID))
                 }
             }
         }

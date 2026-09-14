@@ -313,6 +313,7 @@ final class FinanceGroupSyncEngine {
             transaction.date = payload.date
             transaction.category = payload.category
             transaction.notes = payload.notes
+            transaction.mentionedUserIDs = payload.mentionedUserIDs
             transaction.createdBy = payload.createdBy
             state.transactions[id] = Self.fingerprint(of: payload)
             tally.applied += 1
@@ -876,19 +877,32 @@ final class FinanceGroupSyncEngine {
     }
 
     private static func fingerprint(of transaction: FinanceGroupTransaction) -> String {
-        ShoppingSyncFingerprint.digest([
-            transaction.groupID.uuidString, transaction.kindRaw, transaction.title,
-            money(transaction.amount), money(transaction.potAmount), moment(transaction.date),
-            transaction.category, transaction.notes
-        ])
+        ShoppingSyncFingerprint.digest(transactionParts(
+            groupID: transaction.groupID, kind: transaction.kindRaw, title: transaction.title,
+            amount: transaction.amount, potAmount: transaction.potAmount, date: transaction.date,
+            category: transaction.category, notes: transaction.notes, mentioned: transaction.mentionedUserIDs
+        ))
     }
 
     private static func fingerprint(of payload: RemoteFinanceGroupTransaction) -> String {
-        ShoppingSyncFingerprint.digest([
-            payload.groupID.uuidString, payload.kind.rawValue, payload.title,
-            money(payload.amount), money(payload.potAmount), moment(payload.date),
-            payload.category, payload.notes
-        ])
+        ShoppingSyncFingerprint.digest(transactionParts(
+            groupID: payload.groupID, kind: payload.kind.rawValue, title: payload.title,
+            amount: payload.amount, potAmount: payload.potAmount, date: payload.date,
+            category: payload.category, notes: payload.notes, mentioned: payload.mentionedUserIDs
+        ))
+    }
+
+    // Die Markierungen kommen nur dazu, wenn es welche gibt: sonst gaelte nach dem Update jede
+    // Buchung als beidseitig geaendert und ginge einmal komplett hinaus.
+    private static func transactionParts(
+        groupID: UUID, kind: String, title: String, amount: Double, potAmount: Double, date: Date,
+        category: String, notes: String, mentioned: [UUID]
+    ) -> [String] {
+        var parts = [groupID.uuidString, kind, title, money(amount), money(potAmount), moment(date), category, notes]
+        if !mentioned.isEmpty {
+            parts.append(FinanceGroupMentions.encode(mentioned))
+        }
+        return parts
     }
 
     private static func fingerprint(of share: FinanceGroupShare) -> String {
@@ -967,7 +981,8 @@ final class FinanceGroupSyncEngine {
             id: transaction.id, groupID: transaction.groupID, createdBy: transaction.createdBy,
             kind: transaction.kind, title: transaction.title, amount: transaction.amount,
             potAmount: transaction.potAmount, date: transaction.date, category: transaction.category,
-            notes: transaction.notes, createdAt: transaction.createdAt, updatedAt: Date(), deletedAt: nil
+            notes: transaction.notes, mentionedUserIDs: transaction.mentionedUserIDs,
+            createdAt: transaction.createdAt, updatedAt: Date(), deletedAt: nil
         )
     }
 

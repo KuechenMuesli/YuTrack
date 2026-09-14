@@ -61,7 +61,26 @@ function host(environment: ApnsEnvironment): string {
 export interface PushMessage {
     title: string;
     body: string;
-    listID: string;
+    // Was die App aus der Mitteilung liest: bei Artikeln `shoppingListID` und `deepLink`, bei
+    // Markierungen `financeGroupID` und `deepLink` -- die Schluessel stehen in
+    // `NotificationPayload` der App und muessen dort dieselben bleiben.
+    userInfo: Record<string, string>;
+}
+
+export function shoppingMessage(title: string, body: string, listID: string): PushMessage {
+    return {
+        title,
+        body,
+        userInfo: { shoppingListID: listID, deepLink: `yutrack://shopping?list=${listID}` },
+    };
+}
+
+export function mentionMessage(title: string, body: string, groupID: string): PushMessage {
+    return {
+        title,
+        body,
+        userInfo: { financeGroupID: groupID, deepLink: `yutrack://finance/group?id=${groupID}` },
+    };
 }
 
 export async function send(
@@ -76,11 +95,7 @@ export async function send(
             alert: { title: message.title, body: message.body },
             sound: "default",
         },
-        // Dieselben beiden Schluessel wie bei den lokalen Mitteilungen: der eine sagt, fuer welche
-        // Liste sie gilt (still, wenn man gerade darauf schaut), der andere, wohin ein Tippen
-        // fuehrt -- derselbe Deep Link wie in den Widgets.
-        shoppingListID: message.listID,
-        deepLink: `yutrack://shopping?list=${message.listID}`,
+        ...message.userInfo,
     };
 
     const response = await fetch(`${host(environment)}/3/device/${deviceToken}`, {

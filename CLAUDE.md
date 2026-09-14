@@ -1270,7 +1270,7 @@ Die Regel ist an zwei Stellen durchgesetzt und an dreien sichtbar -- sie soll ni
   zweite Regel, die auseinanderlaufen kann.
 - **Gekauft wird mit StoreKit 2, geprueft wird auf dem Server** (`ProStore`,
   [supabase/functions/app-store](supabase/functions/app-store)). Die Produkte heissen wie in
-  `ProProduct` (`Paul-Simon.YuTrack.pro.monthly` / `.yearly`) und muessen in App Store Connect
+  `ProProduct` (`yutrack.pro.monthly` / `.yearly`) und muessen in App Store Connect
   genau so angelegt sein. Das Kaufblatt kauft ueber die SwiftUI-Aktion `purchase` (sie kennt die
   Szene fuer Apples Bestaetigung); `ProStore` haengt davor die Nutzerkennung als
   `appAccountToken` an und reicht danach den signierten Kauf (`jwsRepresentation`) bei

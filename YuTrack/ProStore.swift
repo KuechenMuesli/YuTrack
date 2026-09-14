@@ -4,8 +4,8 @@ import StoreKit
 
 // Die Produkte, wie sie in App Store Connect angelegt sind. Eine Abo-Gruppe, zwei Laufzeiten.
 nonisolated enum ProProduct: String, CaseIterable, Sendable {
-    case monthly = "Paul-Simon.YuTrack.pro.monthly"
-    case yearly = "Paul-Simon.YuTrack.pro.yearly"
+    case monthly = "yutrack.pro.monthly"
+    case yearly = "yutrack.pro.yearly"
 
     static var identifiers: [String] { allCases.map(\.rawValue) }
 }

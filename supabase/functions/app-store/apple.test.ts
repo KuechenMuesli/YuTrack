@@ -91,7 +91,7 @@ async function sign(chain: Chain, payload: Record<string, unknown>, signingKey =
 const transaction = {
     transactionId: "2000000900000001",
     originalTransactionId: "2000000900000000",
-    productId: "Paul-Simon.YuTrack.pro.monthly",
+    productId: "yutrack.pro.monthly",
     bundleId: "Paul-Simon.YuTrack",
     type: "Auto-Renewable Subscription",
     environment: "Sandbox",

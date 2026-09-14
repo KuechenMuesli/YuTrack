@@ -39,8 +39,8 @@ werden.
 **1. Produkte in App Store Connect.** Eine Abo-Gruppe "YuTrack Pro" mit zwei Produkten; die
 Kennungen stehen in `ProProduct` in der App und muessen genau so heissen:
 
-- `Paul-Simon.YuTrack.pro.monthly`
-- `Paul-Simon.YuTrack.pro.yearly`
+- `yutrack.pro.monthly`
+- `yutrack.pro.yearly`
 
 Anzeigename und Preis kommen aus App Store Connect; die App zeigt `displayName` und
 `displayPrice`. Ohne angelegte Produkte liefert `Product.products(for:)` eine leere Liste, und

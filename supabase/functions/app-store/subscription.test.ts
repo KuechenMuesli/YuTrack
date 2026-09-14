@@ -19,7 +19,7 @@ const anna = "bbbbbbbb-0000-0000-0000-000000000000";
 const subscription = (overrides = {}) => ({
     transactionId: "2000000900000001",
     originalTransactionId: "2000000900000000",
-    productId: "Paul-Simon.YuTrack.pro.monthly",
+    productId: "yutrack.pro.monthly",
     bundleId: "Paul-Simon.YuTrack",
     type: "Auto-Renewable Subscription",
     environment: "Sandbox",
@@ -80,7 +80,7 @@ check("Zeile fuer den Server",
     {
         target: paul,
         new_status: "active",
-        new_product_id: "Paul-Simon.YuTrack.pro.monthly",
+        new_product_id: "yutrack.pro.monthly",
         new_expires_at: new Date(now + 20 * day).toISOString(),
         new_original_transaction_id: "2000000900000000",
         new_environment: "Sandbox",

@@ -480,7 +480,9 @@ zaehlen nie, und eine nie geoeffnete Gruppe ist neu, nicht voller Ungelesenem (`
   und gehalten, neu nur, wenn ein Abgleich etwas **angewendet** hat (`modelContext.hasChanges`
   vor dem Speichern in beiden Motoren) oder jemand etwas gesehen hat (Uebersicht, Gruppe). Ein
   Punkt, keine Zahl -- die Zahl steht drinnen. `Tab.badge(Text(""))` laesst das System den
-  kleinen Kreis zeichnen; `nil` nimmt ihn weg.
+  kleinen Kreis zeichnen; `nil` nimmt ihn weg. **Die Farbe kommt ueber
+  `UITabBarItem.appearance().badgeColor`** (`ContentView`, bei jedem Themenwechsel): SwiftUI hat
+  dafuer keinen Modifier, und Systemrot passte nicht zum Akzent.
 
 ### Neue Artikel im laufenden Einkauf
 

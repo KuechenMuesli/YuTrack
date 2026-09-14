@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 struct ContentView: View {
@@ -127,6 +128,12 @@ struct ContentView: View {
             }
             .onChange(of: settings.dateDisplayFormat, initial: true) { _, newFormat in
                 DateDisplayFormat.current = newFormat
+            }
+            // Der Punkt am Reiter in der Akzentfarbe statt in Systemrot. SwiftUI kennt dafuer
+            // keinen Modifier; die Leiste ist UIKit, und die Farbe geht ueber den Erscheinungs-
+            // Proxy der Reiter -- wirksam fuer jede Plakette, die danach gesetzt wird.
+            .onChange(of: settings.theme, initial: true) { _, theme in
+                UITabBarItem.appearance().badgeColor = UIColor(theme.primaryAccent)
             }
             // Ein Beobachter fuer alle vier Werte: der Abzug in den `UserDefaults` ist das, woran
             // Abgleich und Erinnerungsplanung haengen, und geplante Termine stehen im System --

@@ -7,12 +7,12 @@
     "-" : {
       "shouldTranslate" : false
     },
-    "Rest" : {
+    "Offen: %@ – Anteil übernehmen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remainder"
+            "value" : "Open: %@ – take a share"
           }
         }
       }
@@ -9118,6 +9118,7 @@
       }
     },
     "Offen: %@ – übernehmen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9588,6 +9589,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Order"
+          }
+        }
+      }
+    },
+    "Rest" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remainder"
           }
         }
       }

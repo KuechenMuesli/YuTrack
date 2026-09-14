@@ -1650,9 +1650,11 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
   **Die Oberflaeche darf nicht ueberwaeltigen** -- das ist hier einmal passiert: Kennzahlen,
   Seitenwahl, Personenfilter samt Info-Knopf, Chips, Sortierung und Auswahl-✕ auf einem
   Bildschirm. Wer der Gruppe etwas hinzufuegt, nimmt dafuer etwas weg oder laesst es.
-- **Was offen ist, steht in einer eigenen Zeile unter der Buchung** ("Offen: 5,00 €" links, der
-  Knopf "Übernehmen" als gefuellte Kapsel rechts) -- nicht als Textknopf in der Beschreibung,
-  der dort abgeschnitten wurde.
+- **Was offen ist, steht als Kapsel ueber die ganze Breite unter der Buchung** ("Offen: 5,00 € –
+  Anteil übernehmen", Symbol `person.fill.checkmark`, Pfeil rechts) -- nicht als Textknopf in
+  der Beschreibung, der dort abgeschnitten wurde, und nicht als Knopf allein am rechten Rand.
+  Kein `Label` in der Kapsel: das liess den Text weg und nur das Symbol stehen. Die erhobene
+  Hand ist weg -- sie las sich als "Stopp", nicht als "ich nehme das".
 - **Offene Ausgaben sind angepinnt**, nicht ein eigener Reiter: ein eigener Abschnitt "Offen"
   ueber den uebrigen Buchungen, farbig abgesetzt (Grund in der Ausgabenfarbe, Balken am Rand --
   wie nachgetragene Artikel im laufenden Einkauf). Sie ignorieren den Zeitraum, denn sie warten

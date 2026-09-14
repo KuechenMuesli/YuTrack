@@ -317,7 +317,7 @@ struct FinanceGroupDetailView: View {
                     }
                 } header: {
                     HStack {
-                        Label("Offen", systemImage: "hand.raised")
+                        Label("Offen", systemImage: "person.fill.questionmark")
                         Text("\(pinned.count)")
                             .foregroundStyle(.secondary)
                     }
@@ -1011,30 +1011,39 @@ private struct FinanceGroupTransactionRow: View {
         .padding(.vertical, 4)
     }
 
-    // Was noch niemand traegt, steht in einer eigenen Zeile unter der Buchung, mit dem Knopf
-    // daneben -- dieselbe Kapsel wie beim Beleg, statt eines Textknopfs, der in der Zeile
-    // abgeschnitten wurde.
+    // Was noch niemand traegt, steht als eine Kapsel ueber die ganze Breite unter der Buchung:
+    // Betrag und Handlung in einem Satz, nichts, das rechts allein am Rand haengt. Kein
+    // `Label` -- das liess in der Kapsel den Text weg und nur das Symbol stehen.
     private var openLine: some View {
-        HStack(spacing: 8) {
-            Text("Offen: \(openAmount.formatted(.currency(code: "EUR")))")
-                .font(.caption.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(theme.primaryAccent)
-                .lineLimit(1)
-            Spacer(minLength: 8)
+        Group {
             if canClaim {
                 Button(action: onClaim) {
-                    Label("Übernehmen", systemImage: "hand.raised")
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
-                        .fixedSize()
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(theme.primaryAccent, in: Capsule())
-                        .contentShape(Capsule())
+                    HStack(spacing: 8) {
+                        Image(systemName: "person.fill.checkmark")
+                            .font(.caption.weight(.semibold))
+                        Text("Offen: \(openAmount.formatted(.currency(code: "EUR"))) – Anteil übernehmen")
+                            .font(.caption.weight(.semibold))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.bold))
+                            .opacity(0.8)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: .infinity)
+                    .background(theme.primaryAccent, in: Capsule())
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+            } else {
+                Text("Offen: \(openAmount.formatted(.currency(code: "EUR")))")
+                    .font(.caption.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(theme.primaryAccent)
             }
         }
         .padding(.leading, 52)

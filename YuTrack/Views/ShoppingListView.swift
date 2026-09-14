@@ -3698,6 +3698,7 @@ struct ShoppingListsHomeView: View {
 
         unreadCounts = counts
         unreadSummaries = summaries
+        UnreadIndicators.shared.refreshShopping(in: modelContext)
     }
 
     // Ohne Bearbeitungsmodus: ein langer Druck hebt die Zeile auf. Sie traegt zwar auch ein

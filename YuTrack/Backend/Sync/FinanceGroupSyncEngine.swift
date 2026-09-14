@@ -60,11 +60,15 @@ final class FinanceGroupSyncEngine {
             FinanceGroupMirror.reconcile(userID: userID, mirrored: &state.mirrored, in: modelContext)
         }
 
+        let applied = modelContext.hasChanges
         guard persist(modelContext) else {
             passMarks = SyncPassMarks()
             return
         }
         state.save(for: userID)
+        if applied {
+            UnreadIndicators.shared.refreshFinanceGroups(in: modelContext)
+        }
 
         if tally != (0, 0, 0) {
             print("[YuTrack] Abgleich Gruppen: \(tally.pushed) hoch, \(tally.applied) herunter, \(tally.removed) entfernt")
@@ -164,6 +168,7 @@ final class FinanceGroupSyncEngine {
     // und schickt Grabsteine fuer eine Gruppe, die anderen gehoert.
     func leave(group: FinanceGroup, in modelContext: ModelContext) async throws {
         try await backend.financeGroups.leaveGroup(group.id)
+        FinanceGroupUnreadStore.forget(groupID: group.id)
 
         guard let sessions = backend.sessions,
               let userID = try? await sessions.currentUserID()

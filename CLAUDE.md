@@ -464,6 +464,24 @@ In der Listenuebersicht traegt eine Liste eine Zahl, wenn seit dem letzten Hinsc
   Die Faerbung ist schwaecher als die fuer waehrend des Einkaufs nachgetragene Artikel und traegt
   keinen Balken -- das bleibt das dringendere Signal.
 
+### Punkte an den Reitern und Zahlen an den Gruppen
+
+Dieselbe Frage wie bei den Listen, fuer die Gruppenbuchungen: was hat jemand anderes angelegt,
+seit ich zuletzt in der Gruppe war? `FinanceGroupUnreadStore` haelt den Stand je Gruppe in den
+`UserDefaults` (Geraet, nicht Konto -- dieselbe Begruendung wie bei `ShoppingUnreadStore`), die
+Regel ist **dieselbe** (`ShoppingUnread.isUnread` ueber `FinanceGroupUnread`): eigene Buchungen
+zaehlen nie, und eine nie geoeffnete Gruppe ist neu, nicht voller Ungelesenem (`seedIfNeeded`).
+
+- **Die Zahl steht an der Zeile "Gruppen" in der Finanzuebersicht, je Gruppe in der
+  Gruppenuebersicht und an den angepinnten Zeilen** (`UnreadCountBadge`, dieselbe Kapsel wie an
+  den Listen). In der Gruppe sind die neuen Buchungen leicht eingefaerbt -- gegen den Stand
+  beim **Oeffnen** (`unreadSince`), wie in der Liste; Zahl und Faerbung fragen dieselbe Regel.
+- **Der Punkt am Reiter** (Einkauf, Finanzen) kommt aus `UnreadIndicators`: einmal gerechnet
+  und gehalten, neu nur, wenn ein Abgleich etwas **angewendet** hat (`modelContext.hasChanges`
+  vor dem Speichern in beiden Motoren) oder jemand etwas gesehen hat (Uebersicht, Gruppe). Ein
+  Punkt, keine Zahl -- die Zahl steht drinnen. `Tab.badge(Text(""))` laesst das System den
+  kleinen Kreis zeichnen; `nil` nimmt ihn weg.
+
 ### Neue Artikel im laufenden Einkauf
 
 Traegt jemand anderes waehrend eines laufenden Einkaufs etwas nach, steht die Zeile farbig

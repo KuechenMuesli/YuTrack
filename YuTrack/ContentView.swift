@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var incomingReceipt: ReceiptFileRequest?
     @State private var pendingFinanceAddTransaction = false
     @State private var pendingFinanceGroupID: UUID?
+    private let unreadIndicators = UnreadIndicators.shared
     @State private var financeLock = FinanceLockController()
     @State private var entitlement = EntitlementController()
     // Der zusammengefasste Upload. Ein neuer Anlass ersetzt den wartenden, statt einen zweiten
@@ -43,6 +44,7 @@ struct ContentView: View {
                         pendingQuickAction: $pendingShoppingQuickAction
                     )
                 }
+                .badge(UnreadIndicators.dot(unreadIndicators.shoppingItems))
 
                 Tab("Finanzen", systemImage: "eurosign.circle.fill", value: AppTab.finance) {
                     FinanceTab(
@@ -53,6 +55,7 @@ struct ContentView: View {
                         requestedGroupID: $pendingFinanceGroupID
                     )
                 }
+                .badge(UnreadIndicators.dot(unreadIndicators.financeGroupTransactions))
 
                 Tab("Einstellungen", systemImage: "gearshape.fill", value: AppTab.settings) {
                     SettingsView()
@@ -150,6 +153,7 @@ struct ContentView: View {
                 MainThreadCost.measure("Widget-Schnappschuss") {
                     YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
                 }
+                unreadIndicators.refresh(in: modelContext)
                 await entitlement.refresh()
                 await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                 await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)

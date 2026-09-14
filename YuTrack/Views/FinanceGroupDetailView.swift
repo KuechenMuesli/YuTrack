@@ -39,6 +39,9 @@ struct FinanceGroupDetailView: View {
     @State private var showingManagement = false
     @State private var shownReceipts: FinanceGroupReceiptRequest?
     @State private var selectedMember: FinanceGroupMemberSelection?
+    // Der Stand beim Oeffnen: er faerbt die neuen Buchungen, solange man hier ist -- der
+    // laufende wird beim Hinschauen sofort fortgeschrieben, wie bei den Listen.
+    @State private var unreadSince: Date?
 
     private let directory = FinanceGroupDirectory.shared
     private let people = ShoppingMemberDirectory.shared
@@ -306,7 +309,6 @@ struct FinanceGroupDetailView: View {
                 Section {
                     ForEach(pinned) { transaction in
                         row(for: transaction, shares: shares, receipts: receipts, emojis: emojis, isOpen: true)
-                            .listRowBackground(openRowBackground)
                     }
                     .onDelete { offsets in
                         guard canEdit else { return }
@@ -418,6 +420,16 @@ struct FinanceGroupDetailView: View {
         }
         .refreshable {
             await FinanceGroupSyncEngine.shared.syncIfPossible(in: modelContext)
+            markSeen()
+        }
+        .task {
+            unreadSince = FinanceGroupUnreadStore.lastSeen(groupID: group.id)
+            markSeen()
+            await FinanceGroupSyncEngine.shared.syncIfPossible(in: modelContext)
+            markSeen()
+        }
+        .onDisappear {
+            markSeen()
         }
         .task(id: groupCategories.isEmpty) {
             await seedCategoriesIfNeeded()
@@ -472,6 +484,34 @@ struct FinanceGroupDetailView: View {
             guard canEdit else { return }
             editing = transaction
         }
+        .listRowBackground(isNewSinceLastVisit(transaction) ? AnyView(unreadRowBackground(isOpen: isOpen)) : (isOpen ? AnyView(openRowBackground) : AnyView(Color(uiColor: .secondarySystemGroupedBackground))))
+    }
+
+    // Dieselbe Regel wie die Zahl an der Gruppe: Zahl und Faerbung meinen dieselben Buchungen.
+    private func isNewSinceLastVisit(_ transaction: FinanceGroupTransaction) -> Bool {
+        FinanceGroupUnread.isUnread(
+            createdAt: transaction.createdAt,
+            createdBy: transaction.createdBy,
+            since: unreadSince,
+            currentUserID: directory.currentUserID ?? AccountScope.lastUserID
+        )
+    }
+
+    private func unreadRowBackground(isOpen: Bool) -> some View {
+        ZStack(alignment: .leading) {
+            Color(uiColor: .secondarySystemGroupedBackground)
+            theme.primaryAccent.opacity(0.08)
+            if isOpen {
+                Rectangle()
+                    .fill(theme.expenseColor)
+                    .frame(width: 3)
+            }
+        }
+    }
+
+    private func markSeen() {
+        FinanceGroupUnreadStore.markSeen(groupID: group.id)
+        UnreadIndicators.shared.refreshFinanceGroups(in: modelContext)
     }
 
     // Offene Ausgaben tragen die Farbe der Ausgaben als Grund und einen Balken am Rand -- wie

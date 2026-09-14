@@ -52,11 +52,14 @@ struct FinanceGroupPinnedRows: View {
                     group: group,
                     potBalance: FinanceGroupSummary.potBalance(of: group, transactions: transactions),
                     openCount: FinanceGroupSummary.openCount(of: group, transactions: transactions, shares: shares),
-                    mentionCount: FinanceGroupSummary.mentionCount(of: group, transactions: transactions)
+                    mentionCount: FinanceGroupSummary.mentionCount(of: group, transactions: transactions),
+                    unreadCount: unread.count(forGroup: group.id)
                 )
             }
         }
     }
+
+    private let unread = UnreadIndicators.shared
 }
 
 // Die Zahlen einer Gruppe fuer ihre Zeile -- an einer Stelle, weil zwei Uebersichten sie zeigen.
@@ -93,6 +96,8 @@ struct FinanceGroupLink: View {
     @Environment(\.appTheme) private var theme: AppTheme
     @Query(sort: \FinanceGroup.createdAt) private var groups: [FinanceGroup]
 
+    private let unread = UnreadIndicators.shared
+
     var body: some View {
         NavigationLink(value: FinanceGroupDestination.overview) {
             HStack(spacing: 10) {
@@ -108,7 +113,28 @@ struct FinanceGroupLink: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+
+                UnreadCountBadge(count: unread.financeGroupTransactions)
             }
+        }
+    }
+}
+
+// Die Zahl der ungelesenen Buchungen, wie an den Einkaufslisten: Akzentfarbe, Kapsel.
+struct UnreadCountBadge: View {
+    @Environment(\.appTheme) private var theme: AppTheme
+    let count: Int
+
+    var body: some View {
+        if count > 0 {
+            Text(verbatim: count > 99 ? "99+" : "\(count)")
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(theme.primaryAccent, in: Capsule())
+                .accessibilityLabel(count == 1 ? String(localized: "1 neue Buchung") : String(format: String(localized: "%lld neue Buchungen"), count))
         }
     }
 }
@@ -126,6 +152,7 @@ struct FinanceGroupsView: View {
 
     @AppStorage(FinanceGroupPins.key) private var pinnedRaw = ""
     @State private var showingNewGroup = false
+    private let unread = UnreadIndicators.shared
 
     var body: some View {
         List {
@@ -166,7 +193,8 @@ struct FinanceGroupsView: View {
                                 group: group,
                                 potBalance: FinanceGroupSummary.potBalance(of: group, transactions: transactions),
                                 openCount: FinanceGroupSummary.openCount(of: group, transactions: transactions, shares: shares),
-                                mentionCount: FinanceGroupSummary.mentionCount(of: group, transactions: transactions)
+                                mentionCount: FinanceGroupSummary.mentionCount(of: group, transactions: transactions),
+                                unreadCount: unread.count(forGroup: group.id)
                             )
                         }
                         .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -212,6 +240,7 @@ struct FinanceGroupRow: View {
     let potBalance: Double
     let openCount: Int
     var mentionCount = 0
+    var unreadCount = 0
 
     var body: some View {
         HStack(spacing: 12) {
@@ -235,6 +264,8 @@ struct FinanceGroupRow: View {
             }
 
             Spacer()
+
+            UnreadCountBadge(count: unreadCount)
 
             if mentionCount > 0 {
                 HStack(spacing: 3) {

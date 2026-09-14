@@ -30,6 +30,7 @@ final class ProStore {
     private(set) var products: [Product] = []
     private(set) var activity: Activity = .idle
     private(set) var loadFailed = false
+    private(set) var loadFailure: String?
     private(set) var message: String?
 
     private let backend: BackendEnvironment
@@ -55,8 +56,10 @@ final class ProStore {
         do {
             products = try await Product.products(for: ProProduct.identifiers).sorted { $0.price < $1.price }
             loadFailed = products.isEmpty
+            loadFailure = loadFailed ? String(localized: "Der App Store kennt die Produkte noch nicht.") : nil
         } catch {
             loadFailed = true
+            loadFailure = error.localizedDescription
         }
     }
 

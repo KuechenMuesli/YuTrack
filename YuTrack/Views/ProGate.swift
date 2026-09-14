@@ -115,17 +115,23 @@ private struct ProPurchaseSection: View {
                 }
                 .buttonStyle(.bordered)
             } else if store.products.isEmpty {
-                if store.loadFailed {
+                if store.activity == .loading || !store.loadFailed {
+                    ProgressView()
+                        .padding(.vertical, 12)
+                } else {
                     Text("Die Preise konnten gerade nicht geladen werden.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    if let reason = store.loadFailure {
+                        Text(reason)
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                            .multilineTextAlignment(.center)
+                    }
                     Button("Erneut versuchen") {
                         Task { await store.loadProducts(force: true) }
                     }
                     .buttonStyle(.bordered)
-                } else {
-                    ProgressView()
-                        .padding(.vertical, 12)
                 }
             } else {
                 ForEach(store.products, id: \.id) { product in

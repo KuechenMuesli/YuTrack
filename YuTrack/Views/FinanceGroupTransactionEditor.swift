@@ -886,7 +886,12 @@ struct FinanceGroupClaimSheet: View {
                         }
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    } header: {
+                        Text("Dein Anteil")
+                    }
+                    .listSectionSpacing(8)
 
+                    Section {
                         HStack {
                             Label("Prozent", systemImage: "percent")
                             Spacer()
@@ -916,8 +921,6 @@ struct FinanceGroupClaimSheet: View {
                                     if capped != cents { cents = capped }
                                 }
                         }
-                    } header: {
-                        Text("Dein Anteil")
                     } footer: {
                         if isCapped {
                             Text("Mehr als den offenen Rest kannst du nicht übernehmen.")

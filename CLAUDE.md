@@ -464,6 +464,33 @@ In der Listenuebersicht traegt eine Liste eine Zahl, wenn seit dem letzten Hinsc
   Die Faerbung ist schwaecher als die fuer waehrend des Einkaufs nachgetragene Artikel und traegt
   keinen Balken -- das bleibt das dringendere Signal.
 
+### Punkte an den Reitern und Zahlen an den Gruppen
+
+Dieselbe Frage wie bei den Listen, fuer die Gruppenbuchungen: was hat jemand anderes angelegt,
+seit ich zuletzt in der Gruppe war? `FinanceGroupUnreadStore` haelt den Stand je Gruppe in den
+`UserDefaults` (Geraet, nicht Konto -- dieselbe Begruendung wie bei `ShoppingUnreadStore`), die
+Regel ist **dieselbe** (`ShoppingUnread.isUnread` ueber `FinanceGroupUnread`): eigene Buchungen
+zaehlen nie, und eine nie geoeffnete Gruppe ist neu, nicht voller Ungelesenem (`seedIfNeeded`).
+
+- **Die Zahl steht an der Zeile "Gruppen" in der Finanzuebersicht, je Gruppe in der
+  Gruppenuebersicht und an den angepinnten Zeilen** (`UnreadCountBadge`, dieselbe Kapsel wie an
+  den Listen). In der Gruppe sind die neuen Buchungen leicht eingefaerbt -- gegen den Stand
+  beim **Oeffnen** (`unreadSince`), wie in der Liste; Zahl und Faerbung fragen dieselbe Regel.
+- **Der Punkt am Reiter** (Einkauf, Finanzen) kommt aus `UnreadIndicators`: einmal gerechnet
+  und gehalten, neu nur, wenn ein Abgleich etwas **angewendet** hat (`modelContext.hasChanges`
+  vor dem Speichern in beiden Motoren) oder jemand etwas gesehen hat (Uebersicht, Gruppe). Ein
+  Punkt, keine Zahl -- die Zahl steht drinnen. `Tab.badge(Text(""))` laesst das System den
+  kleinen Kreis zeichnen; `nil` nimmt ihn weg. **Die Farbe setzt `TabBadgeAppearance`**
+  (`ContentView`): SwiftUI hat dafuer keinen Modifier, und Systemrot passte nicht zum Akzent. Der
+  Erscheinungs-Proxy allein reichte nicht -- er gilt nur fuer Leisten, die danach entstehen --,
+  deshalb bekommen die Leisten in den offenen Fenstern die Farbe direkt, und zwar bei jedem
+  Themenwechsel **und** immer, wenn ein Punkt erscheint (`TabBadgeTint`). Die vorhandene
+  Erscheinung wird dabei kopiert und ergaenzt, nicht ersetzt: eine frische stellte das Aussehen
+  der Leiste mit um.
+- **In der Gruppenuebersicht ersetzt die Kapsel den Kassenstand**, sie steht nicht daneben --
+  beides in einer Zeile war zu viel, und die Kasse steht in der Gruppe selbst. **Offene
+  Buchungen tragen den Akzent, nicht die Ausgabenfarbe**: Rot las sich als Fehler.
+
 ### Neue Artikel im laufenden Einkauf
 
 Traegt jemand anderes waehrend eines laufenden Einkaufs etwas nach, steht die Zeile farbig
@@ -1584,6 +1611,9 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
   gleiche Anteil teilt den Rest ohne Kasse, weil er genau das meint, und beschriftet sich mit
   dem, was dabei herauskommt. Er ist auf den Cent das, was `equalSplit` dem Ersten gibt. Beim
   Uebernehmen deckelt der offene Rest; in der Maske ersetzt "Gleich aufteilen" alle Anteile.
+  Beim Uebernehmen kommt **"Rest"** dazu (`claimSuggestions`): der offene Betrag auf den Cent --
+  ausser er ist ohnehin alles (dann steht schon "100 %") oder deckt sich mit einem anderen
+  Vorschlag; zweimal derselbe Betrag unter zwei Namen verwirrt nur.
   Betrag und Prozentsatz stehen **beide in der Zeile**, der gerade eingegebene gross, der andere
   klein darunter; der Pfeilknopf davor schaltet um und sonst nichts. Die Vorschlaege liegen
   **ueber der Tastatur des Prozentfelds** -- dieselbe Chip-Leiste wie in der Einkaufsliste
@@ -1592,7 +1622,12 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
   SwiftUI-Tastaturleiste** (`ToolbarItemGroup(placement: .keyboard)`): die zeichnet eigene
   Chips zerhackt. `PercentInput` ist deshalb ein `UITextField`, laesst nur Ziffern und einen
   Trenner zu und deckelt bei 100. Das Feld hat eine feste Breite, damit der Knopf beim
-  Umschalten nicht wandert.
+  Umschalten nicht wandert. **Das Betragsfeld der Zeile ist aus demselben Grund `CentInput`**
+  (ebenfalls `UITextField`, Ziffern schieben von rechts herein) und nicht `CentAmountInput`:
+  das haengt an der SwiftUI-Tastaturleiste und haette keine Chips. **Die Chips sprechen die
+  Waehrung des Feldes**: im Prozentfeld "50 %", im Betragsfeld "100,00 €" (der andere Wert klein
+  darunter); "Gleicher Anteil" und "Rest" tragen ihren Namen. Der Rest einer Zeile ist, was nach
+  den anderen Zeilen noch uebrig ist, und kommt nur, wenn er sich mit keinem Vorschlag deckt.
   Der Prozentsatz folgt dem Betrag (auch nach "Gleich aufteilen") und umgekehrt; nachgezogen wird
   nur, wenn das Feld nicht ohnehin schon diesen Betrag meint, sonst rundet ein getippter Betrag
   ueber den Prozentsatz auf sich selbst zurueck. `PercentInput` traegt wie `CentAmountInput` ein
@@ -1615,6 +1650,11 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
   **Die Oberflaeche darf nicht ueberwaeltigen** -- das ist hier einmal passiert: Kennzahlen,
   Seitenwahl, Personenfilter samt Info-Knopf, Chips, Sortierung und Auswahl-✕ auf einem
   Bildschirm. Wer der Gruppe etwas hinzufuegt, nimmt dafuer etwas weg oder laesst es.
+- **Was offen ist, steht als Kapsel ueber die ganze Breite unter der Buchung** ("Offen: 5,00 € –
+  Anteil übernehmen", Symbol `person.fill.checkmark`, Pfeil rechts) -- nicht als Textknopf in
+  der Beschreibung, der dort abgeschnitten wurde, und nicht als Knopf allein am rechten Rand.
+  Kein `Label` in der Kapsel: das liess den Text weg und nur das Symbol stehen. Die erhobene
+  Hand ist weg -- sie las sich als "Stopp", nicht als "ich nehme das".
 - **Offene Ausgaben sind angepinnt**, nicht ein eigener Reiter: ein eigener Abschnitt "Offen"
   ueber den uebrigen Buchungen, farbig abgesetzt (Grund in der Ausgabenfarbe, Balken am Rand --
   wie nachgetragene Artikel im laufenden Einkauf). Sie ignorieren den Zeitraum, denn sie warten
@@ -1669,9 +1709,13 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
   selben Verzeichnis wie bei den Listen, die Zugehoerigkeit samt Rolle in
   `FinanceGroupDirectory`. Profilbilder der Gruppenmitglieder kommen wie beim Einkauf nur, wenn
   sich ihr Profil bewegt hat (`profilePhotos` im Gruppenmotor, `merge(profiles:photos:)`).
-- **Ein Tipp auf ein Mitglied in der Kopfzeile oeffnet seine Seite** (`FinanceGroupMemberView`):
-  Zeitraum, was es getragen und eingezahlt hat, sein Anteil an allen Anteilen, wofuer es am
-  meisten ausgegeben hat, und seine letzten Anteile -- dieselbe Rechnung wie im Reiter "Beitraege".
+- **Es gibt genau eine Seite zu einer Person** (`ShoppingMemberDetailView`), ob aus der
+  Mitgliederliste in "verwalten" oder per Tipp auf ein Bild in der Gruppe: oben Bild, Name und
+  Rolle, dann was sie hier tut (`details` -- `FinanceGroupMemberInsights` mit Zeitraum, Getragenem,
+  Eingezahltem und letzten Anteilen, bei Listen `ShoppingListMemberInsights`), darunter Rechte und
+  Rauswurf fuer die, die das duerfen. Vorher gab es zwei Blaetter, eines zum Bearbeiten und eines
+  zum Anschauen. Die Handgriffe an Gruppenmitgliedern stehen in `FinanceGroupMemberActions`, weil
+  zwei Wege zur selben Seite fuehren; `FinanceGroupMemberSheet` ist der Weg aus der Gruppe.
 - **Angepinnte Gruppen stehen direkt in der Finanzuebersicht** (`FinanceGroupPinnedRows`, unter
   der Zeile "Gruppen"), mit denselben Zahlen wie die Gruppenuebersicht -- Kasse, offene
   Buchungen, und wie oft man selbst markiert ist (`FinanceGroupSummary`, eine Stelle fuer beide
@@ -1690,7 +1734,13 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
   `mentioned_user_ids`) und reist mit ihr; im Fingerabdruck steht sie **nur, wenn sie nicht
   leer ist** -- sonst gaelte nach dem Update jede Buchung als beidseitig geaendert. Sortiert und
   ohne Doppel (`FinanceGroupMentions`), damit dieselbe Menge denselben Abdruck ergibt. In der
-  Zeile stehen die Markierten mit Bild; ist man es selbst, in der Akzentfarbe.
+  Zeile stehen die Markierten mit Bild hinter einem `@`; ist man es selbst, in der Akzentfarbe --
+  **bis zum ersten Tipp auf die Buchung** (`FinanceMentionAcknowledgements`, Geraet): danach ist
+  die Markierung eine Angabe wie jede andere, und die Zahl an der Gruppe zaehlt sie nicht mehr.
+  "Uebernehmen" zaehlt als Tipp. **An der Gruppe steht eine Kapsel fuer alles**
+  (`FinanceGroupActivityBadge`: "@1 · 2" -- eine Markierung, zwei weitere neue Buchungen): zwei
+  Plaketten nebeneinander sahen unaufgeraeumt aus, und eine markierte Buchung ist ohnehin auch
+  neu -- sie zaehlt einmal, als Markierung. Gerechnet wird das in `UnreadIndicators.GroupActivity`.
   **Die Mitteilung schickt der Server**, auf demselben Weg wie neue Artikel: Trigger
   `enqueue_finance_mention_push` -> `finance_mention_push_queue` -> derselbe Takt -> dieselbe
   Edge Function (`flushMentions`, Satz in `mentions.ts`, `node mentions.test.ts`). Ohne

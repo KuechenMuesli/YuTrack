@@ -1,11 +1,11 @@
 import SwiftData
 import SwiftUI
 
-// Ein Mitglied der Gruppe: was es in einem Zeitraum getragen und eingezahlt hat, sein Anteil an
-// allem, wofuer es am meisten ausgegeben hat -- und darunter seine letzten Anteile. Die Rechnung
-// laeuft ueber `FinanceGroupLedger`, dieselbe wie im Reiter "Beitraege".
-struct FinanceGroupMemberView: View {
-    @Environment(\.dismiss) private var dismiss
+// Was ein Mitglied in der Gruppe tut: was es in einem Zeitraum getragen und eingezahlt hat, sein
+// Anteil an allem, wofuer es am meisten ausgegeben hat -- und darunter seine letzten Anteile. Die
+// Rechnung laeuft ueber `FinanceGroupLedger`, dieselbe wie im Reiter "Beitraege". Die Abschnitte
+// stehen in `ShoppingMemberDetailView`, der einen Seite fuer alles zu einer Person.
+struct FinanceGroupMemberInsights: View {
     @Environment(\.appTheme) private var theme: AppTheme
     @Environment(\.dateDisplayFormat) private var dateDisplayFormat
 
@@ -100,104 +100,74 @@ struct FinanceGroupMemberView: View {
         let rows = ownRows
         let emojis = emojiByCategory
 
-        NavigationStack {
-            List {
-                Section {
-                    HStack(spacing: 14) {
-                        ShoppingParticipantAvatar(
-                            displayName: name,
-                            identityKey: userID.uuidString,
-                            colorSlot: people.colorSlot(for: userID),
-                            photoData: people.photo(for: userID),
-                            diameter: 56
-                        )
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(name)
-                                .font(.title3.weight(.semibold))
-                            Text(directory.role(of: userID, in: group.id).displayName)
-                                .font(.subheadline)
+        Group {
+            Section {
+                Picker("Zeitraum", selection: $period) {
+                    ForEach(FinanceGroupPeriod.allCases) { option in
+                        Text(option.title).tag(option)
+                    }
+                }
+                if period == .custom {
+                    DatePicker("Von", selection: $customStart, displayedComponents: .date)
+                    DatePicker("Bis", selection: $customEnd, displayedComponents: .date)
+                }
+            }
+
+            Section("Zahlen") {
+                LabeledContent("An Ausgaben getragen", value: (own?.paid ?? 0).formatted(.currency(code: "EUR")))
+                LabeledContent("In die Kasse eingezahlt", value: (own?.contributed ?? 0).formatted(.currency(code: "EUR")))
+                LabeledContent("Anteil an allen Anteilen") {
+                    Text(paidByAll > 0 ? Double(FinanceGroupLedger.cents(own?.paid ?? 0)) / Double(paidByAll) : 0, format: .percent.precision(.fractionLength(0)))
+                }
+                LabeledContent("Buchungen mit Anteil", value: "\(rows.count)")
+                LabeledContent("Buchungen angelegt", value: "\(createdCount)")
+            }
+
+            if !topCategories.isEmpty {
+                Section("Am meisten ausgegeben für") {
+                    ForEach(topCategories, id: \.category) { entry in
+                        HStack(spacing: 10) {
+                            Text(emojis[entry.category] ?? "💰")
+                            Text(entry.category.isEmpty ? String(localized: "Ohne Kategorie") : entry.category)
+                            Spacer()
+                            Text(entry.amount, format: .currency(code: "EUR"))
+                                .monospacedDigit()
                                 .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                    }
-                    .padding(.vertical, 4)
-                }
-
-                Section {
-                    Picker("Zeitraum", selection: $period) {
-                        ForEach(FinanceGroupPeriod.allCases) { option in
-                            Text(option.title).tag(option)
-                        }
-                    }
-                    if period == .custom {
-                        DatePicker("Von", selection: $customStart, displayedComponents: .date)
-                        DatePicker("Bis", selection: $customEnd, displayedComponents: .date)
-                    }
-                }
-
-                Section("Zahlen") {
-                    LabeledContent("An Ausgaben getragen", value: (own?.paid ?? 0).formatted(.currency(code: "EUR")))
-                    LabeledContent("In die Kasse eingezahlt", value: (own?.contributed ?? 0).formatted(.currency(code: "EUR")))
-                    LabeledContent("Anteil an allen Anteilen") {
-                        Text(paidByAll > 0 ? Double(FinanceGroupLedger.cents(own?.paid ?? 0)) / Double(paidByAll) : 0, format: .percent.precision(.fractionLength(0)))
-                    }
-                    LabeledContent("Buchungen mit Anteil", value: "\(rows.count)")
-                    LabeledContent("Buchungen angelegt", value: "\(createdCount)")
-                }
-
-                if !topCategories.isEmpty {
-                    Section("Am meisten ausgegeben für") {
-                        ForEach(topCategories, id: \.category) { entry in
-                            HStack(spacing: 10) {
-                                Text(emojis[entry.category] ?? "💰")
-                                Text(entry.category.isEmpty ? String(localized: "Ohne Kategorie") : entry.category)
-                                Spacer()
-                                Text(entry.amount, format: .currency(code: "EUR"))
-                                    .monospacedDigit()
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-
-                Section("Letzte Anteile") {
-                    if rows.isEmpty {
-                        Text("In diesem Zeitraum keine Anteile.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(rows.prefix(30)) { row in
-                            HStack(spacing: 12) {
-                                Text(emojis[row.transaction.category] ?? (row.transaction.kind == .income ? "🏦" : "💰"))
-                                    .font(.title3)
-                                    .frame(width: 36, height: 36)
-                                    .background(Color.secondary.opacity(0.1), in: Circle())
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(row.transaction.title)
-                                        .font(.body)
-                                    Text(subtitle(of: row.transaction))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                VStack(alignment: .trailing, spacing: 2) {
-                                    Text(row.share.amount, format: .currency(code: "EUR"))
-                                        .font(.body.weight(.semibold))
-                                        .monospacedDigit()
-                                        .foregroundStyle(row.transaction.kind == .income ? theme.incomeColor : .primary)
-                                    Text("von insgesamt \(row.transaction.amount.formatted(.currency(code: "EUR")))")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
                         }
                     }
                 }
             }
-            .navigationTitle(name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }
+
+            Section("Letzte Anteile") {
+                if rows.isEmpty {
+                    Text("In diesem Zeitraum keine Anteile.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(rows.prefix(30)) { row in
+                        HStack(spacing: 12) {
+                            Text(emojis[row.transaction.category] ?? (row.transaction.kind == .income ? "🏦" : "💰"))
+                                .font(.title3)
+                                .frame(width: 36, height: 36)
+                                .background(Color.secondary.opacity(0.1), in: Circle())
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(row.transaction.title)
+                                    .font(.body)
+                                Text(subtitle(of: row.transaction))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text(row.share.amount, format: .currency(code: "EUR"))
+                                    .font(.body.weight(.semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(row.transaction.kind == .income ? theme.incomeColor : .primary)
+                                Text("von insgesamt \(row.transaction.amount.formatted(.currency(code: "EUR")))")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                 }
             }
         }

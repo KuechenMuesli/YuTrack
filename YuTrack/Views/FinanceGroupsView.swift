@@ -52,11 +52,13 @@ struct FinanceGroupPinnedRows: View {
                     group: group,
                     potBalance: FinanceGroupSummary.potBalance(of: group, transactions: transactions),
                     openCount: FinanceGroupSummary.openCount(of: group, transactions: transactions, shares: shares),
-                    mentionCount: FinanceGroupSummary.mentionCount(of: group, transactions: transactions)
+                    activity: unread.activity(forGroup: group.id)
                 )
             }
         }
     }
+
+    private let unread = UnreadIndicators.shared
 }
 
 // Die Zahlen einer Gruppe fuer ihre Zeile -- an einer Stelle, weil zwei Uebersichten sie zeigen.
@@ -82,16 +84,14 @@ enum FinanceGroupSummary {
             }
     }
 
-    static func mentionCount(of group: FinanceGroup, transactions: [FinanceGroupTransaction]) -> Int {
-        let me = FinanceGroupDirectory.shared.currentUserID ?? AccountScope.lastUserID
-        return transactions.count { $0.groupID == group.id && $0.mentions(me) }
-    }
 }
 
 // Der Einstieg in die geteilten Finanzen, sichtbar in der Uebersicht neben den Budgets.
 struct FinanceGroupLink: View {
     @Environment(\.appTheme) private var theme: AppTheme
     @Query(sort: \FinanceGroup.createdAt) private var groups: [FinanceGroup]
+
+    private let unread = UnreadIndicators.shared
 
     var body: some View {
         NavigationLink(value: FinanceGroupDestination.overview) {
@@ -108,8 +108,61 @@ struct FinanceGroupLink: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+
+                FinanceGroupActivityBadge(activity: unread.financeGroupActivityTotal)
             }
         }
+    }
+}
+
+// Eine Kapsel fuer alles, was in einer Gruppe wartet: "@1 · 2" heisst eine Markierung und zwei
+// weitere neue Buchungen; "@1" nur Markierungen, "2" nur Neues. Zwei Plaketten nebeneinander
+// sahen unaufgeraeumt aus, und eine markierte Buchung ist ohnehin auch neu -- sie zaehlt einmal.
+struct FinanceGroupActivityBadge: View {
+    @Environment(\.appTheme) private var theme: AppTheme
+    let activity: UnreadIndicators.GroupActivity
+
+    var body: some View {
+        if !activity.isEmpty {
+            HStack(spacing: 5) {
+                if activity.mentions > 0 {
+                    HStack(spacing: 1) {
+                        Image(systemName: "at")
+                            .font(.caption.weight(.bold))
+                        Text(verbatim: clipped(activity.mentions))
+                    }
+                }
+                if activity.mentions > 0, activity.otherNew > 0 {
+                    Text(verbatim: "·")
+                        .opacity(0.7)
+                }
+                if activity.otherNew > 0 {
+                    Text(verbatim: clipped(activity.otherNew))
+                }
+            }
+            .font(.caption.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(.white)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(theme.primaryAccent, in: Capsule())
+            .accessibilityLabel(accessibilityText)
+        }
+    }
+
+    private func clipped(_ count: Int) -> String {
+        count > 99 ? "99+" : "\(count)"
+    }
+
+    private var accessibilityText: String {
+        var parts: [String] = []
+        if activity.mentions > 0 {
+            parts.append(activity.mentions == 1 ? String(localized: "1 Markierung") : String(format: String(localized: "%lld Markierungen"), activity.mentions))
+        }
+        if activity.otherNew > 0 {
+            parts.append(activity.otherNew == 1 ? String(localized: "1 neue Buchung") : String(format: String(localized: "%lld neue Buchungen"), activity.otherNew))
+        }
+        return parts.joined(separator: ", ")
     }
 }
 
@@ -126,6 +179,7 @@ struct FinanceGroupsView: View {
 
     @AppStorage(FinanceGroupPins.key) private var pinnedRaw = ""
     @State private var showingNewGroup = false
+    private let unread = UnreadIndicators.shared
 
     var body: some View {
         List {
@@ -166,7 +220,7 @@ struct FinanceGroupsView: View {
                                 group: group,
                                 potBalance: FinanceGroupSummary.potBalance(of: group, transactions: transactions),
                                 openCount: FinanceGroupSummary.openCount(of: group, transactions: transactions, shares: shares),
-                                mentionCount: FinanceGroupSummary.mentionCount(of: group, transactions: transactions)
+                                activity: unread.activity(forGroup: group.id)
                             )
                         }
                         .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -211,7 +265,7 @@ struct FinanceGroupRow: View {
     let group: FinanceGroup
     let potBalance: Double
     let openCount: Int
-    var mentionCount = 0
+    var activity = UnreadIndicators.GroupActivity()
 
     var body: some View {
         HStack(spacing: 12) {
@@ -226,7 +280,7 @@ struct FinanceGroupRow: View {
                 if openCount > 0 {
                     Text(openCount == 1 ? String(localized: "1 offene Buchung") : String(format: String(localized: "%lld offene Buchungen"), openCount))
                         .font(.caption)
-                        .foregroundStyle(theme.expenseColor)
+                        .foregroundStyle(theme.primaryAccent)
                 } else {
                     Text("Nichts offen")
                         .font(.caption)
@@ -236,29 +290,20 @@ struct FinanceGroupRow: View {
 
             Spacer()
 
-            if mentionCount > 0 {
-                HStack(spacing: 3) {
-                    Image(systemName: "bell.fill")
-                        .font(.caption2.weight(.semibold))
-                    Text("\(mentionCount)")
-                        .font(.caption.weight(.semibold))
+            // Wartet etwas, steht die Kapsel an der Stelle der Kasse -- beides nebeneinander war
+            // zu viel fuer eine Zeile. Der Kassenstand steht ohnehin in der Gruppe selbst.
+            if activity.isEmpty {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(potBalance, format: .currency(code: "EUR"))
+                        .font(.body.weight(.semibold))
                         .monospacedDigit()
+                        .foregroundStyle(potBalance < 0 ? theme.expenseColor : .primary)
+                    Text("Kasse")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(theme.primaryAccent, in: Capsule())
-                .accessibilityLabel(mentionCount == 1 ? String(localized: "Du bist bei 1 Buchung markiert") : String(format: String(localized: "Du bist bei %lld Buchungen markiert"), mentionCount))
-            }
-
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(potBalance, format: .currency(code: "EUR"))
-                    .font(.body.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(potBalance < 0 ? theme.expenseColor : .primary)
-                Text("Kasse")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+            } else {
+                FinanceGroupActivityBadge(activity: activity)
             }
         }
         .padding(.vertical, 4)

@@ -39,6 +39,10 @@ struct FinanceGroupDetailView: View {
     @State private var showingManagement = false
     @State private var shownReceipts: FinanceGroupReceiptRequest?
     @State private var selectedMember: FinanceGroupMemberSelection?
+    // Der Stand beim Oeffnen: er faerbt die neuen Buchungen, solange man hier ist -- der
+    // laufende wird beim Hinschauen sofort fortgeschrieben, wie bei den Listen.
+    @State private var unreadSince: Date?
+    @State private var acknowledgedMentions: Set<UUID> = FinanceMentionAcknowledgements.acknowledged()
 
     private let directory = FinanceGroupDirectory.shared
     private let people = ShoppingMemberDirectory.shared
@@ -306,7 +310,6 @@ struct FinanceGroupDetailView: View {
                 Section {
                     ForEach(pinned) { transaction in
                         row(for: transaction, shares: shares, receipts: receipts, emojis: emojis, isOpen: true)
-                            .listRowBackground(openRowBackground)
                     }
                     .onDelete { offsets in
                         guard canEdit else { return }
@@ -314,7 +317,7 @@ struct FinanceGroupDetailView: View {
                     }
                 } header: {
                     HStack {
-                        Label("Offen", systemImage: "hand.raised")
+                        Label("Offen", systemImage: "person.fill.questionmark")
                         Text("\(pinned.count)")
                             .foregroundStyle(.secondary)
                     }
@@ -400,7 +403,7 @@ struct FinanceGroupDetailView: View {
             ReceiptViewer(documents: request.documents)
         }
         .sheet(item: $selectedMember) { selection in
-            FinanceGroupMemberView(group: group, userID: selection.userID)
+            FinanceGroupMemberSheet(group: group, userID: selection.userID)
         }
         .sheet(isPresented: $showingAdvancedFilters) {
             FinanceAdvancedFilterView(
@@ -418,6 +421,16 @@ struct FinanceGroupDetailView: View {
         }
         .refreshable {
             await FinanceGroupSyncEngine.shared.syncIfPossible(in: modelContext)
+            markSeen()
+        }
+        .task {
+            unreadSince = FinanceGroupUnreadStore.lastSeen(groupID: group.id)
+            markSeen()
+            await FinanceGroupSyncEngine.shared.syncIfPossible(in: modelContext)
+            markSeen()
+        }
+        .onDisappear {
+            markSeen()
         }
         .task(id: groupCategories.isEmpty) {
             await seedCategoriesIfNeeded()
@@ -463,24 +476,68 @@ struct FinanceGroupDetailView: View {
             receiptCount: (receipts[transaction.id] ?? []).count,
             openAmount: isOpen ? openAmount(of: transaction, shares: shares) : 0,
             currentUserID: directory.currentUserID,
+            isMentionAcknowledged: acknowledgedMentions.contains(transaction.id),
             canClaim: canEdit,
-            onClaim: { claiming = transaction },
+            onClaim: {
+                acknowledgeMention(of: transaction)
+                claiming = transaction
+            },
             onOpenReceipts: { showReceipts(of: transaction, in: receipts) }
         )
         .contentShape(Rectangle())
         .onTapGesture {
+            acknowledgeMention(of: transaction)
             guard canEdit else { return }
             editing = transaction
         }
+        .listRowBackground(isNewSinceLastVisit(transaction) ? AnyView(unreadRowBackground(isOpen: isOpen)) : (isOpen ? AnyView(openRowBackground) : AnyView(Color(uiColor: .secondarySystemGroupedBackground))))
     }
 
-    // Offene Ausgaben tragen die Farbe der Ausgaben als Grund und einen Balken am Rand -- wie
-    // nachgetragene Artikel im laufenden Einkauf: etwas, das auf jemanden wartet.
+    // Dieselbe Regel wie die Zahl an der Gruppe: Zahl und Faerbung meinen dieselben Buchungen.
+    private func isNewSinceLastVisit(_ transaction: FinanceGroupTransaction) -> Bool {
+        FinanceGroupUnread.isUnread(
+            createdAt: transaction.createdAt,
+            createdBy: transaction.createdBy,
+            since: unreadSince,
+            currentUserID: directory.currentUserID ?? AccountScope.lastUserID
+        )
+    }
+
+    private func unreadRowBackground(isOpen: Bool) -> some View {
+        ZStack(alignment: .leading) {
+            Color(uiColor: .secondarySystemGroupedBackground)
+            theme.primaryAccent.opacity(0.08)
+            if isOpen {
+                Rectangle()
+                    .fill(theme.primaryAccent)
+                    .frame(width: 3)
+            }
+        }
+    }
+
+    private func markSeen() {
+        FinanceGroupUnreadStore.markSeen(groupID: group.id)
+        UnreadIndicators.shared.refreshFinanceGroups(in: modelContext)
+    }
+
+    // Ein Tipp auf die Buchung reicht: die Markierung hat ihren Zweck erfuellt.
+    private func acknowledgeMention(of transaction: FinanceGroupTransaction) {
+        guard transaction.mentions(directory.currentUserID ?? AccountScope.lastUserID),
+              !acknowledgedMentions.contains(transaction.id)
+        else { return }
+        FinanceMentionAcknowledgements.acknowledge(transaction.id)
+        acknowledgedMentions.insert(transaction.id)
+        UnreadIndicators.shared.refreshFinanceGroups(in: modelContext)
+    }
+
+    // Offene Ausgaben tragen den Akzent als Grund und einen Balken am Rand -- wie nachgetragene
+    // Artikel im laufenden Einkauf: etwas, das auf jemanden wartet. Nicht die Ausgabenfarbe: Rot
+    // las sich als Fehler.
     private var openRowBackground: some View {
         ZStack(alignment: .leading) {
-            theme.expenseColor.opacity(0.08)
+            theme.primaryAccent.opacity(0.08)
             Rectangle()
-                .fill(theme.expenseColor)
+                .fill(theme.primaryAccent)
                 .frame(width: 3)
         }
     }
@@ -931,6 +988,7 @@ private struct FinanceGroupTransactionRow: View {
     let receiptCount: Int
     let openAmount: Double
     let currentUserID: UUID?
+    var isMentionAcknowledged = false
     let canClaim: Bool
     let onClaim: () -> Void
     let onOpenReceipts: () -> Void
@@ -944,6 +1002,54 @@ private struct FinanceGroupTransactionRow: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            content
+            if openAmount > 0 {
+                openLine
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    // Was noch niemand traegt, steht als eine Kapsel ueber die ganze Breite unter der Buchung:
+    // Betrag und Handlung in einem Satz, nichts, das rechts allein am Rand haengt. Kein
+    // `Label` -- das liess in der Kapsel den Text weg und nur das Symbol stehen.
+    private var openLine: some View {
+        Group {
+            if canClaim {
+                Button(action: onClaim) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "person.fill.checkmark")
+                            .font(.caption.weight(.semibold))
+                        Text("Offen: \(openAmount.formatted(.currency(code: "EUR"))) – Anteil übernehmen")
+                            .font(.caption.weight(.semibold))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.bold))
+                            .opacity(0.8)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: .infinity)
+                    .background(theme.primaryAccent, in: Capsule())
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            } else {
+                Text("Offen: \(openAmount.formatted(.currency(code: "EUR")))")
+                    .font(.caption.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(theme.primaryAccent)
+            }
+        }
+        .padding(.leading, 52)
+    }
+
+    private var content: some View {
         HStack(alignment: .top, spacing: 12) {
             // Das Symbol der Kategorie wie in den eigenen Finanzen; ohne Kategorie bleibt die
             // Richtung des Geldes das Zeichen.
@@ -971,23 +1077,6 @@ private struct FinanceGroupTransactionRow: View {
                     .lineLimit(2)
                 if !transaction.mentionedUserIDs.isEmpty {
                     mentionLine
-                }
-                if openAmount > 0, canClaim {
-                    Button(action: onClaim) {
-                        Label {
-                            Text("Offen: \(openAmount.formatted(.currency(code: "EUR"))) – übernehmen")
-                        } icon: {
-                            Image(systemName: "hand.raised")
-                        }
-                        .font(.caption.weight(.semibold))
-                    }
-                    .buttonStyle(.borderless)
-                    .tint(theme.expenseColor)
-                    .padding(.top, 2)
-                } else if openAmount > 0 {
-                    Text("Offen: \(openAmount.formatted(.currency(code: "EUR")))")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(theme.expenseColor)
                 }
             }
 
@@ -1025,17 +1114,17 @@ private struct FinanceGroupTransactionRow: View {
                 }
             }
         }
-        .padding(.vertical, 4)
     }
 
-    private var isMentioned: Bool { transaction.mentions(currentUserID) }
+    // Bis zum ersten Tipp auf die Buchung -- danach ist die Markierung eine Angabe wie jede andere.
+    private var isMentioned: Bool { transaction.mentions(currentUserID) && !isMentionAcknowledged }
 
     // Wer markiert ist, steht mit Bild da; ist man es selbst, in der Akzentfarbe -- das ist die
     // Zeile, die einen etwas angeht.
     private var mentionLine: some View {
         HStack(spacing: 6) {
-            Image(systemName: "bell.fill")
-                .font(.caption2.weight(.semibold))
+            Image(systemName: "at")
+                .font(.caption.weight(.bold))
             HStack(spacing: -4) {
                 ForEach(transaction.mentionedUserIDs, id: \.self) { userID in
                     ShoppingParticipantAvatar(

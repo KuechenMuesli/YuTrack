@@ -180,7 +180,9 @@ struct ShoppingListManagementView: View {
                             onChangeRole: { newRole in await change(member, to: newRole) },
                             onTransferOwnership: { await transferOwnership(to: member) },
                             onRemove: { await remove(member) }
-                        )
+                        ) {
+                            ShoppingListMemberInsights(list: list, userID: member.userID)
+                        }
                     } label: {
                         ShoppingMemberRow(
                             member: member,
@@ -473,7 +475,10 @@ private struct ShoppingMemberRow: View {
 
 // Alles zu einer Person an einer Stelle: Bild und Name oben, darunter was sie darf, darunter der
 // Weg hinaus. Die beiden schweren Schritte -- Eigentum uebergeben und entfernen -- fragen nach.
-struct ShoppingMemberDetailView: View {
+// Die eine Seite zu einer Person -- ob aus der Mitgliederliste oder per Tipp auf ein Bild:
+// oben Bild, Name und Rolle, dann was sie hier tut (`details`, je nach Liste oder Gruppe), und
+// darunter die Rechte und der Rauswurf fuer die, die das duerfen.
+struct ShoppingMemberDetailView<Details: View>: View {
     @Environment(\.dismiss) private var dismiss
 
     // Dieselbe Seite fuer Listen und Finanzgruppen -- nur die Woerter unterscheiden sich.
@@ -493,6 +498,7 @@ struct ShoppingMemberDetailView: View {
     let onChangeRole: (RemoteShoppingRole) async -> String?
     let onTransferOwnership: () async -> String?
     let onRemove: () async -> String?
+    @ViewBuilder let details: () -> Details
 
     // Die Rolle liegt hier und nicht in `member`: dieser Wert wurde beim Aufschlagen der Seite
     // kopiert und aendert sich nie wieder. Ohne eigenen Zustand sprang jeder Schalter sofort
@@ -512,7 +518,8 @@ struct ShoppingMemberDetailView: View {
         canTransferOwnership: Bool,
         onChangeRole: @escaping (RemoteShoppingRole) async -> String?,
         onTransferOwnership: @escaping () async -> String?,
-        onRemove: @escaping () async -> String?
+        onRemove: @escaping () async -> String?,
+        @ViewBuilder details: @escaping () -> Details = { EmptyView() }
     ) {
         self.member = member
         self.subject = subject
@@ -523,6 +530,7 @@ struct ShoppingMemberDetailView: View {
         self.onChangeRole = onChangeRole
         self.onTransferOwnership = onTransferOwnership
         self.onRemove = onRemove
+        self.details = details
         _role = State(initialValue: member.role)
     }
 
@@ -561,6 +569,8 @@ struct ShoppingMemberDetailView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             }
+
+            details()
 
             if showsActions {
                 Section {

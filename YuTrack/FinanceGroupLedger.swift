@@ -101,6 +101,8 @@ nonisolated enum FinanceGroupSplit {
     enum Suggestion: Equatable {
         case equalShare(memberCount: Int)
         case percent(Double)
+        // Was noch offen ist, auf den Cent -- beim Uebernehmen der haeufigste Wunsch.
+        case rest(cents: Int)
     }
 
     // Der gleiche Anteil steht vorn, weil er der haeufigste ist -- ausser er faellt mit der
@@ -115,6 +117,17 @@ nonisolated enum FinanceGroupSplit {
         return result
     }
 
+    // Beim Uebernehmen kommt "Rest" dazu -- ausser er ist ohnehin alles (dann steht schon
+    // "100 %") oder deckt sich mit einem der anderen Vorschlaege: zweimal derselbe Betrag unter
+    // zwei Namen verwirrt nur.
+    static func claimSuggestions(memberCount: Int, openCents: Int, totalCents: Int, remainderCents: Int) -> [Suggestion] {
+        let base = suggestions(memberCount: memberCount)
+        guard openCents > 0 else { return base }
+        let taken = Set(base.map { cents(for: $0, totalCents: totalCents, remainderCents: remainderCents) })
+        guard !taken.contains(openCents) else { return base }
+        return base + [.rest(cents: openCents)]
+    }
+
     // `totalCents` ist der ganze Betrag, `remainderCents` das, was nicht aus der Kasse kommt.
     // Der gleiche Anteil ist auf den Cent das, was `equalSplit` dem Ersten gibt; ein Prozentsatz
     // wird kaufmaennisch gerundet.
@@ -124,6 +137,8 @@ nonisolated enum FinanceGroupSplit {
             return FinanceGroupLedger.equalSplit(FinanceGroupLedger.amount(cents: remainderCents), count: count).first.map(FinanceGroupLedger.cents) ?? 0
         case .percent(let value):
             return cents(percent: value, ofCents: totalCents)
+        case .rest(let cents):
+            return cents
         }
     }
 
@@ -158,6 +173,8 @@ nonisolated enum FinanceGroupSplit {
             percent = self.percent(cents: cents(for: suggestion, totalCents: totalCents, remainderCents: remainderCents), ofCents: totalCents)
         case .percent(let value):
             percent = value
+        case .rest:
+            return String(localized: "Rest")
         }
         return "\(percentString(percent)) %"
     }

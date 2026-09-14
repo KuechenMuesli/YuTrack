@@ -7,182 +7,12 @@
     "-" : {
       "shouldTranslate" : false
     },
-    "Anpinnen" : {
+    "Offen: %@ – Anteil übernehmen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pin"
-          }
-        }
-      }
-    },
-    "Die Gruppe ist auf diesem Gerät noch nicht angekommen oder du gehörst nicht mehr dazu." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The group has not arrived on this device yet, or you are no longer a member."
-          }
-        }
-      }
-    },
-    "Du bist bei %lld Buchungen markiert" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You are mentioned on %lld transactions"
-          }
-        }
-      }
-    },
-    "Du bist bei 1 Buchung markiert" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You are mentioned on 1 transaction"
-          }
-        }
-      }
-    },
-    "Du bist markiert" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You are mentioned"
-          }
-        }
-      }
-    },
-    "Gruppe nicht gefunden" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Group not found"
-          }
-        }
-      }
-    },
-    "In der Finanzübersicht anpinnen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pin to the finance overview"
-          }
-        }
-      }
-    },
-    "Lösen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unpin"
-          }
-        }
-      }
-    },
-    "Markieren" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mention"
-          }
-        }
-      }
-    },
-    "Markiert" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mentioned"
-          }
-        }
-      }
-    },
-    "Markiert: %@. Markierte sehen das in der Gruppe und bekommen eine Mitteilung, wenn sie sie eingeschaltet haben." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mentioned: %@. Mentioned members see this in the group and get a notification if they have it turned on."
-          }
-        }
-      }
-    },
-    "Markierung entfernen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove mention"
-          }
-        }
-      }
-    },
-    "Meldet, wenn dich jemand an einer Gruppenbuchung markiert – etwa weil du noch etwas begleichen sollst. Für einzelne Gruppen abschaltbar unter „Gruppe verwalten“." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notifies you when someone mentions you on a group transaction – for example because you still owe something. Can be turned off per group under “Manage group”."
-          }
-        }
-      }
-    },
-    "Mitteilung, wenn ich markiert werde" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notify me when I am mentioned"
-          }
-        }
-      }
-    },
-    "Nach rechts wischen pinnt eine Gruppe direkt in die Finanzübersicht." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Swipe right to pin a group directly to the finance overview."
-          }
-        }
-      }
-    },
-    "Tippe auf ein Bild, um jemanden zu markieren – zum Beispiel, wenn er noch etwas begleichen soll." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap a picture to mention someone – for example when they still owe something."
-          }
-        }
-      }
-    },
-    "Was die Gruppe als Kategorie führt, kann bei dir anders heißen – hier legst du fest, wie deine Anteile im eigenen Konto eingeordnet werden. Die Mitteilung meldet, wenn dich jemand an einer Buchung markiert; unter Einstellungen → Mitteilungen für alle Gruppen zugleich abschaltbar." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What the group calls a category may have a different name for you – here you decide how your shares are filed in your own account. The notification tells you when someone mentions you on a transaction; it can be turned off for all groups at once under Settings → Notifications."
-          }
-        }
-      }
-    },
-    "Wenn ich markiert werde" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "When I am mentioned"
+            "value" : "Open: %@ – take a share"
           }
         }
       }
@@ -979,6 +809,16 @@
         }
       }
     },
+    "%lld Markierungen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld mentions"
+          }
+        }
+      }
+    },
     "%lld mehrfach erfasste Buchungen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -996,6 +836,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld new items"
+          }
+        }
+      }
+    },
+    "%lld neue Buchungen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld new transactions"
           }
         }
       }
@@ -1197,12 +1047,32 @@
         }
       }
     },
+    "1 Markierung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 mention"
+          }
+        }
+      }
+    },
     "1 Monat" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 month"
+          }
+        }
+      }
+    },
+    "1 neue Buchung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 new transaction"
           }
         }
       }
@@ -1847,6 +1717,16 @@
         }
       }
     },
+    "Anpinnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pin"
+          }
+        }
+      }
+    },
     "Anteil als Prozentsatz" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1926,6 +1806,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Check off item"
+          }
+        }
+      }
+    },
+    "Artikel aufgeschrieben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Items written down"
           }
         }
       }
@@ -2030,6 +1920,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "There is not enough free storage on this device to download that photo from iCloud. Free up some space, or open the photo once in the Photos app."
+          }
+        }
+      }
+    },
+    "Auf dieser Liste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On this list"
           }
         }
       }
@@ -3248,6 +3148,16 @@
         }
       }
     },
+    "Davon offen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Of which open"
+          }
+        }
+      }
+    },
     "Dein Anteil" : {
       "localizations" : {
         "en" : {
@@ -3878,6 +3788,16 @@
         }
       }
     },
+    "Die Gruppe ist auf diesem Gerät noch nicht angekommen oder du gehörst nicht mehr dazu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The group has not arrived on this device yet, or you are no longer a member."
+          }
+        }
+      }
+    },
     "Die Gruppe verschwindet bei dieser Person. Ihre eigenen Buchungen bleiben." : {
       "localizations" : {
         "en" : {
@@ -4358,6 +4278,28 @@
         }
       }
     },
+    "Du bist bei %lld Buchungen markiert" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are mentioned on %lld transactions"
+          }
+        }
+      }
+    },
+    "Du bist bei 1 Buchung markiert" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are mentioned on 1 transaction"
+          }
+        }
+      }
+    },
     "Du bist die einzige Person in dieser Gruppe – sie wird damit gelöscht. Deine Buchungen im eigenen Konto bleiben." : {
       "localizations" : {
         "en" : {
@@ -4385,6 +4327,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You are the owner and can invite others with a code."
+          }
+        }
+      }
+    },
+    "Du bist markiert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are mentioned"
           }
         }
       }
@@ -6357,6 +6309,16 @@
         }
       }
     },
+    "Gruppe nicht gefunden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group not found"
+          }
+        }
+      }
+    },
     "Gruppe übergeben?" : {
       "localizations" : {
         "en" : {
@@ -6681,6 +6643,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No importable daily values were found in the file."
+          }
+        }
+      }
+    },
+    "In der Finanzübersicht anpinnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pin to the finance overview"
           }
         }
       }
@@ -8002,6 +7974,16 @@
         }
       }
     },
+    "Lösen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unpin"
+          }
+        }
+      }
+    },
     "Mahlzeiten" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -8083,6 +8065,46 @@
         }
       }
     },
+    "Markieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mention"
+          }
+        }
+      }
+    },
+    "Markiert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mentioned"
+          }
+        }
+      }
+    },
+    "Markiert: %@. Markierte sehen das in der Gruppe und bekommen eine Mitteilung, wenn sie sie eingeschaltet haben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mentioned: %@. Mentioned members see this in the group and get a notification if they have it turned on."
+          }
+        }
+      }
+    },
+    "Markierung entfernen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove mention"
+          }
+        }
+      }
+    },
     "Markt-Layout" : {
       "localizations" : {
         "en" : {
@@ -8139,6 +8161,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "My lists"
+          }
+        }
+      }
+    },
+    "Meldet, wenn dich jemand an einer Gruppenbuchung markiert – etwa weil du noch etwas begleichen sollst. Für einzelne Gruppen abschaltbar unter „Gruppe verwalten“." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifies you when someone mentions you on a group transaction – for example because you still owe something. Can be turned off per group under “Manage group”."
           }
         }
       }
@@ -8257,6 +8289,16 @@
         }
       }
     },
+    "Mitteilung, wenn ich markiert werde" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notify me when I am mentioned"
+          }
+        }
+      }
+    },
     "Mitteilungen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8349,6 +8391,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Write to Health"
+          }
+        }
+      }
+    },
+    "Nach rechts wischen pinnt eine Gruppe direkt in die Finanzübersicht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swipe right to pin a group directly to the finance overview."
           }
         }
       }
@@ -9066,6 +9118,7 @@
       }
     },
     "Offen: %@ – übernehmen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9536,6 +9589,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Order"
+          }
+        }
+      }
+    },
+    "Rest" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remainder"
           }
         }
       }
@@ -10250,6 +10313,16 @@
         }
       }
     },
+    "Tippe auf ein Bild, um jemanden zu markieren – zum Beispiel, wenn er noch etwas begleichen soll." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap a picture to mention someone – for example when they still owe something."
+          }
+        }
+      }
+    },
     "Tippe auf eine Person, um ihre Rechte zu ändern." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10914,11 +10987,22 @@
       }
     },
     "Was die Gruppe als Kategorie führt, kann bei dir anders heißen – hier legst du fest, wie deine Anteile im eigenen Konto eingeordnet werden." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "What the group uses as a category may be called differently for you – here you decide how your shares are categorised in your own account."
+          }
+        }
+      }
+    },
+    "Was die Gruppe als Kategorie führt, kann bei dir anders heißen – hier legst du fest, wie deine Anteile im eigenen Konto eingeordnet werden. Die Mitteilung meldet, wenn dich jemand an einer Buchung markiert; unter Einstellungen → Mitteilungen für alle Gruppen zugleich abschaltbar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What the group calls a category may have a different name for you – here you decide how your shares are filed in your own account. The notification tells you when someone mentions you on a transaction; it can be turned off for all groups at once under Settings → Notifications."
           }
         }
       }
@@ -11032,6 +11116,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show less"
+          }
+        }
+      }
+    },
+    "Wenn ich markiert werde" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When I am mentioned"
           }
         }
       }
@@ -11589,6 +11683,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Access rights"
+          }
+        }
+      }
+    },
+    "Zuletzt aufgeschrieben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently written down"
           }
         }
       }

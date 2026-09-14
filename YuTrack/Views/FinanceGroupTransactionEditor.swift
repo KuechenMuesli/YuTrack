@@ -304,6 +304,7 @@ struct FinanceGroupTransactionEditor: View {
                     ),
                     totalCents: cents,
                     remainderCents: shareableCents,
+                    restCents: max(0, shareableCents - (sharesTotalCents - (shareCents[member.userID] ?? 0))),
                     suggestions: suggestions,
                     isMentioned: mentioned.contains(member.userID),
                     onToggleMention: isCurrentUser(member.userID) ? nil : { toggleMention(member.userID) }
@@ -564,6 +565,8 @@ private struct FinanceGroupShareRow: View {
     @Binding var cents: Int
     let totalCents: Int
     let remainderCents: Int
+    // Was nach den anderen noch uebrig ist -- der Vorschlag "Rest" fuer diese Zeile.
+    var restCents: Int? = nil
     let suggestions: [FinanceGroupSplit.Suggestion]
     var isMentioned = false
     var onToggleMention: (() -> Void)? = nil
@@ -598,8 +601,8 @@ private struct FinanceGroupShareRow: View {
                 }
                 .overlay(alignment: .bottomTrailing) {
                     if isMentioned {
-                        Image(systemName: "bell.fill")
-                            .font(.system(size: 8, weight: .bold))
+                        Image(systemName: "at")
+                            .font(.system(size: 9, weight: .heavy))
                             .foregroundStyle(.white)
                             .padding(3)
                             .background(theme.primaryAccent, in: Circle())
@@ -640,8 +643,8 @@ private struct FinanceGroupShareRow: View {
                             suggestions: suggestionChips,
                             accent: theme.primaryAccent,
                             onSelectSuggestion: { chip in
-                                guard let index = Int(chip.id), suggestions.indices.contains(index) else { return }
-                                apply(suggestions[index])
+                                guard let index = Int(chip.id), rowSuggestions.indices.contains(index) else { return }
+                                apply(rowSuggestions[index])
                             }
                         )
                         .onChange(of: percentText) { _, newValue in
@@ -654,7 +657,16 @@ private struct FinanceGroupShareRow: View {
                             .foregroundStyle(.secondary)
                     }
                 } else {
-                    CentAmountInput(cents: $cents, fontSize: 20, autoFocus: wantsFocus)
+                    CentInput(
+                        cents: $cents,
+                        autoFocus: wantsFocus,
+                        suggestions: suggestionChips,
+                        accent: theme.primaryAccent,
+                        onSelectSuggestion: { chip in
+                            guard let index = Int(chip.id), rowSuggestions.indices.contains(index) else { return }
+                            apply(rowSuggestions[index])
+                        }
+                    )
                 }
                 Group {
                     if percentMode {
@@ -674,15 +686,33 @@ private struct FinanceGroupShareRow: View {
         .onChange(of: totalCents) { _, _ in syncPercentText() }
     }
 
-    // Die Vorschlaege als Chips: der gleiche Anteil mit Namen, die festen Saetze nackt. Die
-    // Kennung ist die Stelle in der Liste, damit der Chip seinen Vorschlag wiederfindet.
+    // Dazu "Rest", wenn er etwas Neues bringt -- dieselbe Regel wie beim Uebernehmen.
+    private var rowSuggestions: [FinanceGroupSplit.Suggestion] {
+        guard let restCents else { return suggestions }
+        let taken = Set(suggestions.map { FinanceGroupSplit.cents(for: $0, totalCents: totalCents, remainderCents: remainderCents) })
+        guard restCents > 0, !taken.contains(restCents) else { return suggestions }
+        return suggestions + [.rest(cents: restCents)]
+    }
+
+    // Die Vorschlaege als Chips, in der Waehrung des Feldes: im Prozentfeld Prozent, im
+    // Betragsfeld Euro -- der andere Wert klein darunter. Der gleiche Anteil und der Rest tragen
+    // ihren Namen, die festen Saetze stehen nackt. Die Kennung ist die Stelle in der Liste,
+    // damit der Chip seinen Vorschlag wiederfindet.
     private var suggestionChips: [InputSuggestion] {
-        suggestions.enumerated().map { index, suggestion in
-            let label = FinanceGroupSplit.label(for: suggestion, totalCents: totalCents, remainderCents: remainderCents)
-            if case .equalShare = suggestion {
-                return InputSuggestion(id: String(index), title: String(localized: "Gleicher Anteil"), detail: label)
+        rowSuggestions.enumerated().map { index, suggestion in
+            let amountCents = FinanceGroupSplit.cents(for: suggestion, totalCents: totalCents, remainderCents: remainderCents)
+            let percentLabel = FinanceGroupSplit.label(for: suggestion, totalCents: totalCents, remainderCents: remainderCents)
+            let amountLabel = FinanceGroupLedger.amount(cents: amountCents).formatted(.currency(code: "EUR"))
+            let primary = percentMode ? percentLabel : amountLabel
+            let secondary = percentMode ? amountLabel : "\(FinanceGroupSplit.percentString(FinanceGroupSplit.percent(cents: amountCents, ofCents: totalCents))) %"
+            switch suggestion {
+            case .equalShare:
+                return InputSuggestion(id: String(index), title: String(localized: "Gleicher Anteil"), detail: primary)
+            case .rest:
+                return InputSuggestion(id: String(index), title: String(localized: "Rest"), detail: primary)
+            case .percent:
+                return InputSuggestion(id: String(index), title: primary, detail: percentMode ? nil : secondary)
             }
-            return InputSuggestion(id: String(index), title: label)
         }
     }
 
@@ -710,6 +740,100 @@ private struct FinanceGroupShareRow: View {
         cents = FinanceGroupSplit.cents(for: suggestion, totalCents: totalCents, remainderCents: remainderCents)
         percentText = FinanceGroupSplit.percentString(percent)
         UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.6)
+    }
+}
+
+// Ein Betragsfeld in Cent mit Zifferntastatur und derselben Chip-Leiste wie das Prozentfeld --
+// `CentAmountInput` haengt an der SwiftUI-Tastaturleiste, und die zeichnet Chips zerhackt.
+// Getippt werden Ziffern, die von rechts hereinschieben; angezeigt wird der Betrag formatiert.
+struct CentInput: UIViewRepresentable {
+    @Binding var cents: Int
+    var fontSize: CGFloat = 20
+    var autoFocus = false
+    var suggestions: [InputSuggestion] = []
+    var accent: Color = .accentColor
+    var onSelectSuggestion: (InputSuggestion) -> Void = { _ in }
+
+    static func formatted(_ cents: Int) -> String {
+        FinanceGroupLedger.amount(cents: cents).formatted(.currency(code: "EUR"))
+    }
+
+    func makeUIView(context: Context) -> UITextField {
+        let textField = UITextField()
+        textField.borderStyle = .none
+        textField.keyboardType = .numberPad
+        textField.textAlignment = .right
+        textField.font = UIFont.systemFont(ofSize: fontSize, weight: .bold).rounded
+        textField.adjustsFontForContentSizeCategory = false
+        textField.delegate = context.coordinator
+        textField.text = Self.formatted(cents)
+        textField.addTarget(context.coordinator, action: #selector(Coordinator.textDidChange(_:)), for: .editingChanged)
+        textField.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        textField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        if autoFocus {
+            DispatchQueue.main.async { textField.becomeFirstResponder() }
+        }
+        return textField
+    }
+
+    func updateUIView(_ uiView: UITextField, context: Context) {
+        context.coordinator.parent = self
+        let shown = Self.formatted(cents)
+        if uiView.text != shown {
+            uiView.text = shown
+        }
+        context.coordinator.accessory.apply(
+            suggestions: suggestions,
+            accent: accent,
+            background: nil,
+            to: uiView,
+            onSelect: onSelectSuggestion,
+            onDone: { [weak uiView] in uiView?.resignFirstResponder() }
+        )
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(parent: self)
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: CentInput
+        let accessory = SuggestionAccessoryController()
+
+        init(parent: CentInput) {
+            self.parent = parent
+        }
+
+        // Der Cursor steht immer am Ende: Ziffern kommen von rechts herein, ein Loeschen nimmt
+        // die letzte weg -- wie bei einer Kasse.
+        func textFieldDidBeginEditing(_ textField: UITextField) {
+            DispatchQueue.main.async {
+                let end = textField.endOfDocument
+                textField.selectedTextRange = textField.textRange(from: end, to: end)
+            }
+        }
+
+        func textField(_ textField: UITextField, shouldChangeCharactersIn range: NSRange, replacementString string: String) -> Bool {
+            let digits = string.filter(\.isNumber)
+            var value = parent.cents
+            if string.isEmpty {
+                value /= 10
+            } else if !digits.isEmpty {
+                for digit in digits {
+                    guard value < 100_000_000, let number = digit.wholeNumberValue else { break }
+                    value = value * 10 + number
+                }
+            }
+            if value != parent.cents {
+                parent.cents = value
+            }
+            textField.text = CentInput.formatted(value)
+            let end = textField.endOfDocument
+            textField.selectedTextRange = textField.textRange(from: end, to: end)
+            return false
+        }
+
+        @objc func textDidChange(_ textField: UITextField) {}
     }
 }
 
@@ -846,7 +970,12 @@ struct FinanceGroupClaimSheet: View {
     }
 
     private var suggestions: [FinanceGroupSplit.Suggestion] {
-        FinanceGroupSplit.suggestions(memberCount: directory.members(of: group.id).count)
+        FinanceGroupSplit.claimSuggestions(
+            memberCount: directory.members(of: group.id).count,
+            openCents: maximumCents,
+            totalCents: totalCents,
+            remainderCents: remainderCents
+        )
     }
 
     private var isCapped: Bool { cents == maximumCents && maximumCents < remainderCents }

@@ -266,9 +266,13 @@ final class ShoppingSyncEngine {
         await refreshDirectory(userID: userID, listIDs: Array(survivingByID.keys), in: modelContext)
 
         state.save(for: userID)
+        let applied = modelContext.hasChanges
         // Blieb das Speichern aus, darf sich kein Durchgang als erledigt merken.
         if !persist(modelContext) {
             passMarks = SyncPassMarks()
+        }
+        if applied {
+            UnreadIndicators.shared.refreshShopping(in: modelContext)
         }
 
         // Nach dem Speichern: zwei Objekte mit derselben Kennung sind fuer die Oberflaeche

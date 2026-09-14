@@ -48,9 +48,20 @@ nonisolated enum FinanceGroupUnread {
 final class UnreadIndicators {
     static let shared = UnreadIndicators()
 
+    // Was in einer Gruppe auf einen wartet: Markierungen, die man noch nicht angetippt hat, und
+    // daneben neue Buchungen anderer. Eine Buchung zaehlt nur einmal -- als Markierung, wenn sie
+    // eine ist; sonst als neu.
+    struct GroupActivity: Equatable {
+        var mentions = 0
+        var otherNew = 0
+
+        var total: Int { mentions + otherNew }
+        var isEmpty: Bool { total == 0 }
+    }
+
     private(set) var shoppingItems = 0
     private(set) var financeGroupTransactions = 0
-    private(set) var financeGroupCounts: [UUID: Int] = [:]
+    private(set) var financeGroupActivity: [UUID: GroupActivity] = [:]
 
     func refresh(in modelContext: ModelContext) {
         refreshShopping(in: modelContext)
@@ -77,31 +88,43 @@ final class UnreadIndicators {
     }
 
     func refreshFinanceGroups(in modelContext: ModelContext) {
-        let currentUserID = (FinanceGroupDirectory.shared.currentUserID ?? AccountScope.lastUserID)?.uuidString
+        let me = FinanceGroupDirectory.shared.currentUserID ?? AccountScope.lastUserID
         let groups = (try? modelContext.fetch(FetchDescriptor<FinanceGroup>())) ?? []
         let transactions = (try? modelContext.fetch(FetchDescriptor<FinanceGroupTransaction>())) ?? []
         let byGroup = Dictionary(grouping: transactions, by: \.groupID)
+        let acknowledged = FinanceMentionAcknowledgements.acknowledged()
 
-        var counts: [UUID: Int] = [:]
+        var activity: [UUID: GroupActivity] = [:]
         for group in groups {
             FinanceGroupUnreadStore.seedIfNeeded(groupID: group.id)
-            let entries = (byGroup[group.id] ?? []).map {
-                FinanceGroupUnread.entry(createdAt: $0.createdAt, createdBy: $0.createdBy)
+            let since = FinanceGroupUnreadStore.lastSeen(groupID: group.id)
+            var entry = GroupActivity()
+            for transaction in byGroup[group.id] ?? [] {
+                if transaction.mentions(me), !acknowledged.contains(transaction.id) {
+                    entry.mentions += 1
+                } else if FinanceGroupUnread.isUnread(createdAt: transaction.createdAt, createdBy: transaction.createdBy, since: since, currentUserID: me) {
+                    entry.otherNew += 1
+                }
             }
-            let count = ShoppingUnread.count(entries, since: FinanceGroupUnreadStore.lastSeen(groupID: group.id), currentUserID: currentUserID)
-            if count > 0 { counts[group.id] = count }
+            if !entry.isEmpty { activity[group.id] = entry }
         }
-        if financeGroupCounts != counts {
-            financeGroupCounts = counts
+        if financeGroupActivity != activity {
+            financeGroupActivity = activity
         }
-        let total = counts.values.reduce(0, +)
+        let total = activity.values.reduce(0) { $0 + $1.total }
         if financeGroupTransactions != total {
             financeGroupTransactions = total
         }
     }
 
-    func count(forGroup groupID: UUID) -> Int {
-        financeGroupCounts[groupID] ?? 0
+    func activity(forGroup groupID: UUID) -> GroupActivity {
+        financeGroupActivity[groupID] ?? GroupActivity()
+    }
+
+    var financeGroupActivityTotal: GroupActivity {
+        financeGroupActivity.values.reduce(GroupActivity()) {
+            GroupActivity(mentions: $0.mentions + $1.mentions, otherNew: $0.otherNew + $1.otherNew)
+        }
     }
 
     // Ein Punkt am Reiter, keine Zahl: die Zahl steht drinnen an der Liste oder Gruppe. Ein

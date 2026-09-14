@@ -1715,6 +1715,10 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
   Zeile stehen die Markierten mit Bild hinter einem `@`; ist man es selbst, in der Akzentfarbe --
   **bis zum ersten Tipp auf die Buchung** (`FinanceMentionAcknowledgements`, Geraet): danach ist
   die Markierung eine Angabe wie jede andere, und die Zahl an der Gruppe zaehlt sie nicht mehr.
+  "Uebernehmen" zaehlt als Tipp. **An der Gruppe steht eine Kapsel fuer alles**
+  (`FinanceGroupActivityBadge`: "@1 · 2" -- eine Markierung, zwei weitere neue Buchungen): zwei
+  Plaketten nebeneinander sahen unaufgeraeumt aus, und eine markierte Buchung ist ohnehin auch
+  neu -- sie zaehlt einmal, als Markierung. Gerechnet wird das in `UnreadIndicators.GroupActivity`.
   **Die Mitteilung schickt der Server**, auf demselben Weg wie neue Artikel: Trigger
   `enqueue_finance_mention_push` -> `finance_mention_push_queue` -> derselbe Takt -> dieselbe
   Edge Function (`flushMentions`, Satz in `mentions.ts`, `node mentions.test.ts`). Ohne

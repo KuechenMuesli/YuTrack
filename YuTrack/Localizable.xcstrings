@@ -4,6 +4,16 @@
     "" : {
       "shouldTranslate" : false
     },
+    "%lld Markierungen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld mentions"
+          }
+        }
+      }
+    },
     "%lld neue Buchungen" : {
       "localizations" : {
         "en" : {
@@ -16,6 +26,16 @@
     },
     "-" : {
       "shouldTranslate" : false
+    },
+    "1 Markierung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 mention"
+          }
+        }
+      }
     },
     "1 neue Buchung" : {
       "localizations" : {

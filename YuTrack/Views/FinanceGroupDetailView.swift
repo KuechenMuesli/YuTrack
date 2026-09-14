@@ -478,7 +478,10 @@ struct FinanceGroupDetailView: View {
             currentUserID: directory.currentUserID,
             isMentionAcknowledged: acknowledgedMentions.contains(transaction.id),
             canClaim: canEdit,
-            onClaim: { claiming = transaction },
+            onClaim: {
+                acknowledgeMention(of: transaction)
+                claiming = transaction
+            },
             onOpenReceipts: { showReceipts(of: transaction, in: receipts) }
         )
         .contentShape(Rectangle())
@@ -524,6 +527,7 @@ struct FinanceGroupDetailView: View {
         else { return }
         FinanceMentionAcknowledgements.acknowledge(transaction.id)
         acknowledgedMentions.insert(transaction.id)
+        UnreadIndicators.shared.refreshFinanceGroups(in: modelContext)
     }
 
     // Offene Ausgaben tragen die Farbe der Ausgaben als Grund und einen Balken am Rand -- wie

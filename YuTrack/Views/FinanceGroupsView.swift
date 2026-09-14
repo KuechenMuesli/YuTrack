@@ -4,6 +4,88 @@ import UIKit
 
 nonisolated enum FinanceGroupDestination: Hashable {
     case overview
+    case group(UUID)
+}
+
+// Ein Ziel ueber die Kennung statt ueber das Objekt: aus einer Mitteilung oder einer angepinnten
+// Zeile heraus steht die Gruppe noch nicht in der Hand -- und eine, die es nicht mehr gibt, darf
+// den Weg nicht sprengen.
+struct FinanceGroupDestinationView: View {
+    let destination: FinanceGroupDestination
+
+    @Query(sort: \FinanceGroup.createdAt) private var groups: [FinanceGroup]
+
+    var body: some View {
+        switch destination {
+        case .overview:
+            FinanceGroupsView()
+        case .group(let id):
+            if let group = groups.first(where: { $0.id == id }) {
+                FinanceGroupDetailView(group: group)
+            } else {
+                ContentUnavailableView(
+                    "Gruppe nicht gefunden",
+                    systemImage: "person.2.slash",
+                    description: Text("Die Gruppe ist auf diesem Gerät noch nicht angekommen oder du gehörst nicht mehr dazu.")
+                )
+            }
+        }
+    }
+}
+
+// Die angepinnten Gruppen direkt in der Finanzuebersicht, mit denselben Zahlen wie in der
+// Gruppenuebersicht -- und dazu, ob man selbst irgendwo markiert ist.
+struct FinanceGroupPinnedRows: View {
+    @AppStorage(FinanceGroupPins.key) private var pinnedRaw = ""
+    @Query(sort: \FinanceGroup.createdAt) private var groups: [FinanceGroup]
+    @Query private var transactions: [FinanceGroupTransaction]
+    @Query private var shares: [FinanceGroupShare]
+
+    private var pinnedGroups: [FinanceGroup] {
+        FinanceGroupPins.decode(pinnedRaw).compactMap { id in groups.first { $0.id == id } }
+    }
+
+    var body: some View {
+        ForEach(pinnedGroups) { group in
+            NavigationLink(value: FinanceGroupDestination.group(group.id)) {
+                FinanceGroupRow(
+                    group: group,
+                    potBalance: FinanceGroupSummary.potBalance(of: group, transactions: transactions),
+                    openCount: FinanceGroupSummary.openCount(of: group, transactions: transactions, shares: shares),
+                    mentionCount: FinanceGroupSummary.mentionCount(of: group, transactions: transactions)
+                )
+            }
+        }
+    }
+}
+
+// Die Zahlen einer Gruppe fuer ihre Zeile -- an einer Stelle, weil zwei Uebersichten sie zeigen.
+enum FinanceGroupSummary {
+    static func potBalance(of group: FinanceGroup, transactions: [FinanceGroupTransaction]) -> Double {
+        FinanceGroupLedger.potBalance(
+            transactions
+                .filter { $0.groupID == group.id }
+                .map { FinanceGroupLedger.Entry(kind: $0.kind, amount: $0.amount, potAmount: $0.potAmount) }
+        )
+    }
+
+    static func openCount(of group: FinanceGroup, transactions: [FinanceGroupTransaction], shares: [FinanceGroupShare]) -> Int {
+        let sharesByTransaction = Dictionary(grouping: shares.filter { $0.groupID == group.id }, by: \.transactionID)
+        return transactions
+            .filter { $0.groupID == group.id && $0.kind == .expense }
+            .count { transaction in
+                FinanceGroupLedger.openAmount(
+                    amount: transaction.amount,
+                    potAmount: transaction.potAmount,
+                    shares: (sharesByTransaction[transaction.id] ?? []).map(\.amount)
+                ) > 0
+            }
+    }
+
+    static func mentionCount(of group: FinanceGroup, transactions: [FinanceGroupTransaction]) -> Int {
+        let me = FinanceGroupDirectory.shared.currentUserID ?? AccountScope.lastUserID
+        return transactions.count { $0.groupID == group.id && $0.mentions(me) }
+    }
 }
 
 // Der Einstieg in die geteilten Finanzen, sichtbar in der Uebersicht neben den Budgets.
@@ -42,6 +124,7 @@ struct FinanceGroupsView: View {
 
     var showsProHint = false
 
+    @AppStorage(FinanceGroupPins.key) private var pinnedRaw = ""
     @State private var showingNewGroup = false
 
     var body: some View {
@@ -81,11 +164,26 @@ struct FinanceGroupsView: View {
                         NavigationLink(value: group) {
                             FinanceGroupRow(
                                 group: group,
-                                potBalance: potBalance(of: group),
-                                openCount: openCount(of: group)
+                                potBalance: FinanceGroupSummary.potBalance(of: group, transactions: transactions),
+                                openCount: FinanceGroupSummary.openCount(of: group, transactions: transactions, shares: shares),
+                                mentionCount: FinanceGroupSummary.mentionCount(of: group, transactions: transactions)
                             )
                         }
+                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                            Button {
+                                pinnedRaw = FinanceGroupPins.toggled(pinnedRaw, group.id)
+                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            } label: {
+                                Label(
+                                    FinanceGroupPins.contains(pinnedRaw, group.id) ? "Lösen" : "Anpinnen",
+                                    systemImage: FinanceGroupPins.contains(pinnedRaw, group.id) ? "pin.slash" : "pin"
+                                )
+                            }
+                            .tint(theme.primaryAccent)
+                        }
                     }
+                } footer: {
+                    Text("Nach rechts wischen pinnt eine Gruppe direkt in die Finanzübersicht.")
                 }
             }
 
@@ -106,34 +204,14 @@ struct FinanceGroupsView: View {
             FinanceGroupNewSheet()
         }
     }
-
-    private func potBalance(of group: FinanceGroup) -> Double {
-        FinanceGroupLedger.potBalance(
-            transactions
-                .filter { $0.groupID == group.id }
-                .map { FinanceGroupLedger.Entry(kind: $0.kind, amount: $0.amount, potAmount: $0.potAmount) }
-        )
-    }
-
-    private func openCount(of group: FinanceGroup) -> Int {
-        let sharesByTransaction = Dictionary(grouping: shares.filter { $0.groupID == group.id }, by: \.transactionID)
-        return transactions
-            .filter { $0.groupID == group.id && $0.kind == .expense }
-            .count { transaction in
-                FinanceGroupLedger.openAmount(
-                    amount: transaction.amount,
-                    potAmount: transaction.potAmount,
-                    shares: (sharesByTransaction[transaction.id] ?? []).map(\.amount)
-                ) > 0
-            }
-    }
 }
 
-private struct FinanceGroupRow: View {
+struct FinanceGroupRow: View {
     @Environment(\.appTheme) private var theme: AppTheme
     let group: FinanceGroup
     let potBalance: Double
     let openCount: Int
+    var mentionCount = 0
 
     var body: some View {
         HStack(spacing: 12) {
@@ -157,6 +235,21 @@ private struct FinanceGroupRow: View {
             }
 
             Spacer()
+
+            if mentionCount > 0 {
+                HStack(spacing: 3) {
+                    Image(systemName: "bell.fill")
+                        .font(.caption2.weight(.semibold))
+                    Text("\(mentionCount)")
+                        .font(.caption.weight(.semibold))
+                        .monospacedDigit()
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(theme.primaryAccent, in: Capsule())
+                .accessibilityLabel(mentionCount == 1 ? String(localized: "Du bist bei 1 Buchung markiert") : String(format: String(localized: "Du bist bei %lld Buchungen markiert"), mentionCount))
+            }
 
             VStack(alignment: .trailing, spacing: 2) {
                 Text(potBalance, format: .currency(code: "EUR"))

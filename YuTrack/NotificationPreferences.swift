@@ -42,6 +42,7 @@ nonisolated struct NotificationPreferences: Equatable, Sendable {
     var expenseReminderEnabled: Bool
     var expenseReminderMinutes: Int
     var shoppingItemsEnabled: Bool
+    var mentionsEnabled: Bool = true
 
     // 09:00 statt 00:00: eine Erinnerung mitten in der Nacht ist zugestellt, bevor jemand sie
     // lesen kann, und steht am Morgen nur noch als alte Mitteilung da. 20:00 fuer die taegliche
@@ -50,7 +51,8 @@ nonisolated struct NotificationPreferences: Equatable, Sendable {
         recurringTransactionMinutes: 9 * 60,
         expenseReminderEnabled: true,
         expenseReminderMinutes: 20 * 60,
-        shoppingItemsEnabled: true
+        shoppingItemsEnabled: true,
+        mentionsEnabled: true
     )
 
     private enum Key {
@@ -58,6 +60,7 @@ nonisolated struct NotificationPreferences: Equatable, Sendable {
         static let expenseEnabled = "notificationExpenseReminderEnabled"
         static let expenseMinutes = "notificationExpenseReminderMinutes"
         static let shopping = "notificationShoppingItemsEnabled"
+        static let mentions = "notificationMentionsEnabled"
     }
 
     static var current: NotificationPreferences {
@@ -71,7 +74,9 @@ nonisolated struct NotificationPreferences: Equatable, Sendable {
                 expenseReminderMinutes: defaults.object(forKey: Key.expenseMinutes) as? Int
                     ?? Self.defaults.expenseReminderMinutes,
                 shoppingItemsEnabled: defaults.object(forKey: Key.shopping) as? Bool
-                    ?? Self.defaults.shoppingItemsEnabled
+                    ?? Self.defaults.shoppingItemsEnabled,
+                mentionsEnabled: defaults.object(forKey: Key.mentions) as? Bool
+                    ?? Self.defaults.mentionsEnabled
             )
         }
         set {
@@ -80,6 +85,7 @@ nonisolated struct NotificationPreferences: Equatable, Sendable {
             defaults.set(newValue.expenseReminderEnabled, forKey: Key.expenseEnabled)
             defaults.set(NotificationTimeOfDay.clamped(newValue.expenseReminderMinutes), forKey: Key.expenseMinutes)
             defaults.set(newValue.shoppingItemsEnabled, forKey: Key.shopping)
+            defaults.set(newValue.mentionsEnabled, forKey: Key.mentions)
         }
     }
 }

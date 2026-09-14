@@ -10,10 +10,23 @@ enum FinanceQuickAction: String {
         guard url.scheme == "yutrack", url.host == "finance" else { return nil }
         self.init(rawValue: url.path().trimmingCharacters(in: CharacterSet(charactersIn: "/")))
     }
+
+    // `yutrack://finance/group?id=<uuid>` -- der Weg aus einer Mitteilung in die Gruppe.
+    static func groupID(from url: URL) -> UUID? {
+        guard url.scheme == "yutrack", url.host == "finance",
+              url.path().trimmingCharacters(in: CharacterSet(charactersIn: "/")) == "group"
+        else { return nil }
+        return URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first { $0.name == "id" }?.value
+            .flatMap(UUID.init(uuidString:))
+    }
 }
 
 struct FinanceView: View {
     @Binding var requestsAddTransaction: Bool
+    var requestedGroupID: Binding<UUID?> = .constant(nil)
+
+    @State private var navigationPath = NavigationPath()
 
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
     // Angeboten wird im Filter, was schon vergeben ist -- ein Filter auf ein Schlagwort, das
@@ -313,8 +326,14 @@ struct FinanceView: View {
     // Hochkant ist die Uebersicht ein langer Streifen, quer bliebe rechts sonst die halbe Flaeche
     // leer. Beide Layouts zeigen dieselben Bausteine, nur anders angeordnet.
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $navigationPath) {
             content
+            .onChange(of: requestedGroupID.wrappedValue, initial: true) { _, groupID in
+                guard let groupID else { return }
+                requestedGroupID.wrappedValue = nil
+                navigationPath = NavigationPath()
+                navigationPath.append(FinanceGroupDestination.group(groupID))
+            }
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.width
             } action: { newWidth in
@@ -325,8 +344,8 @@ struct FinanceView: View {
             .navigationDestination(for: FinanceBudgetDestination.self) { _ in
                 FinanceBudgetOverviewView()
             }
-            .navigationDestination(for: FinanceGroupDestination.self) { _ in
-                FinanceGroupsView()
+            .navigationDestination(for: FinanceGroupDestination.self) { destination in
+                FinanceGroupDestinationView(destination: destination)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -683,6 +702,7 @@ struct FinanceView: View {
         Section {
             FinanceBudgetLink()
             FinanceGroupLink()
+            FinanceGroupPinnedRows()
         }
         // Sonst steht der uebliche Abschnittsabstand zwischen der Zeile und dem Diagramm
         // darunter -- fuer eine einzelne Zeile ist das zu viel Luft.

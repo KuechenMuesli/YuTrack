@@ -1672,6 +1672,35 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
 - **Ein Tipp auf ein Mitglied in der Kopfzeile oeffnet seine Seite** (`FinanceGroupMemberView`):
   Zeitraum, was es getragen und eingezahlt hat, sein Anteil an allen Anteilen, wofuer es am
   meisten ausgegeben hat, und seine letzten Anteile -- dieselbe Rechnung wie im Reiter "Beitraege".
+- **Angepinnte Gruppen stehen direkt in der Finanzuebersicht** (`FinanceGroupPinnedRows`, unter
+  der Zeile "Gruppen"), mit denselben Zahlen wie die Gruppenuebersicht -- Kasse, offene
+  Buchungen, und wie oft man selbst markiert ist (`FinanceGroupSummary`, eine Stelle fuer beide
+  Uebersichten). Angepinnt wird per Wisch in der Gruppenuebersicht oder ueber den Schalter in
+  "Gruppe verwalten"; der Stand liegt in den `UserDefaults` (`FinanceGroupPins`, rein und per
+  `swift` pruefbar) -- was man vorn haben will, entscheidet man auf diesem Geraet.
+  **Navigiert wird ueber die Kennung** (`FinanceGroupDestination.group(id)` ->
+  `FinanceGroupDestinationView`), nicht ueber das Objekt: aus einer Mitteilung oder einer
+  angepinnten Zeile heraus steht die Gruppe noch nicht in der Hand, und eine, die es nicht mehr
+  gibt, darf den Weg nicht sprengen. `FinanceView` hat dafuer einen `NavigationPath`; der
+  Deep Link `yutrack://finance/group?id=` (aus der Mitteilung) laeuft ueber `pendingFinanceGroupID`
+  in `ContentView` -- auch in den Finanz-Tab ohne Pro, der seinen eigenen Stack hat.
+- **Mitglieder lassen sich an einer Buchung markieren** ("du musst das noch begleichen"): ein
+  Tipp auf das Bild in der Aufteilung (`FinanceGroupShareRow`, Ring und Glocke), sich selbst
+  nicht. Die Markierung steht als Kennungsliste an der Buchung (`mentionedUserIDsRaw`,
+  `mentioned_user_ids`) und reist mit ihr; im Fingerabdruck steht sie **nur, wenn sie nicht
+  leer ist** -- sonst gaelte nach dem Update jede Buchung als beidseitig geaendert. Sortiert und
+  ohne Doppel (`FinanceGroupMentions`), damit dieselbe Menge denselben Abdruck ergibt. In der
+  Zeile stehen die Markierten mit Bild; ist man es selbst, in der Akzentfarbe.
+  **Die Mitteilung schickt der Server**, auf demselben Weg wie neue Artikel: Trigger
+  `enqueue_finance_mention_push` -> `finance_mention_push_queue` -> derselbe Takt -> dieselbe
+  Edge Function (`flushMentions`, Satz in `mentions.ts`, `node mentions.test.ts`). Ohne
+  Ruhezeit -- eine Markierung ist eine Absicht, kein Tippfluss. **Nur wer neu markiert wird**,
+  bekommt sie: eine Buchung geht bei jeder Aenderung ganz hinaus, und die schon Markierten
+  sollen nicht jedes Mal wieder klingeln. Zwei Schalter wie bei den Artikeln: je Gruppe an der
+  Mitgliedschaft (`notify_mentions`, `set_finance_group_notifications`, "Gruppe verwalten"),
+  global am Token (`mentions_enabled`, Einstellungen -> Mitteilungen). Die Nutzdaten tragen
+  `financeGroupID` und `deepLink` -- die Schluessel stehen in `apns.ts` und muessen zu
+  `NotificationPayload` passen.
 - **Noch offen**: Salden je Mitglied ("wer schuldet wem"), Belege an der Spiegelbuchung.
 
 ### Einkaufslisten und Gruppen verknuepfen

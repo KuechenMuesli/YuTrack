@@ -46,6 +46,7 @@ final class FinanceGroupTransaction {
     var category: String = ""
     var notes: String = ""
     var createdAt: Date = Date()
+    var mentionedUserIDsRaw: String = ""
 
     init(
         groupID: UUID,
@@ -74,6 +75,33 @@ final class FinanceGroupTransaction {
     var kind: FinanceGroupTransactionKind {
         get { FinanceGroupTransactionKind(rawValue: kindRaw) ?? .expense }
         set { kindRaw = newValue.rawValue }
+    }
+
+    var mentionedUserIDs: [UUID] {
+        get { FinanceGroupMentions.decode(mentionedUserIDsRaw) }
+        set { mentionedUserIDsRaw = FinanceGroupMentions.encode(newValue) }
+    }
+
+    func mentions(_ userID: UUID?) -> Bool {
+        guard let userID else { return false }
+        return mentionedUserIDs.contains(userID)
+    }
+}
+
+// Markierte Mitglieder als eine Zeichenkette am Modell -- dieselbe Entscheidung wie bei den
+// Schlagworten: der Abgleich reicht das Feld unveraendert durch. Sortiert und ohne Doppel, damit
+// dieselbe Menge immer denselben Fingerabdruck ergibt.
+nonisolated enum FinanceGroupMentions {
+    static func decode(_ raw: String) -> [UUID] {
+        raw.split(separator: ",").compactMap { UUID(uuidString: String($0)) }
+    }
+
+    static func encode(_ ids: [UUID]) -> String {
+        normalized(ids).map { $0.uuidString.lowercased() }.joined(separator: ",")
+    }
+
+    static func normalized(_ ids: [UUID]) -> [UUID] {
+        Array(Set(ids)).sorted { $0.uuidString < $1.uuidString }
     }
 }
 

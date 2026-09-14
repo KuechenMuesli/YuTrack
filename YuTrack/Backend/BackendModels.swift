@@ -118,6 +118,7 @@ nonisolated struct RemotePushToken: Codable, Equatable, Sendable {
     var environment: String
     var locale: String
     var shoppingItemsEnabled: Bool
+    var mentionsEnabled: Bool = true
 }
 
 nonisolated struct RemoteProfile: Codable, Equatable, Sendable {

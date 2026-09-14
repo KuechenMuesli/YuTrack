@@ -969,6 +969,9 @@ private struct FinanceGroupTransactionRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
+                if !transaction.mentionedUserIDs.isEmpty {
+                    mentionLine
+                }
                 if openAmount > 0, canClaim {
                     Button(action: onClaim) {
                         Label {
@@ -1023,6 +1026,32 @@ private struct FinanceGroupTransactionRow: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    private var isMentioned: Bool { transaction.mentions(currentUserID) }
+
+    // Wer markiert ist, steht mit Bild da; ist man es selbst, in der Akzentfarbe -- das ist die
+    // Zeile, die einen etwas angeht.
+    private var mentionLine: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "bell.fill")
+                .font(.caption2.weight(.semibold))
+            HStack(spacing: -4) {
+                ForEach(transaction.mentionedUserIDs, id: \.self) { userID in
+                    ShoppingParticipantAvatar(
+                        displayName: people.isCurrentUser(userID) ? String(localized: "Du") : (people.displayName(for: userID) ?? "?"),
+                        identityKey: userID.uuidString,
+                        colorSlot: people.colorSlot(for: userID),
+                        photoData: people.photo(for: userID),
+                        diameter: 18
+                    )
+                }
+            }
+            Text(isMentioned ? "Du bist markiert" : "Markiert")
+                .font(.caption.weight(isMentioned ? .semibold : .regular))
+        }
+        .foregroundStyle(isMentioned ? theme.primaryAccent : .secondary)
+        .padding(.top, 2)
     }
 
     private var subtitle: String {

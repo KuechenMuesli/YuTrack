@@ -52,6 +52,7 @@ nonisolated struct SupabaseFinanceGroupTransactionRow: Codable, Sendable {
         try container.encode(date, forKey: .date)
         try container.encode(category, forKey: .category)
         try container.encode(notes, forKey: .notes)
+        try container.encode(mentioned_user_ids, forKey: .mentioned_user_ids)
         try container.encode(created_at, forKey: .created_at)
         try container.encode(deleted_at, forKey: .deleted_at)
     }
@@ -66,6 +67,7 @@ nonisolated struct SupabaseFinanceGroupTransactionRow: Codable, Sendable {
     var date: Date
     var category: String
     var notes: String
+    var mentioned_user_ids: [UUID]?
     var created_at: Date
     var updated_at: Date?
     var deleted_at: Date?
@@ -81,6 +83,7 @@ nonisolated struct SupabaseFinanceGroupTransactionRow: Codable, Sendable {
         date = value.date
         category = value.category
         notes = value.notes
+        mentioned_user_ids = value.mentionedUserIDs
         created_at = value.createdAt
         updated_at = nil
         deleted_at = value.deletedAt
@@ -91,8 +94,8 @@ nonisolated struct SupabaseFinanceGroupTransactionRow: Codable, Sendable {
             id: id, groupID: group_id, createdBy: created_by,
             kind: FinanceGroupTransactionKind(rawValue: kind) ?? .expense,
             title: title, amount: amount, potAmount: pot_amount, date: date,
-            category: category, notes: notes, createdAt: created_at,
-            updatedAt: updated_at ?? Date.distantPast, deletedAt: deleted_at
+            category: category, notes: notes, mentionedUserIDs: mentioned_user_ids ?? [],
+            createdAt: created_at, updatedAt: updated_at ?? Date.distantPast, deletedAt: deleted_at
         )
     }
 }
@@ -146,12 +149,14 @@ nonisolated struct SupabaseFinanceGroupMemberRow: Codable, Sendable {
     var user_id: UUID
     var role: String
     var joined_at: Date?
+    var notify_mentions: Bool?
 
     init(_ member: RemoteFinanceGroupMember) {
         group_id = member.groupID
         user_id = member.userID
         role = member.role.rawValue
         joined_at = nil
+        notify_mentions = nil
     }
 
     // `joined_at` setzt der Server beim Anlegen; beim Aendern einer Rolle darf es nicht mit.
@@ -167,7 +172,8 @@ nonisolated struct SupabaseFinanceGroupMemberRow: Codable, Sendable {
         RemoteFinanceGroupMember(
             groupID: group_id, userID: user_id,
             role: RemoteShoppingRole(rawValue: role) ?? .viewer,
-            joinedAt: joined_at ?? Date.distantPast
+            joinedAt: joined_at ?? Date.distantPast,
+            notifiesMentions: notify_mentions ?? true
         )
     }
 }
@@ -457,6 +463,18 @@ nonisolated struct SupabaseFinanceGroupService: FinanceGroupService {
 
     func setMember(_ member: RemoteFinanceGroupMember) async throws {
         try await upsert([SupabaseFinanceGroupMemberRow(member)], into: "finance_group_members")
+    }
+
+    func setNotifications(_ enabled: Bool, forGroup groupID: UUID) async throws {
+        let request = try transport.rpcRequest(
+            function: "set_finance_group_notifications",
+            accessToken: try await sessions.accessToken(),
+            arguments: [
+                "target_group": groupID.uuidString,
+                "enabled": enabled
+            ]
+        )
+        _ = try await transport.send(request)
     }
 
     func removeMember(userID: UUID, fromGroup groupID: UUID) async throws {

@@ -31,6 +31,7 @@ struct FinanceGroupTransactionEditor: View {
     @State private var notes: String
     @State private var potCents: Int
     @State private var shareCents: [UUID: Int] = [:]
+    @State private var mentioned: Set<UUID>
     @State private var loadedShares = false
     @State private var hasUserPickedCategory = false
     @State private var pendingAttachments: [PendingReceiptAttachment]
@@ -68,6 +69,7 @@ struct FinanceGroupTransactionEditor: View {
         _category = State(initialValue: transaction?.category ?? "")
         _notes = State(initialValue: draft?.notes ?? transaction?.notes ?? "")
         _potCents = State(initialValue: FinanceGroupLedger.cents(transaction?.potAmount ?? 0))
+        _mentioned = State(initialValue: Set(transaction?.mentionedUserIDs ?? []))
         _pendingAttachments = State(initialValue: draft?.attachments ?? [])
         initialCents = cents
         initialTitle = title
@@ -302,7 +304,9 @@ struct FinanceGroupTransactionEditor: View {
                     ),
                     totalCents: cents,
                     remainderCents: shareableCents,
-                    suggestions: suggestions
+                    suggestions: suggestions,
+                    isMentioned: mentioned.contains(member.userID),
+                    onToggleMention: isCurrentUser(member.userID) ? nil : { toggleMention(member.userID) }
                 )
             }
 
@@ -322,6 +326,11 @@ struct FinanceGroupTransactionEditor: View {
 
     @ViewBuilder
     private var splitFooter: some View {
+        if !mentioned.isEmpty {
+            Text("Markiert: \(mentionedNames). Markierte sehen das in der Gruppe und bekommen eine Mitteilung, wenn sie sie eingeschaltet haben.")
+        } else if members.count > 1 {
+            Text("Tippe auf ein Bild, um jemanden zu markieren – zum Beispiel, wenn er noch etwas begleichen soll.")
+        }
         if !fits {
             Text(isIncome ? "Die Anteile sind zusammen mehr als die Einnahme." : "Kasse und Anteile sind zusammen mehr als die Ausgabe.")
                 .foregroundStyle(theme.expenseColor)
@@ -335,8 +344,25 @@ struct FinanceGroupTransactionEditor: View {
     }
 
     private func name(of userID: UUID) -> String {
-        if people.isCurrentUser(userID) || userID == directory.currentUserID { return String(localized: "Du") }
+        if isCurrentUser(userID) { return String(localized: "Du") }
         return people.displayName(for: userID) ?? String(localized: "Mitglied")
+    }
+
+    private func isCurrentUser(_ userID: UUID) -> Bool {
+        people.isCurrentUser(userID) || userID == directory.currentUserID
+    }
+
+    private var mentionedNames: String {
+        members.filter { mentioned.contains($0.userID) }.map { name(of: $0.userID) }.joined(separator: ", ")
+    }
+
+    private func toggleMention(_ userID: UUID) {
+        if mentioned.contains(userID) {
+            mentioned.remove(userID)
+        } else {
+            mentioned.insert(userID)
+        }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
     }
 
     private func loadShares() {
@@ -474,6 +500,7 @@ struct FinanceGroupTransactionEditor: View {
         target.date = date
         target.category = category
         target.notes = notes
+        target.mentionedUserIDs = Array(mentioned)
 
         // Ein Anteil je Mitglied: geaendert, angelegt oder -- bei null -- entfernt.
         var byUser = Dictionary(grouping: existingShares, by: \.userID)
@@ -538,6 +565,8 @@ private struct FinanceGroupShareRow: View {
     let totalCents: Int
     let remainderCents: Int
     let suggestions: [FinanceGroupSplit.Suggestion]
+    var isMentioned = false
+    var onToggleMention: (() -> Void)? = nil
 
     @State private var percentMode = false
     @State private var percentText = ""
@@ -555,13 +584,35 @@ private struct FinanceGroupShareRow: View {
                     .foregroundStyle(theme.primaryAccent)
                     .frame(width: 32, height: 32)
             case .member(let userID):
-                ShoppingParticipantAvatar(
+                let avatar = ShoppingParticipantAvatar(
                     displayName: name,
                     identityKey: userID.uuidString,
                     colorSlot: people.colorSlot(for: userID),
                     photoData: people.photo(for: userID),
                     diameter: 32
                 )
+                .overlay {
+                    if isMentioned {
+                        Circle().strokeBorder(theme.primaryAccent, lineWidth: 2.5)
+                    }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if isMentioned {
+                        Image(systemName: "bell.fill")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(3)
+                            .background(theme.primaryAccent, in: Circle())
+                            .offset(x: 3, y: 3)
+                    }
+                }
+                if let onToggleMention {
+                    Button(action: onToggleMention) { avatar }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(isMentioned ? "Markierung entfernen" : "Markieren")
+                } else {
+                    avatar
+                }
             }
             Text(name)
                 .lineLimit(1)

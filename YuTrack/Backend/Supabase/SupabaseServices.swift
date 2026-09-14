@@ -300,7 +300,8 @@ nonisolated struct SupabaseShoppingService: ShoppingSyncService {
                 "device_token": token.token,
                 "apns_environment": token.environment,
                 "device_locale": token.locale,
-                "shopping_enabled": token.shoppingItemsEnabled
+                "shopping_enabled": token.shoppingItemsEnabled,
+                "mentions_enabled": token.mentionsEnabled
             ]
         )
         _ = try await transport.send(request)

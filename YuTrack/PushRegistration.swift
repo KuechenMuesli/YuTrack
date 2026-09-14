@@ -63,7 +63,8 @@ final class PushRegistration {
             locale: Locale.current.language.languageCode?.identifier ?? "de",
             // Aus dem Abzug in den `UserDefaults` und nicht aus `UserSettings`: hierher kommt der
             // Aufruf auch aus dem App-Delegate, und dort gibt es keine Ansicht und kein Modell.
-            shoppingItemsEnabled: NotificationPreferences.current.shoppingItemsEnabled
+            shoppingItemsEnabled: NotificationPreferences.current.shoppingItemsEnabled,
+            mentionsEnabled: NotificationPreferences.current.mentionsEnabled
         )
 
         let state = Self.state(of: token)
@@ -87,6 +88,6 @@ final class PushRegistration {
     }
 
     private static func state(of token: RemotePushToken) -> String {
-        "\(token.token)|\(token.environment)|\(token.locale)|\(token.shoppingItemsEnabled)"
+        "\(token.token)|\(token.environment)|\(token.locale)|\(token.shoppingItemsEnabled)|\(token.mentionsEnabled)"
     }
 }

@@ -8,13 +8,16 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { chunked, deliveries, dueListIDs, type Member, type QueueRow } from "./batch.ts";
 import { body } from "./text.ts";
+import { mentionBody } from "./mentions.ts";
 import {
     type ApnsEnvironment,
     configFromEnv,
     createProviderToken,
     isDeadToken,
+    mentionMessage,
     providerTokenMaxAgeMs,
     send,
+    shoppingMessage,
 } from "./apns.ts";
 
 function environment(device: DeviceRow): ApnsEnvironment {
@@ -130,7 +133,7 @@ async function deliver(dueRows: QueueRow[], listIDs: string[]): Promise<number> 
                 jwt,
                 device.token,
                 environment(device),
-                { title: listName, body: text, listID: delivery.listID },
+                shoppingMessage(listName, text, delivery.listID),
             );
 
             if (result.status === 200) {
@@ -172,6 +175,96 @@ async function markSent(itemIDs: string[]): Promise<number> {
     return unmarked;
 }
 
+interface MentionRow {
+    transaction_id: string;
+    user_id: string;
+    group_id: string;
+    actor_id: string | null;
+}
+
+// Markierungen an Gruppenbuchungen: eine Mitteilung je markierter Person, ohne Ruhezeit -- eine
+// Markierung ist eine Absicht, kein Tippfluss. Vermerkt wird auch hier immer.
+async function flushMentions(): Promise<Record<string, number>> {
+    const { data: pending, error } = await supabase
+        .from("finance_mention_push_queue")
+        .select("transaction_id, user_id, group_id, actor_id")
+        .is("sent_at", null)
+        .order("created_at", { ascending: true })
+        .limit(maximumRowsPerRun);
+    if (error) throw error;
+
+    const rows = (pending ?? []) as MentionRow[];
+    if (rows.length === 0) return { markierungen: 0, markierungenGesendet: 0 };
+
+    const transactionIDs = [...new Set(rows.map((row) => row.transaction_id))];
+    const groupIDs = [...new Set(rows.map((row) => row.group_id))];
+    const actorIDs = [...new Set(rows.map((row) => row.actor_id).filter((id): id is string => !!id))];
+    const recipients = [...new Set(rows.map((row) => row.user_id))];
+
+    const [transactions, groups, tokens, profiles] = await Promise.all([
+        supabase.from("finance_group_transactions").select("id, title, amount").in("id", transactionIDs).is("deleted_at", null),
+        supabase.from("finance_groups").select("id, name").in("id", groupIDs).is("deleted_at", null),
+        supabase.from("push_tokens").select("token, user_id, environment, locale").in("user_id", recipients).eq("mentions_enabled", true),
+        actorIDs.length > 0
+            ? supabase.from("profiles").select("id, display_name").in("id", actorIDs)
+            : Promise.resolve({ data: [] as { id: string; display_name: string | null }[] }),
+    ]);
+
+    const transactionByID = new Map((transactions.data ?? []).map((row) => [row.id as string, row]));
+    const groupNames = new Map((groups.data ?? []).map((row) => [row.id as string, (row.name as string) ?? ""]));
+    const names = new Map((profiles.data ?? []).map((row) => [row.id as string, row.display_name as string | null]));
+    const devicesByUser = new Map<string, DeviceRow[]>();
+    for (const device of (tokens.data ?? []) as DeviceRow[]) {
+        const existing = devicesByUser.get(device.user_id);
+        if (existing) existing.push(device);
+        else devicesByUser.set(device.user_id, [device]);
+    }
+
+    let sent = 0;
+    if (devicesByUser.size > 0) {
+        const config = configFromEnv();
+        const jwt = await providerToken();
+
+        for (const row of rows) {
+            const transaction = transactionByID.get(row.transaction_id);
+            const groupName = groupNames.get(row.group_id);
+            if (!transaction || groupName === undefined) continue;
+
+            for (const device of devicesByUser.get(row.user_id) ?? []) {
+                const text = mentionBody(
+                    (row.actor_id && names.get(row.actor_id)) || null,
+                    (transaction.title as string) ?? "",
+                    Number(transaction.amount ?? 0),
+                    device.locale,
+                );
+                const result = await send(config, jwt, device.token, environment(device), mentionMessage(groupName, text, row.group_id));
+                if (result.status === 200) {
+                    sent += 1;
+                } else if (isDeadToken(result)) {
+                    await supabase.from("push_tokens").delete().eq("token", device.token);
+                } else {
+                    console.error(`[shopping-push] APNs ${result.status}: ${result.reason ?? "?"}`);
+                }
+            }
+        }
+    }
+
+    const sentAt = new Date().toISOString();
+    for (const row of rows) {
+        const { error: markError } = await supabase
+            .from("finance_mention_push_queue")
+            .update({ sent_at: sentAt })
+            .match({ transaction_id: row.transaction_id, user_id: row.user_id });
+        if (markError) console.error("[shopping-push] Markierung nicht vermerkt:", markError.message);
+    }
+    await supabase
+        .from("finance_mention_push_queue")
+        .delete()
+        .lt("sent_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+
+    return { markierungen: rows.length, markierungenGesendet: sent };
+}
+
 async function flush(): Promise<Record<string, number>> {
     const { data: pending, error } = await supabase
         .from("shopping_push_queue")
@@ -210,7 +303,8 @@ Deno.serve(async (request) => {
     }
 
     try {
-        return Response.json(await flush());
+        const [items, mentions] = [await flush(), await flushMentions()];
+        return Response.json({ ...items, ...mentions });
     } catch (error) {
         console.error("[shopping-push]", error);
         return Response.json({ fehler: String(error) }, { status: 500 });

@@ -25,6 +25,7 @@ nonisolated struct RemoteFinanceGroupTransaction: Codable, Equatable, Sendable, 
     var date: Date
     var category: String
     var notes: String
+    var mentionedUserIDs: [UUID] = []
     var createdAt: Date
     var updatedAt: Date
     var deletedAt: Date?
@@ -53,6 +54,7 @@ nonisolated struct RemoteFinanceGroupMember: Codable, Equatable, Sendable {
     var userID: UUID
     var role: RemoteShoppingRole
     var joinedAt: Date
+    var notifiesMentions: Bool = true
 
     var isOwner: Bool { role == .owner }
 }
@@ -152,6 +154,7 @@ nonisolated protocol FinanceGroupService: Sendable {
     func revokeInvite(code: String) async throws
     func acceptInvite(code: String) async throws -> UUID
     func setMember(_ member: RemoteFinanceGroupMember) async throws
+    func setNotifications(_ enabled: Bool, forGroup groupID: UUID) async throws
     func removeMember(userID: UUID, fromGroup groupID: UUID) async throws
     func transferOwnership(ofGroup groupID: UUID, to userID: UUID) async throws
     func leaveGroup(_ groupID: UUID) async throws
@@ -182,6 +185,7 @@ nonisolated struct UnconfiguredFinanceGroupService: FinanceGroupService {
     func revokeInvite(code: String) async throws { throw BackendError.notConfigured }
     func acceptInvite(code: String) async throws -> UUID { throw BackendError.notConfigured }
     func setMember(_ member: RemoteFinanceGroupMember) async throws { throw BackendError.notConfigured }
+    func setNotifications(_ enabled: Bool, forGroup groupID: UUID) async throws { throw BackendError.notConfigured }
     func removeMember(userID: UUID, fromGroup groupID: UUID) async throws { throw BackendError.notConfigured }
     func transferOwnership(ofGroup groupID: UUID, to userID: UUID) async throws { throw BackendError.notConfigured }
     func leaveGroup(_ groupID: UUID) async throws { throw BackendError.notConfigured }

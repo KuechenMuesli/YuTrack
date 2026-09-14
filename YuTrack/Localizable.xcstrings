@@ -7,6 +7,76 @@
     "-" : {
       "shouldTranslate" : false
     },
+    "Die Verknüpfung stellt der Eigentümer der Liste her." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only the list's owner can link it."
+          }
+        }
+      }
+    },
+    "Eine Gruppenbuchung sehen alle Mitglieder. Dein Anteil landet als Buchung in deinen Finanzen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All members see a group transaction. Your share lands as a transaction in your own finances."
+          }
+        }
+      }
+    },
+    "Finanzgruppe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finance group"
+          }
+        }
+      }
+    },
+    "Verknüpft die Liste mit einer deiner Finanzgruppen: Mitglieder teilen sich beides, und Einkäufe werden als Gruppenbuchung vorgeschlagen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links the list to one of your finance groups: members share both, and shopping trips are suggested as group transactions."
+          }
+        }
+      }
+    },
+    "Wer zu diesen Listen gehört, gehört auch zur Gruppe – und umgekehrt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whoever belongs to these lists also belongs to the group – and vice versa."
+          }
+        }
+      }
+    },
+    "Wer zu einer verknüpften Liste gehört, gehört auch zur Gruppe – und umgekehrt. Ein Einkauf aus so einer Liste wird als Gruppenbuchung vorgeschlagen. Eine Liste gehört zu höchstens einer Gruppe." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whoever belongs to a linked list also belongs to the group – and vice versa. A shopping trip from such a list is suggested as a group transaction. A list belongs to at most one group."
+          }
+        }
+      }
+    },
+    "Wer zur Liste gehört, gehört auch zur Gruppe – und umgekehrt. Nach einem Einkauf wird die Buchung als Gruppenbuchung vorgeschlagen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whoever belongs to the list also belongs to the group – and vice versa. After a shopping trip, the transaction is suggested as a group transaction."
+          }
+        }
+      }
+    },
     "„%@“ gehört auf dem Server einem anderen Konto und wird nicht abgeglichen." : {
       "localizations" : {
         "en" : {

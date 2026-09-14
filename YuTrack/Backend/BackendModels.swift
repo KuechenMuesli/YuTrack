@@ -10,6 +10,7 @@ nonisolated struct RemoteShoppingList: Codable, Equatable, Sendable, Identifiabl
     var emoji: String?
     var layoutName: String?
     var categoryNames: [String]
+    var financeGroupID: UUID? = nil
     var updatedAt: Date
     // Ob der Eigentuemer gerade zahlt. Kommt als berechnete Spalte vom Server und steht in keiner
     // Zeile -- er ist die einzige Stelle, die das weiss, und er entscheidet es ohnehin bei jedem

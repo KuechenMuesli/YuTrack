@@ -9,6 +9,7 @@ nonisolated struct SupabaseShoppingListRow: Codable, Equatable, Sendable {
     var emoji: String?
     var layout_name: String?
     var category_names: [String]
+    var finance_group_id: UUID?
     var updated_at: Date?
     // Berechnete Spalte, nur beim Lesen dabei -- deshalb optional und beim Senden nicht kodiert.
     var owner_is_pro: Bool?
@@ -21,6 +22,7 @@ nonisolated struct SupabaseShoppingListRow: Codable, Equatable, Sendable {
         emoji = list.emoji
         layout_name = list.layoutName
         category_names = list.categoryNames
+        finance_group_id = list.financeGroupID
         // Beim Senden bewusst weggelassen: den Zeitstempel setzt der Server, sonst entscheidet
         // eine falsch gestellte Geraeteuhr, wessen Aenderung gewinnt.
         updated_at = nil
@@ -40,6 +42,7 @@ nonisolated struct SupabaseShoppingListRow: Codable, Equatable, Sendable {
         try container.encode(emoji, forKey: .emoji)
         try container.encode(layout_name, forKey: .layout_name)
         try container.encode(category_names, forKey: .category_names)
+        try container.encode(finance_group_id, forKey: .finance_group_id)
         try container.encode(deleted_at, forKey: .deleted_at)
     }
 
@@ -51,6 +54,7 @@ nonisolated struct SupabaseShoppingListRow: Codable, Equatable, Sendable {
             emoji: emoji,
             layoutName: layout_name,
             categoryNames: category_names,
+            financeGroupID: finance_group_id,
             updatedAt: updated_at ?? Date.distantPast,
             ownerIsPro: owner_is_pro ?? true,
             deletedAt: deleted_at

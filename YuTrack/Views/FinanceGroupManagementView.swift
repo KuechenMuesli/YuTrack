@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 
 // Alles zu einer Gruppe: Symbol und Name (Admins), die Kategorien in den eigenen Finanzen, die
 // Einladung als Unterseite, die Mitglieder mit ihren Rollen, und ganz unten der Weg hinaus --
@@ -9,6 +10,8 @@ struct FinanceGroupManagementView: View {
     @Environment(\.modelContext) private var modelContext
 
     let group: FinanceGroup
+
+    @Query(sort: \ShoppingList.createdAt) private var shoppingLists: [ShoppingList]
 
     @State private var name: String
     @State private var emoji: String
@@ -69,6 +72,8 @@ struct FinanceGroupManagementView: View {
                 } footer: {
                     Text("Was die Gruppe als Kategorie führt, kann bei dir anders heißen – hier legst du fest, wie deine Anteile im eigenen Konto eingeordnet werden.")
                 }
+
+                shoppingListsSection
 
                 if canManage {
                     Section {
@@ -149,6 +154,63 @@ struct FinanceGroupManagementView: View {
                 Text(errorMessage ?? "")
             }
         }
+    }
+
+    private var linkedLists: [ShoppingList] {
+        shoppingLists.filter { $0.financeGroupID == group.id }
+    }
+
+    private var listChoices: [ShoppingList] {
+        guard isOwner else { return linkedLists }
+        return shoppingLists.filter { $0.financeGroupID == group.id || people.isOwnedByCurrentUser(listID: $0.id) }
+    }
+
+    @ViewBuilder
+    private var shoppingListsSection: some View {
+        if !listChoices.isEmpty {
+            Section {
+                ForEach(listChoices) { list in
+                    if isOwner {
+                        Toggle(isOn: linkBinding(for: list)) {
+                            shoppingListLabel(list)
+                        }
+                    } else {
+                        shoppingListLabel(list)
+                    }
+                }
+            } header: {
+                Text("Einkaufslisten")
+            } footer: {
+                Text(shoppingListsFooter)
+            }
+        }
+    }
+
+    private func shoppingListLabel(_ list: ShoppingList) -> some View {
+        HStack(spacing: 10) {
+            Text(list.displayEmoji)
+            Text(verbatim: list.name)
+        }
+    }
+
+    private var shoppingListsFooter: String {
+        if isOwner {
+            return String(localized: "Wer zu einer verknüpften Liste gehört, gehört auch zur Gruppe – und umgekehrt. Ein Einkauf aus so einer Liste wird als Gruppenbuchung vorgeschlagen. Eine Liste gehört zu höchstens einer Gruppe.")
+        }
+        return String(localized: "Wer zu diesen Listen gehört, gehört auch zur Gruppe – und umgekehrt.")
+    }
+
+    private func linkBinding(for list: ShoppingList) -> Binding<Bool> {
+        Binding(
+            get: { list.financeGroupID == group.id },
+            set: { isLinked in
+                guard isLinked != (list.financeGroupID == group.id) else { return }
+                list.financeGroupID = isLinked ? group.id : nil
+                try? modelContext.save()
+                UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 0.8)
+                Task { await ShoppingSyncEngine.shared.pushLocalChanges(in: modelContext) }
+            }
+        )
     }
 
     private func name(of userID: UUID) -> String {

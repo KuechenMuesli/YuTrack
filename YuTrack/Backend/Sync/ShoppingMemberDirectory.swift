@@ -118,6 +118,13 @@ final class ShoppingMemberDirectory {
         return membersByList[listID]?[currentUserID] == .owner
     }
 
+    // Ohne bekannten Eigentuemer gilt eine Liste als eigene -- dieselbe Lesart wie bei der
+    // Schranke des eigenen Abos: das ist eine, die noch nie abgeglichen wurde.
+    func isOwnedByCurrentUser(listID: UUID) -> Bool {
+        guard let owner = membersByList[listID]?.first(where: { $0.value == .owner })?.key else { return true }
+        return owner == currentUserID
+    }
+
     // Ein Admin darf alles ausser uebergeben und loeschen -- fuer die Oberflaeche zaehlt er
     // deshalb ueberall dort wie der Eigentuemer, wo es ums Verwalten geht.
     func canManageMembers(of listID: UUID) -> Bool {

@@ -223,7 +223,7 @@ struct ShoppingListView: View {
             .task(id: suggestionKey) {
                 refreshSuggestions()
             }
-            .receiptCapture(requestedSource: $requestedReceiptSource, pendingBooking: $pendingBooking)
+            .receiptCapture(requestedSource: $requestedReceiptSource, pendingBooking: $pendingBooking, defaultGroupID: list.financeGroupID)
             .sheet(isPresented: $showingLayoutsSheet) {
                 ShoppingLayoutsView()
             }
@@ -463,7 +463,8 @@ struct ShoppingListView: View {
         let place = list.layout?.name ?? list.name
         return TransactionPrefill(
             title: String(localized: "Einkauf - \(place)"),
-            categoryName: list.defaultFinanceCategoryName
+            categoryName: list.defaultFinanceCategoryName,
+            groupID: list.financeGroupID
         )
     }
 

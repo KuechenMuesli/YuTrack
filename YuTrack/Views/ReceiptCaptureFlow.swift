@@ -19,6 +19,7 @@ struct ReceiptCaptureModifier: ViewModifier {
     @Binding var requestedSource: ReceiptSourceOption?
     @Binding var incomingFile: ReceiptFileRequest?
     @Binding var pendingBooking: TransactionPrefill?
+    var defaultGroupID: UUID? = nil
     // Wer den Beleg von einer Liste aus scannt, muss danach die neue Buchung dort sehen.
     var onCompletion: () -> Void = {}
 
@@ -71,10 +72,10 @@ struct ReceiptCaptureModifier: ViewModifier {
                 )
             }
             .sheet(item: $draftBox, onDismiss: onCompletion) { box in
-                AddTransactionView(receipt: box.draft)
+                TransactionComposerView(receipt: box.draft, defaultGroupID: defaultGroupID)
             }
             .sheet(item: $pendingBooking, onDismiss: onCompletion) { prefill in
-                AddTransactionView(prefill: prefill)
+                TransactionComposerView(prefill: prefill)
             }
             .overlay {
                 if isReading {
@@ -154,6 +155,7 @@ extension View {
         requestedSource: Binding<ReceiptSourceOption?> = .constant(nil),
         incomingFile: Binding<ReceiptFileRequest?> = .constant(nil),
         pendingBooking: Binding<TransactionPrefill?> = .constant(nil),
+        defaultGroupID: UUID? = nil,
         onCompletion: @escaping () -> Void = {}
     ) -> some View {
         modifier(
@@ -161,6 +163,7 @@ extension View {
                 requestedSource: requestedSource,
                 incomingFile: incomingFile,
                 pendingBooking: pendingBooking,
+                defaultGroupID: defaultGroupID,
                 onCompletion: onCompletion
             )
         )

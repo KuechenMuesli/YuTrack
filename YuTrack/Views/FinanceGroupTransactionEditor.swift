@@ -33,7 +33,7 @@ struct FinanceGroupTransactionEditor: View {
     @State private var shareCents: [UUID: Int] = [:]
     @State private var loadedShares = false
     @State private var hasUserPickedCategory = false
-    @State private var pendingAttachments: [PendingReceiptAttachment] = []
+    @State private var pendingAttachments: [PendingReceiptAttachment]
     @State private var showingScanner = false
     @State private var showingPhotoPicker = false
     @State private var showingFileImporter = false
@@ -44,21 +44,33 @@ struct FinanceGroupTransactionEditor: View {
 
     private let initialCents: Int
     private let initialTitle: String
+    private let draftCategoryName: String?
+    private let groupSwitch: TransactionGroupSwitch?
     private let directory = FinanceGroupDirectory.shared
     private let people = ShoppingMemberDirectory.shared
 
-    init(group: FinanceGroup, transaction: FinanceGroupTransaction?) {
+    init(
+        group: FinanceGroup,
+        transaction: FinanceGroupTransaction?,
+        draft: TransactionDraft? = nil,
+        groupSwitch: TransactionGroupSwitch? = nil
+    ) {
         self.group = group
         self.transaction = transaction
-        _type = State(initialValue: transaction?.kind == .income ? .income : .expense)
-        _title = State(initialValue: transaction?.title ?? "")
-        _cents = State(initialValue: FinanceGroupLedger.cents(transaction?.amount ?? 0))
-        _date = State(initialValue: transaction?.date ?? Date())
+        self.groupSwitch = transaction == nil ? groupSwitch : nil
+        self.draftCategoryName = draft?.categoryName
+        let cents = draft?.cents ?? FinanceGroupLedger.cents(transaction?.amount ?? 0)
+        let title = draft?.title ?? transaction?.title ?? ""
+        _type = State(initialValue: draft?.type ?? (transaction?.kind == .income ? .income : .expense))
+        _title = State(initialValue: title)
+        _cents = State(initialValue: cents)
+        _date = State(initialValue: draft?.date ?? transaction?.date ?? Date())
         _category = State(initialValue: transaction?.category ?? "")
-        _notes = State(initialValue: transaction?.notes ?? "")
+        _notes = State(initialValue: draft?.notes ?? transaction?.notes ?? "")
         _potCents = State(initialValue: FinanceGroupLedger.cents(transaction?.potAmount ?? 0))
-        initialCents = FinanceGroupLedger.cents(transaction?.amount ?? 0)
-        initialTitle = transaction?.title ?? ""
+        _pendingAttachments = State(initialValue: draft?.attachments ?? [])
+        initialCents = cents
+        initialTitle = title
         let groupID = group.id
         let transactionID = transaction?.id ?? UUID()
         _groupCategories = Query(filter: #Predicate<FinanceGroupCategory> { $0.groupID == groupID }, sort: \.sortOrder)
@@ -68,6 +80,18 @@ struct FinanceGroupTransactionEditor: View {
     }
 
     private var isIncome: Bool { type == .income }
+
+    private var currentDraft: TransactionDraft {
+        TransactionDraft(
+            type: type,
+            cents: cents,
+            title: title,
+            date: date,
+            notes: notes,
+            categoryName: category.isEmpty ? nil : category,
+            attachments: pendingAttachments
+        )
+    }
 
     private var members: [RemoteFinanceGroupMember] {
         // Man selbst zuerst: der eigene Anteil ist der, den man meistens eintraegt.
@@ -140,7 +164,7 @@ struct FinanceGroupTransactionEditor: View {
 
                     CentAmountInput(
                         cents: $cents,
-                        autoFocus: transaction == nil,
+                        autoFocus: transaction == nil && initialCents == 0,
                         onNext: { titleFocused = true },
                         keyboardLeading: {
                             ReceiptKeyboardButton(accent: theme.primaryAccent, onSelect: handleSourceSelection)
@@ -154,6 +178,10 @@ struct FinanceGroupTransactionEditor: View {
                 .background(Color(uiColor: .systemGroupedBackground))
 
                 Form {
+                    if let groupSwitch {
+                        TransactionGroupPickerRow(groupSwitch: groupSwitch, currentDraft: { currentDraft })
+                    }
+
                     Section {
                         TextField("Beschreibung", text: $title)
                             .focused($titleFocused)
@@ -235,8 +263,12 @@ struct FinanceGroupTransactionEditor: View {
                 loadShares()
                 // Wie in den eigenen Finanzen: die haeufigste Kategorie ist vorgewaehlt, ein Tipp
                 // tauscht sie -- ein leeres Feld hiesse, dass man erst etwas waehlen muss.
-                if transaction == nil, category.isEmpty, let first = categoryChoices.first {
-                    category = first.name
+                if transaction == nil, category.isEmpty {
+                    if let name = draftCategoryName, categoryChoices.contains(where: { $0.name == name }) {
+                        category = name
+                    } else if let first = categoryChoices.first {
+                        category = first.name
+                    }
                 }
             }
             .onChange(of: type) { _, newType in

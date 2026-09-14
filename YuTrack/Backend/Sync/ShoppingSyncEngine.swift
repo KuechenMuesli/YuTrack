@@ -524,6 +524,7 @@ final class ShoppingSyncEngine {
             }()
             list.name = payload.name
             list.emoji = payload.emoji ?? ""
+            list.financeGroupID = payload.financeGroupID
             Self.adoptLayout(from: payload, for: list, in: modelContext)
             state.lists[id] = Self.fingerprint(of: payload)
         }
@@ -741,7 +742,8 @@ final class ShoppingSyncEngine {
             name: list.name,
             emoji: list.emoji,
             layoutName: list.layout?.name,
-            categoryNames: (list.layout?.categories ?? []).sorted { $0.sortOrder < $1.sortOrder }.map(\.name)
+            categoryNames: (list.layout?.categories ?? []).sorted { $0.sortOrder < $1.sortOrder }.map(\.name),
+            financeGroupID: list.financeGroupID
         )
     }
 
@@ -750,7 +752,8 @@ final class ShoppingSyncEngine {
             name: payload.name,
             emoji: payload.emoji,
             layoutName: payload.layoutName,
-            categoryNames: payload.categoryNames
+            categoryNames: payload.categoryNames,
+            financeGroupID: payload.financeGroupID
         )
     }
 
@@ -784,6 +787,7 @@ final class ShoppingSyncEngine {
             emoji: list.emoji,
             layoutName: list.layout?.name,
             categoryNames: (list.layout?.categories ?? []).sorted { $0.sortOrder < $1.sortOrder }.map(\.name),
+            financeGroupID: list.financeGroupID,
             updatedAt: Date(),
             deletedAt: nil
         )

@@ -1655,8 +1655,50 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
 - **Ein Tipp auf ein Mitglied in der Kopfzeile oeffnet seine Seite** (`FinanceGroupMemberView`):
   Zeitraum, was es getragen und eingezahlt hat, sein Anteil an allen Anteilen, wofuer es am
   meisten ausgegeben hat, und seine letzten Anteile -- dieselbe Rechnung wie im Reiter "Beitraege".
-- **Noch offen**: eine Gruppe direkt aus `AddTransactionView` heraus waehlen, Salden je Mitglied
-  ("wer schuldet wem"), Belege an der Spiegelbuchung.
+- **Noch offen**: Salden je Mitglied ("wer schuldet wem"), Belege an der Spiegelbuchung.
+
+### Einkaufslisten und Gruppen verknuepfen
+
+Eine Einkaufsliste gehoert zu **hoechstens einer** Gruppe, eine Gruppe traegt beliebig viele
+Listen. Deshalb ist die Verknuepfung eine Spalte an der Liste (`shopping_lists.finance_group_id`,
+lokal `ShoppingList.financeGroupID`) und keine eigene Tabelle -- die Kardinalitaet steht im
+Schema, und sie reist mit dem gewoehnlichen Listen-Abgleich, ohne eigenen Weg.
+
+- **Hergestellt wird sie von dem, der beides besitzt** -- in "Liste verwalten" (Waehler
+  "Finanzgruppe", nur eigene Gruppen) oder in "Gruppe verwalten" (Schalter je eigener Liste).
+  Beide schreiben dasselbe Feld. Der Server prueft es (`guard_shopping_list_group_link`): setzen
+  darf nur, wer Liste **und** Gruppe besitzt; loesen, wer eines von beiden besitzt -- nach einer
+  Uebergabe koennen die Eigentuemer auseinanderfallen, und dann soll keiner an der Verknuepfung
+  des anderen haengen.
+- **Die Mitglieder gehen in beide Richtungen** (`propagate_*`-Trigger): beim Verknuepfen kommen
+  alle, die schon dabei sind, mit derselben Rolle auf die andere Seite, danach jeder, der neu
+  beitritt -- ob ueber Einladung oder von einem Admin eingetragen, denn die Trigger haengen an
+  den Mitgliedertabellen, nicht an den Funktionen. **Nur das Hinzukommen wird weitergereicht,
+  nie das Gehen**: wer eine von drei Listen der Gruppe verlaesst, ist nicht aus der Gruppe
+  heraus. Eigentuemer-Zeilen werden nie kopiert; die Rolle "owner" vergibt ohnehin nur die
+  Uebergabe. Der Kreis endet von selbst, weil `on conflict do nothing` keine Zeile anlegt und
+  ohne angelegte Zeile der Trigger der anderen Seite nicht feuert.
+- **Der Fingerabdruck einer Liste ohne Gruppe ist derselbe wie vorher.** Die Kennung kommt nur
+  dazu, wenn sie gesetzt ist. Sonst gaelte nach dem Update jede Liste als beidseitig geaendert,
+  und `pushLocalChanges` schickte den gesamten Bestand einmal hinaus -- samt fremder Listen.
+- **`owner_id` haelt der Server fest** (`keep_shopping_list_owner`): die App schickt beim
+  Hochladen immer die eigene Kennung, und bis dahin wurde ein Bearbeiter, der eine fremde Liste
+  umbenannte, auf dem Server ihr Eigentuemer. Bewusst still korrigiert statt abgewiesen -- die
+  Kennung ist keine Absicht des Nutzers, die Umbenennung dahinter soll ankommen.
+- **Eine neue Buchung beginnt in `TransactionComposerView`**, nicht mehr direkt in
+  `AddTransactionView`: eine Zeile "Gruppe" am Kopf beider Masken schaltet zwischen eigener und
+  Gruppenbuchung um, und der Entwurf (`TransactionDraft`: Art, Betrag, Titel, Datum, Notiz,
+  Kategorie, Belege) wandert mit. Die beiden Masken bleiben getrennt -- Kasse und Anteile auf
+  der einen, Schlagworte und Wiederholung auf der anderen Seite --, eine gemeinsame Maske haette
+  beide Zustaende in einer View getragen. Bearbeiten bleibt bei der jeweiligen Maske.
+  **Die Vorgabe gilt schon beim ersten Zeichnen** (`hasChosen`), nicht erst nach `onAppear`:
+  sonst blitzt die eigene Maske auf, bevor die der Gruppe kommt. `.id(group.id)` am
+  Gruppen-Editor ist noetig, weil ein Wechsel von Gruppe A zu B sonst dieselbe View behaelt und
+  ihre `@State` nicht neu aufsetzt.
+- **Aus einer verknuepften Liste heraus ist die Gruppe vorgewaehlt** -- fuer "Betrag buchen"
+  ueber `TransactionPrefill.groupID`, fuer den Beleg-Scan ueber `receiptCapture(defaultGroupID:)`.
+  Vorgewaehlt heisst: umschaltbar, nicht festgeschrieben. Gilt nur, wenn die Gruppe lokal
+  vorhanden ist und man darin buchen darf.
 
 ### Abgleich der Kalorien mit dem Server
 

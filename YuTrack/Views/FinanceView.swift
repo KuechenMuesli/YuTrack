@@ -339,7 +339,7 @@ struct FinanceView: View {
             }
             .safeAreaInset(edge: .bottom) { financeActionBar }
             .sheet(isPresented: $showingAddSheet, onDismiss: persistChanges) {
-                AddTransactionView()
+                TransactionComposerView()
             }
             .receiptCapture(requestedSource: $requestedReceiptSource, onCompletion: persistChanges)
             .onChange(of: requestsAddTransaction, initial: true) { _, isRequested in

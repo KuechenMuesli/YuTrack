@@ -1002,7 +1002,7 @@ private struct FinanceGroupTransactionRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             content
             if openAmount > 0 {
                 openLine
@@ -1015,19 +1015,22 @@ private struct FinanceGroupTransactionRow: View {
     // daneben -- dieselbe Kapsel wie beim Beleg, statt eines Textknopfs, der in der Zeile
     // abgeschnitten wurde.
     private var openLine: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Text("Offen: \(openAmount.formatted(.currency(code: "EUR")))")
-                .font(.subheadline.weight(.semibold))
+                .font(.caption.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(theme.primaryAccent)
+                .lineLimit(1)
             Spacer(minLength: 8)
             if canClaim {
                 Button(action: onClaim) {
                     Label("Übernehmen", systemImage: "hand.raised")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                        .fixedSize()
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
                         .background(theme.primaryAccent, in: Capsule())
                         .contentShape(Capsule())
                 }

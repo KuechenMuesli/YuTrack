@@ -122,7 +122,7 @@ nonisolated enum FinanceGroupSplit {
     // zwei Namen verwirrt nur.
     static func claimSuggestions(memberCount: Int, openCents: Int, totalCents: Int, remainderCents: Int) -> [Suggestion] {
         let base = suggestions(memberCount: memberCount)
-        guard openCents > 0, openCents < remainderCents else { return base }
+        guard openCents > 0 else { return base }
         let taken = Set(base.map { cents(for: $0, totalCents: totalCents, remainderCents: remainderCents) })
         guard !taken.contains(openCents) else { return base }
         return base + [.rest(cents: openCents)]

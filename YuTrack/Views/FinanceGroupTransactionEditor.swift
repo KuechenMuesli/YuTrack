@@ -846,7 +846,12 @@ struct FinanceGroupClaimSheet: View {
     }
 
     private var suggestions: [FinanceGroupSplit.Suggestion] {
-        FinanceGroupSplit.suggestions(memberCount: directory.members(of: group.id).count)
+        FinanceGroupSplit.claimSuggestions(
+            memberCount: directory.members(of: group.id).count,
+            openCents: maximumCents,
+            totalCents: totalCents,
+            remainderCents: remainderCents
+        )
     }
 
     private var isCapped: Bool { cents == maximumCents && maximumCents < remainderCents }

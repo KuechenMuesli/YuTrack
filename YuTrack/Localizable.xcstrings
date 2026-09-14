@@ -4,85 +4,15 @@
     "" : {
       "shouldTranslate" : false
     },
-    "%lld Markierungen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld mentions"
-          }
-        }
-      }
-    },
-    "%lld neue Buchungen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld new transactions"
-          }
-        }
-      }
-    },
     "-" : {
       "shouldTranslate" : false
     },
-    "1 Markierung" : {
+    "Rest" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 mention"
-          }
-        }
-      }
-    },
-    "1 neue Buchung" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 new transaction"
-          }
-        }
-      }
-    },
-    "Artikel aufgeschrieben" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Items written down"
-          }
-        }
-      }
-    },
-    "Auf dieser Liste" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On this list"
-          }
-        }
-      }
-    },
-    "Davon offen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Of which open"
-          }
-        }
-      }
-    },
-    "Zuletzt aufgeschrieben" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recently written down"
+            "value" : "Remainder"
           }
         }
       }
@@ -879,6 +809,16 @@
         }
       }
     },
+    "%lld Markierungen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld mentions"
+          }
+        }
+      }
+    },
     "%lld mehrfach erfasste Buchungen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -896,6 +836,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld new items"
+          }
+        }
+      }
+    },
+    "%lld neue Buchungen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld new transactions"
           }
         }
       }
@@ -1097,12 +1047,32 @@
         }
       }
     },
+    "1 Markierung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 mention"
+          }
+        }
+      }
+    },
     "1 Monat" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 month"
+          }
+        }
+      }
+    },
+    "1 neue Buchung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 new transaction"
           }
         }
       }
@@ -1840,6 +1810,16 @@
         }
       }
     },
+    "Artikel aufgeschrieben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Items written down"
+          }
+        }
+      }
+    },
     "Artikel aus Foto" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1940,6 +1920,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "There is not enough free storage on this device to download that photo from iCloud. Free up some space, or open the photo once in the Photos app."
+          }
+        }
+      }
+    },
+    "Auf dieser Liste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On this list"
           }
         }
       }
@@ -3158,6 +3148,16 @@
         }
       }
     },
+    "Davon offen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Of which open"
+          }
+        }
+      }
+    },
     "Dein Anteil" : {
       "localizations" : {
         "en" : {
@@ -4279,6 +4279,7 @@
       }
     },
     "Du bist bei %lld Buchungen markiert" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4289,6 +4290,7 @@
       }
     },
     "Du bist bei 1 Buchung markiert" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11670,6 +11672,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Access rights"
+          }
+        }
+      }
+    },
+    "Zuletzt aufgeschrieben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently written down"
           }
         }
       }

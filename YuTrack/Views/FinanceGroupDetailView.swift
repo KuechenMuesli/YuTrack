@@ -1002,6 +1002,42 @@ private struct FinanceGroupTransactionRow: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            content
+            if openAmount > 0 {
+                openLine
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    // Was noch niemand traegt, steht in einer eigenen Zeile unter der Buchung, mit dem Knopf
+    // daneben -- dieselbe Kapsel wie beim Beleg, statt eines Textknopfs, der in der Zeile
+    // abgeschnitten wurde.
+    private var openLine: some View {
+        HStack(spacing: 10) {
+            Text("Offen: \(openAmount.formatted(.currency(code: "EUR")))")
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(theme.primaryAccent)
+            Spacer(minLength: 8)
+            if canClaim {
+                Button(action: onClaim) {
+                    Label("Übernehmen", systemImage: "hand.raised")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(theme.primaryAccent, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.leading, 52)
+    }
+
+    private var content: some View {
         HStack(alignment: .top, spacing: 12) {
             // Das Symbol der Kategorie wie in den eigenen Finanzen; ohne Kategorie bleibt die
             // Richtung des Geldes das Zeichen.
@@ -1029,23 +1065,6 @@ private struct FinanceGroupTransactionRow: View {
                     .lineLimit(2)
                 if !transaction.mentionedUserIDs.isEmpty {
                     mentionLine
-                }
-                if openAmount > 0, canClaim {
-                    Button(action: onClaim) {
-                        Label {
-                            Text("Offen: \(openAmount.formatted(.currency(code: "EUR"))) – übernehmen")
-                        } icon: {
-                            Image(systemName: "hand.raised")
-                        }
-                        .font(.caption.weight(.semibold))
-                    }
-                    .buttonStyle(.borderless)
-                    .tint(theme.primaryAccent)
-                    .padding(.top, 2)
-                } else if openAmount > 0 {
-                    Text("Offen: \(openAmount.formatted(.currency(code: "EUR")))")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(theme.primaryAccent)
                 }
             }
 
@@ -1083,7 +1102,6 @@ private struct FinanceGroupTransactionRow: View {
                 }
             }
         }
-        .padding(.vertical, 4)
     }
 
     // Bis zum ersten Tipp auf die Buchung -- danach ist die Markierung eine Angabe wie jede andere.

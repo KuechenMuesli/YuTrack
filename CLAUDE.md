@@ -1611,6 +1611,9 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
   gleiche Anteil teilt den Rest ohne Kasse, weil er genau das meint, und beschriftet sich mit
   dem, was dabei herauskommt. Er ist auf den Cent das, was `equalSplit` dem Ersten gibt. Beim
   Uebernehmen deckelt der offene Rest; in der Maske ersetzt "Gleich aufteilen" alle Anteile.
+  Beim Uebernehmen kommt **"Rest"** dazu (`claimSuggestions`): der offene Betrag auf den Cent --
+  ausser er ist ohnehin alles (dann steht schon "100 %") oder deckt sich mit einem anderen
+  Vorschlag; zweimal derselbe Betrag unter zwei Namen verwirrt nur.
   Betrag und Prozentsatz stehen **beide in der Zeile**, der gerade eingegebene gross, der andere
   klein darunter; der Pfeilknopf davor schaltet um und sonst nichts. Die Vorschlaege liegen
   **ueber der Tastatur des Prozentfelds** -- dieselbe Chip-Leiste wie in der Einkaufsliste
@@ -1642,6 +1645,9 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
   **Die Oberflaeche darf nicht ueberwaeltigen** -- das ist hier einmal passiert: Kennzahlen,
   Seitenwahl, Personenfilter samt Info-Knopf, Chips, Sortierung und Auswahl-✕ auf einem
   Bildschirm. Wer der Gruppe etwas hinzufuegt, nimmt dafuer etwas weg oder laesst es.
+- **Was offen ist, steht in einer eigenen Zeile unter der Buchung** ("Offen: 5,00 €" links, der
+  Knopf "Übernehmen" als gefuellte Kapsel rechts) -- nicht als Textknopf in der Beschreibung,
+  der dort abgeschnitten wurde.
 - **Offene Ausgaben sind angepinnt**, nicht ein eigener Reiter: ein eigener Abschnitt "Offen"
   ueber den uebrigen Buchungen, farbig abgesetzt (Grund in der Ausgabenfarbe, Balken am Rand --
   wie nachgetragene Artikel im laufenden Einkauf). Sie ignorieren den Zeitraum, denn sie warten

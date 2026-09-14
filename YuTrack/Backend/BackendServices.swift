@@ -33,9 +33,9 @@ nonisolated protocol AccountService: Sendable {
 // sichtbar, mit denen man eine Liste teilt -- was jemand bezahlt, geht die anderen nichts an.
 nonisolated protocol EntitlementService: Sendable {
     func entitlement() async throws -> RemoteEntitlement
-    // Der Stand des Abos von Hand setzen -- der Platzhalter, solange es nichts zu kaufen gibt.
-    // Faellt weg, sobald die App-Store-Server-Notifications schreiben.
-    func setOwnSubscription(active: Bool) async throws -> Bool
+    // Einen Kauf einreichen, wie StoreKit ihn signiert hat. Der Server prueft Apples Signatur und
+    // schreibt den Stand -- die App selbst darf `subscriptions` nicht anfassen.
+    func submit(signedTransaction: String) async throws -> RemoteSubscriptionState
     // Die Plaetze aller Listen und Gruppen, in denen man ist -- eine Antwort fuer beide.
     func seats() async throws -> [RemoteSeatStatus]
 }
@@ -162,7 +162,7 @@ nonisolated struct UnconfiguredAccountService: AccountService {
 
 nonisolated struct UnconfiguredEntitlementService: EntitlementService {
     func entitlement() async throws -> RemoteEntitlement { throw BackendError.notConfigured }
-    func setOwnSubscription(active: Bool) async throws -> Bool { throw BackendError.notConfigured }
+    func submit(signedTransaction: String) async throws -> RemoteSubscriptionState { throw BackendError.notConfigured }
     func seats() async throws -> [RemoteSeatStatus] { throw BackendError.notConfigured }
 }
 

@@ -374,14 +374,26 @@ nonisolated struct SupabaseEntitlementService: EntitlementService {
         )
     }
 
-    func setOwnSubscription(active: Bool) async throws -> Bool {
-        let request = try transport.rpcRequest(
-            function: "set_own_subscription",
+    private struct SubmittedRow: Decodable {
+        var status: String
+        var product_id: String
+        var expires_at: Date?
+    }
+
+    func submit(signedTransaction: String) async throws -> RemoteSubscriptionState {
+        let request = try transport.functionRequest(
+            name: "app-store",
+            path: "/transactions",
             accessToken: try await sessions.accessToken(),
-            arguments: ["active": active]
+            body: ["signedTransaction": signedTransaction]
         )
         let data = try await transport.send(request)
-        return (try? transport.decode(Bool.self, from: data)) ?? active
+        let row = try transport.decode(SubmittedRow.self, from: data)
+        return RemoteSubscriptionState(
+            isActive: row.status == "active" || row.status == "grace",
+            productID: row.product_id,
+            expiresAt: row.expires_at
+        )
     }
 
     private struct SeatRow: Decodable {

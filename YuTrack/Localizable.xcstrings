@@ -2221,17 +2221,6 @@
         }
       }
     },
-    "Bald verfügbar" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coming soon"
-          }
-        }
-      }
-    },
     "Barcode in den Rahmen halten" : {
       "localizations" : {
         "en" : {
@@ -11481,17 +11470,6 @@
         }
       }
     },
-    "YuTrack Pro für dieses Konto" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "YuTrack Pro for this account"
-          }
-        }
-      }
-    },
     "Z bis A" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11809,6 +11787,182 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingredients"
+          }
+        }
+      }
+    },
+    "Der Kauf wartet auf eine Freigabe. Sobald sie da ist, wird Pro freigeschaltet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The purchase is waiting for approval. Pro will be unlocked as soon as it's granted."
+          }
+        }
+      }
+    },
+    "Für diese Apple-ID wurde kein Kauf gefunden." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No purchase was found for this Apple ID."
+          }
+        }
+      }
+    },
+    "Käufe wiederhergestellt." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchases restored."
+          }
+        }
+      }
+    },
+    "Das Abo verlängert sich automatisch, bis du es in den Einstellungen deiner Apple-ID kündigst." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The subscription renews automatically until you cancel it in your Apple ID settings."
+          }
+        }
+      }
+    },
+    "Nutzungsbedingungen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terms of Use"
+          }
+        }
+      }
+    },
+    "YuTrack Pro ist aktiv" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YuTrack Pro is active"
+          }
+        }
+      }
+    },
+    "Abo verwalten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage subscription"
+          }
+        }
+      }
+    },
+    "Die Preise konnten gerade nicht geladen werden." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prices couldn't be loaded right now."
+          }
+        }
+      }
+    },
+    "Käufe wiederherstellen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore purchases"
+          }
+        }
+      }
+    },
+    "Abonnieren" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribe"
+          }
+        }
+      }
+    },
+    "pro Woche" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "per week"
+          }
+        }
+      }
+    },
+    "pro Monat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "per month"
+          }
+        }
+      }
+    },
+    "pro Jahr" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "per year"
+          }
+        }
+      }
+    },
+    "entspricht %@ im Monat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "equals %@ per month"
+          }
+        }
+      }
+    },
+    "Abo auf dem Server" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscription on the server"
+          }
+        }
+      }
+    },
+    "Den Abo-Stand schreibt allein der Server aus den Käufen. Zum Ausprobieren kauft man in der Sandbox mit einem Sandbox-Tester; sichtbar wird die Schranke erst, wenn app_settings.paid_features_enforced auf true steht." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only the server writes the subscription state, from purchases. To try it out, buy in the sandbox with a sandbox tester; the gate only becomes visible once app_settings.paid_features_enforced is true."
           }
         }
       }

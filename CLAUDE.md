@@ -421,7 +421,7 @@ Muster: Arbeit, die an der Anzeige haengt statt an einer Aenderung.
 | Kalorien | `CalorieView` → `MealJournalView` → `FoodMacroDetailView` | `FoodProductLookup`, `NutritionTargets`, `NutritionImportService` |
 | Einstellungen | `SettingsView` | Import, Kategorien, wiederkehrende Buchungen, Design |
 | Sperre Finanzen | `FinanceLockGate` | `FinanceLockController`, `FinanceLockMethod` |
-| Bezahlte Funktionen | `ProGate` → `ProPaywallView` | `EntitlementController`, `PaidFeature`, `is_pro_user` |
+| Bezahlte Funktionen | `ProGate` → `ProPaywallView` | `EntitlementController`, `ProStore`, `PaidFeature`, `is_pro_user`, `supabase/functions/app-store` |
 | Mitteilungen | `SettingsView` → `NotificationSettingsView` | `NotificationPreferences`, `NotificationScheduler`, `PushRegistration`, `supabase/functions/shopping-push` |
 | System-Integration | `AddShoppingListItemIntent.swift`, `FinanceShortcutIntents.swift`, `ShoppingLiveActivity*.swift`, `YuTrackWidgets/` | |
 | Homescreen-Widgets | `YuTrackWidgets/CalorieWidget.swift`, `ShoppingWidget.swift` | `WidgetSnapshot.swift` (je Target einmal) |
@@ -1245,7 +1245,8 @@ Die Regel ist an zwei Stellen durchgesetzt und an dreien sichtbar -- sie soll ni
 - **Der Stand des Abos steht in `subscriptions`, nicht an `profiles`.** Profile sind fuer alle
   sichtbar, mit denen man eine Liste teilt; was jemand bezahlt, geht die anderen nichts an.
   **Kein Schreibrecht fuer Nutzer**, auch nicht auf die eigene Zeile: ein Abo, das der Client
-  setzen kann, ist keins. Geschrieben wird es spaeter aus den App-Store-Server-Notifications.
+  setzen kann, ist keins. Geschrieben wird es allein von der Edge Function `app-store` ueber
+  `apply_app_store_subscription` (Secret-Key), siehe unten.
 - **Gefragt wird einmal** (`own_entitlement`): ob erzwungen wird und ob dieser Nutzer berechtigt
   ist, kommen zusammen zurueck. Zwei Abfragen waeren zwei Staende, die kurz auseinanderlaufen --
   und man saehe fuer einen Moment eine Schranke, die es nicht gibt.
@@ -1267,14 +1268,27 @@ Die Regel ist an zwei Stellen durchgesetzt und an dreien sichtbar -- sie soll ni
   gewoehnliche Richtlinien umbaut, schliesst die Tuer zu. Angezeigt wird der Schreibschutz ueber
   denselben `isReadOnlyShare`-Weg wie die Leser-Rolle -- eine zweite Sperre daneben waere eine
   zweite Regel, die auseinanderlaufen kann.
-- **`set_own_subscription` ist ein Platzhalter und muss mit StoreKit weg.** Solange es nichts zu
-  kaufen gibt, entsteht sonst nie eine Zeile in `subscriptions`, und weder die Schranke noch der
-  Schreibschutz liessen sich ueberhaupt ausprobieren. Der Schalter dazu steht in den Einstellungen
-  unter "Nur in der Entwicklung" und legt den Stand des **Kontos** um, nicht die eigene Ansicht:
-  ob eine geteilte Liste schreibgeschuetzt ist, entscheidet der Server anhand der Pro-Mitglieder --
-  ein lokales Flag hilft genau dort nicht, wo es darauf ankommt. Sobald die
-  App-Store-Server-Notifications schreiben, schreibt allein der Secret-Key; ein Abo, das der
-  Client setzen kann, ist keins.
+- **Gekauft wird mit StoreKit 2, geprueft wird auf dem Server** (`ProStore`,
+  [supabase/functions/app-store](supabase/functions/app-store)). Die Produkte heissen wie in
+  `ProProduct` (`Paul-Simon.YuTrack.pro.monthly` / `.yearly`) und muessen in App Store Connect
+  genau so angelegt sein. Das Kaufblatt kauft ueber die SwiftUI-Aktion `purchase` (sie kennt die
+  Szene fuer Apples Bestaetigung); `ProStore` haengt davor die Nutzerkennung als
+  `appAccountToken` an und reicht danach den signierten Kauf (`jwsRepresentation`) bei
+  `/app-store/transactions` ein. **`finish()` erst nach der Antwort des Servers**: ein Kauf, den
+  der Server nie gesehen hat, bleibt offen und kommt beim naechsten Start ueber
+  `Transaction.unfinished` wieder -- sonst waere ein bezahlter Kauf bei einem Netzfehler weg.
+  Verlaengerungen, Ablauf, Kulanz und Rueckerstattungen kommen ueber die App Store Server
+  Notifications (V2) an dieselbe Funktion. Der Server prueft jeden JWS gegen Apples
+  Wurzelzertifikat (Kette, Gueltigkeit zum Signaturzeitpunkt, Apples OIDs, Signatur) und leitet
+  den Stand aus den **Zeitpunkten** im Kauf ab, nicht aus dem Typ der Nachricht. Eine aeltere
+  Nachricht ueberschreibt keinen neueren Stand (`signed_at`); ein Kauf gehoert zu genau einem
+  Konto (die Zeile eines anderen Kontos mit derselben Kaufkennung wird entfernt). Eine
+  StoreKit-Konfigurationsdatei in Xcode geht **nicht** durch -- Xcode signiert nicht mit Apples
+  Zertifikat --, ausprobiert wird mit einem Sandbox-Tester; Sandbox-Kaeufe schalten Pro frei
+  und stehen mit `environment = 'Sandbox'` in `subscriptions`.
+- **`set_own_subscription` ist weg.** Es war der Platzhalter, solange es nichts zu kaufen gab;
+  ein Abo, das der Client setzen kann, ist keins. Die Zeile "Nur in der Entwicklung" in den
+  Einstellungen zeigt nur noch, was der Server sagt.
 - **Die Wege ausserhalb der Oberflaeche haben ihre eigene Schranke.** `ProGate` steht nur dort, wo
   eine View steht; Widgets und App Intents laufen daran vorbei. Sie lesen deshalb
   `ProEntitlement.current` aus den `UserDefaults` -- derselbe Abzug wie `MeasurementSystem.current`
@@ -1302,10 +1316,12 @@ Die Regel ist an zwei Stellen durchgesetzt und an dreien sichtbar -- sie soll ni
   darin ist fuer den Eigentuemer ohne Pro ein normaler Platz. Angezeigt wird es ueber
   denselben `isReadOnlyShare`-Weg wie die Leser-Rolle und die Plaetze -- drei Gruende, **eine**
   Regel; drei Sperren nebeneinander waeren drei, die auseinanderlaufen koennen.
-- **Was noch fehlt, bevor `paid_features_enforced` auf `true` darf**: StoreKit-Produkte und
-  Preise, das Kaufblatt, die Pruefung der Kaeufe ueber App Store Server Notifications, und die
-  Teilnahme **ohne Anmeldung** -- die steht so in der Aufgabe und widerspricht heute noch dem
-  Anmeldeschirm, der ueber allem liegt.
+- **Was noch fehlt, bevor `paid_features_enforced` auf `true` darf**: die Produkte in App
+  Store Connect (Kennungen wie in `ProProduct`), die Notification-Adresse dort, `supabase db
+  push` und `supabase functions deploy app-store` (siehe die README der Funktion), ein Link zur
+  Datenschutzerklaerung im Kaufblatt (Apple verlangt ihn neben den Nutzungsbedingungen; die
+  Homepage dafuer gibt es noch nicht), und die Teilnahme **ohne Anmeldung** -- die steht so in
+  der Aufgabe und widerspricht heute noch dem Anmeldeschirm, der ueber allem liegt.
 
 ### Konto und Server (im Aufbau)
 

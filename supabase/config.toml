@@ -402,6 +402,12 @@ allow_dynamic_registration = false
 [functions.shopping-push]
 verify_jwt = false
 
+# Apple ruft `/notifications` ohne jedes Token an; die App weist sich an `/transactions` mit
+# ihrem Zugriffstoken aus, und das prueft die Funktion selbst (`auth.getUser`). Beides
+# vertraegt sich nicht mit `verify_jwt`.
+[functions.app-store]
+verify_jwt = false
+
 [edge_runtime]
 enabled = true
 # Supported request policies: `oneshot`, `per_worker`.

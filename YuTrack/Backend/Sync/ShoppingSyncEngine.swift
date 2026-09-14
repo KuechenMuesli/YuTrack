@@ -241,13 +241,6 @@ final class ShoppingSyncEngine {
         let remoteLists = try await backend.shopping.lists(changedSince: nil)
         let remoteListsByID = Dictionary(remoteLists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
-        // Unabhaengig vom Plan uebernommen, wie der Bildpfad und `created_by`: ob der Eigentuemer
-        // zahlt, steht in keinem Fingerabdruck -- die Liste gilt also als unveraendert, und ohne
-        // diesen Schritt erfuehre das Geraet nie, dass sie gerade schreibgeschuetzt ist.
-        for list in remoteLists where !list.isDeleted {
-            ShoppingMemberDirectory.shared.setOwnerIsPro(list.ownerIsPro, forList: list.id)
-        }
-
         let listPlan = ShoppingSyncPlanner.plan(
             local: listsByID.mapValues(Self.fingerprint(of:)),
             known: state.lists,
@@ -417,6 +410,7 @@ final class ShoppingSyncEngine {
                 profiles: profiles,
                 photos: photos
             )
+            await SeatStatusRefresher.shared.refresh(using: backend)
         } catch {
             ShoppingSyncLog.failure(error)
         }
@@ -524,6 +518,7 @@ final class ShoppingSyncEngine {
             }()
             list.name = payload.name
             list.emoji = payload.emoji ?? ""
+            list.financeGroupID = payload.financeGroupID
             Self.adoptLayout(from: payload, for: list, in: modelContext)
             state.lists[id] = Self.fingerprint(of: payload)
         }
@@ -741,7 +736,8 @@ final class ShoppingSyncEngine {
             name: list.name,
             emoji: list.emoji,
             layoutName: list.layout?.name,
-            categoryNames: (list.layout?.categories ?? []).sorted { $0.sortOrder < $1.sortOrder }.map(\.name)
+            categoryNames: (list.layout?.categories ?? []).sorted { $0.sortOrder < $1.sortOrder }.map(\.name),
+            financeGroupID: list.financeGroupID
         )
     }
 
@@ -750,7 +746,8 @@ final class ShoppingSyncEngine {
             name: payload.name,
             emoji: payload.emoji,
             layoutName: payload.layoutName,
-            categoryNames: payload.categoryNames
+            categoryNames: payload.categoryNames,
+            financeGroupID: payload.financeGroupID
         )
     }
 
@@ -784,6 +781,7 @@ final class ShoppingSyncEngine {
             emoji: list.emoji,
             layoutName: list.layout?.name,
             categoryNames: (list.layout?.categories ?? []).sorted { $0.sortOrder < $1.sortOrder }.map(\.name),
+            financeGroupID: list.financeGroupID,
             updatedAt: Date(),
             deletedAt: nil
         )

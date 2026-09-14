@@ -4,8 +4,208 @@
     "" : {
       "shouldTranslate" : false
     },
+    "%lld Personen ohne YuTrack Pro, aber nur %lld Plätze: Wer kein Pro hat, kann gerade nur lesen. Je Mitglied mit Pro gibt es drei Plätze." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld people without YuTrack Pro, but only %lld seats: anyone without Pro can currently only read. Each member with Pro adds three seats."
+          }
+        }
+      }
+    },
+    "%lld von %lld Plätzen für Personen ohne YuTrack Pro belegt (drei je Mitglied mit Pro, %lld mit Pro)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld seats for people without YuTrack Pro taken (three per member with Pro, %lld with Pro)."
+          }
+        }
+      }
+    },
     "-" : {
       "shouldTranslate" : false
+    },
+    "Alle Plätze für Personen ohne YuTrack Pro sind belegt – der Code funktioniert gerade nur für Personen mit Pro." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All seats for people without YuTrack Pro are taken – right now the code only works for people with Pro."
+          }
+        }
+      }
+    },
+    "Buchungen, Budgets und Auswertungen gehören zu YuTrack Pro. Gruppen, zu denen du eingeladen wirst, kannst du kostenlos nutzen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions, budgets and insights are part of YuTrack Pro. Groups you are invited to are free to use."
+          }
+        }
+      }
+    },
+    "Die Verknüpfung stellt der Eigentümer der Liste her." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only the list's owner can link it."
+          }
+        }
+      }
+    },
+    "Diese Gruppe wurde dir nur zum Lesen freigegeben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This group was shared with you as read-only."
+          }
+        }
+      }
+    },
+    "Eigene Finanzen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own finances"
+          }
+        }
+      }
+    },
+    "Eigene Gruppen anlegen gehört zu YuTrack Pro. Mitmachen kannst du überall, wo du eingeladen wirst – je Mitglied mit Pro haben drei Personen ohne Pro Platz." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creating your own groups is part of YuTrack Pro. You can take part wherever you are invited – each member with Pro makes room for three people without Pro."
+          }
+        }
+      }
+    },
+    "Eine Gruppenbuchung sehen alle Mitglieder. Dein Anteil landet als Buchung in deinen Finanzen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All members see a group transaction. Your share lands as a transaction in your own finances."
+          }
+        }
+      }
+    },
+    "Einkaufslisten und Finanzgruppen bleiben kostenlos, wenn du eingeladen wirst: Je Mitglied mit Pro haben dort drei Personen ohne Pro Platz." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shopping lists and finance groups stay free when you are invited: each member with Pro makes room for three people without Pro."
+          }
+        }
+      }
+    },
+    "Finanzgruppe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finance group"
+          }
+        }
+      }
+    },
+    "Hier sind %lld Personen ohne YuTrack Pro, aber nur %lld Plätze (drei je Mitglied mit Pro). Ändern geht wieder, sobald jemand Pro hat oder jemand geht – lesen kannst du weiter." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are %lld people without YuTrack Pro here, but only %lld seats (three per member with Pro). Editing works again as soon as someone gets Pro or someone leaves – you can keep reading."
+          }
+        }
+      }
+    },
+    "Niemand hier hat YuTrack Pro – ohne Pro-Mitglied gibt es keine Plätze für Personen ohne Pro." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nobody here has YuTrack Pro – without a Pro member there are no seats for people without Pro."
+          }
+        }
+      }
+    },
+    "Noch %lld Plätze für Personen ohne YuTrack Pro; wer Pro hat, kann immer beitreten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld seats left for people without YuTrack Pro; anyone with Pro can always join."
+          }
+        }
+      }
+    },
+    "Noch 1 Platz für eine Person ohne YuTrack Pro; wer Pro hat, kann immer beitreten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 seat left for a person without YuTrack Pro; anyone with Pro can always join."
+          }
+        }
+      }
+    },
+    "Ohne ein Mitglied mit YuTrack Pro kann nur beitreten, wer selbst Pro hat." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without a member with YuTrack Pro, only people with Pro can join."
+          }
+        }
+      }
+    },
+    "Verknüpft die Liste mit einer deiner Finanzgruppen: Mitglieder teilen sich beides, und Einkäufe werden als Gruppenbuchung vorgeschlagen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links the list to one of your finance groups: members share both, and shopping trips are suggested as group transactions."
+          }
+        }
+      }
+    },
+    "Wer zu diesen Listen gehört, gehört auch zur Gruppe – und umgekehrt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whoever belongs to these lists also belongs to the group – and vice versa."
+          }
+        }
+      }
+    },
+    "Wer zu einer verknüpften Liste gehört, gehört auch zur Gruppe – und umgekehrt. Ein Einkauf aus so einer Liste wird als Gruppenbuchung vorgeschlagen. Eine Liste gehört zu höchstens einer Gruppe." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whoever belongs to a linked list also belongs to the group – and vice versa. A shopping trip from such a list is suggested as a group transaction. A list belongs to at most one group."
+          }
+        }
+      }
+    },
+    "Wer zur Liste gehört, gehört auch zur Gruppe – und umgekehrt. Nach einem Einkauf wird die Buchung als Gruppenbuchung vorgeschlagen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whoever belongs to the list also belongs to the group – and vice versa. After a shopping trip, the transaction is suggested as a group transaction."
+          }
+        }
+      }
     },
     "„%@“ gehört auf dem Server einem anderen Konto und wird nicht abgeglichen." : {
       "localizations" : {

@@ -1177,9 +1177,36 @@ und noch kein Datenzugang -- ein Konto mit Server steht aus (siehe unten).
 
 ### Bezahlte Funktionen (im Aufbau)
 
-Bezahlt ist alles **ausser der Einkaufsliste**. Wer nicht zahlt, kann keine eigene Liste anlegen,
-aber in der Liste eines zahlenden Nutzers ganz normal mitmachen -- abhaken, hinzufuegen,
-umsortieren.
+Bezahlt ist alles **ausser der Einkaufsliste und den Finanzgruppen, zu denen man eingeladen
+wird**. Wer nicht zahlt, kann weder eine eigene Liste noch eine eigene Gruppe anlegen, aber in
+beiden ganz normal mitmachen -- abhaken, hinzufuegen, buchen, Anteile eintragen.
+
+**Plaetze**: je Mitglied mit Pro koennen **drei Personen ohne Pro** in einer Liste oder Gruppe
+sein (`free_seats_per_pro_member`, `shopping_list_seats`, `finance_group_seats`). Ein Pro-Mitglied
+traegt drei, zwei tragen sechs; wer selbst Pro hat, belegt keinen Platz und kommt immer hinein.
+Die Regel ist an zwei Stellen durchgesetzt und an dreien sichtbar -- sie soll nie still greifen:
+- **Am Eingang** weisen `accept_shopping_invite` und `accept_finance_group_invite` einen Beitritt
+  ohne Pro auf einen belegten Platz mit Meldung ab (`P0006`). Wer schon drin ist, kommt immer
+  durch -- ein zweiter Klick auf denselben Link darf nicht an der Regel scheitern.
+- **Im Betrieb** sind **alle** ohne Pro schreibgeschuetzt, sobald mehr von ihnen drin sind als
+  Plaetze (`is_list_writable`, `is_group_writable` in den Schreib-Richtlinien -- nicht in den
+  Lese-Richtlinien, der Zettel bleibt sichtbar). Das passiert nur noch, wenn ein Abo auslaeuft
+  oder Mitglieder ueber eine verknuepfte Liste hereinkommen. Nicht nur "die letzten": wer zu
+  viel ist, liesse sich nicht fair bestimmen. Wer Pro hat, schreibt weiter.
+- **Sichtbar** in der Mitgliederliste ("3 von 3 Plaetzen belegt", rot bei zu vielen), unter dem
+  Einladungscode ("Noch 2 Plaetze …" / "der Code funktioniert gerade nur fuer Personen mit
+  Pro") und als "Nur lesen"-Banner mit Grund in der Liste und der Gruppe. Die Zahlen kommen aus
+  `own_seats()` -- **nur Zahlen**, wer davon Pro hat, geht die anderen nichts an -- und landen
+  ueber `SeatStatusRefresher` in beiden Verzeichnissen. Beide Motoren stossen ihn an, er
+  antwortet aber nur alle paar Sekunden; die Texte baut `SeatStatusSummary`. Gezeigt wird das
+  alles nur, solange erzwungen wird (`isEnforced`).
+- **Die Regel loest die am Eigentuemer ab**: eine Liste haengt nicht mehr am Abo dessen, der sie
+  angelegt hat, sondern an den Pro-Mitgliedern darin. `owner_is_pro` steht noch auf dem Server,
+  die App liest es nicht mehr.
+- **Ohne Pro zeigt der Finanz-Tab die Gruppen** (`FinanceTab` -> `FinanceGroupsView(showsProHint:)`),
+  darueber eine Zeile zu den eigenen Finanzen mit dem Kaufblatt dahinter. Das Blatt "Gruppe"
+  schrumpft dort auf den Beitritt zusammen, wie bei den Listen. Die Finanzsperre (Face ID) gilt
+  auch dort.
 
 - **Erzwungen wird noch nichts.** `app_settings.paid_features_enforced` steht auf `false`, und
   solange das so ist, gibt `is_pro_user` fuer jeden `true` zurueck -- auf dem Server **und** in
@@ -1205,31 +1232,19 @@ umsortieren.
   auf den Beitritts-Teil zusammen. Es ist zugleich der einzige Weg in eine fremde Liste
   ("Beigetreten wird beim Anlegen einer Liste") -- es zu sperren hiesse, den kostenlosen Teil mit
   zu sperren.
-- **Der Server prueft beim Beitreten, nicht bei jedem Zugriff.** Eine Pruefung an den
-  Lese-Richtlinien traefe mitten im Einkauf zu, wenn ein Abo an der Kasse auslaeuft.
-- **Laeuft das Abo des Eigentuemers aus, wird die geteilte Liste schreibgeschuetzt** -- sie bleibt
-  lesbar, nur Aendern geht nicht mehr. Entschieden wurde das gegen "so lassen" und gegen ein
-  automatisches Uebernehmen durch einen Admin: der Zettel bleibt so vollstaendig sichtbar, und
-  niemandem wird im Vorbeigehen eine fremde Liste zugeschoben. Durchgesetzt wird es ueber
-  `is_list_writable` in den Schreib-Richtlinien von `shopping_lists` und `shopping_items` -- **nicht**
-  in den Lese-Richtlinien, aus demselben Grund wie oben.
-  **Der Ausweg bleibt offen**: `transfer_shopping_list_ownership` und `leave_shopping_list` laufen
-  als `security definer` und damit an den Richtlinien vorbei. Eine Liste laesst sich also an
-  jemanden mit Pro uebergeben, und niemand sitzt in einer Liste fest, die er nicht mehr aendern
-  darf. Wer diese Funktionen auf gewoehnliche Richtlinien umbaut, schliesst die Tuer zu.
-  **Den Grund muss die App zeigen koennen**, sonst laeuft eine Aenderung ins Leere und der
-  Abgleich scheitert still. Er kommt als **berechnete Spalte** `owner_is_pro` mit -- die liefert
-  PostgREST nur, wenn sie ausdruecklich in der Auswahl steht (`select=*,owner_is_pro`), und ein
-  Server, der sie noch nicht kennt, beantwortet die ganze Abfrage mit 400. Deshalb fragt
-  `SupabaseShoppingService.lists` im Fehlerfall ohne sie noch einmal: eine App, die neuer ist als
-  ihr Server, darf nicht den ganzen Einkauf stilllegen. Angezeigt wird das ueber denselben
-  `isReadOnlyShare`-Weg wie die Leser-Rolle -- eine zweite Sperre daneben waere eine zweite Regel,
-  die auseinanderlaufen kann.
+- **Der Server prueft beim Beitreten und beim Schreiben, nie beim Lesen.** Eine Pruefung an
+  den Lese-Richtlinien traefe mitten im Einkauf zu, wenn ein Abo an der Kasse auslaeuft.
+  **Der Ausweg bleibt offen**: `transfer_shopping_list_ownership`, `leave_shopping_list` und die
+  Gegenstuecke der Gruppen laufen als `security definer` und damit an den Richtlinien vorbei --
+  niemand sitzt in einer Liste fest, die er nicht mehr aendern darf. Wer diese Funktionen auf
+  gewoehnliche Richtlinien umbaut, schliesst die Tuer zu. Angezeigt wird der Schreibschutz ueber
+  denselben `isReadOnlyShare`-Weg wie die Leser-Rolle -- eine zweite Sperre daneben waere eine
+  zweite Regel, die auseinanderlaufen kann.
 - **`set_own_subscription` ist ein Platzhalter und muss mit StoreKit weg.** Solange es nichts zu
   kaufen gibt, entsteht sonst nie eine Zeile in `subscriptions`, und weder die Schranke noch der
   Schreibschutz liessen sich ueberhaupt ausprobieren. Der Schalter dazu steht in den Einstellungen
   unter "Nur in der Entwicklung" und legt den Stand des **Kontos** um, nicht die eigene Ansicht:
-  ob eine geteilte Liste schreibgeschuetzt ist, entscheidet der Server anhand des Eigentuemers --
+  ob eine geteilte Liste schreibgeschuetzt ist, entscheidet der Server anhand der Pro-Mitglieder --
   ein lokales Flag hilft genau dort nicht, wo es darauf ankommt. Sobald die
   App-Store-Server-Notifications schreiben, schreibt allein der Secret-Key; ein Abo, das der
   Client setzen kann, ist keins.
@@ -1255,9 +1270,11 @@ umsortieren.
   (`ShoppingMemberDirectory.isLockedByOwnPlan`) -- dieselbe Antwort wie beim Server, der ihr
   Anlegen ohnehin abweist. Das trifft vor allem die Liste, die `ShoppingDefaultsResolver` beim
   Anlegen eines Kontos von selbst erzeugt: **ohne bekannten Eigentuemer gilt eine Liste als
-  eigene**, denn genau das ist eine, die noch nie abgeglichen wurde. Angezeigt wird es ueber
-  denselben `isReadOnlyShare`-Weg wie die Leser-Rolle und der ausgelaufene Abo-Schutz -- drei
-  Gruende, **eine** Regel; drei Sperren nebeneinander waeren drei, die auseinanderlaufen koennen.
+  eigene**, denn genau das ist eine, die noch nie abgeglichen wurde. **Sobald der Server Plaetze
+  fuer die Liste nennt, gilt allein seine Regel** -- eine eigene Liste mit einem Pro-Mitglied
+  darin ist fuer den Eigentuemer ohne Pro ein normaler Platz. Angezeigt wird es ueber
+  denselben `isReadOnlyShare`-Weg wie die Leser-Rolle und die Plaetze -- drei Gruende, **eine**
+  Regel; drei Sperren nebeneinander waeren drei, die auseinanderlaufen koennen.
 - **Was noch fehlt, bevor `paid_features_enforced` auf `true` darf**: StoreKit-Produkte und
   Preise, das Kaufblatt, die Pruefung der Kaeufe ueber App Store Server Notifications, und die
   Teilnahme **ohne Anmeldung** -- die steht so in der Aufgabe und widerspricht heute noch dem
@@ -1655,8 +1672,50 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
 - **Ein Tipp auf ein Mitglied in der Kopfzeile oeffnet seine Seite** (`FinanceGroupMemberView`):
   Zeitraum, was es getragen und eingezahlt hat, sein Anteil an allen Anteilen, wofuer es am
   meisten ausgegeben hat, und seine letzten Anteile -- dieselbe Rechnung wie im Reiter "Beitraege".
-- **Noch offen**: eine Gruppe direkt aus `AddTransactionView` heraus waehlen, Salden je Mitglied
-  ("wer schuldet wem"), Belege an der Spiegelbuchung.
+- **Noch offen**: Salden je Mitglied ("wer schuldet wem"), Belege an der Spiegelbuchung.
+
+### Einkaufslisten und Gruppen verknuepfen
+
+Eine Einkaufsliste gehoert zu **hoechstens einer** Gruppe, eine Gruppe traegt beliebig viele
+Listen. Deshalb ist die Verknuepfung eine Spalte an der Liste (`shopping_lists.finance_group_id`,
+lokal `ShoppingList.financeGroupID`) und keine eigene Tabelle -- die Kardinalitaet steht im
+Schema, und sie reist mit dem gewoehnlichen Listen-Abgleich, ohne eigenen Weg.
+
+- **Hergestellt wird sie von dem, der beides besitzt** -- in "Liste verwalten" (Waehler
+  "Finanzgruppe", nur eigene Gruppen) oder in "Gruppe verwalten" (Schalter je eigener Liste).
+  Beide schreiben dasselbe Feld. Der Server prueft es (`guard_shopping_list_group_link`): setzen
+  darf nur, wer Liste **und** Gruppe besitzt; loesen, wer eines von beiden besitzt -- nach einer
+  Uebergabe koennen die Eigentuemer auseinanderfallen, und dann soll keiner an der Verknuepfung
+  des anderen haengen.
+- **Die Mitglieder gehen in beide Richtungen** (`propagate_*`-Trigger): beim Verknuepfen kommen
+  alle, die schon dabei sind, mit derselben Rolle auf die andere Seite, danach jeder, der neu
+  beitritt -- ob ueber Einladung oder von einem Admin eingetragen, denn die Trigger haengen an
+  den Mitgliedertabellen, nicht an den Funktionen. **Nur das Hinzukommen wird weitergereicht,
+  nie das Gehen**: wer eine von drei Listen der Gruppe verlaesst, ist nicht aus der Gruppe
+  heraus. Eigentuemer-Zeilen werden nie kopiert; die Rolle "owner" vergibt ohnehin nur die
+  Uebergabe. Der Kreis endet von selbst, weil `on conflict do nothing` keine Zeile anlegt und
+  ohne angelegte Zeile der Trigger der anderen Seite nicht feuert.
+- **Der Fingerabdruck einer Liste ohne Gruppe ist derselbe wie vorher.** Die Kennung kommt nur
+  dazu, wenn sie gesetzt ist. Sonst gaelte nach dem Update jede Liste als beidseitig geaendert,
+  und `pushLocalChanges` schickte den gesamten Bestand einmal hinaus -- samt fremder Listen.
+- **`owner_id` haelt der Server fest** (`keep_shopping_list_owner`): die App schickt beim
+  Hochladen immer die eigene Kennung, und bis dahin wurde ein Bearbeiter, der eine fremde Liste
+  umbenannte, auf dem Server ihr Eigentuemer. Bewusst still korrigiert statt abgewiesen -- die
+  Kennung ist keine Absicht des Nutzers, die Umbenennung dahinter soll ankommen.
+- **Eine neue Buchung beginnt in `TransactionComposerView`**, nicht mehr direkt in
+  `AddTransactionView`: eine Zeile "Gruppe" am Kopf beider Masken schaltet zwischen eigener und
+  Gruppenbuchung um, und der Entwurf (`TransactionDraft`: Art, Betrag, Titel, Datum, Notiz,
+  Kategorie, Belege) wandert mit. Die beiden Masken bleiben getrennt -- Kasse und Anteile auf
+  der einen, Schlagworte und Wiederholung auf der anderen Seite --, eine gemeinsame Maske haette
+  beide Zustaende in einer View getragen. Bearbeiten bleibt bei der jeweiligen Maske.
+  **Die Vorgabe gilt schon beim ersten Zeichnen** (`hasChosen`), nicht erst nach `onAppear`:
+  sonst blitzt die eigene Maske auf, bevor die der Gruppe kommt. `.id(group.id)` am
+  Gruppen-Editor ist noetig, weil ein Wechsel von Gruppe A zu B sonst dieselbe View behaelt und
+  ihre `@State` nicht neu aufsetzt.
+- **Aus einer verknuepften Liste heraus ist die Gruppe vorgewaehlt** -- fuer "Betrag buchen"
+  ueber `TransactionPrefill.groupID`, fuer den Beleg-Scan ueber `receiptCapture(defaultGroupID:)`.
+  Vorgewaehlt heisst: umschaltbar, nicht festgeschrieben. Gilt nur, wenn die Gruppe lokal
+  vorhanden ist und man darin buchen darf.
 
 ### Abgleich der Kalorien mit dem Server
 

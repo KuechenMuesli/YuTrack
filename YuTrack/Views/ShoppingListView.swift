@@ -223,7 +223,7 @@ struct ShoppingListView: View {
             .task(id: suggestionKey) {
                 refreshSuggestions()
             }
-            .receiptCapture(requestedSource: $requestedReceiptSource, pendingBooking: $pendingBooking)
+            .receiptCapture(requestedSource: $requestedReceiptSource, pendingBooking: $pendingBooking, defaultGroupID: list.financeGroupID)
             .sheet(isPresented: $showingLayoutsSheet) {
                 ShoppingLayoutsView()
             }
@@ -307,7 +307,7 @@ struct ShoppingListView: View {
             if list.isReadOnlyShare {
                 ShoppingReadOnlyBanner(
                     ownerName: list.shareOwnerDisplayName,
-                    isLockedBySubscription: list.isLockedByOwnerSubscription,
+                    seats: list.isLockedBySeats ? list.seatStatus : nil,
                     isLockedByOwnPlan: list.isLockedByOwnPlan
                 )
             }
@@ -463,7 +463,8 @@ struct ShoppingListView: View {
         let place = list.layout?.name ?? list.name
         return TransactionPrefill(
             title: String(localized: "Einkauf - \(place)"),
-            categoryName: list.defaultFinanceCategoryName
+            categoryName: list.defaultFinanceCategoryName,
+            groupID: list.financeGroupID
         )
     }
 
@@ -2548,7 +2549,7 @@ enum ShoppingLayoutRefiler {
 
 private struct ShoppingReadOnlyBanner: View {
     let ownerName: String?
-    var isLockedBySubscription = false
+    var seats: RemoteSeatStatus?
     var isLockedByOwnPlan = false
 
     var body: some View {
@@ -2577,11 +2578,8 @@ private struct ShoppingReadOnlyBanner: View {
         }
         // Der Grund gehoert dazu: "nur lesen" ohne ihn sieht wie ein Fehler aus, und in diesem
         // Fall kann der Nutzer sogar etwas dagegen tun.
-        if isLockedBySubscription {
-            guard let ownerName, !ownerName.isEmpty else {
-                return String(localized: "Die Liste lässt sich ändern, sobald ihr Eigentümer wieder YuTrack Pro hat.")
-            }
-            return String(localized: "\(ownerName) hat gerade kein YuTrack Pro. Die Liste bleibt lesbar und lässt sich wieder ändern, sobald das Abo läuft – oder wenn die Liste an jemanden mit Pro übergeben wird.")
+        if let seats {
+            return SeatStatusSummary.readOnlyText(taken: seats.taken, capacity: seats.capacity)
         }
         guard let ownerName, !ownerName.isEmpty else {
             return String(localized: "Diese Liste wurde dir nur zum Lesen freigegeben.")

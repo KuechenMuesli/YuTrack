@@ -68,6 +68,7 @@ class ShoppingList {
     var layout: ShoppingLayout?
     var defaultFinanceCategoryName: String?
     var hasCustomLayoutChoice: Bool = false
+    var financeGroupID: UUID?
 
     // Ob eine Liste geteilt ist, steht nicht mehr am Modell, sondern in der Mitgliederliste auf
     // dem Server. Die Felder darunter stammen aus der abgeloesten iCloud-Freigabe; sie bleiben
@@ -88,8 +89,13 @@ class ShoppingList {
     }
 
     @MainActor
-    var isLockedByOwnerSubscription: Bool {
-        ShoppingMemberDirectory.shared.isLockedByOwnerSubscription(listID: id)
+    var seatStatus: RemoteSeatStatus? {
+        ShoppingMemberDirectory.shared.seats(of: id)
+    }
+
+    @MainActor
+    var isLockedBySeats: Bool {
+        ShoppingMemberDirectory.shared.isLockedBySeats(listID: id)
     }
 
     @MainActor

@@ -42,35 +42,51 @@ struct AddTransactionView: View {
     private let receiptMerchant: String?
     private let receiptCategoryName: String?
     private let prefilledCategoryName: String?
+    private let groupSwitch: TransactionGroupSwitch?
     private let initialTitle: String
     private let initialCents: Int
 
     init(
         transaction: Transaction? = nil,
         receipt: ReceiptDraft? = nil,
-        prefill: TransactionPrefill? = nil
+        prefill: TransactionPrefill? = nil,
+        draft: TransactionDraft? = nil,
+        groupSwitch: TransactionGroupSwitch? = nil
     ) {
         self.transaction = transaction
         self.receiptMerchant = receipt?.suggestion.merchant
         self.receiptCategoryName = receipt?.suggestion.categoryName
-        self.prefilledCategoryName = prefill?.categoryName
+        self.prefilledCategoryName = draft?.categoryName ?? prefill?.categoryName
+        self.groupSwitch = transaction == nil ? groupSwitch : nil
 
         let initialAmount = receipt?.suggestion.amount ?? transaction?.amount ?? 0
-        let cents = Int((abs(initialAmount) * 100).rounded())
-        let title = receipt?.suggestion.title ?? transaction?.title ?? prefill?.title ?? ""
+        let cents = draft?.cents ?? Int((abs(initialAmount) * 100).rounded())
+        let title = draft?.title ?? receipt?.suggestion.title ?? transaction?.title ?? prefill?.title ?? ""
         self.initialCents = cents
         self.initialTitle = title
         _cents = State(initialValue: cents)
         _title = State(initialValue: title)
-        _date = State(initialValue: transaction?.date ?? Date())
-        _transactionType = State(initialValue: (transaction?.amount ?? -1) >= 0 ? .income : .expense)
+        _date = State(initialValue: draft?.date ?? transaction?.date ?? Date())
+        _transactionType = State(initialValue: draft?.type ?? ((transaction?.amount ?? -1) >= 0 ? .income : .expense))
         _isRecurring = State(initialValue: false)
-        _notes = State(initialValue: transaction?.notes ?? "")
+        _notes = State(initialValue: draft?.notes ?? transaction?.notes ?? "")
         _tags = State(initialValue: transaction?.tags ?? [])
         _pendingAttachments = State(
-            initialValue: receipt.map {
+            initialValue: draft?.attachments ?? receipt.map {
                 [PendingReceiptAttachment(data: $0.data, fileName: $0.fileName, typeIdentifier: $0.typeIdentifier)]
             } ?? []
+        )
+    }
+
+    private var currentDraft: TransactionDraft {
+        TransactionDraft(
+            type: transactionType,
+            cents: cents,
+            title: title,
+            date: date,
+            notes: notes,
+            categoryName: selectedCategory?.name,
+            attachments: pendingAttachments
         )
     }
 
@@ -213,6 +229,10 @@ struct AddTransactionView: View {
                 .background(Color(uiColor: .systemGroupedBackground))
                 
                 Form {
+                    if let groupSwitch {
+                        TransactionGroupPickerRow(groupSwitch: groupSwitch, currentDraft: { currentDraft })
+                    }
+
                     Section {
                         SuggestionTextField(
                             placeholder: "Beschreibung",

@@ -113,8 +113,18 @@ nonisolated enum ShoppingSyncFingerprint {
         hex(SHA256.hash(data: Data(parts.joined(separator: "\u{1E}").utf8)))
     }
 
-    static func list(name: String, emoji: String?, layoutName: String?, categoryNames: [String]) -> String {
-        digest([name, emoji ?? "", layoutName ?? "", categoryNames.joined(separator: "\u{1F}")])
+    static func list(
+        name: String,
+        emoji: String?,
+        layoutName: String?,
+        categoryNames: [String],
+        financeGroupID: UUID? = nil
+    ) -> String {
+        var parts = [name, emoji ?? "", layoutName ?? "", categoryNames.joined(separator: "\u{1F}")]
+        if let financeGroupID {
+            parts.append(financeGroupID.uuidString.lowercased())
+        }
+        return digest(parts)
     }
 
     static func item(

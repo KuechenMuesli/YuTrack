@@ -4,10 +4,12 @@ nonisolated struct TransactionPrefill: Identifiable, Sendable, Equatable {
     let id: UUID
     let title: String
     let categoryName: String?
+    let groupID: UUID?
 
-    init(id: UUID = UUID(), title: String, categoryName: String? = nil) {
+    init(id: UUID = UUID(), title: String, categoryName: String? = nil, groupID: UUID? = nil) {
         self.id = id
         self.title = title
         self.categoryName = categoryName
+        self.groupID = groupID
     }
 }

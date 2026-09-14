@@ -14,6 +14,7 @@ struct ShoppingListManagementView: View {
 
     @Query(sort: \ShoppingLayout.createdAt) private var allLayouts: [ShoppingLayout]
     @Query(sort: \TransactionCategory.sortOrder) private var financeCategories: [TransactionCategory]
+    @Query(sort: \FinanceGroup.createdAt) private var financeGroups: [FinanceGroup]
 
     @State private var errorMessage: String?
     @State private var members: [RemoteShoppingMember] = []
@@ -63,6 +64,20 @@ struct ShoppingListManagementView: View {
                     Text("Nur für dich")
                 } footer: {
                     Text("Meldet, wenn jemand anderes etwas auf diese Liste setzt. Unter Einstellungen → Mitteilungen für alle Listen zugleich abschaltbar.")
+                }
+
+                if !linkableGroups.isEmpty, ownsList || linkedGroup != nil {
+                    Section {
+                        Picker("Finanzgruppe", selection: financeGroupBinding) {
+                            Text("Keine").tag(UUID?.none)
+                            ForEach(linkableGroups) { group in
+                                Text(verbatim: "\(group.emoji.isEmpty ? "👥" : group.emoji) \(group.name)").tag(Optional(group.id))
+                            }
+                        }
+                        .disabled(!ownsList)
+                    } footer: {
+                        Text(financeGroupFooter)
+                    }
                 }
 
                 if canManage {
@@ -179,8 +194,11 @@ struct ShoppingListManagementView: View {
             } header: {
                 Text("Mitglieder")
             } footer: {
-                if canManage {
-                    Text("Tippe auf eine Person, um ihre Rechte zu ändern.")
+                VStack(alignment: .leading, spacing: 6) {
+                    SeatStatusFooter(seats: ShoppingMemberDirectory.shared.seats(of: list.id))
+                    if canManage {
+                        Text("Tippe auf eine Person, um ihre Rechte zu ändern.")
+                    }
                 }
             }
         }
@@ -230,6 +248,45 @@ struct ShoppingListManagementView: View {
 
     private var emojiBinding: Binding<String> {
         Binding(get: { list.displayEmoji }, set: { list.emoji = $0 })
+    }
+
+    private var linkedGroup: FinanceGroup? {
+        guard let id = list.financeGroupID else { return nil }
+        return financeGroups.first { $0.id == id }
+    }
+
+    // Verknuepfen laesst sich nur eine eigene Gruppe -- und die schon verknuepfte bleibt in der
+    // Auswahl stehen, auch wenn sie inzwischen jemand anderem gehoert: sonst zeigte der Waehler
+    // "Keine" fuer eine Liste, die sehr wohl verknuepft ist.
+    private var linkableGroups: [FinanceGroup] {
+        financeGroups.filter { FinanceGroupDirectory.shared.isOwner(of: $0.id) || $0.id == list.financeGroupID }
+    }
+
+    private var financeGroupBinding: Binding<UUID?> {
+        Binding(
+            get: { linkedGroup?.id },
+            set: { newID in
+                guard newID != linkedGroup?.id else { return }
+                list.financeGroupID = newID
+                try? modelContext.save()
+                UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 0.8)
+                Task { await ShoppingSyncEngine.shared.pushLocalChanges(in: modelContext) }
+            }
+        )
+    }
+
+    private var ownsList: Bool {
+        ShoppingMemberDirectory.shared.isOwnedByCurrentUser(listID: list.id)
+    }
+
+    private var financeGroupFooter: String {
+        if !ownsList {
+            return String(localized: "Die Verknüpfung stellt der Eigentümer der Liste her.")
+        }
+        if linkedGroup != nil {
+            return String(localized: "Wer zur Liste gehört, gehört auch zur Gruppe – und umgekehrt. Nach einem Einkauf wird die Buchung als Gruppenbuchung vorgeschlagen.")
+        }
+        return String(localized: "Verknüpft die Liste mit einer deiner Finanzgruppen: Mitglieder teilen sich beides, und Einkäufe werden als Gruppenbuchung vorgeschlagen.")
     }
 
     // Die Mitgliederliste kommt erst nach dem Laden; solange sie leer ist, ist man allein --

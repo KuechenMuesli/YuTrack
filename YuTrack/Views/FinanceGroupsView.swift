@@ -40,10 +40,33 @@ struct FinanceGroupsView: View {
     @Query private var transactions: [FinanceGroupTransaction]
     @Query private var shares: [FinanceGroupShare]
 
+    var showsProHint = false
+
     @State private var showingNewGroup = false
 
     var body: some View {
         List {
+            if showsProHint {
+                Section {
+                    NavigationLink {
+                        ProPaywallView(highlighted: .finance, accent: theme.primaryAccent)
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Eigene Finanzen")
+                                    .font(.subheadline.weight(.semibold))
+                                Text("Buchungen, Budgets und Auswertungen gehören zu YuTrack Pro. Gruppen, zu denen du eingeladen wirst, kannst du kostenlos nutzen.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: "eurosign.circle.fill")
+                                .foregroundStyle(theme.primaryAccent)
+                        }
+                    }
+                }
+            }
+
             if groups.isEmpty {
                 Section {
                     ContentUnavailableView(
@@ -70,7 +93,7 @@ struct FinanceGroupsView: View {
                 Button {
                     showingNewGroup = true
                 } label: {
-                    Label("Gruppe anlegen oder beitreten", systemImage: "plus.circle")
+                    Label(showsProHint ? "Gruppe beitreten" : "Gruppe anlegen oder beitreten", systemImage: "plus.circle")
                 }
             }
         }
@@ -154,6 +177,7 @@ private struct FinanceGroupRow: View {
 private struct FinanceGroupNewSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @Environment(EntitlementController.self) private var entitlement
     @Query(sort: \TransactionCategory.sortOrder) private var ownCategories: [TransactionCategory]
 
     @State private var name = ""
@@ -166,21 +190,27 @@ private struct FinanceGroupNewSheet: View {
 
     private var backend: BackendEnvironment { .shared }
 
+    // Wie bei den Listen: anlegen ist bezahlt, mitmachen nicht. Ohne Pro schrumpft das Blatt auf
+    // den Beitritt zusammen -- es bleibt der einzige Weg in eine fremde Gruppe.
+    private var canCreate: Bool { entitlement.allows(.finance) }
+
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    HStack(spacing: 16) {
-                        EmojiKeyboardButton(emoji: $emoji)
-                        TextField("Name der Gruppe", text: $name)
-                            .focused($nameFocused)
-                            .submitLabel(.done)
-                            .onSubmit(createGroup)
+                if canCreate {
+                    Section {
+                        HStack(spacing: 16) {
+                            EmojiKeyboardButton(emoji: $emoji)
+                            TextField("Name der Gruppe", text: $name)
+                                .focused($nameFocused)
+                                .submitLabel(.done)
+                                .onSubmit(createGroup)
+                        }
+                    } header: {
+                        Text("Neue Gruppe")
+                    } footer: {
+                        Text("Du bist Eigentümer und kannst andere per Code einladen.")
                     }
-                } header: {
-                    Text("Neue Gruppe")
-                } footer: {
-                    Text("Du bist Eigentümer und kannst andere per Code einladen.")
                 }
 
                 Section {
@@ -211,6 +241,14 @@ private struct FinanceGroupNewSheet: View {
                 } footer: {
                     Text("Den Code bekommst du vom Eigentümer der Gruppe.")
                 }
+
+                if !canCreate {
+                    Section {
+                        Text("Eigene Gruppen anlegen gehört zu YuTrack Pro. Mitmachen kannst du überall, wo du eingeladen wirst – je Mitglied mit Pro haben drei Personen ohne Pro Platz.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
             .navigationTitle("Gruppe")
             .navigationBarTitleDisplayMode(.inline)
@@ -218,12 +256,14 @@ private struct FinanceGroupNewSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Abbrechen") { dismiss() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Anlegen", action: createGroup)
-                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                if canCreate {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Anlegen", action: createGroup)
+                            .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
                 }
             }
-            .onAppear { nameFocused = true }
+            .onAppear { nameFocused = canCreate }
             .alert("Das hat nicht geklappt", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -234,7 +274,7 @@ private struct FinanceGroupNewSheet: View {
 
     private func createGroup() {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return }
+        guard canCreate, !trimmed.isEmpty else { return }
         let group = FinanceGroup(name: trimmed, emoji: emoji, ownerID: AccountScope.lastUserID)
         modelContext.insert(group)
         // Die Gruppe faengt mit den eigenen Kategorien an -- Name und Symbol wie in den eigenen

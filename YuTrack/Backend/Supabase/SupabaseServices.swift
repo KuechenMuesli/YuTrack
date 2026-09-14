@@ -130,20 +130,8 @@ nonisolated struct SupabaseShoppingService: ShoppingSyncService {
     let transport: SupabaseTransport
     let sessions: SupabaseSessionProviding
 
-    // `owner_is_pro` ist eine berechnete Spalte und kommt bei `*` **nicht** mit -- PostgREST
-    // liefert sie nur, wenn sie ausdruecklich in der Auswahl steht.
-    //
-    // Kennt der Server sie nicht, wird ohne sie noch einmal gefragt, statt den ganzen Abruf
-    // scheitern zu lassen. Eine App, die neuer ist als ihr Server, ist ein normaler Zustand --
-    // und ohne diesen Rueckfall stuende der Einkauf still, nicht nur der Schreibschutz. Genau so
-    // ist einmal der Abgleich der Budgets an einer fehlenden Spalte gestorben.
     func lists(changedSince: Date?) async throws -> [RemoteShoppingList] {
-        do {
-            return try await fetchLists(changedSince: changedSince, select: "*,owner_is_pro")
-        } catch let error as BackendError {
-            guard case let .server(status, _) = error, status == 400 else { throw error }
-            return try await fetchLists(changedSince: changedSince, select: "*")
-        }
+        try await fetchLists(changedSince: changedSince, select: "*")
     }
 
     private func fetchLists(changedSince: Date?, select: String) async throws -> [RemoteShoppingList] {
@@ -393,6 +381,26 @@ nonisolated struct SupabaseEntitlementService: EntitlementService {
         )
         let data = try await transport.send(request)
         return (try? transport.decode(Bool.self, from: data)) ?? active
+    }
+
+    private struct SeatRow: Decodable {
+        var kind: RemoteSeatStatus.Kind
+        var id: UUID
+        var pro_members: Int
+        var taken: Int
+        var capacity: Int
+    }
+
+    func seats() async throws -> [RemoteSeatStatus] {
+        let request = try transport.rpcRequest(
+            function: "own_seats",
+            accessToken: try await sessions.accessToken(),
+            arguments: [:]
+        )
+        let data = try await transport.send(request)
+        return try transport.decode([SeatRow].self, from: data).map {
+            RemoteSeatStatus(kind: $0.kind, id: $0.id, proMembers: $0.pro_members, taken: $0.taken, capacity: $0.capacity)
+        }
     }
 }
 

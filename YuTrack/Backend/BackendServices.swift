@@ -36,6 +36,8 @@ nonisolated protocol EntitlementService: Sendable {
     // Der Stand des Abos von Hand setzen -- der Platzhalter, solange es nichts zu kaufen gibt.
     // Faellt weg, sobald die App-Store-Server-Notifications schreiben.
     func setOwnSubscription(active: Bool) async throws -> Bool
+    // Die Plaetze aller Listen und Gruppen, in denen man ist -- eine Antwort fuer beide.
+    func seats() async throws -> [RemoteSeatStatus]
 }
 
 nonisolated protocol ProfileService: Sendable {
@@ -161,6 +163,7 @@ nonisolated struct UnconfiguredAccountService: AccountService {
 nonisolated struct UnconfiguredEntitlementService: EntitlementService {
     func entitlement() async throws -> RemoteEntitlement { throw BackendError.notConfigured }
     func setOwnSubscription(active: Bool) async throws -> Bool { throw BackendError.notConfigured }
+    func seats() async throws -> [RemoteSeatStatus] { throw BackendError.notConfigured }
 }
 
 nonisolated struct UnconfiguredProfileService: ProfileService {

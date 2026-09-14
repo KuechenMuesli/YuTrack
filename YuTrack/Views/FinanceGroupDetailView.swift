@@ -236,6 +236,17 @@ struct FinanceGroupDetailView: View {
         let chips = activeFilterChips
 
         List {
+            if !canEdit {
+                Section {
+                    SeatReadOnlyBanner(
+                        seats: directory.isLockedBySeats(groupID: group.id) ? directory.seats(of: group.id) : nil,
+                        fallback: String(localized: "Diese Gruppe wurde dir nur zum Lesen freigegeben.")
+                    )
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                }
+            }
+
             Section {
                 FinanceGroupHeader(
                     potBalance: potBalance,

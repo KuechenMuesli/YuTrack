@@ -27,6 +27,46 @@
         }
       }
     },
+    "Artikel aufgeschrieben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Items written down"
+          }
+        }
+      }
+    },
+    "Auf dieser Liste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On this list"
+          }
+        }
+      }
+    },
+    "Davon offen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Of which open"
+          }
+        }
+      }
+    },
+    "Zuletzt aufgeschrieben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently written down"
+          }
+        }
+      }
+    },
     "„%@“ gehört auf dem Server einem anderen Konto und wird nicht abgeglichen." : {
       "localizations" : {
         "en" : {

@@ -42,6 +42,7 @@ struct FinanceGroupDetailView: View {
     // Der Stand beim Oeffnen: er faerbt die neuen Buchungen, solange man hier ist -- der
     // laufende wird beim Hinschauen sofort fortgeschrieben, wie bei den Listen.
     @State private var unreadSince: Date?
+    @State private var acknowledgedMentions: Set<UUID> = FinanceMentionAcknowledgements.acknowledged()
 
     private let directory = FinanceGroupDirectory.shared
     private let people = ShoppingMemberDirectory.shared
@@ -402,7 +403,7 @@ struct FinanceGroupDetailView: View {
             ReceiptViewer(documents: request.documents)
         }
         .sheet(item: $selectedMember) { selection in
-            FinanceGroupMemberView(group: group, userID: selection.userID)
+            FinanceGroupMemberSheet(group: group, userID: selection.userID)
         }
         .sheet(isPresented: $showingAdvancedFilters) {
             FinanceAdvancedFilterView(
@@ -475,12 +476,14 @@ struct FinanceGroupDetailView: View {
             receiptCount: (receipts[transaction.id] ?? []).count,
             openAmount: isOpen ? openAmount(of: transaction, shares: shares) : 0,
             currentUserID: directory.currentUserID,
+            isMentionAcknowledged: acknowledgedMentions.contains(transaction.id),
             canClaim: canEdit,
             onClaim: { claiming = transaction },
             onOpenReceipts: { showReceipts(of: transaction, in: receipts) }
         )
         .contentShape(Rectangle())
         .onTapGesture {
+            acknowledgeMention(of: transaction)
             guard canEdit else { return }
             editing = transaction
         }
@@ -512,6 +515,15 @@ struct FinanceGroupDetailView: View {
     private func markSeen() {
         FinanceGroupUnreadStore.markSeen(groupID: group.id)
         UnreadIndicators.shared.refreshFinanceGroups(in: modelContext)
+    }
+
+    // Ein Tipp auf die Buchung reicht: die Markierung hat ihren Zweck erfuellt.
+    private func acknowledgeMention(of transaction: FinanceGroupTransaction) {
+        guard transaction.mentions(directory.currentUserID ?? AccountScope.lastUserID),
+              !acknowledgedMentions.contains(transaction.id)
+        else { return }
+        FinanceMentionAcknowledgements.acknowledge(transaction.id)
+        acknowledgedMentions.insert(transaction.id)
     }
 
     // Offene Ausgaben tragen die Farbe der Ausgaben als Grund und einen Balken am Rand -- wie
@@ -971,6 +983,7 @@ private struct FinanceGroupTransactionRow: View {
     let receiptCount: Int
     let openAmount: Double
     let currentUserID: UUID?
+    var isMentionAcknowledged = false
     let canClaim: Bool
     let onClaim: () -> Void
     let onOpenReceipts: () -> Void
@@ -1068,14 +1081,15 @@ private struct FinanceGroupTransactionRow: View {
         .padding(.vertical, 4)
     }
 
-    private var isMentioned: Bool { transaction.mentions(currentUserID) }
+    // Bis zum ersten Tipp auf die Buchung -- danach ist die Markierung eine Angabe wie jede andere.
+    private var isMentioned: Bool { transaction.mentions(currentUserID) && !isMentionAcknowledged }
 
     // Wer markiert ist, steht mit Bild da; ist man es selbst, in der Akzentfarbe -- das ist die
     // Zeile, die einen etwas angeht.
     private var mentionLine: some View {
         HStack(spacing: 6) {
-            Image(systemName: "bell.fill")
-                .font(.caption2.weight(.semibold))
+            Image(systemName: "at")
+                .font(.caption.weight(.bold))
             HStack(spacing: -4) {
                 ForEach(transaction.mentionedUserIDs, id: \.self) { userID in
                     ShoppingParticipantAvatar(

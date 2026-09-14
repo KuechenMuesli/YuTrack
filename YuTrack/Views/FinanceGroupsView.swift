@@ -85,9 +85,11 @@ enum FinanceGroupSummary {
             }
     }
 
+    // Nur die noch nicht angetippten: eine Markierung, die man gesehen hat, zaehlt nicht mehr.
     static func mentionCount(of group: FinanceGroup, transactions: [FinanceGroupTransaction]) -> Int {
         let me = FinanceGroupDirectory.shared.currentUserID ?? AccountScope.lastUserID
-        return transactions.count { $0.groupID == group.id && $0.mentions(me) }
+        let acknowledged = FinanceMentionAcknowledgements.acknowledged()
+        return transactions.count { $0.groupID == group.id && $0.mentions(me) && !acknowledged.contains($0.id) }
     }
 }
 
@@ -269,8 +271,8 @@ struct FinanceGroupRow: View {
 
             if mentionCount > 0 {
                 HStack(spacing: 3) {
-                    Image(systemName: "bell.fill")
-                        .font(.caption2.weight(.semibold))
+                    Image(systemName: "at")
+                        .font(.caption.weight(.bold))
                     Text("\(mentionCount)")
                         .font(.caption.weight(.semibold))
                         .monospacedDigit()

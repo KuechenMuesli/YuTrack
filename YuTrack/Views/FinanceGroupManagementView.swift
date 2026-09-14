@@ -116,10 +116,24 @@ struct FinanceGroupManagementView: View {
                                 isMe: member.userID == currentUserID,
                                 canManage: canManage,
                                 canTransferOwnership: isOwner,
-                                onChangeRole: { role in await change(member, to: role) },
-                                onTransferOwnership: { await transferOwnership(to: member) },
-                                onRemove: { await remove(member) }
-                            )
+                                onChangeRole: { role in
+                                    let message = await FinanceGroupMemberActions.change(member, to: role)
+                                    await loadMembers()
+                                    return message
+                                },
+                                onTransferOwnership: {
+                                    let message = await FinanceGroupMemberActions.transferOwnership(of: group, to: member.userID, in: modelContext)
+                                    await loadMembers()
+                                    return message
+                                },
+                                onRemove: {
+                                    let message = await FinanceGroupMemberActions.remove(member)
+                                    await loadMembers()
+                                    return message
+                                }
+                            ) {
+                                FinanceGroupMemberInsights(group: group, userID: member.userID)
+                            }
                         } label: {
                             HStack(spacing: 12) {
                                 ShoppingParticipantAvatar(
@@ -273,39 +287,7 @@ struct FinanceGroupManagementView: View {
         }
     }
 
-    private func change(_ member: RemoteFinanceGroupMember, to role: RemoteShoppingRole) async -> String? {
-        var updated = member
-        updated.role = role
-        do {
-            try await backend.financeGroups.setMember(updated)
-            await loadMembers()
-            return nil
-        } catch {
-            return error.localizedDescription
-        }
-    }
 
-    private func transferOwnership(to member: RemoteFinanceGroupMember) async -> String? {
-        do {
-            try await backend.financeGroups.transferOwnership(ofGroup: group.id, to: member.userID)
-            group.ownerID = member.userID
-            try? modelContext.save()
-            await loadMembers()
-            return nil
-        } catch {
-            return error.localizedDescription
-        }
-    }
-
-    private func remove(_ member: RemoteFinanceGroupMember) async -> String? {
-        do {
-            try await backend.financeGroups.removeMember(userID: member.userID, fromGroup: group.id)
-            await loadMembers()
-            return nil
-        } catch {
-            return error.localizedDescription
-        }
-    }
 
     private func saveDetails() {
         guard canManage else { return }

@@ -1687,9 +1687,13 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
   selben Verzeichnis wie bei den Listen, die Zugehoerigkeit samt Rolle in
   `FinanceGroupDirectory`. Profilbilder der Gruppenmitglieder kommen wie beim Einkauf nur, wenn
   sich ihr Profil bewegt hat (`profilePhotos` im Gruppenmotor, `merge(profiles:photos:)`).
-- **Ein Tipp auf ein Mitglied in der Kopfzeile oeffnet seine Seite** (`FinanceGroupMemberView`):
-  Zeitraum, was es getragen und eingezahlt hat, sein Anteil an allen Anteilen, wofuer es am
-  meisten ausgegeben hat, und seine letzten Anteile -- dieselbe Rechnung wie im Reiter "Beitraege".
+- **Es gibt genau eine Seite zu einer Person** (`ShoppingMemberDetailView`), ob aus der
+  Mitgliederliste in "verwalten" oder per Tipp auf ein Bild in der Gruppe: oben Bild, Name und
+  Rolle, dann was sie hier tut (`details` -- `FinanceGroupMemberInsights` mit Zeitraum, Getragenem,
+  Eingezahltem und letzten Anteilen, bei Listen `ShoppingListMemberInsights`), darunter Rechte und
+  Rauswurf fuer die, die das duerfen. Vorher gab es zwei Blaetter, eines zum Bearbeiten und eines
+  zum Anschauen. Die Handgriffe an Gruppenmitgliedern stehen in `FinanceGroupMemberActions`, weil
+  zwei Wege zur selben Seite fuehren; `FinanceGroupMemberSheet` ist der Weg aus der Gruppe.
 - **Angepinnte Gruppen stehen direkt in der Finanzuebersicht** (`FinanceGroupPinnedRows`, unter
   der Zeile "Gruppen"), mit denselben Zahlen wie die Gruppenuebersicht -- Kasse, offene
   Buchungen, und wie oft man selbst markiert ist (`FinanceGroupSummary`, eine Stelle fuer beide
@@ -1708,7 +1712,9 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
   `mentioned_user_ids`) und reist mit ihr; im Fingerabdruck steht sie **nur, wenn sie nicht
   leer ist** -- sonst gaelte nach dem Update jede Buchung als beidseitig geaendert. Sortiert und
   ohne Doppel (`FinanceGroupMentions`), damit dieselbe Menge denselben Abdruck ergibt. In der
-  Zeile stehen die Markierten mit Bild; ist man es selbst, in der Akzentfarbe.
+  Zeile stehen die Markierten mit Bild hinter einem `@`; ist man es selbst, in der Akzentfarbe --
+  **bis zum ersten Tipp auf die Buchung** (`FinanceMentionAcknowledgements`, Geraet): danach ist
+  die Markierung eine Angabe wie jede andere, und die Zahl an der Gruppe zaehlt sie nicht mehr.
   **Die Mitteilung schickt der Server**, auf demselben Weg wie neue Artikel: Trigger
   `enqueue_finance_mention_push` -> `finance_mention_push_queue` -> derselbe Takt -> dieselbe
   Edge Function (`flushMentions`, Satz in `mentions.ts`, `node mentions.test.ts`). Ohne

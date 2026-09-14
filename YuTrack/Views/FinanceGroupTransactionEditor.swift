@@ -598,8 +598,8 @@ private struct FinanceGroupShareRow: View {
                 }
                 .overlay(alignment: .bottomTrailing) {
                     if isMentioned {
-                        Image(systemName: "bell.fill")
-                            .font(.system(size: 8, weight: .bold))
+                        Image(systemName: "at")
+                            .font(.system(size: 9, weight: .heavy))
                             .foregroundStyle(.white)
                             .padding(3)
                             .background(theme.primaryAccent, in: Circle())

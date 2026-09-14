@@ -1622,7 +1622,12 @@ Schluessel `financeGroupSyncState-`), dieselben Regeln wie ueberall: Dreiervergl
   SwiftUI-Tastaturleiste** (`ToolbarItemGroup(placement: .keyboard)`): die zeichnet eigene
   Chips zerhackt. `PercentInput` ist deshalb ein `UITextField`, laesst nur Ziffern und einen
   Trenner zu und deckelt bei 100. Das Feld hat eine feste Breite, damit der Knopf beim
-  Umschalten nicht wandert.
+  Umschalten nicht wandert. **Das Betragsfeld der Zeile ist aus demselben Grund `CentInput`**
+  (ebenfalls `UITextField`, Ziffern schieben von rechts herein) und nicht `CentAmountInput`:
+  das haengt an der SwiftUI-Tastaturleiste und haette keine Chips. **Die Chips sprechen die
+  Waehrung des Feldes**: im Prozentfeld "50 %", im Betragsfeld "100,00 €" (der andere Wert klein
+  darunter); "Gleicher Anteil" und "Rest" tragen ihren Namen. Der Rest einer Zeile ist, was nach
+  den anderen Zeilen noch uebrig ist, und kommt nur, wenn er sich mit keinem Vorschlag deckt.
   Der Prozentsatz folgt dem Betrag (auch nach "Gleich aufteilen") und umgekehrt; nachgezogen wird
   nur, wenn das Feld nicht ohnehin schon diesen Betrag meint, sonst rundet ein getippter Betrag
   ueber den Prozentsatz auf sich selbst zurueck. `PercentInput` traegt wie `CentAmountInput` ein

@@ -509,7 +509,7 @@ struct FinanceGroupDetailView: View {
             theme.primaryAccent.opacity(0.08)
             if isOpen {
                 Rectangle()
-                    .fill(theme.expenseColor)
+                    .fill(theme.primaryAccent)
                     .frame(width: 3)
             }
         }
@@ -530,13 +530,14 @@ struct FinanceGroupDetailView: View {
         UnreadIndicators.shared.refreshFinanceGroups(in: modelContext)
     }
 
-    // Offene Ausgaben tragen die Farbe der Ausgaben als Grund und einen Balken am Rand -- wie
-    // nachgetragene Artikel im laufenden Einkauf: etwas, das auf jemanden wartet.
+    // Offene Ausgaben tragen den Akzent als Grund und einen Balken am Rand -- wie nachgetragene
+    // Artikel im laufenden Einkauf: etwas, das auf jemanden wartet. Nicht die Ausgabenfarbe: Rot
+    // las sich als Fehler.
     private var openRowBackground: some View {
         ZStack(alignment: .leading) {
-            theme.expenseColor.opacity(0.08)
+            theme.primaryAccent.opacity(0.08)
             Rectangle()
-                .fill(theme.expenseColor)
+                .fill(theme.primaryAccent)
                 .frame(width: 3)
         }
     }
@@ -1039,12 +1040,12 @@ private struct FinanceGroupTransactionRow: View {
                         .font(.caption.weight(.semibold))
                     }
                     .buttonStyle(.borderless)
-                    .tint(theme.expenseColor)
+                    .tint(theme.primaryAccent)
                     .padding(.top, 2)
                 } else if openAmount > 0 {
                     Text("Offen: \(openAmount.formatted(.currency(code: "EUR")))")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(theme.expenseColor)
+                        .foregroundStyle(theme.primaryAccent)
                 }
             }
 

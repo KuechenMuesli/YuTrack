@@ -129,12 +129,10 @@ struct ContentView: View {
             .onChange(of: settings.dateDisplayFormat, initial: true) { _, newFormat in
                 DateDisplayFormat.current = newFormat
             }
-            // Der Punkt am Reiter in der Akzentfarbe statt in Systemrot. SwiftUI kennt dafuer
-            // keinen Modifier; die Leiste ist UIKit, und die Farbe geht ueber den Erscheinungs-
-            // Proxy der Reiter -- wirksam fuer jede Plakette, die danach gesetzt wird.
-            .onChange(of: settings.theme, initial: true) { _, theme in
-                UITabBarItem.appearance().badgeColor = UIColor(theme.primaryAccent)
-            }
+            .modifier(TabBadgeTint(
+                theme: settings.theme,
+                showsDots: unreadIndicators.shoppingItems > 0 || unreadIndicators.financeGroupTransactions > 0
+            ))
             // Ein Beobachter fuer alle vier Werte: der Abzug in den `UserDefaults` ist das, woran
             // Abgleich und Erinnerungsplanung haengen, und geplante Termine stehen im System --
             // eine geaenderte Uhrzeit erreicht sie nur, wenn sie neu geplant werden.
@@ -452,6 +450,67 @@ private struct FinanceTab: View {
                 }
             }
         }
+    }
+}
+
+// Der Punkt am Reiter in der Akzentfarbe statt in Systemrot. SwiftUI kennt dafuer keinen
+// Modifier; die Leiste ist UIKit. Der Erscheinungs-Proxy allein reichte nicht -- er gilt nur fuer
+// Leisten, die danach entstehen, und die Leiste war beim ersten Setzen schon gebaut --, deshalb
+// bekommen die Leisten in den offenen Fenstern die Farbe direkt. Die vorhandene Erscheinung wird
+// dabei nur ergaenzt, nicht ersetzt: eine frische wuerde das Aussehen der Leiste mit umstellen.
+// Beim Themenwechsel und immer, wenn ein Punkt erscheint: dann steht die Leiste sicher im
+// Fenster, und die Plakette wird gerade erst gebaut. Einmal sofort, einmal einen Umlauf spaeter.
+private struct TabBadgeTint: ViewModifier {
+    let theme: AppTheme
+    let showsDots: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: theme, initial: true) { _, _ in apply() }
+            .onChange(of: showsDots) { _, _ in apply() }
+    }
+
+    private func apply() {
+        let color = UIColor(theme.primaryAccent)
+        TabBadgeAppearance.apply(color)
+        DispatchQueue.main.async {
+            TabBadgeAppearance.apply(color)
+        }
+    }
+}
+
+@MainActor
+private enum TabBadgeAppearance {
+    static func apply(_ color: UIColor) {
+        UITabBarItem.appearance().badgeColor = color
+
+        let windows = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+        for tabBar in windows.flatMap({ tabBars(in: $0) }) {
+            tabBar.standardAppearance = tinted(tabBar.standardAppearance, color)
+            if let scrollEdge = tabBar.scrollEdgeAppearance {
+                tabBar.scrollEdgeAppearance = tinted(scrollEdge, color)
+            }
+            for item in tabBar.items ?? [] {
+                item.badgeColor = color
+            }
+        }
+    }
+
+    private static func tinted(_ appearance: UITabBarAppearance, _ color: UIColor) -> UITabBarAppearance {
+        let copy = appearance.copy()
+        for layout in [copy.stackedLayoutAppearance, copy.inlineLayoutAppearance, copy.compactInlineLayoutAppearance] {
+            for state in [layout.normal, layout.selected, layout.disabled, layout.focused] {
+                state.badgeBackgroundColor = color
+            }
+        }
+        return copy
+    }
+
+    private static func tabBars(in view: UIView) -> [UITabBar] {
+        if let tabBar = view as? UITabBar { return [tabBar] }
+        return view.subviews.flatMap { tabBars(in: $0) }
     }
 }
 

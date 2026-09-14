@@ -280,7 +280,7 @@ struct FinanceGroupRow: View {
                 if openCount > 0 {
                     Text(openCount == 1 ? String(localized: "1 offene Buchung") : String(format: String(localized: "%lld offene Buchungen"), openCount))
                         .font(.caption)
-                        .foregroundStyle(theme.expenseColor)
+                        .foregroundStyle(theme.primaryAccent)
                 } else {
                     Text("Nichts offen")
                         .font(.caption)
@@ -290,16 +290,20 @@ struct FinanceGroupRow: View {
 
             Spacer()
 
-            FinanceGroupActivityBadge(activity: activity)
-
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(potBalance, format: .currency(code: "EUR"))
-                    .font(.body.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(potBalance < 0 ? theme.expenseColor : .primary)
-                Text("Kasse")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+            // Wartet etwas, steht die Kapsel an der Stelle der Kasse -- beides nebeneinander war
+            // zu viel fuer eine Zeile. Der Kassenstand steht ohnehin in der Gruppe selbst.
+            if activity.isEmpty {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(potBalance, format: .currency(code: "EUR"))
+                        .font(.body.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(potBalance < 0 ? theme.expenseColor : .primary)
+                    Text("Kasse")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                FinanceGroupActivityBadge(activity: activity)
             }
         }
         .padding(.vertical, 4)

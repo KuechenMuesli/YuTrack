@@ -480,9 +480,16 @@ zaehlen nie, und eine nie geoeffnete Gruppe ist neu, nicht voller Ungelesenem (`
   und gehalten, neu nur, wenn ein Abgleich etwas **angewendet** hat (`modelContext.hasChanges`
   vor dem Speichern in beiden Motoren) oder jemand etwas gesehen hat (Uebersicht, Gruppe). Ein
   Punkt, keine Zahl -- die Zahl steht drinnen. `Tab.badge(Text(""))` laesst das System den
-  kleinen Kreis zeichnen; `nil` nimmt ihn weg. **Die Farbe kommt ueber
-  `UITabBarItem.appearance().badgeColor`** (`ContentView`, bei jedem Themenwechsel): SwiftUI hat
-  dafuer keinen Modifier, und Systemrot passte nicht zum Akzent.
+  kleinen Kreis zeichnen; `nil` nimmt ihn weg. **Die Farbe setzt `TabBadgeAppearance`**
+  (`ContentView`): SwiftUI hat dafuer keinen Modifier, und Systemrot passte nicht zum Akzent. Der
+  Erscheinungs-Proxy allein reichte nicht -- er gilt nur fuer Leisten, die danach entstehen --,
+  deshalb bekommen die Leisten in den offenen Fenstern die Farbe direkt, und zwar bei jedem
+  Themenwechsel **und** immer, wenn ein Punkt erscheint (`TabBadgeTint`). Die vorhandene
+  Erscheinung wird dabei kopiert und ergaenzt, nicht ersetzt: eine frische stellte das Aussehen
+  der Leiste mit um.
+- **In der Gruppenuebersicht ersetzt die Kapsel den Kassenstand**, sie steht nicht daneben --
+  beides in einer Zeile war zu viel, und die Kasse steht in der Gruppe selbst. **Offene
+  Buchungen tragen den Akzent, nicht die Ausgabenfarbe**: Rot las sich als Fehler.
 
 ### Neue Artikel im laufenden Einkauf
 

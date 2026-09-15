@@ -500,7 +500,7 @@ struct FinanceView: View {
 
     private func deleteTransactions(_ transactions: [Transaction]) {
         for transaction in transactions {
-            modelContext.delete(transaction)
+            FinanceTrash.moveToTrash(transaction, in: modelContext)
         }
         persistChanges()
     }
@@ -692,6 +692,7 @@ struct FinanceView: View {
             FinanceBudgetLink()
             FinanceGroupLink()
             FinanceGroupPinnedRows()
+            FinanceTrashLink()
         }
         // Sonst steht der uebliche Abschnittsabstand zwischen der Zeile und dem Diagramm
         // darunter -- fuer eine einzelne Zeile ist das zu viel Luft.

@@ -588,7 +588,8 @@ final class ShoppingSyncEngine {
         let allItems = (try? modelContext.fetch(FetchDescriptor<ShoppingListItem>())) ?? []
         // Was unter "Zuletzt gelöscht" liegt, gilt fuer den Abgleich als weg: es bekommt auf dem
         // Server den Grabstein und kommt erst zurueck, wenn es hier zurueckgeholt wird.
-        let localItems = allItems.filter { $0.deletedAt == nil && ($0.list.map { lists[$0.id] != nil } ?? false) }
+        let itemsInScope = allItems.filter { $0.list.map { lists[$0.id] != nil } ?? false }
+        let localItems = itemsInScope.filter { $0.deletedAt == nil }
         let itemsByID = Dictionary(localItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         // Nachgeschlagen wird ueber **alle** Artikel, nicht nur ueber die der abgeglichenen
@@ -609,7 +610,11 @@ final class ShoppingSyncEngine {
             remotelyDeleted: Set(remoteItems.filter(\.isDeleted).map(\.id))
         )
 
-        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: itemsByID.count, remoteCount: remoteByID.count) else {
+        // Die Bremse zaehlt **mit** "Zuletzt gelöscht": nach einem Einkauf, bei dem alles abgehakt
+        // wurde, zaehlt kein Artikel mehr als vorhanden, liegt aber noch da -- das ist kein
+        // verlorener Bestand, sondern genau die Loeschung, die zum Server soll. Verloren waere er
+        // erst, wenn auch die zuletzt geloeschten fehlen.
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: itemsInScope.count, remoteCount: remoteByID.count) else {
             print("[YuTrack] Abgleich Einkauf angehalten: haette alle Artikel geloescht")
             return
         }

@@ -341,9 +341,10 @@ final class FinanceSyncEngine {
             state.transactions[id] = Self.fingerprint(of: payload)
         }
 
+        // Was ein anderes Geraet geloescht hat, landet auch hier unter "Zuletzt gelöscht".
         for id in plan.deleteLocally {
             guard let transaction = byID[id] else { continue }
-            modelContext.delete(transaction)
+            FinanceTrash.moveToTrash(transaction, in: modelContext)
             state.transactions[id] = nil
         }
 

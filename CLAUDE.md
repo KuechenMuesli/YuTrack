@@ -2199,7 +2199,19 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   filtert `deletedAt == nil` -- `list.items` und ein nackter `FetchDescriptor<ShoppingListItem>`
   enthalten auch die zuletzt gelöschten. Bewusst **nicht** gefiltert wird, wo gelöschte Artikel
   Wissen sind: Wortschatz für Diktat und Siri, Kategorie-Lernen, Bild-Aufräumen, Migrationen.
-  Aufgeräumt wird beim Start (`ShoppingRecentlyDeleted.purgeExpired`), nach 30 Tagen.
+  Aufgeräumt wird beim Start (`ShoppingRecentlyDeleted.purgeExpired`), nach 30 Tagen
+  (`RecentlyDeletedPolicy.retention`, gilt für alle Bereiche).
+- **Gelöschte Buchungen liegen als Schnappschuss in `FinanceTrashEntry`, nicht als Zeile mit
+  `deletedAt`.** An `Transaction` hängen Dutzende Abfragen, Aggregate, Budgets und Prädikate an
+  der Grenze des Typecheckers -- jede müsste `deletedAt == nil` mitführen, und die erste
+  vergessene zeigte Gelöschtes im Saldo. Deshalb friert `FinanceTrash.moveToTrash` die Buchung
+  samt Belegen (und bei Gruppenbuchungen samt Anteilen) als JSON ein und löscht sie wie bisher;
+  der Abgleich setzt den Grabstein wie immer. `restore` legt sie mit **derselben Kennung** wieder
+  an -- der Planer sieht "hier da, dort Grabstein, nicht bekannt" und hebt den Grabstein auf.
+  Beide Engines legen auch fremde Löschungen (`plan.deleteLocally`) in den Papierkorb, damit
+  jedes Gerät zurückholen kann. Sichtbar in der Finanzübersicht (`FinanceTrashLink`), nur wenn
+  etwas drin ist. **Nicht** in den Papierkorb gehen die Aufräumwerkzeuge mit eigener Rückfrage
+  (Buchungen nach Zeitraum löschen, Duplikate) -- dort ist die Menge der Zweck.
 - `YuTrackTests` enthält aktuell nur ein Debug-Dump-Testchen, keine echte Suite.
 
 ## Git

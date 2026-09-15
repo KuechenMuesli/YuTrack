@@ -82,6 +82,23 @@ enum AppTheme: String, CaseIterable, Codable, Identifiable {
     var destructiveColor: Color { .red }
 }
 
+// Das Minus am Ende einer Zeile, das genau diese Zeile aus einer bearbeitbaren Liste nimmt
+// (Erinnerungen, Zeitraeume, Wortfilter). Dasselbe Rot wie `DestructiveRowButton`, aus demselben
+// Grund von Hand gesetzt.
+struct RemoveRowButton: View {
+    var systemImage = "minus.circle.fill"
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .foregroundStyle(AppTheme.standard.destructiveColor)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Entfernen")
+    }
+}
+
 // Ein zerstoerender Knopf in einer Formularzeile. `role: .destructive` faerbt hier nichts rot:
 // `ContentView` legt den Theme-Akzent ueber die ganze Oberflaeche, und ein `Button` faerbt sein
 // Label damit **selbst** ein -- was von aussen darueberliegt (`tint`, `foregroundStyle`, ein

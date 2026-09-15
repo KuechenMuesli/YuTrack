@@ -85,7 +85,7 @@ struct ShoppingListManagementView: View {
                         NavigationLink {
                             ShoppingInviteDetailView(list: list)
                         } label: {
-                            Label("Einladungen", systemImage: "person.badge.plus")
+                            Label("Einladen", systemImage: "person.badge.plus")
                         }
                     }
                 }
@@ -104,7 +104,7 @@ struct ShoppingListManagementView: View {
                     Section {
                         Text(errorMessage)
                             .font(.footnote)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(AppTheme.standard.destructiveColor)
                     }
                 }
             }

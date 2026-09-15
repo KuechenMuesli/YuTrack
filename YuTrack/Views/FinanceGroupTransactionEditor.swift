@@ -225,14 +225,14 @@ struct FinanceGroupTransactionEditor: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle(transaction == nil ? "Buchung" : "Buchung bearbeiten")
+            .navigationTitle(transaction == nil ? "Neue Buchung" : "Buchung bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Abbrechen") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern", action: save)
+                    Button(transaction == nil ? "Hinzufügen" : "Speichern", action: save)
                         .disabled(!canSave)
                 }
             }

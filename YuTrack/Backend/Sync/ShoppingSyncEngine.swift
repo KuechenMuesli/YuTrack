@@ -586,7 +586,9 @@ final class ShoppingSyncEngine {
         let failures = failureCount
 
         let allItems = (try? modelContext.fetch(FetchDescriptor<ShoppingListItem>())) ?? []
-        let localItems = allItems.filter { $0.list.map { lists[$0.id] != nil } ?? false }
+        // Was unter "Zuletzt gelöscht" liegt, gilt fuer den Abgleich als weg: es bekommt auf dem
+        // Server den Grabstein und kommt erst zurueck, wenn es hier zurueckgeholt wird.
+        let localItems = allItems.filter { $0.deletedAt == nil && ($0.list.map { lists[$0.id] != nil } ?? false) }
         let itemsByID = Dictionary(localItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         // Nachgeschlagen wird ueber **alle** Artikel, nicht nur ueber die der abgeglichenen
@@ -636,6 +638,7 @@ final class ShoppingSyncEngine {
             item.unit = ShoppingUnit.canonical(payload.unit ?? ShoppingUnit.defaultUnit)
             item.categoryName = payload.categoryName
             item.isCompleted = payload.isCompleted
+            item.deletedAt = nil
             // Wer den Artikel angelegt hat, kommt vom Server und wird nie ueberschrieben -- die
             // Spalte aendert sich beim Bearbeiten ohnehin nicht.
             if item.addedByUserRecordName == nil {
@@ -647,9 +650,11 @@ final class ShoppingSyncEngine {
             state.items[id] = Self.fingerprint(of: payload)
         }
 
+        // Nicht entfernt, sondern nach "Zuletzt gelöscht": was jemand anderes vom Zettel nimmt,
+        // laesst sich hier genauso zurueckholen wie das Eigene.
         for id in plan.deleteLocally {
             guard let item = itemsByID[id] else { continue }
-            modelContext.delete(item)
+            ShoppingRecentlyDeleted.moveToTrash(item)
             state.items[id] = nil
         }
 

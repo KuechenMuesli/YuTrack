@@ -166,7 +166,7 @@ struct AddShoppingListItemIntent: AppIntent {
         var updatedItems = (try? context.fetch(
             FetchDescriptor<ShoppingListItem>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
         )) ?? []
-        updatedItems = updatedItems.filter { $0.list?.id == listID }
+        updatedItems = updatedItems.filter { $0.list?.id == listID && $0.deletedAt == nil }
 
         if !updatedItems.isEmpty {
             let categoryOrder = categories.map(\.name)

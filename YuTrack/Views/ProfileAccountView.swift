@@ -127,7 +127,7 @@ struct ProfileAccountView: View {
             }
 
             Section {
-                Button("Account löschen", role: .destructive) {
+                DestructiveRowButton(title: "Account löschen") {
                     showingDeleteConfirmation = true
                 }
                 .disabled(controller.isWorking)
@@ -408,7 +408,7 @@ private struct PasswordChangeView: View {
             if let errorMessage = controller.errorMessage {
                 Section {
                     Text(errorMessage)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(AppTheme.standard.destructiveColor)
                 }
             }
         }
@@ -445,7 +445,7 @@ struct NewPasswordSheet: View {
                 if let errorMessage = controller.errorMessage {
                     Section {
                         Text(errorMessage)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(AppTheme.standard.destructiveColor)
                     }
                 }
             }
@@ -457,7 +457,7 @@ struct NewPasswordSheet: View {
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
+                    Button("Speichern") {
                         Task { await controller.updatePassword(password) }
                     }
                     .disabled(!isValid || controller.isWorking)
@@ -513,7 +513,7 @@ private struct GuestUpgradeView: View {
             } footer: {
                 if SignUpForm.showsMismatch(password: password, repeatPassword: repeatedPassword) {
                     Text("Die Passwörter stimmen nicht überein.")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(AppTheme.standard.destructiveColor)
                 }
             }
 
@@ -534,7 +534,7 @@ private struct GuestUpgradeView: View {
                 Section {
                     Text(errorMessage)
                         .font(.footnote)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(AppTheme.standard.destructiveColor)
                 }
             }
         }

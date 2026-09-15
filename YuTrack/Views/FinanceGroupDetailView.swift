@@ -359,20 +359,9 @@ struct FinanceGroupDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button {
+                FinanceFilterToolbarButton(isActive: filterState.isActive, accent: theme.primaryAccent) {
                     showingAdvancedFilters = true
-                } label: {
-                    Image(systemName: "line.3.horizontal.decrease")
-                        .overlay(alignment: .topTrailing) {
-                            if filterState.isActive {
-                                Circle()
-                                    .fill(theme.primaryAccent)
-                                    .frame(width: 6, height: 6)
-                                    .offset(x: 5, y: -4)
-                            }
-                        }
                 }
-                .accessibilityLabel("Filter")
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {

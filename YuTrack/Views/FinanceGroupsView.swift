@@ -320,10 +320,8 @@ private struct FinanceGroupNewSheet: View {
 
     @State private var name = ""
     @State private var emoji = "👥"
-    @State private var code = ""
     @State private var isJoining = false
     @State private var errorMessage: String?
-    @State private var autoAttemptedCode: String?
     @FocusState private var nameFocused: Bool
 
     private var backend: BackendEnvironment { .shared }
@@ -351,33 +349,14 @@ private struct FinanceGroupNewSheet: View {
                     }
                 }
 
-                Section {
-                    HStack {
-                        TextField("Sechsstelliger Code", text: $code)
-                            .keyboardType(.numberPad)
-                            .font(.system(.title3, design: .rounded, weight: .semibold))
-                            .monospacedDigit()
-                            .onChange(of: code) { _, newValue in
-                                let digits = String(InviteCode.digits(from: newValue).prefix(6))
-                                if digits != newValue { code = digits }
-                                guard digits.count == 6, autoAttemptedCode != digits else { return }
-                                autoAttemptedCode = digits
-                                Task { await join(reporting: false) }
-                            }
-                        if isJoining {
-                            ProgressView()
-                        }
-                    }
-                    Button {
-                        Task { await join(reporting: true) }
-                    } label: {
-                        Label("Gruppe beitreten", systemImage: "person.badge.plus")
-                    }
-                    .disabled(code.count != 6 || isJoining || !backend.isConfigured)
-                } header: {
-                    Text("Bestehender Gruppe beitreten")
-                } footer: {
-                    Text("Den Code bekommst du vom Eigentümer der Gruppe.")
+                InviteCodeJoinSection(
+                    header: "Einer Gruppe beitreten",
+                    footer: "Wer dir eine Gruppe freigibt, schickt dir einen Link oder einen sechsstelligen Code. Beides gehört hier hinein.",
+                    joinTitle: "Gruppe beitreten",
+                    isJoining: isJoining,
+                    isAvailable: backend.isConfigured
+                ) { code, silently in
+                    Task { await join(code: code, reporting: !silently) }
                 }
 
                 if !canCreate {
@@ -388,7 +367,7 @@ private struct FinanceGroupNewSheet: View {
                     }
                 }
             }
-            .navigationTitle("Gruppe")
+            .navigationTitle(canCreate ? "Neue Gruppe" : "Gruppe beitreten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -396,7 +375,7 @@ private struct FinanceGroupNewSheet: View {
                 }
                 if canCreate {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Anlegen", action: createGroup)
+                        Button("Hinzufügen", action: createGroup)
                             .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
@@ -426,7 +405,7 @@ private struct FinanceGroupNewSheet: View {
         dismiss()
     }
 
-    private func join(reporting: Bool) async {
+    private func join(code: String, reporting: Bool) async {
         guard !isJoining else { return }
         isJoining = true
         defer { isJoining = false }

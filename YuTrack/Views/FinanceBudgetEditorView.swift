@@ -124,11 +124,11 @@ struct FinanceBudgetEditorView: View {
 
                 if budget != nil {
                     Section {
-                        Button("Budget löschen", role: .destructive, action: deleteBudget)
+                        DestructiveRowButton(title: "Budget löschen", action: deleteBudget)
                     }
                 }
             }
-            .navigationTitle(budget == nil ? "Budget erstellen" : "Budget bearbeiten")
+            .navigationTitle(budget == nil ? "Neues Budget" : "Budget bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -219,13 +219,7 @@ private struct FinanceBudgetLimitEditor: View {
                 CentAmountInput(cents: centsBinding(at: index), fontSize: 22, autoFocus: false)
                     .fixedSize()
 
-                Button {
-                    remove(at: index)
-                } label: {
-                    Image(systemName: "minus.circle.fill")
-                        .foregroundStyle(.red)
-                }
-                .buttonStyle(.borderless)
+                RemoveRowButton { remove(at: index) }
                 .accessibilityLabel("Betrag entfernen")
             }
         }
@@ -303,13 +297,7 @@ private struct FinanceBudgetTitleFilterEditor: View {
                     .textInputAutocapitalization(.never)
                     .focused($focusedIndex, equals: index)
 
-                Button {
-                    remove(at: index)
-                } label: {
-                    Image(systemName: "minus.circle.fill")
-                        .foregroundStyle(.red)
-                }
-                .buttonStyle(.borderless)
+                RemoveRowButton { remove(at: index) }
                 .accessibilityLabel("Wortfilter entfernen")
             }
         }

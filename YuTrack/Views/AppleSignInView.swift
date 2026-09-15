@@ -124,7 +124,7 @@ private struct AppleSignInScreen: View {
                     if let errorMessage = controller.errorMessage {
                         Text(errorMessage)
                             .font(.footnote)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(AppTheme.standard.destructiveColor)
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: 320)
                             .padding(.top, 16)
@@ -373,7 +373,7 @@ private struct EmailPasswordView: View {
             if SignUpForm.showsMismatch(password: password, repeatPassword: repeatPassword) {
                 Text("Die beiden Passwörter sind nicht gleich.")
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(AppTheme.standard.destructiveColor)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -507,7 +507,7 @@ private struct EmailPasswordView: View {
         if let errorMessage = controller.errorMessage {
             Text(errorMessage)
                 .font(.footnote)
-                .foregroundStyle(.red)
+                .foregroundStyle(AppTheme.standard.destructiveColor)
                 .multilineTextAlignment(.center)
         }
 
@@ -638,7 +638,7 @@ private struct GuestJoinView: View {
                     Section {
                         Text(errorMessage)
                             .font(.footnote)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(AppTheme.standard.destructiveColor)
                     }
                 }
             }

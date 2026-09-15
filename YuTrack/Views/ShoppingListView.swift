@@ -50,8 +50,7 @@ struct ShoppingListView: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
 
     @State private var showingLayoutsSheet = false
-    @State private var showingNewLayoutAlert = false
-    @State private var newLayoutName = ""
+    @State private var showingNewLayoutSheet = false
 
     // Which list is open is decided a level up (ShoppingListsHomeView); this
     // screen only owns which LAYOUT that list currently uses.
@@ -78,7 +77,11 @@ struct ShoppingListView: View {
     }
 
     private var items: [ShoppingListItem] {
-        allItems.filter { $0.list?.id == list.id }
+        allItems.filter { $0.list?.id == list.id && $0.deletedAt == nil }
+    }
+
+    private var recentlyDeletedCount: Int {
+        allItems.reduce(0) { $0 + ($1.list?.id == list.id && $1.deletedAt != nil ? 1 : 0) }
     }
 
     private var categoryRules: [ShoppingCategoryRule] {
@@ -90,6 +93,7 @@ struct ShoppingListView: View {
     @State private var quantity: Double? = 1
     @State private var selectedUnit = ShoppingUnit.defaultUnit
     @State private var showingImportSheet = false
+    @State private var showingRecentlyDeleted = false
     @State private var showingVoiceInput = false
     @State private var showingPhotoCapture = false
     @State private var photoForNewItem: ShoppingPhotoDraft?
@@ -235,6 +239,11 @@ struct ShoppingListView: View {
                     importItems(text: text)
                 }
             }
+            .sheet(isPresented: $showingRecentlyDeleted) {
+                ShoppingRecentlyDeletedView(list: list, canEdit: canEdit) {
+                    notifyShareOfLocalChange("Artikel zurueckgeholt")
+                }
+            }
             .sheet(isPresented: $showingVoiceInput) {
                 ShoppingVoiceInputView { parsedItems in
                     importParsedItems(parsedItems)
@@ -248,10 +257,8 @@ struct ShoppingListView: View {
             .sheet(item: $previewedImageItem) { item in
                 ShoppingItemImageViewer(item: item)
             }
-            .alert("Neues Layout", isPresented: $showingNewLayoutAlert) {
-                TextField("Layoutname", text: $newLayoutName)
-                Button("Abbrechen", role: .cancel) { newLayoutName = "" }
-                Button("Erstellen") { createAndAssignNewLayout() }
+            .sheet(isPresented: $showingNewLayoutSheet) {
+                ShoppingNewLayoutSheet { name in createAndAssignNewLayout(named: name) }
             }
             .task {
                 seedDefaultCategoriesIfNeeded()
@@ -373,7 +380,7 @@ struct ShoppingListView: View {
                 Divider()
 
                 Button {
-                    showingNewLayoutAlert = true
+                    showingNewLayoutSheet = true
                 } label: {
                     Label("Neues Layout", systemImage: "plus")
                 }
@@ -392,7 +399,7 @@ struct ShoppingListView: View {
             Button {
                 showingInviteSheet = true
             } label: {
-                Label("Liste verwalten", systemImage: "slider.horizontal.3")
+                Label("Liste verwalten", systemImage: "person.2")
             }
 
             Divider()
@@ -408,6 +415,14 @@ struct ShoppingListView: View {
             ShareLink(item: exportText) {
                 Label("Liste als Text teilen", systemImage: "square.and.arrow.up")
             }
+        }
+
+        Divider()
+
+        Button {
+            showingRecentlyDeleted = true
+        } label: {
+            Label(recentlyDeletedCount > 0 ? "Zuletzt gelöscht (\(recentlyDeletedCount))" : "Zuletzt gelöscht", systemImage: "trash")
         }
     }
 
@@ -737,7 +752,7 @@ struct ShoppingListView: View {
 
     private func deleteItem(_ item: ShoppingListItem) {
         guard canEdit else { return }
-        modelContext.delete(item)
+        ShoppingRecentlyDeleted.moveToTrash(item)
         notifyShareOfLocalChange("Artikel geloescht")
     }
 
@@ -892,7 +907,7 @@ struct ShoppingListView: View {
         let boughtSomething = !completedItems.isEmpty
 
         for item in completedItems {
-            modelContext.delete(item)
+            ShoppingRecentlyDeleted.moveToTrash(item)
         }
         notifyShareOfLocalChange("Einkauf beendet")
         shoppingSession.end()
@@ -938,16 +953,8 @@ struct ShoppingListView: View {
         #endif
     }
 
-    private func createAndAssignNewLayout() {
-        let trimmed = newLayoutName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        let layout = ShoppingLayout(name: trimmed)
-        modelContext.insert(layout)
-        for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
-            modelContext.insert(ShoppingCategory(name: name, sortOrder: index, layout: layout))
-        }
-        newLayoutName = ""
-        switchLayout(to: layout)
+    private func createAndAssignNewLayout(named name: String) {
+        switchLayout(to: ShoppingLayout.makeWithDefaultCategories(name: name, in: modelContext))
     }
 
     private func switchLayout(to newLayout: ShoppingLayout) {
@@ -967,9 +974,7 @@ struct ShoppingListView: View {
 
     private func seedDefaultCategoriesIfNeeded() {
         guard categories.isEmpty, let layout = selectedLayout else { return }
-        for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
-            modelContext.insert(ShoppingCategory(name: name, sortOrder: index, layout: layout))
-        }
+        ShoppingLayout.seedDefaultCategories(into: layout, context: modelContext)
     }
 
     private func seedFallbackCategoryIfNeeded() {
@@ -2119,7 +2124,7 @@ private struct ShoppingCategoryListEditor: View {
                             if isDuplicateName(category) {
                                 Text("Name bereits vergeben")
                                     .font(.caption2)
-                                    .foregroundStyle(.red)
+                                    .foregroundStyle(AppTheme.standard.destructiveColor)
                             }
                         }
                     }
@@ -2467,11 +2472,7 @@ enum ShoppingLayoutRefiler {
         )) ?? []).filter { $0.layout?.id == layout.id }
 
         if targetCategories.isEmpty {
-            for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
-                let category = ShoppingCategory(name: name, sortOrder: index, layout: layout)
-                context.insert(category)
-                targetCategories.append(category)
-            }
+            targetCategories = ShoppingLayout.seedDefaultCategories(into: layout, context: context)
         }
 
         var targetNames = targetCategories.map(\.name)
@@ -2879,7 +2880,6 @@ private struct SwipeToDeleteView<Content: View>: View {
 
     @State private var offset: CGFloat = 0
     @State private var didTriggerDeleteFeedback = false
-    @State private var isConfirmingDelete = false
 
     private let deleteThreshold: CGFloat = 80
 
@@ -2908,7 +2908,7 @@ private struct SwipeToDeleteView<Content: View>: View {
             // blitzte sie bei jedem Ein- und Ausblenden auf -- etwa beim Ab- und Enthaken, wo die
             // Zeile die Flaeche waehrend der Animation nicht mehr vollstaendig verdeckt.
             if offset < 0 {
-                Color.red
+                AppTheme.standard.destructiveColor
                 Image(systemName: "trash")
                     .foregroundColor(.white)
                     .padding(.trailing, 20)
@@ -2936,31 +2936,17 @@ private struct SwipeToDeleteView<Content: View>: View {
                                 return
                             }
 
-                            // Die Zeile bleibt stehen, wo der Finger sie gelassen hat. Faehrt sie
-                            // fuer die Rueckfrage zurueck und danach noch einmal hinaus, sieht
-                            // dieselbe Geste zweimal aus -- so haelt sie an und laeuft von dort
-                            // weiter oder zurueck.
+                            // Keine Rueckfrage mehr: der Artikel landet unter "Zuletzt gelöscht"
+                            // und laesst sich von dort zurueckholen.
                             offset = value.translation.width
-                            isConfirmingDelete = true
+                            performDeletion()
                         } : nil
                 )
         }
         .clipped()
-        .alert(confirmationTitle, isPresented: $isConfirmingDelete) {
-            Button("Löschen", role: .destructive, action: confirmDeletion)
-            Button("Abbrechen", role: .cancel) {
-                withAnimation(.spring()) { offset = 0 }
-            }
-        }
     }
 
-    private var confirmationTitle: String {
-        guard let name, !name.isEmpty else { return String(localized: "Artikel löschen?") }
-        return String(format: String(localized: "„%@“ löschen?"), name)
-    }
-
-    // Weiter von dort, wo die Zeile haengengeblieben ist -- nicht von vorn.
-    private func confirmDeletion() {
+    private func performDeletion() {
         withAnimation(.easeOut(duration: 0.2)) {
             offset = -screenWidth
         }
@@ -3035,7 +3021,7 @@ struct ShoppingLayoutsView: View {
             List {
                 Section("Neues Layout") {
                     HStack {
-                        TextField("Layout Name", text: $newLayoutName)
+                        TextField("Layoutname", text: $newLayoutName)
                             .onSubmit { addLayout() }
                         Button("Hinzufügen") { addLayout() }
                             .disabled(newLayoutName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -3138,12 +3124,7 @@ struct ShoppingLayoutsView: View {
         let name = newLayoutName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
 
-        let newLayout = ShoppingLayout(name: name)
-        modelContext.insert(newLayout)
-
-        for (index, catName) in ShoppingCategoryDefaults.names.enumerated() {
-            modelContext.insert(ShoppingCategory(name: catName, sortOrder: index, layout: newLayout))
-        }
+        ShoppingLayout.makeWithDefaultCategories(name: name, in: modelContext)
 
         // Same reason as addCategory(): flush now so the new row appears
         // immediately on the Enter path too, not at the next autosave.
@@ -3182,7 +3163,7 @@ private struct ShoppingLayoutDetailView: View {
 
     var body: some View {
         List {
-            Section("Layout Name") {
+            Section("Layoutname") {
                 TextField("Name", text: $layout.name)
             }
 
@@ -3237,18 +3218,11 @@ struct ShoppingListEditorView: View {
     @State private var emoji: String
     @State private var selectedLayoutID: UUID?
     @State private var selectedFinanceCategoryName: String?
-    @State private var showingNewLayoutAlert = false
-    @State private var newLayoutName = ""
+    @State private var showingNewLayoutSheet = false
     @State private var showingDeleteConfirmation = false
-    // Nur Ziffern, hoechstens sechs. Die Luecke ist Anzeige und steht in `inviteFieldText`.
-    @State private var inviteInput = ""
     @State private var isJoining = false
     @State private var joinErrorMessage: String?
     @State private var leaveErrorMessage: String?
-    @State private var pasteFailed = false
-    // Ein Fehlversuch zaehlt beim Server gegen die Bremse. Derselbe Code wird deshalb nicht
-    // zweimal von selbst probiert -- nur auf ausdruecklichen Druck.
-    @State private var autoAttemptedCode: String?
 
     init(mode: ShoppingListEditorMode, onSave: @escaping (UUID) -> Void = { _ in }) {
         self.mode = mode
@@ -3327,8 +3301,8 @@ struct ShoppingListEditorView: View {
                                 Text(layout.name).tag(Optional(layout.id))
                             }
                         }
-                        Button("Neues Layout erstellen...") {
-                            showingNewLayoutAlert = true
+                        Button("Neues Layout…") {
+                            showingNewLayoutSheet = true
                         }
                     } footer: {
                         Text("Legt fest, welche Kategorien und deren Reihenfolge diese Liste verwendet.")
@@ -3381,7 +3355,7 @@ struct ShoppingListEditorView: View {
                 }
                 if canCreate {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Sichern") { save() }
+                        Button(isEditing ? "Speichern" : "Hinzufügen") { save() }
                             .disabled(!canSave)
                     }
                 }
@@ -3391,10 +3365,8 @@ struct ShoppingListEditorView: View {
                     selectedLayoutID = layouts.first?.id
                 }
             }
-            .alert("Neues Layout", isPresented: $showingNewLayoutAlert) {
-                TextField("Layoutname", text: $newLayoutName)
-                Button("Abbrechen", role: .cancel) { newLayoutName = "" }
-                Button("Erstellen") { createLayout() }
+            .sheet(isPresented: $showingNewLayoutSheet) {
+                ShoppingNewLayoutSheet { name in createLayout(named: name) }
             }
             .alert("Beitreten nicht möglich", isPresented: joinErrorBinding) {
                 Button("OK", role: .cancel) {}
@@ -3432,73 +3404,14 @@ struct ShoppingListEditorView: View {
     }
 
     private var joinSection: some View {
-        Section {
-            HStack {
-                // Zifferntastatur: der Code besteht aus sechs Ziffern, und ein Link kommt ueber
-                // den Einfuegen-Knopf herein, nicht ueber die Tastatur.
-                TextField("Sechsstelliger Code", text: inviteFieldText)
-                    .keyboardType(.numberPad)
-                    .font(.system(.body, design: .rounded))
-                    .monospacedDigit()
-                    .onSubmit { join(silently: false) }
-
-                PasteButton(payloadType: String.self) { strings in
-                    paste(strings.first)
-                }
-                .labelStyle(.iconOnly)
-                .buttonBorderShape(.capsule)
-            }
-
-            // Ohne diesen Hinweis tut ein Einfuegen, das keinen Code enthaelt, sichtbar gar nichts.
-            // Beim Tippen steht er nicht da: eine halb eingegebene Zahl ist kein Fehler.
-            if pasteFailed {
-                Label("Das ergibt keinen Code. Sechs Ziffern oder ein Einladungslink.", systemImage: "exclamationmark.circle")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-
-            Button {
-                join(silently: false)
-            } label: {
-                if isJoining {
-                    ProgressView()
-                } else {
-                    Label("Liste beitreten", systemImage: "person.badge.plus")
-                }
-            }
-            .disabled(isJoining || InviteCode.extract(from: inviteInput) == nil)
-        } header: {
-            Text("Geteilte Liste")
-        } footer: {
-            Text("Wer dir eine Liste freigibt, schickt dir einen Link oder einen sechsstelligen Code. Beides gehört hier hinein.")
+        InviteCodeJoinSection(
+            header: "Einer Liste beitreten",
+            footer: "Wer dir eine Liste freigibt, schickt dir einen Link oder einen sechsstelligen Code. Beides gehört hier hinein.",
+            joinTitle: "Liste beitreten",
+            isJoining: isJoining
+        ) { code, silently in
+            join(code: code, silently: silently)
         }
-        // Sobald die sechste Ziffer steht, wird es versucht -- ohne dass jemand noch einen Knopf
-        // sucht. Geht es schief, bleibt die Maske stehen und sagt nichts: wer gerade tippt, hat
-        // sich vielleicht nur vertippt, und ein Fehler mitten in der Eingabe waere im Weg.
-        .onChange(of: inviteInput) { _, _ in
-            pasteFailed = false
-            guard let code = InviteCode.extract(from: inviteInput), code != autoAttemptedCode else { return }
-            autoAttemptedCode = code
-            join(silently: true)
-        }
-    }
-
-    // Ziffern hinein, Luecke heraus: gespeichert wird der Code ohne Luecke, im Feld steht er mit.
-    private var inviteFieldText: Binding<String> {
-        Binding(
-            get: { InviteCode.spaced(inviteInput) },
-            set: { inviteInput = InviteCode.digits(from: $0) }
-        )
-    }
-
-    // Eingefuegt wird meist ein Link, nicht eine Zahl -- deshalb erst herausloesen, dann ins Feld.
-    private func paste(_ text: String?) {
-        guard let text, let code = InviteCode.extract(from: text) else {
-            pasteFailed = true
-            return
-        }
-        pasteFailed = false
-        inviteInput = code
     }
 
     private var joinErrorBinding: Binding<Bool> {
@@ -3509,8 +3422,8 @@ struct ShoppingListEditorView: View {
         Binding(get: { leaveErrorMessage != nil }, set: { if !$0 { leaveErrorMessage = nil } })
     }
 
-    private func join(silently: Bool) {
-        guard let code = InviteCode.extract(from: inviteInput), !isJoining else { return }
+    private func join(code: String, silently: Bool) {
+        guard !isJoining else { return }
 
         isJoining = true
         Task {
@@ -3529,16 +3442,8 @@ struct ShoppingListEditorView: View {
         }
     }
 
-    private func createLayout() {
-        let trimmed = newLayoutName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        let layout = ShoppingLayout(name: trimmed)
-        modelContext.insert(layout)
-        for (index, catName) in ShoppingCategoryDefaults.names.enumerated() {
-            modelContext.insert(ShoppingCategory(name: catName, sortOrder: index, layout: layout))
-        }
-        selectedLayoutID = layout.id
-        newLayoutName = ""
+    private func createLayout(named name: String) {
+        selectedLayoutID = ShoppingLayout.makeWithDefaultCategories(name: name, in: modelContext).id
     }
 
     private func save() {
@@ -3634,6 +3539,7 @@ struct ShoppingListsHomeView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var editingList: ShoppingList?
     @State private var sharingList: ShoppingList?
+    @Environment(EntitlementController.self) private var entitlement
     @State private var showingNewListSheet = false
     @State private var blockedDeletionMessage: String?
     // Eine beigetretene Liste steht erst nach dem Abgleich im Speicher, und `@Query` holt sie
@@ -3663,7 +3569,7 @@ struct ShoppingListsHomeView: View {
         for list in lists {
             ShoppingUnreadStore.seedIfNeeded(listID: list.id)
             let entries = allItemsForBadges
-                .filter { $0.list?.id == list.id }
+                .filter { $0.list?.id == list.id && $0.deletedAt == nil }
                 .map {
                     ShoppingUnread.Entry(
                         createdAt: $0.createdAt,
@@ -3735,7 +3641,7 @@ struct ShoppingListsHomeView: View {
               let activeList = lists.first(where: { $0.id == activeListID })
         else { return }
 
-        let items = activeList.items
+        let items = activeList.activeItems
         let categoryOrder = (activeList.layout?.categories ?? [])
             .sorted { $0.sortOrder < $1.sortOrder }
             .map(\.name)
@@ -3772,8 +3678,6 @@ struct ShoppingListsHomeView: View {
                         .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 380)
                         .toolbar(removing: .sidebarToggle)
                         .toolbar(.hidden, for: .navigationBar)
-                        .safeAreaInset(edge: .top) { sidebarHeader }
-                        .ignoresSafeArea(.container, edges: .top)
                 } detail: {
                     NavigationStack {
                         detailColumn
@@ -3919,6 +3823,14 @@ struct ShoppingListsHomeView: View {
                 }
             }
             .onMove(perform: moveLists)
+
+            Section {
+                Button {
+                    showingNewListSheet = true
+                } label: {
+                    Label(entitlement.allows(.ownShoppingLists) ? "Liste anlegen oder beitreten" : "Liste beitreten", systemImage: "plus.circle")
+                }
+            }
         }
         // Eine leere Geste sah aus wie eine, die etwas tut.
         .refreshable {
@@ -3928,31 +3840,6 @@ struct ShoppingListsHomeView: View {
         // draengt die Listen nach unten. Auf dem iPhone ist sie dagegen die einzige Beschriftung
         // des Bildschirms -- dort ausdruecklich gross, weil der Standardwert vom Umfeld abhaengt.
         .navigationTitle("Meine Listen")
-
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    showingNewListSheet = true
-                } label: {
-                    Image(systemName: "plus")
-                }
-            }
-        }
-    }
-
-    private var sidebarHeader: some View {
-        HStack {
-            Spacer(minLength: 0)
-            Button {
-                showingNewListSheet = true
-            } label: {
-                Image(systemName: "plus")
-                    .font(.title3)
-                    .frame(width: 44, height: 44)
-            }
-            .accessibilityLabel("Neue Liste")
-        }
-        .padding(.trailing, 8)
     }
 
     @ViewBuilder
@@ -4212,4 +4099,50 @@ func requestSiriAccessIfNeeded() {
     guard SiriEntitlement.isActive else { return }
     guard INPreferences.siriAuthorizationStatus() == .notDetermined else { return }
     INPreferences.requestSiriAuthorization { _ in }
+}
+
+// Ein Layout braucht nur einen Namen -- aber ein Blatt statt eines `alert` mit Textfeld, damit
+// es aussieht wie jedes andere Anlegen in der App.
+private struct ShoppingNewLayoutSheet: View {
+    let onCreate: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @FocusState private var isNameFocused: Bool
+
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Layoutname", text: $name)
+                        .focused($isNameFocused)
+                        .textInputAutocapitalization(.words)
+                        .submitLabel(.done)
+                        .onSubmit(create)
+                } footer: {
+                    Text("Ein Layout bündelt die Kategorien eines Marktes und ihre Reihenfolge. Es startet mit den Standardkategorien.")
+                }
+            }
+            .navigationTitle("Neues Layout")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Hinzufügen", action: create)
+                        .disabled(trimmedName.isEmpty)
+                }
+            }
+            .onAppear { isNameFocused = true }
+        }
+    }
+
+    private func create() {
+        guard !trimmedName.isEmpty else { return }
+        onCreate(trimmedName)
+        dismiss()
+    }
 }

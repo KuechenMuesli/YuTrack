@@ -292,6 +292,7 @@ struct CalorieView: View {
             recipes: recipes,
             isSearchFocused: $isSearchFocused,
             onScan: requestScannerAccess,
+            onAddManually: openManualProduct,
             onSelectProduct: { selectProduct($0) },
             makeProductFromLog: product(from:),
             makeProductFromRecipe: product(from:),
@@ -333,16 +334,6 @@ struct CalorieView: View {
             // kostet dort nur Hoehe und schiebt sich beim Scrollen ueber den Inhalt.
             .navigationTitle(horizontalSizeClass == .regular ? Text(verbatim: "") : Text("Kalorien & Makros"))
             .navigationBarTitleDisplayMode(horizontalSizeClass == .regular ? .inline : .large)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        openManualProduct()
-                    } label: {
-                        Image(systemName: "square.and.pencil")
-                    }
-                    .accessibilityLabel("Manuell hinzufügen")
-                }
-            }
             // Breit traegt das Protokoll seine eigene Suchleiste, und es ist immer da -- die
             // aeussere haengt deshalb nicht nur an `isJournalActive`, das erst ein `onAppear`
             // setzt. Sonst stuenden beide fuer einen Moment nebeneinander.
@@ -354,6 +345,7 @@ struct CalorieView: View {
                 makeProductFromLog: product(from:),
                 makeProductFromRecipe: product(from:),
                 onScan: requestScannerAccess,
+                onAddManually: openManualProduct,
                 onSelect: selectProduct
             )
             .onChange(of: selectedLogDate) { _, _ in
@@ -402,7 +394,7 @@ struct CalorieView: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Schließen") {
+                            Button("Abbrechen") {
                                 showingScanner = false
                             }
                         }
@@ -1967,6 +1959,7 @@ private struct MealJournalView: View {
     let recipes: [CustomFoodRecipe]
     @Binding var isSearchFocused: Bool
     let onScan: () -> Void
+    let onAddManually: () -> Void
     let onSelectProduct: (ScannedFoodProduct) -> Void
     let makeProductFromLog: (FoodLog) -> ScannedFoodProduct
     let makeProductFromRecipe: (CustomFoodRecipe) -> ScannedFoodProduct
@@ -2110,6 +2103,7 @@ private struct MealJournalView: View {
             makeProductFromLog: makeProductFromLog,
             makeProductFromRecipe: makeProductFromRecipe,
             onScan: onScan,
+            onAddManually: onAddManually,
             onSelect: onSelectProduct
         )
     }
@@ -2724,6 +2718,7 @@ private extension View {
         makeProductFromLog: @escaping (FoodLog) -> ScannedFoodProduct,
         makeProductFromRecipe: @escaping (CustomFoodRecipe) -> ScannedFoodProduct,
         onScan: @escaping () -> Void,
+        onAddManually: @escaping () -> Void,
         onSelect: @escaping (ScannedFoodProduct) -> Void
     ) -> some View {
         modifier(
@@ -2735,6 +2730,7 @@ private extension View {
                 makeProductFromLog: makeProductFromLog,
                 makeProductFromRecipe: makeProductFromRecipe,
                 onScan: onScan,
+                onAddManually: onAddManually,
                 onSelect: onSelect
             )
         )
@@ -2749,6 +2745,7 @@ private struct FoodProductSearchModifier: ViewModifier {
     let makeProductFromLog: (FoodLog) -> ScannedFoodProduct
     let makeProductFromRecipe: (CustomFoodRecipe) -> ScannedFoodProduct
     let onScan: () -> Void
+    let onAddManually: () -> Void
     let onSelect: (ScannedFoodProduct) -> Void
 
     @State private var searchText = ""
@@ -2781,7 +2778,8 @@ private struct FoodProductSearchModifier: ViewModifier {
                         searchText: $searchText,
                         isSearchFocused: $isSearchFocused,
                         isSearching: isSearching,
-                        onScan: onScan
+                        onScan: onScan,
+                        onAddManually: onAddManually
                     )
                 }
             }
@@ -3110,6 +3108,7 @@ private struct FoodSearchBar: View {
     @Binding var isSearchFocused: Bool
     let isSearching: Bool
     let onScan: () -> Void
+    let onAddManually: () -> Void
     
     var body: some View {
         HStack(spacing: InputBarStyle.barSpacing) {
@@ -3142,6 +3141,13 @@ private struct FoodSearchBar: View {
                 isSearchFocused = false
                 onScan()
             }
+            .accessibilityLabel("Barcode scannen")
+
+            AccentCircleButton(systemImage: "plus", accent: theme.primaryAccent) {
+                isSearchFocused = false
+                onAddManually()
+            }
+            .accessibilityLabel("Manuell hinzufügen")
         }
         .inputBarContainer()
     }
@@ -3368,7 +3374,7 @@ private struct LogBatchActionView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Schließen") { dismiss() }
+                    Button("Fertig") { dismiss() }
                 }
             }
         }
@@ -3925,15 +3931,11 @@ private struct FoodMacroDetailView: View {
                         }
 
                         if selectedServingOptionID.hasPrefix("custom-") {
-                            Button(role: .destructive) {
+                            RemoveRowButton(systemImage: "trash") {
                                 if let ruleToDelete = foodServingRules.first(where: { "custom-\($0.id.uuidString)" == selectedServingOptionID }) {
                                     deleteCustomServing(ruleToDelete)
                                 }
-                            } label: {
-                                Image(systemName: "trash")
-                                    .foregroundStyle(.red)
                             }
-                            .buttonStyle(.borderless)
                         }
                     }
 
@@ -4213,11 +4215,7 @@ private struct FoodMacroDetailView: View {
         )) ?? []).filter { $0.layout?.id == layout.id }
 
         if categories.isEmpty {
-            for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
-                let category = ShoppingCategory(name: name, sortOrder: index, layout: layout)
-                modelContext.insert(category)
-                categories.append(category)
-            }
+            categories = ShoppingLayout.seedDefaultCategories(into: layout, context: modelContext)
         } else if !categories.contains(where: { $0.name == ShoppingCategoryDefaults.fallbackName }) {
             let nextSortOrder = (categories.map(\.sortOrder).max() ?? 0) + 1
             let fallback = ShoppingCategory(

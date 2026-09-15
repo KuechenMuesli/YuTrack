@@ -536,11 +536,8 @@ struct SettingsView: View {
                             }
                         }
 
-                        Button(role: .destructive) {
+                        DestructiveRowButton(title: "\(financeDeletionCount) Buchungen löschen", systemImage: "trash") {
                             showingDeleteFinanceTransactionsConfirmation = true
-                        } label: {
-                            Label("\(financeDeletionCount) Buchungen löschen", systemImage: "trash")
-                                .foregroundStyle(.red)
                         }
                         .disabled(financeDeletionCount == 0)
                     }
@@ -1668,7 +1665,7 @@ private struct EditRecurringTransactionView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Schließen") { dismiss() }
+                    Button("Abbrechen") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Speichern") {

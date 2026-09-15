@@ -1720,16 +1720,6 @@
         }
       }
     },
-    "Anlegen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create"
-          }
-        }
-      }
-    },
     "Anmelden" : {
       "localizations" : {
         "en" : {
@@ -1891,17 +1881,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add item"
-          }
-        }
-      }
-    },
-    "Artikel löschen?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete item?"
           }
         }
       }
@@ -2501,16 +2480,6 @@
         }
       }
     },
-    "Bestehender Gruppe beitreten" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Join an existing group"
-          }
-        }
-      }
-    },
     "Betrag" : {
       "localizations" : {
         "en" : {
@@ -2640,16 +2609,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "British"
-          }
-        }
-      }
-    },
-    "Buchung" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Booking"
           }
         }
       }
@@ -2851,17 +2810,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove budget"
-          }
-        }
-      }
-    },
-    "Budget erstellen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create budget"
           }
         }
       }
@@ -3291,16 +3239,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Only the server writes the subscription state, from purchases. To try it out, buy in the sandbox with a sandbox tester; the gate only becomes visible once app_settings.paid_features_enforced is true."
-          }
-        }
-      }
-    },
-    "Den Code bekommst du vom Eigentümer der Gruppe." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You get the code from the group's owner."
           }
         }
       }
@@ -5416,16 +5354,6 @@
         }
       }
     },
-    "Erstellen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create"
-          }
-        }
-      }
-    },
     "Erstellt eine neue Buchung im Finanz-Tracker. Der Buchungstyp legt fest, ob der Wert als Einnahme oder Ausgabe gespeichert wird." : {
       "localizations" : {
         "en" : {
@@ -6199,16 +6127,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yesterday"
-          }
-        }
-      }
-    },
-    "Geteilte Liste" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shared list"
           }
         }
       }
@@ -7547,16 +7465,6 @@
         }
       }
     },
-    "Layout Name" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Layout name"
-          }
-        }
-      }
-    },
     "Layout suchen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8710,16 +8618,6 @@
         }
       }
     },
-    "Neues Layout erstellen..." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create new layout..."
-          }
-        }
-      }
-    },
     "Neues Passwort" : {
       "localizations" : {
         "en" : {
@@ -9868,16 +9766,6 @@
         }
       }
     },
-    "Schließen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Close"
-          }
-        }
-      }
-    },
     "Schranke aktiv" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -9985,16 +9873,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Security"
-          }
-        }
-      }
-    },
-    "Sichern" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Back up"
           }
         }
       }
@@ -11973,6 +11851,193 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The App Store doesn't know these products yet."
+          }
+        }
+      }
+    },
+    "Neues Budget" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New budget"
+          }
+        }
+      }
+    },
+    "Neues Layout…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New layout…"
+          }
+        }
+      }
+    },
+    "Ein Layout bündelt die Kategorien eines Marktes und ihre Reihenfolge. Es startet mit den Standardkategorien." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A layout bundles a store's categories and their order. It starts with the default categories."
+          }
+        }
+      }
+    },
+    "Liste anlegen oder beitreten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create or join a list"
+          }
+        }
+      }
+    },
+    "Einer Liste beitreten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join a list"
+          }
+        }
+      }
+    },
+    "Einer Gruppe beitreten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join a group"
+          }
+        }
+      }
+    },
+    "Wer dir eine Gruppe freigibt, schickt dir einen Link oder einen sechsstelligen Code. Beides gehört hier hinein." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whoever shares a group with you sends a link or a six-digit code. Either goes here."
+          }
+        }
+      }
+    },
+    "Zuletzt gelöscht" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently deleted"
+          }
+        }
+      }
+    },
+    "Zuletzt gelöscht (%lld)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently deleted (%lld)"
+          }
+        }
+      }
+    },
+    "Nichts gelöscht" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing deleted"
+          }
+        }
+      }
+    },
+    "Abgehakte und gelöschte Artikel bleiben hier 30 Tage und lassen sich zurückholen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked-off and deleted items stay here for 30 days and can be brought back."
+          }
+        }
+      }
+    },
+    "Abgehakte und gelöschte Artikel bleiben hier 30 Tage und lassen sich zurückholen. Nach rechts wischen holt zurück, nach links entfernt endgültig." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked-off and deleted items stay here for 30 days and can be brought back. Swipe right to restore, left to delete permanently."
+          }
+        }
+      }
+    },
+    "Alle endgültig löschen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete all permanently"
+          }
+        }
+      }
+    },
+    "Alle %lld Artikel endgültig löschen?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanently delete all %lld items?"
+          }
+        }
+      }
+    },
+    "Endgültig löschen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete permanently"
+          }
+        }
+      }
+    },
+    "Zurückholen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore"
+          }
+        }
+      }
+    },
+    "Gelöscht" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted"
           }
         }
       }

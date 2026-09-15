@@ -48,6 +48,24 @@ class ShoppingLayout {
     }
 }
 
+extension ShoppingLayout {
+    static func makeWithDefaultCategories(name: String, in context: ModelContext) -> ShoppingLayout {
+        let layout = ShoppingLayout(name: name)
+        context.insert(layout)
+        seedDefaultCategories(into: layout, context: context)
+        return layout
+    }
+
+    @discardableResult
+    static func seedDefaultCategories(into layout: ShoppingLayout, context: ModelContext) -> [ShoppingCategory] {
+        ShoppingCategoryDefaults.names.enumerated().map { index, name in
+            let category = ShoppingCategory(name: name, sortOrder: index, layout: layout)
+            context.insert(category)
+            return category
+        }
+    }
+}
+
 @Model
 class ShoppingList {
     var id: UUID = UUID()
@@ -126,6 +144,16 @@ class ShoppingList {
     var items: [ShoppingListItem] {
         get { itemsValue ?? [] }
         set { itemsValue = newValue }
+    }
+
+    // Was auf dem Zettel steht. `items` traegt auch die zuletzt geloeschten -- wer den Zettel
+    // zeichnet, zaehlt oder verschickt, nimmt diese hier.
+    var activeItems: [ShoppingListItem] {
+        items.filter { $0.deletedAt == nil }
+    }
+
+    var recentlyDeletedItems: [ShoppingListItem] {
+        items.filter { $0.deletedAt != nil }
     }
     
     init(
@@ -401,6 +429,9 @@ class ShoppingListItem {
     var categoryName: String = ""
     var isCompleted: Bool = false
     var createdAt: Date = Date()
+    // Gesetzt statt geloescht: der Artikel steht dann unter "Zuletzt gelöscht" und laesst sich
+    // 30 Tage lang zurueckholen. Optional, damit CloudKit das Schema ohne Migration erweitert.
+    var deletedAt: Date?
     @Attribute(.externalStorage) var imageData: Data?
     var imageThumbnailData: Data?
     // Wo das Bild auf dem Server liegt. Gesetzt nach dem Hochladen und beim Empfangen -- ist es
@@ -539,12 +570,7 @@ enum ShoppingDefaultsResolver {
         )) ?? []
 
         if layouts.isEmpty {
-            let defaultLayout = ShoppingLayout(name: "Standard-Layout")
-            context.insert(defaultLayout)
-            for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
-                context.insert(ShoppingCategory(name: name, sortOrder: index, layout: defaultLayout))
-            }
-            layouts.append(defaultLayout)
+            layouts.append(ShoppingLayout.makeWithDefaultCategories(name: "Standard-Layout", in: context))
         }
 
         var lists = (try? context.fetch(

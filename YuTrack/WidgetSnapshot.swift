@@ -308,7 +308,7 @@ enum YuTrackWidgetSnapshotWriter {
 
     @MainActor
     private static func shoppingState(of list: ShoppingList) -> YuTrackWidgetSnapshot.ShoppingState {
-        let items = list.items
+        let items = list.activeItems
         let categoryOrder = (list.layout?.categories ?? [])
             .sorted { $0.sortOrder < $1.sortOrder }
             .map(\.name)

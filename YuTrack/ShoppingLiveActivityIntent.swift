@@ -41,7 +41,7 @@ struct CompleteShoppingLiveActivityItemIntent: LiveActivityIntent {
             var updatedItems = try context.fetch(
                 FetchDescriptor<ShoppingListItem>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
             )
-            updatedItems = updatedItems.filter { $0.list?.id == listID }
+            updatedItems = updatedItems.filter { $0.list?.id == listID && $0.deletedAt == nil }
             
             var categories = try context.fetch(
                 FetchDescriptor<ShoppingCategory>(sortBy: [SortDescriptor(\.sortOrder)])

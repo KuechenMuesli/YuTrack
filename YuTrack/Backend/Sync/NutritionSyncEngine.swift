@@ -257,9 +257,10 @@ final class NutritionSyncEngine {
             state.foodLogs[id] = Self.fingerprint(of: payload)
         }
 
+        // Was ein anderes Geraet geloescht hat, landet auch hier unter "Zuletzt gelöscht".
         for id in plan.deleteLocally {
             guard let log = byID[id] else { continue }
-            modelContext.delete(log)
+            NutritionTrash.moveToTrash(log, in: modelContext)
             state.foodLogs[id] = nil
         }
 

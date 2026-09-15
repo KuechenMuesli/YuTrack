@@ -157,7 +157,8 @@ enum YuTrackModelContainer {
         DailyCalorieTargetLog.self,
         CustomFoodRecipe.self,
         WeightLog.self,
-        FoodServingRule.self
+        FoodServingRule.self,
+        NutritionTrashEntry.self
     ]
 
     // Die Einstellungen und die gelernten Bon-Zuordnungen. Sie hingen als letzte an iCloud; jetzt

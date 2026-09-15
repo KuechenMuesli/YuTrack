@@ -63,8 +63,12 @@ Konkret bedeutet das in diesem Projekt:
   "Layouts verwalten"), bleibt die Inline-Zeile mit Textfeld.
 - **Listen und Gruppen sind Zwillinge und sehen so aus.** Beitreten läuft in beiden Blättern
   über `InviteCodeJoinSection` (Code oder Link, Einfügen-Knopf, Versuch bei der sechsten Ziffer);
-  das Verwalten-Blatt trägt in beiden Emoji und Name mittig als Kopf; der Filter-Knopf der
-  Finanzen ist `FinanceFilterToolbarButton`. Wer eine Seite ändert, ändert die andere mit.
+  das Verwalten-Blatt trägt in beiden Emoji und Name mittig als Kopf und meldet Fehler als
+  Hinweis ("Das hat nicht geklappt"), nicht als rote Zeile; der Filter-Knopf der Finanzen ist
+  `FinanceFilterToolbarButton`. Wer eine Seite ändert, ändert die andere mit. **Bewusst
+  verschieden** bleibt der Einstieg ins Verwalten: die Liste hat es im ⋯-Menü (ihre Leiste hält
+  absichtlich nur ein Element, siehe Kommentar in `ShoppingListView`), die Gruppe als
+  `person.2`-Symbol neben dem Filter -- beide nutzen dasselbe Symbol.
 - **Fehlermeldungen des Servers stehen in richtigem Deutsch**, mit Umlauten und ß. Die
   ASCII-Schreibweise der Migrationen gilt für Kommentare, nicht für Text, den jemand liest –
   einen technischen Grund gibt es nicht.
@@ -2249,6 +2253,10 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   jedes Gerät zurückholen kann. Sichtbar in der Finanzübersicht (`FinanceTrashLink`), nur wenn
   etwas drin ist. **Nicht** in den Papierkorb gehen die Aufräumwerkzeuge mit eigener Rückfrage
   (Buchungen nach Zeitraum löschen, Duplikate) -- dort ist die Menge der Zweck.
+- **Kalorien-Einträge gehen denselben Weg** (`NutritionTrashEntry`, `NutritionTrash`,
+  `NutritionTrashView`; Zeile im Kalorien-Tab unter dem Protokoll, nur wenn etwas drin ist).
+  Gewicht, Rezepte, Regeln und Tagesstatus bleiben harte Löschungen: ein Gewicht ist in zehn
+  Sekunden neu eingetragen, ein Rezept hat eine eigene Verwaltung mit Rückfrage.
 - `YuTrackTests` enthält aktuell nur ein Debug-Dump-Testchen, keine echte Suite.
 
 ## Git

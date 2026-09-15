@@ -12450,6 +12450,17 @@
           }
         }
       }
+    },
+    "Beleg teilen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share receipt"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

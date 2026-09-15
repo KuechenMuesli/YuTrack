@@ -32,6 +32,7 @@ struct FinanceView: View {
     // Angeboten wird im Filter, was schon vergeben ist -- ein Filter auf ein Schlagwort, das
     // keine Buchung traegt, zeigte nie etwas.
     @Query(filter: #Predicate<Transaction> { $0.tagsRaw != "" }) private var taggedTransactions: [Transaction]
+    @Query(filter: #Predicate<Transaction> { $0.needsReview }, sort: \Transaction.date, order: .reverse) private var reviewTransactions: [Transaction]
     @Query(sort: \RecurringTransaction.createdAt, order: .reverse) private var recurringTransactions: [RecurringTransaction]
     @Environment(\.appTheme) private var theme: AppTheme
     @Environment(\.modelContext) private var modelContext
@@ -539,6 +540,7 @@ struct FinanceView: View {
 
                 List {
                     activeFilterSection
+                    reviewSection
                     transactionSections
                 }
                 .scrollDismissesKeyboard(.interactively)
@@ -547,6 +549,7 @@ struct FinanceView: View {
             List {
                 overviewSections
                 activeFilterSection
+                reviewSection
                 transactionSections
             }
             .scrollDismissesKeyboard(.interactively)
@@ -721,6 +724,54 @@ struct FinanceView: View {
         }
         .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
         .listRowBackground(Color(uiColor: .systemGroupedBackground))
+    }
+
+    // Wie "Offen" in der Gruppe: angepinnt ueber der Liste, unabhaengig vom Zeitraum, mit dem
+    // Akzent als Grund und einem Balken am Rand -- etwas, das auf jemanden wartet.
+    @ViewBuilder
+    private var reviewSection: some View {
+        if !reviewTransactions.isEmpty {
+            Section {
+                ForEach(reviewTransactions) { transaction in
+                    Button {
+                        editingTransaction = transaction
+                    } label: {
+                        FinanceTransactionRow(
+                            transaction: transaction,
+                            categories: categories,
+                            onOpenReceipts: { showReceipts(for: transaction) },
+                            onConfirmReview: { confirmReview(of: transaction) }
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .listRowBackground(
+                        ZStack(alignment: .leading) {
+                            theme.primaryAccent.opacity(0.08)
+                            Rectangle()
+                                .fill(theme.primaryAccent)
+                                .frame(width: 3)
+                        }
+                    )
+                }
+                .onDelete { offsets in
+                    deleteTransactions(offsets.compactMap { reviewTransactions.indices.contains($0) ? reviewTransactions[$0] : nil })
+                }
+            } header: {
+                HStack {
+                    Label("Zu prüfen", systemImage: "questionmark.circle")
+                    Text("\(reviewTransactions.count)")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func confirmReview(of transaction: Transaction) {
+        withAnimation {
+            transaction.needsReview = false
+        }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        try? modelContext.save()
     }
 
     @ViewBuilder
@@ -2080,7 +2131,6 @@ private struct FinanceAggregateRefreshKey: Hashable {
 private struct FinanceTransactionRows<Header: View>: View {
     @Query private var transactions: [Transaction]
     @Environment(\.dateDisplayFormat) private var dateDisplayFormat
-    @Environment(\.appTheme) private var theme: AppTheme
 
     let filter: FinanceTransactionFilter
     let limit: Int
@@ -2118,9 +2168,12 @@ private struct FinanceTransactionRows<Header: View>: View {
 
     // Beleg-Filter und Suche laufen neben der Abfrage, nicht in ihr -- siehe
     // `FinanceTransactionFilter`.
+    // Zu pruefende Buchungen stehen angepinnt darueber, wie die offenen in der Gruppe -- hier
+    // nicht noch einmal.
     private var visibleTransactions: [Transaction] {
-        guard filter.needsPostFilter else { return transactions }
-        return transactions.filter(filter.includes)
+        let settled = transactions.filter { !$0.needsReview }
+        guard filter.needsPostFilter else { return settled }
+        return settled.filter(filter.includes)
     }
 
     var body: some View {
@@ -2184,16 +2237,6 @@ private struct FinanceTransactionRows<Header: View>: View {
                 )
             }
             .buttonStyle(.plain)
-            .swipeActions(edge: .leading) {
-                if transaction.needsReview {
-                    Button {
-                        transaction.needsReview = false
-                    } label: {
-                        Label("Geprüft", systemImage: "checkmark")
-                    }
-                    .tint(theme.primaryAccent)
-                }
-            }
             .onAppear {
                 if transaction.persistentModelID == lastVisible?.persistentModelID {
                     onReachEnd(transactions.count)
@@ -2300,6 +2343,9 @@ struct FinanceTransactionRow: View {
     let transaction: Transaction
     let categories: [TransactionCategory]
     let onOpenReceipts: () -> Void
+    // Gesetzt nur in der angepinnten "Zu prüfen"-Liste: dann steht unter der Buchung die Kapsel,
+    // die sie mit einem Tipp bestaetigt -- dasselbe Bild wie "Offen" in der Gruppe.
+    var onConfirmReview: (() -> Void)? = nil
     
     
     private var emoji: String {
@@ -2315,6 +2361,37 @@ struct FinanceTransactionRow: View {
     }
     
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            content
+            if transaction.needsReview, let onConfirmReview {
+                reviewLine(confirm: onConfirmReview)
+            }
+        }
+    }
+
+    private func reviewLine(confirm: @escaping () -> Void) -> some View {
+        Button(action: confirm) {
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark")
+                    .font(.caption.weight(.semibold))
+                Text("Zu prüfen: \(transaction.category) – so übernehmen")
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity)
+            .background(theme.primaryAccent, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, 52)
+    }
+
+    private var content: some View {
         HStack(spacing: 12) {
             Text(emoji)
                 .font(.title2)
@@ -2322,18 +2399,8 @@ struct FinanceTransactionRow: View {
                 .background(Color.secondary.opacity(0.1), in: Circle())
             
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(transaction.title)
-                        .font(.headline)
-                    if transaction.needsReview {
-                        Text("Prüfen")
-                            .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(theme.primaryAccent.opacity(0.14), in: Capsule())
-                            .foregroundStyle(theme.primaryAccent)
-                    }
-                }
+                Text(transaction.title)
+                    .font(.headline)
                 Text(transaction.date.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat)))
                     .font(.caption)
                     .foregroundStyle(.secondary)

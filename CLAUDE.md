@@ -729,10 +729,13 @@ keine API fuer Privatkonten -- Stand der Recherche vom 15.09.2026, siehe Chat/Ba
 - **Der Betrag ist Text** ("12,34 €", "€12.34", "1.234,56 €"): `WalletAmountParser` nimmt die
   letzte von Punkt/Komma als Dezimaltrenner, wenn danach hoechstens zwei Ziffern stehen. Ein
   negativer Betrag ist eine Erstattung und wird zur Einnahme.
-- **`Transaction.needsReview`** markiert die Buchung als "Prüfen" (Kapsel in der Zeile, Wischen
-  nach rechts oder Speichern im Editor hebt es auf). Das Feld ist **bewusst nur lokal** -- der
-  Fingerabdruck des Abgleichs kennt es nicht, und wer es dort aufnimmt, muss beide Seiten
-  anfassen. Speichern im Editor lehrt zugleich die Haendlerregel (`remember(merchant:)`).
+- **`Transaction.needsReview`** stellt die Buchung **angepinnt ueber die Liste** -- dasselbe
+  Bild wie "Offen" in der Gruppe: Abschnitt "Zu prüfen" mit Zahl, Akzent als Grund und Balken am
+  Rand, darunter die Kapsel "Zu prüfen: <Kategorie> – so übernehmen", die mit einem Tipp
+  bestaetigt (`reviewSection`, `FinanceTransactionRow.onConfirmReview`). In der normalen Liste
+  taucht sie bis dahin nicht auf. Das Feld ist **bewusst nur lokal** -- der Fingerabdruck des
+  Abgleichs kennt es nicht, und wer es dort aufnimmt, muss beide Seiten anfassen. Speichern im
+  Editor hebt es ebenfalls auf und lehrt zugleich die Haendlerregel (`remember(merchant:)`).
 - **Jede Wallet-Buchung traegt das Schlagwort "Wallet"** (`WalletTransactionTag`) und die Karte
   als zweites -- filter- und budgetierbar, und es reist mit dem Abgleich.
 - **Doppelfeuern** der Automation faengt `isDuplicate` ab: gleicher Haendler, gleicher Betrag,

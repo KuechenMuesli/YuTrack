@@ -11,7 +11,7 @@ struct WalletAutomationSettingsView: View {
     var body: some View {
         List {
             Section {
-                Text("Jede Zahlung mit Apple Pay am Terminal wird von selbst zur Buchung – ohne die App zu öffnen. Die Kategorie merkt sich YuTrack je Händler; die erste Buchung eines Händlers landet in „Sonstiges“ und steht als „Prüfen“ in den Finanzen.")
+                Text("Jede Zahlung mit Apple Pay am Terminal wird von selbst zur Buchung – ohne die App zu öffnen. Die Kategorie merkt sich YuTrack je Händler; die erste Buchung eines Händlers landet in „Sonstiges“ und steht oben in den Finanzen unter „Zu prüfen“.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -41,7 +41,7 @@ struct WalletAutomationSettingsView: View {
                     Text("\(unreviewed.count)")
                 }
             } footer: {
-                Text("Buchungen aus Wallet tragen das Schlagwort „Wallet“. Nach rechts wischen markiert eine als geprüft; wer sie öffnet und speichert, lehrt die Kategorie für diesen Händler.")
+                Text("Buchungen aus Wallet tragen das Schlagwort „Wallet“ und stehen oben in den Finanzen unter „Zu prüfen“. Die Kapsel darunter übernimmt sie so; wer sie öffnet und speichert, lehrt die Kategorie für diesen Händler.")
             }
         }
         .navigationTitle("Zahlungen aus Wallet")

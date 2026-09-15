@@ -12041,6 +12041,94 @@
           }
         }
       }
+    },
+    "1 Buchung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 transaction"
+          }
+        }
+      }
+    },
+    "Gelöschte Buchungen bleiben hier 30 Tage und lassen sich zurückholen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted transactions stay here for 30 days and can be brought back."
+          }
+        }
+      }
+    },
+    "Gelöschte Buchungen bleiben hier 30 Tage und lassen sich zurückholen. Nach rechts wischen holt zurück, nach links entfernt endgültig." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted transactions stay here for 30 days and can be brought back. Swipe right to restore, left to delete permanently."
+          }
+        }
+      }
+    },
+    "Alle %lld Buchungen endgültig löschen?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanently delete all %lld transactions?"
+          }
+        }
+      }
+    },
+    "Zurückholen nicht möglich" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't restore"
+          }
+        }
+      }
+    },
+    "Die Gruppe dieser Buchung gibt es nicht mehr. Die Buchung lässt sich nur noch endgültig löschen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This transaction's group no longer exists. The transaction can only be deleted permanently."
+          }
+        }
+      }
+    },
+    "Ohne Titel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untitled"
+          }
+        }
+      }
+    },
+    "Gelöscht %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

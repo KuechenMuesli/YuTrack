@@ -9,14 +9,8 @@ import SwiftData
 // Der Abgleich sieht einen Artikel mit `deletedAt` als nicht mehr vorhanden und setzt auf dem
 // Server den Grabstein; kommt er zurueck, faellt der Grabstein beim naechsten Senden wieder.
 nonisolated enum ShoppingRecentlyDeleted {
-    static let retention: TimeInterval = 30 * 24 * 60 * 60
-
-    static func expiryDate(for deletedAt: Date) -> Date {
-        deletedAt.addingTimeInterval(retention)
-    }
-
     static func isExpired(deletedAt: Date, now: Date = Date()) -> Bool {
-        expiryDate(for: deletedAt) <= now
+        RecentlyDeletedPolicy.isExpired(deletedAt: deletedAt, now: now)
     }
 
     @MainActor

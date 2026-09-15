@@ -324,9 +324,14 @@ final class FinanceGroupSyncEngine {
             tally.applied += 1
         }
 
+        // Was ein Mitglied geloescht hat, landet auch hier unter "Zuletzt gelöscht" -- mit den
+        // Anteilen und Belegen, die zu diesem Zeitpunkt noch da sind. Ihre eigenen Grabsteine
+        // folgen in den Durchgaengen danach und treffen dann nichts mehr.
         for id in plan.deleteLocally {
             guard let transaction = byID[id] else { continue }
-            modelContext.delete(transaction)
+            let shares = ((try? modelContext.fetch(FetchDescriptor<FinanceGroupShare>(predicate: #Predicate { $0.transactionID == id }))) ?? [])
+            let attachments = ((try? modelContext.fetch(FetchDescriptor<FinanceGroupAttachment>(predicate: #Predicate { $0.transactionID == id }))) ?? [])
+            FinanceTrash.moveToTrash(transaction, shares: shares, attachments: attachments, in: modelContext)
             state.transactions[id] = nil
             tally.removed += 1
         }

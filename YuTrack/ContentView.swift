@@ -164,6 +164,7 @@ struct ContentView: View {
                 // Ende, lief der Abgleich danach gar nicht mehr von selbst.
                 ShoppingSyncEngine.shared.startLiveUpdates(in: modelContext)
                 ShoppingRecentlyDeleted.purgeExpired(in: modelContext)
+                FinanceTrash.purgeExpired(in: modelContext)
                 MainThreadCost.measure("Widget-Schnappschuss") {
                     YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
                 }

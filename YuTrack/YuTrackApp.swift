@@ -60,7 +60,8 @@ enum YuTrackModelContainer {
         FinanceGroupShare.self,
         FinanceGroupCategoryRule.self,
         FinanceGroupCategory.self,
-        FinanceGroupAttachment.self
+        FinanceGroupAttachment.self,
+        FinanceTrashEntry.self
     ]
 
     static let shoppingModels: [any PersistentModel.Type] = [

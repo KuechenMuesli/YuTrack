@@ -655,13 +655,12 @@ struct FinanceGroupDetailView: View {
         let shares = sharesByTransaction
         let receipts = attachmentsByTransaction
         for transaction in transactions {
-            for share in shares[transaction.id] ?? [] {
-                modelContext.delete(share)
-            }
-            for attachment in receipts[transaction.id] ?? [] {
-                modelContext.delete(attachment)
-            }
-            modelContext.delete(transaction)
+            FinanceTrash.moveToTrash(
+                transaction,
+                shares: shares[transaction.id] ?? [],
+                attachments: receipts[transaction.id] ?? [],
+                in: modelContext
+            )
         }
         try? modelContext.save()
         Task { await FinanceGroupSyncEngine.shared.pushLocalChanges(in: modelContext) }

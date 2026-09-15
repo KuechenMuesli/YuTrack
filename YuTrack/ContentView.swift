@@ -48,6 +48,7 @@ struct ContentView: View {
 
                 Tab("Einkauf", systemImage: "cart.fill", value: AppTab.shopping) {
                     ShoppingListsHomeView(
+                        isActive: selectedTab == .shopping,
                         scrollTargetItemID: $shoppingScrollTargetItemID,
                         pendingQuickAction: $pendingShoppingQuickAction
                     )

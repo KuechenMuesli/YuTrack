@@ -535,7 +535,6 @@
       }
     },
     "%lld Buchungen" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1006,6 +1005,17 @@
         }
       }
     },
+    "1 Buchung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 transaction"
+          }
+        }
+      }
+    },
     "1 Gruppe" : {
       "localizations" : {
         "en" : {
@@ -1268,6 +1278,28 @@
         }
       }
     },
+    "Abgehakte und gelöschte Artikel bleiben hier 30 Tage und lassen sich zurückholen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked-off and deleted items stay here for 30 days and can be brought back."
+          }
+        }
+      }
+    },
+    "Abgehakte und gelöschte Artikel bleiben hier 30 Tage und lassen sich zurückholen. Nach rechts wischen holt zurück, nach links entfernt endgültig." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked-off and deleted items stay here for 30 days and can be brought back. Swipe right to restore, left to delete permanently."
+          }
+        }
+      }
+    },
     "Abmelden" : {
       "localizations" : {
         "en" : {
@@ -1429,6 +1461,28 @@
         }
       }
     },
+    "Alle %lld Artikel endgültig löschen?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanently delete all %lld items?"
+          }
+        }
+      }
+    },
+    "Alle %lld Buchungen endgültig löschen?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanently delete all %lld transactions?"
+          }
+        }
+      }
+    },
     "Alle Artikel dieser Liste werden ebenfalls gelöscht." : {
       "localizations" : {
         "en" : {
@@ -1478,6 +1532,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Back up all data"
+          }
+        }
+      }
+    },
+    "Alle endgültig löschen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete all permanently"
           }
         }
       }
@@ -3274,6 +3339,17 @@
         }
       }
     },
+    "Der App Store kennt die Produkte noch nicht." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The App Store doesn't know these products yet."
+          }
+        }
+      }
+    },
     "Der Barcode ist ungültig." : {
       "localizations" : {
         "en" : {
@@ -3746,6 +3822,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The group remains. An admin takes it over, otherwise someone else. Your bookings in your own account remain."
+          }
+        }
+      }
+    },
+    "Die Gruppe dieser Buchung gibt es nicht mehr. Die Buchung lässt sich nur noch endgültig löschen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This transaction's group no longer exists. The transaction can only be deleted permanently."
           }
         }
       }
@@ -4678,6 +4765,17 @@
         }
       }
     },
+    "Ein Layout bündelt die Kategorien eines Marktes und ihre Reihenfolge. Es startet mit den Standardkategorien." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A layout bundles a store's categories and their order. It starts with the default categories."
+          }
+        }
+      }
+    },
     "Ein zurückgezogener Code funktioniert sofort nicht mehr. Wer damit schon beigetreten ist, bleibt dabei. Ein neuer Code zieht den alten ebenfalls zurück." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4717,6 +4815,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A recurring transaction is set for a day, not for a time. Reminders therefore arrive at this time; any lead time counts back from here."
+          }
+        }
+      }
+    },
+    "Einer Gruppe beitreten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join a group"
+          }
+        }
+      }
+    },
+    "Einer Liste beitreten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join a list"
           }
         }
       }
@@ -5167,6 +5287,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "End"
+          }
+        }
+      }
+    },
+    "Endgültig löschen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete permanently"
           }
         }
       }
@@ -6039,6 +6170,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Learned rules"
+          }
+        }
+      }
+    },
+    "Gelöscht" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted"
+          }
+        }
+      }
+    },
+    "Gelöscht %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted %@"
+          }
+        }
+      }
+    },
+    "Gelöschte Buchungen bleiben hier 30 Tage und lassen sich zurückholen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted transactions stay here for 30 days and can be brought back."
+          }
+        }
+      }
+    },
+    "Gelöschte Buchungen bleiben hier 30 Tage und lassen sich zurückholen. Nach rechts wischen holt zurück, nach links entfernt endgültig." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted transactions stay here for 30 days and can be brought back. Swipe right to restore, left to delete permanently."
           }
         }
       }
@@ -7771,6 +7946,17 @@
         }
       }
     },
+    "Liste anlegen oder beitreten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create or join a list"
+          }
+        }
+      }
+    },
     "Liste bearbeiten" : {
       "localizations" : {
         "en" : {
@@ -8598,6 +8784,17 @@
         }
       }
     },
+    "Neues Budget" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New budget"
+          }
+        }
+      }
+    },
     "Neues Gewicht" : {
       "localizations" : {
         "en" : {
@@ -8614,6 +8811,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "New layout"
+          }
+        }
+      }
+    },
+    "Neues Layout…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New layout…"
           }
         }
       }
@@ -8680,6 +8888,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not now"
+          }
+        }
+      }
+    },
+    "Nichts gelöscht" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing deleted"
           }
         }
       }
@@ -9244,6 +9463,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Without tags: %@"
+          }
+        }
+      }
+    },
+    "Ohne Titel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untitled"
           }
         }
       }
@@ -11171,6 +11401,17 @@
         }
       }
     },
+    "Wer dir eine Gruppe freigibt, schickt dir einen Link oder einen sechsstelligen Code. Beides gehört hier hinein." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whoever shares a group with you sends a link or a six-digit code. Either goes here."
+          }
+        }
+      }
+    },
     "Wer dir eine Liste freigibt, schickt dir einen Link oder einen sechsstelligen Code. Beides gehört hier hinein." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11728,6 +11969,28 @@
         }
       }
     },
+    "Zuletzt gelöscht" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently deleted"
+          }
+        }
+      }
+    },
+    "Zuletzt gelöscht (%lld)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently deleted (%lld)"
+          }
+        }
+      }
+    },
     "Zuletzt getrackt" : {
       "localizations" : {
         "en" : {
@@ -11791,6 +12054,28 @@
         }
       }
     },
+    "Zurückholen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore"
+          }
+        }
+      }
+    },
+    "Zurückholen nicht möglich" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't restore"
+          }
+        }
+      }
+    },
     "Zurücksetzen" : {
       "localizations" : {
         "en" : {
@@ -11840,292 +12125,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingredients"
-          }
-        }
-      }
-    },
-    "Der App Store kennt die Produkte noch nicht." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The App Store doesn't know these products yet."
-          }
-        }
-      }
-    },
-    "Neues Budget" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New budget"
-          }
-        }
-      }
-    },
-    "Neues Layout…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New layout…"
-          }
-        }
-      }
-    },
-    "Ein Layout bündelt die Kategorien eines Marktes und ihre Reihenfolge. Es startet mit den Standardkategorien." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A layout bundles a store's categories and their order. It starts with the default categories."
-          }
-        }
-      }
-    },
-    "Liste anlegen oder beitreten" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create or join a list"
-          }
-        }
-      }
-    },
-    "Einer Liste beitreten" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Join a list"
-          }
-        }
-      }
-    },
-    "Einer Gruppe beitreten" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Join a group"
-          }
-        }
-      }
-    },
-    "Wer dir eine Gruppe freigibt, schickt dir einen Link oder einen sechsstelligen Code. Beides gehört hier hinein." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Whoever shares a group with you sends a link or a six-digit code. Either goes here."
-          }
-        }
-      }
-    },
-    "Zuletzt gelöscht" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recently deleted"
-          }
-        }
-      }
-    },
-    "Zuletzt gelöscht (%lld)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recently deleted (%lld)"
-          }
-        }
-      }
-    },
-    "Nichts gelöscht" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing deleted"
-          }
-        }
-      }
-    },
-    "Abgehakte und gelöschte Artikel bleiben hier 30 Tage und lassen sich zurückholen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checked-off and deleted items stay here for 30 days and can be brought back."
-          }
-        }
-      }
-    },
-    "Abgehakte und gelöschte Artikel bleiben hier 30 Tage und lassen sich zurückholen. Nach rechts wischen holt zurück, nach links entfernt endgültig." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checked-off and deleted items stay here for 30 days and can be brought back. Swipe right to restore, left to delete permanently."
-          }
-        }
-      }
-    },
-    "Alle endgültig löschen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete all permanently"
-          }
-        }
-      }
-    },
-    "Alle %lld Artikel endgültig löschen?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Permanently delete all %lld items?"
-          }
-        }
-      }
-    },
-    "Endgültig löschen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete permanently"
-          }
-        }
-      }
-    },
-    "Zurückholen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restore"
-          }
-        }
-      }
-    },
-    "Gelöscht" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deleted"
-          }
-        }
-      }
-    },
-    "1 Buchung" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 transaction"
-          }
-        }
-      }
-    },
-    "Gelöschte Buchungen bleiben hier 30 Tage und lassen sich zurückholen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deleted transactions stay here for 30 days and can be brought back."
-          }
-        }
-      }
-    },
-    "Gelöschte Buchungen bleiben hier 30 Tage und lassen sich zurückholen. Nach rechts wischen holt zurück, nach links entfernt endgültig." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deleted transactions stay here for 30 days and can be brought back. Swipe right to restore, left to delete permanently."
-          }
-        }
-      }
-    },
-    "Alle %lld Buchungen endgültig löschen?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Permanently delete all %lld transactions?"
-          }
-        }
-      }
-    },
-    "Zurückholen nicht möglich" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Can't restore"
-          }
-        }
-      }
-    },
-    "Die Gruppe dieser Buchung gibt es nicht mehr. Die Buchung lässt sich nur noch endgültig löschen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This transaction's group no longer exists. The transaction can only be deleted permanently."
-          }
-        }
-      }
-    },
-    "Ohne Titel" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Untitled"
-          }
-        }
-      }
-    },
-    "Gelöscht %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deleted %@"
           }
         }
       }

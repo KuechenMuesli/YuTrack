@@ -25,7 +25,8 @@ struct CommunityLayoutsView: View {
                     CommunityLayoutDetailView(
                         layout: layout,
                         onToggleLike: { toggleLike(layout) },
-                        onSaved: { savedLayoutName = layout.name }
+                        onSaved: { savedLayoutName = layout.name },
+                        onHidden: { Task { await reload() } }
                     )
                 } label: {
                     CommunityLayoutRow(layout: layout, onToggleLike: { toggleLike(layout) })
@@ -262,6 +263,8 @@ struct CommunityLayoutDetailView: View {
     let layout: RemoteCommunityLayout
     let onToggleLike: () -> Void
     let onSaved: () -> Void
+    // Nach Melden oder Blockieren: die Liste laedt neu, ohne den "gespeichert"-Hinweis.
+    let onHidden: () -> Void
 
     @State private var isSaved = false
     @State private var showingReportReasons = false
@@ -369,8 +372,8 @@ struct CommunityLayoutDetailView: View {
         await moderate { try await backend.communityLayouts.block(authorID: layout.authorID) }
     }
 
-    // Danach ist das Layout auf dem Server fuer diesen Nutzer weg; die Liste laedt neu
-    // (`onSaved` stoesst dasselbe an wie das Speichern) und dieses Blatt geht zu.
+    // Danach ist das Layout auf dem Server fuer diesen Nutzer weg; die Liste laedt neu und
+    // dieses Blatt geht zu.
     private func moderate(_ action: () async throws -> Void) async {
         guard !isWorking else { return }
         isWorking = true
@@ -378,7 +381,7 @@ struct CommunityLayoutDetailView: View {
         do {
             try await action()
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            onSaved()
+            onHidden()
             dismiss()
         } catch {
             errorMessage = (error as? BackendError)?.errorDescription ?? error.localizedDescription

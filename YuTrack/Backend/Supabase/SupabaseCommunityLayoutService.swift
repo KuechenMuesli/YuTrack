@@ -130,6 +130,39 @@ nonisolated struct SupabaseCommunityLayoutService: CommunityLayoutService {
         _ = try await transport.send(request)
     }
 
+    func report(layoutID: UUID, reason: String) async throws {
+        let userID = try await sessions.currentUserID().uuidString.lowercased()
+        let body = try JSONSerialization.data(withJSONObject: [[
+            "layout_id": layoutID.uuidString.lowercased(),
+            "reporter_id": userID,
+            "reason": reason
+        ]])
+        let request = try transport.restRequest(
+            table: "community_layout_reports",
+            method: "POST",
+            accessToken: try await sessions.accessToken(),
+            prefer: .upsert,
+            body: body
+        )
+        _ = try await transport.send(request)
+    }
+
+    func block(authorID: UUID) async throws {
+        let userID = try await sessions.currentUserID().uuidString.lowercased()
+        let body = try JSONSerialization.data(withJSONObject: [[
+            "user_id": userID,
+            "blocked_user_id": authorID.uuidString.lowercased()
+        ]])
+        let request = try transport.restRequest(
+            table: "community_blocks",
+            method: "POST",
+            accessToken: try await sessions.accessToken(),
+            prefer: .upsert,
+            body: body
+        )
+        _ = try await transport.send(request)
+    }
+
     func setLiked(_ isLiked: Bool, layoutID: UUID) async throws {
         let userID = try await sessions.currentUserID().uuidString.lowercased()
         let layout = layoutID.uuidString.lowercased()

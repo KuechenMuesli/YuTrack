@@ -111,7 +111,7 @@ final class NutritionSyncEngine {
 
         if let mark = pushMarks.pending(WeightLog.self) {
             let failures = failureCount
-            let weights = fetched(WeightLog.self, \.id, in: modelContext)
+            let weights = syncableWeightLogs(in: modelContext)
             await pushPending(local: weights.mapValues(Self.fingerprint(of:)), state: &state.weightLogs, kind: .weightLogs) { ids in
                 try await self.backend.nutrition.upsert(weightLogs: ids.compactMap { weights[$0] }.map { Self.payload(of: $0, ownerID: userID) })
             }
@@ -281,6 +281,15 @@ final class NutritionSyncEngine {
         }
     }
 
+    // Gewichte aus Apple Health bleiben auf dem Geraet. HealthKit-Daten duerfen nicht auf fremde
+    // Server (App-Review-Richtlinie 5.1.3), und noetig ist es auch nicht: jedes Geraet liest sie
+    // selbst aus Health. Nur selbst erfasste Gewichte reisen mit. Ein Health-Gewicht, das frueher
+    // schon hochgeladen wurde, fehlt jetzt im lokalen Bestand des Planers und bekommt so den
+    // Grabstein -- der Server raeumt sich damit von selbst auf.
+    private func syncableWeightLogs(in modelContext: ModelContext) -> [UUID: WeightLog] {
+        fetched(WeightLog.self, \.id, in: modelContext).filter { $0.value.source != HealthDataSync.source }
+    }
+
     private func syncWeightLogs(userID: UUID, state: inout NutritionSyncState, in modelContext: ModelContext) async {
         guard let remote = await loaded({
             try await self.remoteWeightLogs.rows(
@@ -292,7 +301,7 @@ final class NutritionSyncEngine {
         let failures = failureCount
         defer { passMarks.settle(WeightLog.self, mark, succeeded: failureCount == failures) }
         let (byID, localPrints) = MainThreadCost.measure("Abgleich Kalorien (Gewicht)") {
-            let byID = fetched(WeightLog.self, \.id, in: modelContext)
+            let byID = syncableWeightLogs(in: modelContext)
             return (byID, byID.mapValues(Self.fingerprint(of:)))
         }
         let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -308,6 +317,12 @@ final class NutritionSyncEngine {
 
         for id in plan.apply {
             guard let payload = remoteByID[id] else { continue }
+            // Ein Health-Gewicht von frueher auf dem Server: nicht anlegen, es kommt aus Health
+            // selbst -- und beim naechsten Durchgang bekommt es den Grabstein.
+            if payload.source == HealthDataSync.source {
+                state.weightLogs[id] = Self.fingerprint(of: payload)
+                continue
+            }
             let log = byID[id] ?? {
                 let created = WeightLog(weightKilograms: payload.weightKilograms, date: payload.date, source: payload.source)
                 created.id = payload.id

@@ -48,6 +48,10 @@ nonisolated protocol CommunityLayoutService: Sendable {
     func update(id: UUID, name: String, categoryNames: [String]) async throws
     func withdraw(id: UUID) async throws
     func setLiked(_ isLiked: Bool, layoutID: UUID) async throws
+    // Melden und Blockieren. Beides wirkt sofort, weil die Lese-Richtlinie auf dem Server danach
+    // filtert -- die App muss nur neu laden.
+    func report(layoutID: UUID, reason: String) async throws
+    func block(authorID: UUID) async throws
 }
 
 nonisolated struct UnconfiguredCommunityLayoutService: CommunityLayoutService {
@@ -60,4 +64,6 @@ nonisolated struct UnconfiguredCommunityLayoutService: CommunityLayoutService {
     func update(id: UUID, name: String, categoryNames: [String]) async throws { throw BackendError.notConfigured }
     func withdraw(id: UUID) async throws { throw BackendError.notConfigured }
     func setLiked(_ isLiked: Bool, layoutID: UUID) async throws { throw BackendError.notConfigured }
+    func report(layoutID: UUID, reason: String) async throws { throw BackendError.notConfigured }
+    func block(authorID: UUID) async throws { throw BackendError.notConfigured }
 }

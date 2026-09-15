@@ -326,6 +326,10 @@ in `InfoPlist.xcstrings`, sonst fehlt der Text im Bundle.
 
 - **Gewicht mit `source == "Health"` geht nie zurueck.** Es kam von dort; zurueckgeschrieben
   entstuenden fremde Messungen als eigene Datensaetze.
+- **Gewicht mit `source == "Health"` geht auch nie auf den Server.** HealthKit-Daten gehoeren
+  nicht auf fremde Server (App-Review 5.1.3), und jedes Geraet liest sie ohnehin selbst aus
+  Health. `NutritionSyncEngine.syncableWeightLogs` nimmt sie aus dem Abgleich; frueher
+  hochgeladene bekommen so den Grabstein, empfangene werden nicht angelegt.
 - **Was geschrieben wird, entscheidet ein Fingerabdruck** (`HealthExportPlanner`, rein und per
   `swift` pruefbar), gespeichert als `healthSyncFingerprint` am jeweiligen Log. Ohne ihn muesste
   jeder Abgleich den ganzen Bestand neu schreiben, und ein geaenderter Eintrag bliebe in Health der
@@ -1612,6 +1616,16 @@ Suche, Sortierung (Beliebt / Neu / Aelteste) und Likes.
   des Autors in derselben Abfrage mit, statt in einer Runde je Zeile. Ein Konto, das noch nie
   abgeglichen hat, hat dort keine Zeile; ein `before insert`-Trigger legt sie an, sonst
   scheiterte das Veroeffentlichen ausgerechnet beim ersten Mal.
+- **Fremde Layouts lassen sich melden und ihre Autoren blockieren** (⋯-Menue im Detail,
+  `community_layout_reports`, `community_blocks`). Gefiltert wird **in der Lese-Richtlinie auf
+  dem Server**, nicht in der App: wer meldet oder blockiert, sieht das Layout nach dem naechsten
+  Laden nicht mehr; drei Meldungen von drei Personen setzen `hidden_at` fuer alle (Trigger), der
+  Autor sieht sein Layout weiter und kann es zurueckziehen. Geprueft wird im Supabase-Dashboard
+  (`hidden_at` leeren oder Zeile loeschen) -- kein eigenes Admin-Werkzeug, solange es eine
+  Handvoll Meldungen sind. Verlangt von App-Review-Richtlinie 1.2 fuer nutzererzeugte Inhalte.
+  Die Unterabfragen der Richtlinien stehen in `community_layout_is_own` und
+  `community_layout_is_excluded` (`security definer`) -- direkt in den Richtlinien riefen sich
+  Meldungen und Layouts gegenseitig auf ("infinite recursion detected in policy").
 - **Wer veroeffentlicht, macht seinen Anzeigenamen sichtbar** -- die Richtlinie auf `profiles`
   hat dafuer einen zweiten Zweig (`is_community_layout_author`). Sonst bleibt die Sichtbarkeit
   von Profilen, wie sie war.

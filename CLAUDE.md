@@ -2241,6 +2241,12 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   Lag sie dauerhaft unter der Zeile, blitzte sie bei jedem Ein- und Ausblenden auf – beim Abhaken,
   beim Enthaken, beim Umsortieren. Die Zeile verdeckt sie im Ruhezustand nur zufällig; sobald eine
   Animation ihre Deckkraft oder Größe ändert, kommt Rot durch. Nicht wieder bedingungslos zeichnen.
+- **Die zuletzt benutzte Liste oeffnet sich erst, wenn der Einkauf-Reiter zu sehen ist** --
+  `ShoppingListsHomeView(isActive:)`, einen Frame spaeter (`navigateToInitialListIfNeeded`
+  aus `onChange(of: isActive)`), nicht im `.task`. Startet die App auf einem anderen Reiter
+  ("Letzte Seite"), lief der Schritt sonst in einem Stapel, der nicht auf dem Schirm war: die
+  Auswahl kam an (Zeile grau), der `NavigationStack` verwarf den Schritt, die Liste blieb zu.
+  Wer einen weiteren programmatischen Schritt in diesen Stapel baut, macht ihn genauso.
 - **Einkaufsmodus beenden legt alle abgehakten Artikel nach "Zuletzt gelöscht"**
   (`finishShoppingMode`) -- abgehakt und gelöscht teilen sich dort eine Liste; der Eintrag sagt,
   was von beidem es war. Zurückgeholt wird ein Artikel immer als **offen**.

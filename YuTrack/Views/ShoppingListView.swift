@@ -3530,6 +3530,9 @@ struct ShoppingListsHomeView: View {
     ) private var lists: [ShoppingList]
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
 
+    // Ob der Reiter gerade zu sehen ist. Der Stapel nimmt einen programmatischen Schritt nur an,
+    // wenn er auf dem Schirm steht -- siehe `navigateToInitialListIfNeeded`.
+    let isActive: Bool
     @Binding var scrollTargetItemID: UUID?
     @Binding var pendingQuickAction: ShoppingQuickAction?
 
@@ -3730,10 +3733,20 @@ struct ShoppingListsHomeView: View {
             Text(blockedDeletionMessage ?? "")
         }
         .task {
-            navigateToInitialListIfNeeded()
             requestSiriAccessIfNeeded()
             refreshSiriListVocabulary()
             refreshUnreadCounts()
+        }
+        // Erst wenn der Reiter wirklich zu sehen ist, und dann einen Umlauf spaeter. Startet die
+        // App auf einem anderen Reiter ("Letzte Seite"), lief der Schritt frueher im `.task`
+        // eines Reiters, der noch gar nicht auf dem Schirm war: die Auswahl kam an -- die Zeile
+        // stand grau --, der Stapel aber verwarf den Schritt, und die Liste blieb zu.
+        .onChange(of: isActive, initial: true) { _, active in
+            guard active, !didAutoNavigate else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(16))
+                navigateToInitialListIfNeeded()
+            }
         }
         .onChange(of: allItemsForBadges.count) { _, _ in
             refreshUnreadCounts()

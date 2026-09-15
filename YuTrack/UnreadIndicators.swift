@@ -71,7 +71,7 @@ final class UnreadIndicators {
     func refreshShopping(in modelContext: ModelContext) {
         let currentUserID = ShoppingMemberDirectory.shared.currentUserID?.uuidString
         let lists = (try? modelContext.fetch(FetchDescriptor<ShoppingList>())) ?? []
-        let items = (try? modelContext.fetch(FetchDescriptor<ShoppingListItem>())) ?? []
+        let items = ((try? modelContext.fetch(FetchDescriptor<ShoppingListItem>())) ?? []).filter { $0.deletedAt == nil }
         let itemsByList = Dictionary(grouping: items) { $0.list?.id }
 
         var total = 0

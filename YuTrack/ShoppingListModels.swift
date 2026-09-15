@@ -145,6 +145,16 @@ class ShoppingList {
         get { itemsValue ?? [] }
         set { itemsValue = newValue }
     }
+
+    // Was auf dem Zettel steht. `items` traegt auch die zuletzt geloeschten -- wer den Zettel
+    // zeichnet, zaehlt oder verschickt, nimmt diese hier.
+    var activeItems: [ShoppingListItem] {
+        items.filter { $0.deletedAt == nil }
+    }
+
+    var recentlyDeletedItems: [ShoppingListItem] {
+        items.filter { $0.deletedAt != nil }
+    }
     
     init(
         name: String,
@@ -419,6 +429,9 @@ class ShoppingListItem {
     var categoryName: String = ""
     var isCompleted: Bool = false
     var createdAt: Date = Date()
+    // Gesetzt statt geloescht: der Artikel steht dann unter "Zuletzt gelöscht" und laesst sich
+    // 30 Tage lang zurueckholen. Optional, damit CloudKit das Schema ohne Migration erweitert.
+    var deletedAt: Date?
     @Attribute(.externalStorage) var imageData: Data?
     var imageThumbnailData: Data?
     // Wo das Bild auf dem Server liegt. Gesetzt nach dem Hochladen und beim Empfangen -- ist es

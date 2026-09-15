@@ -77,7 +77,11 @@ struct ShoppingListView: View {
     }
 
     private var items: [ShoppingListItem] {
-        allItems.filter { $0.list?.id == list.id }
+        allItems.filter { $0.list?.id == list.id && $0.deletedAt == nil }
+    }
+
+    private var recentlyDeletedCount: Int {
+        allItems.reduce(0) { $0 + ($1.list?.id == list.id && $1.deletedAt != nil ? 1 : 0) }
     }
 
     private var categoryRules: [ShoppingCategoryRule] {
@@ -89,6 +93,7 @@ struct ShoppingListView: View {
     @State private var quantity: Double? = 1
     @State private var selectedUnit = ShoppingUnit.defaultUnit
     @State private var showingImportSheet = false
+    @State private var showingRecentlyDeleted = false
     @State private var showingVoiceInput = false
     @State private var showingPhotoCapture = false
     @State private var photoForNewItem: ShoppingPhotoDraft?
@@ -232,6 +237,11 @@ struct ShoppingListView: View {
             .sheet(isPresented: $showingImportSheet) {
                 ShoppingListImportView(initialText: sharedImportText) { text in
                     importItems(text: text)
+                }
+            }
+            .sheet(isPresented: $showingRecentlyDeleted) {
+                ShoppingRecentlyDeletedView(list: list, canEdit: canEdit) {
+                    notifyShareOfLocalChange("Artikel zurueckgeholt")
                 }
             }
             .sheet(isPresented: $showingVoiceInput) {
@@ -405,6 +415,14 @@ struct ShoppingListView: View {
             ShareLink(item: exportText) {
                 Label("Liste als Text teilen", systemImage: "square.and.arrow.up")
             }
+        }
+
+        Divider()
+
+        Button {
+            showingRecentlyDeleted = true
+        } label: {
+            Label(recentlyDeletedCount > 0 ? "Zuletzt gelöscht (\(recentlyDeletedCount))" : "Zuletzt gelöscht", systemImage: "trash")
         }
     }
 
@@ -734,7 +752,7 @@ struct ShoppingListView: View {
 
     private func deleteItem(_ item: ShoppingListItem) {
         guard canEdit else { return }
-        modelContext.delete(item)
+        ShoppingRecentlyDeleted.moveToTrash(item)
         notifyShareOfLocalChange("Artikel geloescht")
     }
 
@@ -889,7 +907,7 @@ struct ShoppingListView: View {
         let boughtSomething = !completedItems.isEmpty
 
         for item in completedItems {
-            modelContext.delete(item)
+            ShoppingRecentlyDeleted.moveToTrash(item)
         }
         notifyShareOfLocalChange("Einkauf beendet")
         shoppingSession.end()
@@ -2862,7 +2880,6 @@ private struct SwipeToDeleteView<Content: View>: View {
 
     @State private var offset: CGFloat = 0
     @State private var didTriggerDeleteFeedback = false
-    @State private var isConfirmingDelete = false
 
     private let deleteThreshold: CGFloat = 80
 
@@ -2919,31 +2936,17 @@ private struct SwipeToDeleteView<Content: View>: View {
                                 return
                             }
 
-                            // Die Zeile bleibt stehen, wo der Finger sie gelassen hat. Faehrt sie
-                            // fuer die Rueckfrage zurueck und danach noch einmal hinaus, sieht
-                            // dieselbe Geste zweimal aus -- so haelt sie an und laeuft von dort
-                            // weiter oder zurueck.
+                            // Keine Rueckfrage mehr: der Artikel landet unter "Zuletzt gelöscht"
+                            // und laesst sich von dort zurueckholen.
                             offset = value.translation.width
-                            isConfirmingDelete = true
+                            performDeletion()
                         } : nil
                 )
         }
         .clipped()
-        .alert(confirmationTitle, isPresented: $isConfirmingDelete) {
-            Button("Löschen", role: .destructive, action: confirmDeletion)
-            Button("Abbrechen", role: .cancel) {
-                withAnimation(.spring()) { offset = 0 }
-            }
-        }
     }
 
-    private var confirmationTitle: String {
-        guard let name, !name.isEmpty else { return String(localized: "Artikel löschen?") }
-        return String(format: String(localized: "„%@“ löschen?"), name)
-    }
-
-    // Weiter von dort, wo die Zeile haengengeblieben ist -- nicht von vorn.
-    private func confirmDeletion() {
+    private func performDeletion() {
         withAnimation(.easeOut(duration: 0.2)) {
             offset = -screenWidth
         }
@@ -3566,7 +3569,7 @@ struct ShoppingListsHomeView: View {
         for list in lists {
             ShoppingUnreadStore.seedIfNeeded(listID: list.id)
             let entries = allItemsForBadges
-                .filter { $0.list?.id == list.id }
+                .filter { $0.list?.id == list.id && $0.deletedAt == nil }
                 .map {
                     ShoppingUnread.Entry(
                         createdAt: $0.createdAt,
@@ -3638,7 +3641,7 @@ struct ShoppingListsHomeView: View {
               let activeList = lists.first(where: { $0.id == activeListID })
         else { return }
 
-        let items = activeList.items
+        let items = activeList.activeItems
         let categoryOrder = (activeList.layout?.categories ?? [])
             .sorted { $0.sortOrder < $1.sortOrder }
             .map(\.name)

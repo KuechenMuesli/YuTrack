@@ -163,6 +163,7 @@ struct ContentView: View {
                 // `.task` wird abgebrochen, sobald seine Ansicht verschwindet. Stand der Start am
                 // Ende, lief der Abgleich danach gar nicht mehr von selbst.
                 ShoppingSyncEngine.shared.startLiveUpdates(in: modelContext)
+                ShoppingRecentlyDeleted.purgeExpired(in: modelContext)
                 MainThreadCost.measure("Widget-Schnappschuss") {
                     YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
                 }
@@ -536,7 +537,7 @@ private struct ShoppingSessionAccessory: View {
     }
 
     private var items: [ShoppingListItem] {
-        allItems.filter { $0.list?.id == listID }
+        allItems.filter { $0.list?.id == listID && $0.deletedAt == nil }
     }
 
     var body: some View {

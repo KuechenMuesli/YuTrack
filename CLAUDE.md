@@ -47,6 +47,24 @@ Konkret bedeutet das in diesem Projekt:
   In **Wisch-Aktionen** ist es umgekehrt: dort greift `.tint(theme.destructiveColor)` -- und sie
   ist dort **Pflicht**, denn ohne sie schlaegt der Akzent bis in die Wischgeste durch und faerbt
   auch eine destruktive Aktion orange.
+  Das Minus am Ende einer bearbeitbaren Zeile (Erinnerungen, Zeiträume, Wortfilter) ist
+  `RemoveRowButton`; hartes `.red` gibt es nicht, die Farbe heißt `AppTheme.standard.destructiveColor`.
+- **Knöpfe heißen überall gleich.** Rechts oben in einem Blatt steht **Hinzufügen**, wenn etwas
+  Neues entsteht, und **Speichern**, wenn etwas Bestehendes bearbeitet wird; links steht
+  **Abbrechen**, sobald es rechts etwas zu bestätigen gibt, und **Fertig**, wenn das Blatt nur
+  zeigt. "Sichern", "Anlegen", "Erstellen", "Schließen" sind abgeschafft. Ein Blatt zum Anlegen
+  heißt "Neue …" / "Neues …" ("Neue Liste", "Neue Gruppe", "Neues Budget", "Neues Layout"), keine
+  `alert`s mit Textfeld.
+- **Etwas Neues entsteht an einer von zwei Stellen.** Auf einem Bildschirm mit Eingabeleiste
+  unten ist es das Plus in der Leiste (Einkauf, Kalorien, Finanzen, Gruppen). In einer Übersicht
+  (Listen, Gruppen, Budgets, Kategorien) ist es die **letzte Zeile** der Liste mit `plus.circle`
+  ("Liste anlegen oder beitreten", "Budget hinzufügen") -- kein Plus in der Toolbar. Nur wenn es
+  bloß einen Namen braucht und man mehrere hintereinander anlegt (Kategorien und Layouts in
+  "Layouts verwalten"), bleibt die Inline-Zeile mit Textfeld.
+- **Listen und Gruppen sind Zwillinge und sehen so aus.** Beitreten läuft in beiden Blättern
+  über `InviteCodeJoinSection` (Code oder Link, Einfügen-Knopf, Versuch bei der sechsten Ziffer);
+  das Verwalten-Blatt trägt in beiden Emoji und Name mittig als Kopf; der Filter-Knopf der
+  Finanzen ist `FinanceFilterToolbarButton`. Wer eine Seite ändert, ändert die andere mit.
 - **Fehlermeldungen des Servers stehen in richtigem Deutsch**, mit Umlauten und ß. Die
   ASCII-Schreibweise der Migrationen gilt für Kommentare, nicht für Text, den jemand liest –
   einen technischen Grund gibt es nicht.
@@ -1390,6 +1408,14 @@ Anmeldung tut er nichts.
 - **Bei beidseitiger Aenderung gewinnt der Server.** Nicht weil das klueger waere, sondern weil es
   die einzige Regel ist, die auf allen Geraeten gleich ausfaellt; jede Regel ueber Geraete-
   Zeitstempel haengt an deren Uhren. Dieselbe Entscheidung wie im CloudKit-Abgleich.
+- **"Zuletzt gelöscht" ist fuer den Abgleich weg.** Ein Artikel mit `deletedAt` steht nicht im
+  lokalen Bestand des Planers; er bekommt deshalb den Grabstein auf dem Server, und ein
+  Zurueckholen (`deletedAt = nil`) hebt ihn beim naechsten Senden wieder auf -- der Planer sieht
+  "hier da, dort Grabstein, nicht bekannt" und laedt hoch. Umgekehrt landet ein Grabstein vom
+  Server lokal **nicht** als Loeschung, sondern in "Zuletzt gelöscht" (`plan.deleteLocally`),
+  und ein wieder auftauchender Artikel setzt `deletedAt` zurueck (`plan.apply`). Keiner der
+  beiden Wege darf `modelContext.delete` rufen -- endgueltig loescht nur der Nutzer oder die
+  30-Tage-Frist.
 - **Ein hier geloeschter Eintrag wird dort zum Grabstein** (`deleted_at`), nicht zur entfernten
   Zeile. Sonst erfaehrt ein zweites Geraet nie davon und legt ihn beim naechsten Senden wieder an.
 - **Die Sperre gegen zwei gleichzeitige Abgleiche wird `vor` dem ersten `await` gesetzt.**
@@ -2156,17 +2182,24 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   **Nicht auf eine laufende Frist während des Ziehens umbauen**: `isTargeted` feuert nur an den
   Grenzen, nicht fortlaufend – wer über einer Kategorie überlegt, bekäme die Kategorien mitten im
   Zug weggeklappt. Der lange Rückfall bleibt als letzte Sicherung.
-- **`SwipeToDeleteView` fragt nach, bevor es löscht.** Ohne Rückfrage genügte ein Wischen – und
-  beim Scrollen driftet der Finger fast immer ein Stück zur Seite, sodass unbemerkt etwas vom
-  Zettel verschwand. Der Wischweg bleibt der kurze (80 pt). **Die Zeile hält dort an, wo der
-  Finger sie gelassen hat**, und läuft von dort weiter (bestätigt) oder zurück (abgelehnt) –
-  fährt sie erst zurück und nach der Bestätigung noch einmal hinaus, sieht dieselbe Geste zweimal
-  aus.
+- **`SwipeToDeleteView` löscht ohne Rückfrage -- weil nichts verloren geht.** Ein Artikel, der
+  weggewischt wird, bekommt `deletedAt` und liegt 30 Tage unter "Zuletzt gelöscht" (⋯-Menü,
+  `ShoppingRecentlyDeletedView`, Logik in `ShoppingRecentlyDeleted`). Die frühere Rückfrage gab
+  es, weil der Finger beim Scrollen zur Seite driftet; jetzt holt man den Artikel stattdessen
+  zurück. Der Wischweg bleibt der kurze (80 pt).
 - **Die rote Lösch-Fläche in `SwipeToDeleteView` wird nur gezeichnet, solange gewischt wird.**
   Lag sie dauerhaft unter der Zeile, blitzte sie bei jedem Ein- und Ausblenden auf – beim Abhaken,
   beim Enthaken, beim Umsortieren. Die Zeile verdeckt sie im Ruhezustand nur zufällig; sobald eine
   Animation ihre Deckkraft oder Größe ändert, kommt Rot durch. Nicht wieder bedingungslos zeichnen.
-- **Einkaufsmodus beenden löscht** alle abgehakten Items (`finishShoppingMode`). Das ist gewollt.
+- **Einkaufsmodus beenden legt alle abgehakten Artikel nach "Zuletzt gelöscht"**
+  (`finishShoppingMode`) -- abgehakt und gelöscht teilen sich dort eine Liste; der Eintrag sagt,
+  was von beidem es war. Zurückgeholt wird ein Artikel immer als **offen**.
+- **`deletedAt` ist die einzige Wahrheit darüber, was auf dem Zettel steht.** Wer Artikel zählt,
+  zeichnet, verschickt oder an Siri/Widget/Live Activity gibt, nimmt `list.activeItems` oder
+  filtert `deletedAt == nil` -- `list.items` und ein nackter `FetchDescriptor<ShoppingListItem>`
+  enthalten auch die zuletzt gelöschten. Bewusst **nicht** gefiltert wird, wo gelöschte Artikel
+  Wissen sind: Wortschatz für Diktat und Siri, Kategorie-Lernen, Bild-Aufräumen, Migrationen.
+  Aufgeräumt wird beim Start (`ShoppingRecentlyDeleted.purgeExpired`), nach 30 Tagen.
 - `YuTrackTests` enthält aktuell nur ein Debug-Dump-Testchen, keine echte Suite.
 
 ## Git

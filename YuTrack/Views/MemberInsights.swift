@@ -20,7 +20,7 @@ struct ShoppingListMemberInsights: View {
     }
 
     private var ownItems: [ShoppingListItem] {
-        list.items
+        list.activeItems
             .filter { $0.addedByUserRecordName == userID.uuidString }
             .sorted { $0.createdAt > $1.createdAt }
     }

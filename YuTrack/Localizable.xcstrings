@@ -1885,17 +1885,6 @@
         }
       }
     },
-    "Artikel löschen?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete item?"
-          }
-        }
-      }
-    },
     "Artikel werden erkannt…" : {
       "localizations" : {
         "en" : {
@@ -11939,6 +11928,116 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Whoever shares a group with you sends a link or a six-digit code. Either goes here."
+          }
+        }
+      }
+    },
+    "Zuletzt gelöscht" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently deleted"
+          }
+        }
+      }
+    },
+    "Zuletzt gelöscht (%lld)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently deleted (%lld)"
+          }
+        }
+      }
+    },
+    "Nichts gelöscht" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing deleted"
+          }
+        }
+      }
+    },
+    "Abgehakte und gelöschte Artikel bleiben hier 30 Tage und lassen sich zurückholen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked-off and deleted items stay here for 30 days and can be brought back."
+          }
+        }
+      }
+    },
+    "Abgehakte und gelöschte Artikel bleiben hier 30 Tage und lassen sich zurückholen. Nach rechts wischen holt zurück, nach links entfernt endgültig." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked-off and deleted items stay here for 30 days and can be brought back. Swipe right to restore, left to delete permanently."
+          }
+        }
+      }
+    },
+    "Alle endgültig löschen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete all permanently"
+          }
+        }
+      }
+    },
+    "Alle %lld Artikel endgültig löschen?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanently delete all %lld items?"
+          }
+        }
+      }
+    },
+    "Endgültig löschen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete permanently"
+          }
+        }
+      }
+    },
+    "Zurückholen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore"
+          }
+        }
+      }
+    },
+    "Gelöscht" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted"
           }
         }
       }

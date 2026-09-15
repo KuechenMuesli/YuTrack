@@ -142,7 +142,7 @@ nonisolated enum ShoppingSiriTaskWriter {
 
         let updatedItems = ((try? context.fetch(
             FetchDescriptor<ShoppingListItem>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
-        )) ?? []).filter { $0.list?.id == listID }
+        )) ?? []).filter { $0.list?.id == listID && $0.deletedAt == nil }
         await ShoppingLiveActivityController.update(items: updatedItems, categoryOrder: categories.map(\.name))
         YuTrackWidgetSnapshotWriter.refresh(in: context)
 

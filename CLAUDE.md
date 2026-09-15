@@ -1623,6 +1623,9 @@ Suche, Sortierung (Beliebt / Neu / Aelteste) und Likes.
   Autor sieht sein Layout weiter und kann es zurueckziehen. Geprueft wird im Supabase-Dashboard
   (`hidden_at` leeren oder Zeile loeschen) -- kein eigenes Admin-Werkzeug, solange es eine
   Handvoll Meldungen sind. Verlangt von App-Review-Richtlinie 1.2 fuer nutzererzeugte Inhalte.
+  Die Unterabfragen der Richtlinien stehen in `community_layout_is_own` und
+  `community_layout_is_excluded` (`security definer`) -- direkt in den Richtlinien riefen sich
+  Meldungen und Layouts gegenseitig auf ("infinite recursion detected in policy").
 - **Wer veroeffentlicht, macht seinen Anzeigenamen sichtbar** -- die Richtlinie auf `profiles`
   hat dafuer einen zweiten Zweig (`is_community_layout_author`). Sonst bleibt die Sichtbarkeit
   von Profilen, wie sie war.

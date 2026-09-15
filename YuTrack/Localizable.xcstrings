@@ -7,16 +7,6 @@
     "-" : {
       "shouldTranslate" : false
     },
-    "Offen: %@ – Anteil übernehmen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open: %@ – take a share"
-          }
-        }
-      }
-    },
     "„%@“ gehört auf dem Server einem anderen Konto und wird nicht abgeglichen." : {
       "localizations" : {
         "en" : {
@@ -1298,6 +1288,39 @@
         }
       }
     },
+    "Abo auf dem Server" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscription on the server"
+          }
+        }
+      }
+    },
+    "Abo verwalten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage subscription"
+          }
+        }
+      }
+    },
+    "Abonnieren" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribe"
+          }
+        }
+      }
+    },
     "Account löschen" : {
       "localizations" : {
         "en" : {
@@ -2221,17 +2244,6 @@
         }
       }
     },
-    "Bald verfügbar" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coming soon"
-          }
-        }
-      }
-    },
     "Barcode in den Rahmen halten" : {
       "localizations" : {
         "en" : {
@@ -3024,6 +3036,17 @@
         }
       }
     },
+    "Das Abo verlängert sich automatisch, bis du es in den Einstellungen deiner Apple-ID kündigst." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The subscription renews automatically until you cancel it in your Apple ID settings."
+          }
+        }
+      }
+    },
     "Das aktuelle Passwort stimmt nicht." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3261,6 +3284,17 @@
         }
       }
     },
+    "Den Abo-Stand schreibt allein der Server aus den Käufen. Zum Ausprobieren kauft man in der Sandbox mit einem Sandbox-Tester; sichtbar wird die Schranke erst, wenn app_settings.paid_features_enforced auf true steht." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only the server writes the subscription state, from purchases. To try it out, buy in the sandbox with a sandbox tester; the gate only becomes visible once app_settings.paid_features_enforced is true."
+          }
+        }
+      }
+    },
     "Den Code bekommst du vom Eigentümer der Gruppe." : {
       "localizations" : {
         "en" : {
@@ -3369,6 +3403,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Camera access is not available on this device."
+          }
+        }
+      }
+    },
+    "Der Kauf wartet auf eine Freigabe. Sobald sie da ist, wird Pro freigeschaltet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The purchase is waiting for approval. Pro will be unlocked as soon as it's granted."
           }
         }
       }
@@ -3951,6 +3996,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The passwords do not match."
+          }
+        }
+      }
+    },
+    "Die Preise konnten gerade nicht geladen werden." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prices couldn't be loaded right now."
           }
         }
       }
@@ -5238,6 +5294,17 @@
         }
       }
     },
+    "entspricht %@ im Monat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "equals %@ per month"
+          }
+        }
+      }
+    },
     "Entwickler" : {
       "localizations" : {
         "en" : {
@@ -5320,7 +5387,6 @@
       }
     },
     "Erneut versuchen" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5907,6 +5973,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shared with you"
+          }
+        }
+      }
+    },
+    "Für diese Apple-ID wurde kein Kauf gefunden." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No purchase was found for this Apple ID."
           }
         }
       }
@@ -7000,6 +7077,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Check categories"
+          }
+        }
+      }
+    },
+    "Käufe wiederhergestellt." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchases restored."
+          }
+        }
+      }
+    },
+    "Käufe wiederherstellen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore purchases"
           }
         }
       }
@@ -8987,6 +9086,17 @@
         }
       }
     },
+    "Nutzungsbedingungen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terms of Use"
+          }
+        }
+      }
+    },
     "Ø %.0f g" : {
       "localizations" : {
         "en" : {
@@ -9103,6 +9213,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open: %@"
+          }
+        }
+      }
+    },
+    "Offen: %@ – Anteil übernehmen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open: %@ – take a share"
           }
         }
       }
@@ -9394,6 +9514,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Serving rules"
+          }
+        }
+      }
+    },
+    "pro Jahr" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "per year"
+          }
+        }
+      }
+    },
+    "pro Monat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "per month"
+          }
+        }
+      }
+    },
+    "pro Woche" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "per week"
           }
         }
       }
@@ -11481,13 +11634,13 @@
         }
       }
     },
-    "YuTrack Pro für dieses Konto" : {
-      "extractionState" : "stale",
+    "YuTrack Pro ist aktiv" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "YuTrack Pro for this account"
+            "value" : "YuTrack Pro is active"
           }
         }
       }
@@ -11809,6 +11962,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingredients"
+          }
+        }
+      }
+    },
+    "Der App Store kennt die Produkte noch nicht." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The App Store doesn't know these products yet."
           }
         }
       }

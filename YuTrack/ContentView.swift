@@ -17,7 +17,8 @@ struct ContentView: View {
     @State private var pendingFinanceGroupID: UUID?
     private let unreadIndicators = UnreadIndicators.shared
     @State private var financeLock = FinanceLockController()
-    @State private var entitlement = EntitlementController()
+    @State private var entitlement: EntitlementController
+    @State private var proStore: ProStore
     // Der zusammengefasste Upload. Ein neuer Anlass ersetzt den wartenden, statt einen zweiten
     // Durchgang danebenzustellen.
     @State private var pendingPush: Task<Void, Never>?
@@ -27,6 +28,12 @@ struct ContentView: View {
     private let shoppingSession = ShoppingSessionStore.shared
 
     private let healthProfileService = HealthProfileService()
+
+    init() {
+        let entitlement = EntitlementController()
+        _entitlement = State(initialValue: entitlement)
+        _proStore = State(initialValue: ProStore(entitlement: entitlement))
+    }
 
     var body: some View {
         SettingsProvider { settings in
@@ -119,6 +126,7 @@ struct ContentView: View {
             }
             .environment(financeLock)
             .environment(entitlement)
+            .environment(proStore)
             .environment(appleSignIn)
             .environment(\.appTheme, settings.theme)
             .environment(\.measurementSystem, settings.measurementSystem)
@@ -160,6 +168,7 @@ struct ContentView: View {
                 }
                 unreadIndicators.refresh(in: modelContext)
                 await entitlement.refresh()
+                await proStore.resubmitUnfinished()
                 await ShoppingSyncEngine.shared.syncIfPossible(in: modelContext)
                 await FinanceSyncEngine.shared.syncIfPossible(in: modelContext)
                 await FinanceGroupSyncEngine.shared.syncIfPossible(in: modelContext)

@@ -88,6 +88,18 @@ nonisolated struct SupabaseTransport: Sendable {
         return request
     }
 
+    // Edge Functions laufen unter `/functions/v1/<name>`; ein Pfad dahinter waehlt den Weg in der
+    // Funktion. Das Zugriffstoken reist wie ueberall in `Authorization`, geprueft wird es dort
+    // von der Funktion selbst.
+    func functionRequest(name: String, path: String = "", accessToken: String, body: [String: Any]) throws -> URLRequest {
+        var request = try baseRequest(path: "/functions/v1/" + name + path, query: [])
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+
     func storageRequest(
         bucket: String,
         objectPath: String,

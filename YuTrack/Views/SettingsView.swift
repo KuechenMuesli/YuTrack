@@ -858,16 +858,6 @@ private struct ProSettingsSection: View {
 
         #if DEBUG
         Section {
-            // Der Schalter haengt am **Abo** des Kontos, nicht an `isPro`: solange nichts
-            // erzwungen wird, ist `isPro` fuer jeden wahr, und der Schalter spraenge sofort
-            // zurueck.
-            Toggle("YuTrack Pro für dieses Konto", isOn: Binding(
-                get: { entitlement.hasSubscription },
-                set: { newValue in Task { await entitlement.setPro(newValue) } }
-            ))
-
-            // Ohne diese Zeile sieht ein abgeschalteter Toggle aus, der nichts bewirkt, wie ein
-            // Fehler aus -- dabei ist die Schranke schlicht nicht scharf.
             // Zwei getrennte `Text` statt eines Ternaers: aus einem Ternaer holt die
             // String-Extraktion nichts heraus, und die Eintraege standen danach als "stale" im
             // Katalog -- der Weg, auf dem ein String spaeter aus dem Bundle faellt.
@@ -878,12 +868,17 @@ private struct ProSettingsSection: View {
                     Text("Nein")
                 }
             }
+            LabeledContent("Abo auf dem Server") {
+                if entitlement.hasSubscription {
+                    Text("Ja")
+                } else {
+                    Text("Nein")
+                }
+            }
         } header: {
             Text("Nur in der Entwicklung")
         } footer: {
-            Text(entitlement.isEnforced
-                 ? "Schaltet den Abo-Stand des Kontos auf dem Server um – auch für die anderen Geräte und für geteilte Listen."
-                 : "Schaltet den Abo-Stand des Kontos auf dem Server um. Sichtbar wird das erst, wenn app_settings.paid_features_enforced auf true steht – vorher gilt jeder als berechtigt.")
+            Text("Den Abo-Stand schreibt allein der Server aus den Käufen. Zum Ausprobieren kauft man in der Sandbox mit einem Sandbox-Tester; sichtbar wird die Schranke erst, wenn app_settings.paid_features_enforced auf true steht.")
         }
         #endif
     }

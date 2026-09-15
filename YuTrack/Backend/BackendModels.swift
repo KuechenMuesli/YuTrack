@@ -86,6 +86,14 @@ nonisolated struct RemoteEntitlement: Equatable, Sendable {
     static let unrestricted = RemoteEntitlement(isEnforced: false, isPro: true, hasSubscription: false)
 }
 
+// Was der Server zu einem eingereichten Kauf sagt. `isActive` heisst: laufend oder in der
+// Kulanzfrist -- dieselbe Regel wie `is_pro_user`.
+nonisolated struct RemoteSubscriptionState: Equatable, Sendable {
+    var isActive: Bool
+    var productID: String
+    var expiresAt: Date?
+}
+
 // Plaetze fuer Personen ohne Pro in einer Liste oder Gruppe: je Mitglied mit Pro drei. Nur
 // Zahlen -- wer davon Pro hat, geht die anderen nichts an.
 nonisolated struct RemoteSeatStatus: Codable, Equatable, Sendable {

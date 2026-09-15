@@ -129,26 +129,4 @@ final class EntitlementController {
         hasSubscription = entitlement.hasSubscription
         ProEntitlement.current = snapshot
     }
-
-    // Den Abo-Stand des **Kontos** umlegen, nicht nur die eigene Ansicht.
-    //
-    // Ein lokales Flag hat genau dort nichts geholfen, wo es darauf ankommt: ob eine geteilte
-    // Liste schreibgeschuetzt ist, entscheidet der Server anhand des Eigentuemers -- das sieht man
-    // erst, wenn der Stand wirklich dort steht. Und das andere Geraet in der Liste merkt von einem
-    // Flag hier ohnehin nichts.
-    //
-    // Faellt weg, sobald StoreKit steht: dann schreibt allein die Server-Notification.
-    func setPro(_ isPro: Bool) async {
-        guard backend.isConfigured else { return }
-        do {
-            hasSubscription = try await backend.entitlements.setOwnSubscription(active: isPro)
-            ProEntitlement.current = snapshot
-            await refresh()
-        } catch {
-            // Nicht verschlucken: fehlt die Funktion auf dem Server, spraenge der Schalter sonst
-            // wortlos zurueck und saehe aus wie ein Fehler in der App.
-            let reason = (error as? BackendError)?.errorDescription ?? error.localizedDescription
-            print("[YuTrack] Abo-Stand nicht gesetzt: \(reason)")
-        }
-    }
 }

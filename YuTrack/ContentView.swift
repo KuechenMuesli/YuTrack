@@ -165,6 +165,7 @@ struct ContentView: View {
                 ShoppingSyncEngine.shared.startLiveUpdates(in: modelContext)
                 ShoppingRecentlyDeleted.purgeExpired(in: modelContext)
                 FinanceTrash.purgeExpired(in: modelContext)
+                NutritionTrash.purgeExpired(in: modelContext)
                 MainThreadCost.measure("Widget-Schnappschuss") {
                     YuTrackWidgetSnapshotWriter.refresh(in: modelContext)
                 }

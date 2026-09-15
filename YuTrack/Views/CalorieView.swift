@@ -258,6 +258,8 @@ struct CalorieView: View {
                     Label("Ernährungsprotokoll", systemImage: "fork.knife")
                 }
             }
+
+            NutritionTrashLink()
         }
 
         Section("Gewicht") {
@@ -447,7 +449,7 @@ struct CalorieView: View {
 
     private func deleteLogs(_ logsToDelete: [FoodLog]) {
         for log in logsToDelete {
-            modelContext.delete(log)
+            NutritionTrash.moveToTrash(log, in: modelContext)
         }
     }
 
@@ -480,7 +482,7 @@ struct CalorieView: View {
     private func deleteSelectedLogs() {
         let count = selectedLogs.count
         for log in selectedLogs {
-            modelContext.delete(log)
+            NutritionTrash.moveToTrash(log, in: modelContext)
         }
         finishLogSelection(message: String(localized: "\(count) Einträge gelöscht."))
     }

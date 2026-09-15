@@ -2249,6 +2249,10 @@ Keine weiteren Endpunkte hinzufügen, ohne das vorher abzustimmen.
   jedes Gerät zurückholen kann. Sichtbar in der Finanzübersicht (`FinanceTrashLink`), nur wenn
   etwas drin ist. **Nicht** in den Papierkorb gehen die Aufräumwerkzeuge mit eigener Rückfrage
   (Buchungen nach Zeitraum löschen, Duplikate) -- dort ist die Menge der Zweck.
+- **Kalorien-Einträge gehen denselben Weg** (`NutritionTrashEntry`, `NutritionTrash`,
+  `NutritionTrashView`; Zeile im Kalorien-Tab unter dem Protokoll, nur wenn etwas drin ist).
+  Gewicht, Rezepte, Regeln und Tagesstatus bleiben harte Löschungen: ein Gewicht ist in zehn
+  Sekunden neu eingetragen, ein Rezept hat eine eigene Verwaltung mit Rückfrage.
 - `YuTrackTests` enthält aktuell nur ein Debug-Dump-Testchen, keine echte Suite.
 
 ## Git

@@ -717,6 +717,15 @@ Hinweis, **keine** Beispieldaten – `.placeholder` gehoert nur in `placeholder(
   hat und sie in der App stehen. Aus dieser Liste baut Siri die Bestätigung. `INTask` und
   `INTaskList` bekommen dabei echte `createdDateComponents`; mit `nil` ist die Antwort unvollständig.
 
+### Konten (Finanzen) -- nicht gebaut
+
+Mehrere Konten (Giro, Karte, Bargeld) waren am 16.09.2026 fertig umgesetzt und wurden auf Pauls
+Wunsch vor dem Merge wieder verworfen. Was dabei entschieden war, falls es wiederkommt:
+`Transaction.accountID == nil` heisst Standardkonto (keine Migration der Buchungen), der
+Kontofilter laeuft als Nachfilter neben dem Praedikat (Typechecker-Grenze), `accountID` gehoert
+in den Fingerabdruck **beider** Abgleichseiten, und Umbuchungen brauchen ein `transferID`-Paar,
+das die Aggregate ausnehmen -- ohne das verfaelschen sie Kategorien und Ausgabensummen.
+
 ### Zahlungen aus Wallet (Finanzen)
 
 Der einzige Weg, der in Deutschland Buchungen **ohne die App** erzeugt: die Kurzbefehle-Automation

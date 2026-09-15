@@ -441,7 +441,7 @@ Muster: Arbeit, die an der Anzeige haengt statt an einer Aenderung.
 | Sperre Finanzen | `FinanceLockGate` | `FinanceLockController`, `FinanceLockMethod` |
 | Bezahlte Funktionen | `ProGate` → `ProPaywallView` | `EntitlementController`, `ProStore`, `PaidFeature`, `is_pro_user`, `supabase/functions/app-store` |
 | Mitteilungen | `SettingsView` → `NotificationSettingsView` | `NotificationPreferences`, `NotificationScheduler`, `PushRegistration`, `supabase/functions/shopping-push` |
-| System-Integration | `AddShoppingListItemIntent.swift`, `FinanceShortcutIntents.swift`, `ShoppingLiveActivity*.swift`, `YuTrackWidgets/` | |
+| System-Integration | `AddShoppingListItemIntent.swift`, `FinanceShortcutIntents.swift`, `ShoppingLiveActivity*.swift`, `YuTrackWidgets/` | `WalletTransactionImport` (Wallet-Automation) |
 | Homescreen-Widgets | `YuTrackWidgets/CalorieWidget.swift`, `ShoppingWidget.swift` | `WidgetSnapshot.swift` (je Target einmal) |
 
 Datenmodell-Besonderheiten Einkauf: `ShoppingLayout` (Ladenlayout) → `ShoppingCategory` + `ShoppingCategoryRule`;
@@ -712,6 +712,43 @@ Hinweis, **keine** Beispieldaten – `.placeholder` gehoert nur in `placeholder(
   die Antwort und meldet „hat nicht funktioniert“ – obwohl der Handler die Artikel längst angelegt
   hat und sie in der App stehen. Aus dieser Liste baut Siri die Bestätigung. `INTask` und
   `INTaskList` bekommen dabei echte `createdDateComponents`; mit `nil` ist die Antwort unvollständig.
+
+### Zahlungen aus Wallet (Finanzen)
+
+Der einzige Weg, der in Deutschland Buchungen **ohne die App** erzeugt: die Kurzbefehle-Automation
+"Transaktion" (iOS 17+) feuert bei jeder Apple-Pay-Zahlung am Terminal und ruft
+`AddWalletTransactionIntent` mit Haendler, Betrag (als **Text**), Karte und Zeitpunkt. FinanceKit
+gibt es nur in den USA/UK, PSD2-Zugriff braucht eine Lizenz oder einen Aggregator, PayPal hat
+keine API fuer Privatkonten -- Stand der Recherche vom 15.09.2026, siehe Chat/Backlog.
+
+- **Der Intent verlangt keine Kategorie.** Sie kommt in dieser Reihenfolge: gelernte
+  Haendlerregel (`ReceiptMerchantRule`, dieselbe wie beim Bon-Scan, Schluessel ueber
+  `ReceiptParser.merchantKey`); die juengste Buchung desselben Haendlers (ganzer Name, dann
+  erstes Wort ab vier Zeichen); dann `WalletMerchantClassifier` in zwei Stufen -- das
+  On-Device-Modell mit sechs Sekunden Frist, sonst Wortvektoren zwischen Haendlername und
+  Kategorienamen (`WalletCategoryRanker`, beste **vorhandene** Kategorie). **"Sonstiges" nur,
+  wenn es keine andere Kategorie gibt**: eine Vermutung kostet denselben Tipp im
+  "Zu prüfen"-Abschnitt wie der Rueckfall, eine richtige spart ihn (Pauls Vorgabe).
+  **Kein eingebautes Haendlerwissen** (keine Liste von Ketten oder Wortteilen) -- Paul hat das
+  ausdruecklich abgelehnt; was die App ueber Haendler weiss, lernt sie vom Nutzer. Alles Reine
+  steht in [WalletTransactionImport.swift](YuTrack/WalletTransactionImport.swift) und laeuft
+  per `swift`.
+- **Der Betrag ist Text** ("12,34 €", "€12.34", "1.234,56 €"): `WalletAmountParser` nimmt die
+  letzte von Punkt/Komma als Dezimaltrenner, wenn danach hoechstens zwei Ziffern stehen. Ein
+  negativer Betrag ist eine Erstattung und wird zur Einnahme.
+- **`Transaction.needsReview`** stellt die Buchung **angepinnt ueber die Liste** -- dasselbe
+  Bild wie "Offen" in der Gruppe: Abschnitt "Zu prüfen" mit Zahl, Akzent als Grund und Balken am
+  Rand, darunter die Kapsel "Zu prüfen: <Kategorie> – so übernehmen", die mit einem Tipp
+  bestaetigt (`reviewSection`, `FinanceTransactionRow.onConfirmReview`). In der normalen Liste
+  taucht sie bis dahin nicht auf. Das Feld ist **bewusst nur lokal** -- der Fingerabdruck des
+  Abgleichs kennt es nicht, und wer es dort aufnimmt, muss beide Seiten anfassen. Speichern im
+  Editor hebt es ebenfalls auf und lehrt zugleich die Haendlerregel (`remember(merchant:)`).
+- **Jede Wallet-Buchung traegt das Schlagwort "Wallet"** (`WalletTransactionTag`) und die Karte
+  als zweites -- filter- und budgetierbar, und es reist mit dem Abgleich.
+- **Doppelfeuern** der Automation faengt `isDuplicate` ab: gleicher Haendler, gleicher Betrag,
+  binnen zwei Minuten.
+- Die Anleitung steht unter Einstellungen -> Finanzen -> "Zahlungen aus Wallet"
+  (`WalletAutomationSettingsView`); anlegen kann die App die Automation nicht.
 
 ### Prognose (Finanzen)
 

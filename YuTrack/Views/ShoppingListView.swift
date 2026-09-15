@@ -50,8 +50,7 @@ struct ShoppingListView: View {
     @Query(filter: #Predicate<UserSettings> { $0.id == "singleton" }) private var settings: [UserSettings]
 
     @State private var showingLayoutsSheet = false
-    @State private var showingNewLayoutAlert = false
-    @State private var newLayoutName = ""
+    @State private var showingNewLayoutSheet = false
 
     // Which list is open is decided a level up (ShoppingListsHomeView); this
     // screen only owns which LAYOUT that list currently uses.
@@ -248,10 +247,8 @@ struct ShoppingListView: View {
             .sheet(item: $previewedImageItem) { item in
                 ShoppingItemImageViewer(item: item)
             }
-            .alert("Neues Layout", isPresented: $showingNewLayoutAlert) {
-                TextField("Layoutname", text: $newLayoutName)
-                Button("Abbrechen", role: .cancel) { newLayoutName = "" }
-                Button("Erstellen") { createAndAssignNewLayout() }
+            .sheet(isPresented: $showingNewLayoutSheet) {
+                ShoppingNewLayoutSheet { name in createAndAssignNewLayout(named: name) }
             }
             .task {
                 seedDefaultCategoriesIfNeeded()
@@ -373,7 +370,7 @@ struct ShoppingListView: View {
                 Divider()
 
                 Button {
-                    showingNewLayoutAlert = true
+                    showingNewLayoutSheet = true
                 } label: {
                     Label("Neues Layout", systemImage: "plus")
                 }
@@ -938,16 +935,8 @@ struct ShoppingListView: View {
         #endif
     }
 
-    private func createAndAssignNewLayout() {
-        let trimmed = newLayoutName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        let layout = ShoppingLayout(name: trimmed)
-        modelContext.insert(layout)
-        for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
-            modelContext.insert(ShoppingCategory(name: name, sortOrder: index, layout: layout))
-        }
-        newLayoutName = ""
-        switchLayout(to: layout)
+    private func createAndAssignNewLayout(named name: String) {
+        switchLayout(to: ShoppingLayout.makeWithDefaultCategories(name: name, in: modelContext))
     }
 
     private func switchLayout(to newLayout: ShoppingLayout) {
@@ -967,9 +956,7 @@ struct ShoppingListView: View {
 
     private func seedDefaultCategoriesIfNeeded() {
         guard categories.isEmpty, let layout = selectedLayout else { return }
-        for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
-            modelContext.insert(ShoppingCategory(name: name, sortOrder: index, layout: layout))
-        }
+        ShoppingLayout.seedDefaultCategories(into: layout, context: modelContext)
     }
 
     private func seedFallbackCategoryIfNeeded() {
@@ -2119,7 +2106,7 @@ private struct ShoppingCategoryListEditor: View {
                             if isDuplicateName(category) {
                                 Text("Name bereits vergeben")
                                     .font(.caption2)
-                                    .foregroundStyle(.red)
+                                    .foregroundStyle(AppTheme.standard.destructiveColor)
                             }
                         }
                     }
@@ -2467,11 +2454,7 @@ enum ShoppingLayoutRefiler {
         )) ?? []).filter { $0.layout?.id == layout.id }
 
         if targetCategories.isEmpty {
-            for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
-                let category = ShoppingCategory(name: name, sortOrder: index, layout: layout)
-                context.insert(category)
-                targetCategories.append(category)
-            }
+            targetCategories = ShoppingLayout.seedDefaultCategories(into: layout, context: context)
         }
 
         var targetNames = targetCategories.map(\.name)
@@ -2908,7 +2891,7 @@ private struct SwipeToDeleteView<Content: View>: View {
             // blitzte sie bei jedem Ein- und Ausblenden auf -- etwa beim Ab- und Enthaken, wo die
             // Zeile die Flaeche waehrend der Animation nicht mehr vollstaendig verdeckt.
             if offset < 0 {
-                Color.red
+                AppTheme.standard.destructiveColor
                 Image(systemName: "trash")
                     .foregroundColor(.white)
                     .padding(.trailing, 20)
@@ -3035,7 +3018,7 @@ struct ShoppingLayoutsView: View {
             List {
                 Section("Neues Layout") {
                     HStack {
-                        TextField("Layout Name", text: $newLayoutName)
+                        TextField("Layoutname", text: $newLayoutName)
                             .onSubmit { addLayout() }
                         Button("Hinzufügen") { addLayout() }
                             .disabled(newLayoutName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -3138,12 +3121,7 @@ struct ShoppingLayoutsView: View {
         let name = newLayoutName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
 
-        let newLayout = ShoppingLayout(name: name)
-        modelContext.insert(newLayout)
-
-        for (index, catName) in ShoppingCategoryDefaults.names.enumerated() {
-            modelContext.insert(ShoppingCategory(name: catName, sortOrder: index, layout: newLayout))
-        }
+        ShoppingLayout.makeWithDefaultCategories(name: name, in: modelContext)
 
         // Same reason as addCategory(): flush now so the new row appears
         // immediately on the Enter path too, not at the next autosave.
@@ -3237,8 +3215,7 @@ struct ShoppingListEditorView: View {
     @State private var emoji: String
     @State private var selectedLayoutID: UUID?
     @State private var selectedFinanceCategoryName: String?
-    @State private var showingNewLayoutAlert = false
-    @State private var newLayoutName = ""
+    @State private var showingNewLayoutSheet = false
     @State private var showingDeleteConfirmation = false
     // Nur Ziffern, hoechstens sechs. Die Luecke ist Anzeige und steht in `inviteFieldText`.
     @State private var inviteInput = ""
@@ -3327,8 +3304,8 @@ struct ShoppingListEditorView: View {
                                 Text(layout.name).tag(Optional(layout.id))
                             }
                         }
-                        Button("Neues Layout erstellen...") {
-                            showingNewLayoutAlert = true
+                        Button("Neues Layout…") {
+                            showingNewLayoutSheet = true
                         }
                     } footer: {
                         Text("Legt fest, welche Kategorien und deren Reihenfolge diese Liste verwendet.")
@@ -3381,7 +3358,7 @@ struct ShoppingListEditorView: View {
                 }
                 if canCreate {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Sichern") { save() }
+                        Button(isEditing ? "Speichern" : "Hinzufügen") { save() }
                             .disabled(!canSave)
                     }
                 }
@@ -3391,10 +3368,8 @@ struct ShoppingListEditorView: View {
                     selectedLayoutID = layouts.first?.id
                 }
             }
-            .alert("Neues Layout", isPresented: $showingNewLayoutAlert) {
-                TextField("Layoutname", text: $newLayoutName)
-                Button("Abbrechen", role: .cancel) { newLayoutName = "" }
-                Button("Erstellen") { createLayout() }
+            .sheet(isPresented: $showingNewLayoutSheet) {
+                ShoppingNewLayoutSheet { name in createLayout(named: name) }
             }
             .alert("Beitreten nicht möglich", isPresented: joinErrorBinding) {
                 Button("OK", role: .cancel) {}
@@ -3529,16 +3504,8 @@ struct ShoppingListEditorView: View {
         }
     }
 
-    private func createLayout() {
-        let trimmed = newLayoutName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        let layout = ShoppingLayout(name: trimmed)
-        modelContext.insert(layout)
-        for (index, catName) in ShoppingCategoryDefaults.names.enumerated() {
-            modelContext.insert(ShoppingCategory(name: catName, sortOrder: index, layout: layout))
-        }
-        selectedLayoutID = layout.id
-        newLayoutName = ""
+    private func createLayout(named name: String) {
+        selectedLayoutID = ShoppingLayout.makeWithDefaultCategories(name: name, in: modelContext).id
     }
 
     private func save() {
@@ -3634,6 +3601,7 @@ struct ShoppingListsHomeView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var editingList: ShoppingList?
     @State private var sharingList: ShoppingList?
+    @Environment(EntitlementController.self) private var entitlement
     @State private var showingNewListSheet = false
     @State private var blockedDeletionMessage: String?
     // Eine beigetretene Liste steht erst nach dem Abgleich im Speicher, und `@Query` holt sie
@@ -3772,8 +3740,6 @@ struct ShoppingListsHomeView: View {
                         .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 380)
                         .toolbar(removing: .sidebarToggle)
                         .toolbar(.hidden, for: .navigationBar)
-                        .safeAreaInset(edge: .top) { sidebarHeader }
-                        .ignoresSafeArea(.container, edges: .top)
                 } detail: {
                     NavigationStack {
                         detailColumn
@@ -3919,6 +3885,14 @@ struct ShoppingListsHomeView: View {
                 }
             }
             .onMove(perform: moveLists)
+
+            Section {
+                Button {
+                    showingNewListSheet = true
+                } label: {
+                    Label(entitlement.allows(.ownShoppingLists) ? "Liste anlegen oder beitreten" : "Liste beitreten", systemImage: "plus.circle")
+                }
+            }
         }
         // Eine leere Geste sah aus wie eine, die etwas tut.
         .refreshable {
@@ -3928,31 +3902,6 @@ struct ShoppingListsHomeView: View {
         // draengt die Listen nach unten. Auf dem iPhone ist sie dagegen die einzige Beschriftung
         // des Bildschirms -- dort ausdruecklich gross, weil der Standardwert vom Umfeld abhaengt.
         .navigationTitle("Meine Listen")
-
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    showingNewListSheet = true
-                } label: {
-                    Image(systemName: "plus")
-                }
-            }
-        }
-    }
-
-    private var sidebarHeader: some View {
-        HStack {
-            Spacer(minLength: 0)
-            Button {
-                showingNewListSheet = true
-            } label: {
-                Image(systemName: "plus")
-                    .font(.title3)
-                    .frame(width: 44, height: 44)
-            }
-            .accessibilityLabel("Neue Liste")
-        }
-        .padding(.trailing, 8)
     }
 
     @ViewBuilder
@@ -4212,4 +4161,50 @@ func requestSiriAccessIfNeeded() {
     guard SiriEntitlement.isActive else { return }
     guard INPreferences.siriAuthorizationStatus() == .notDetermined else { return }
     INPreferences.requestSiriAuthorization { _ in }
+}
+
+// Ein Layout braucht nur einen Namen -- aber ein Blatt statt eines `alert` mit Textfeld, damit
+// es aussieht wie jedes andere Anlegen in der App.
+private struct ShoppingNewLayoutSheet: View {
+    let onCreate: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @FocusState private var isNameFocused: Bool
+
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Layoutname", text: $name)
+                        .focused($isNameFocused)
+                        .textInputAutocapitalization(.words)
+                        .submitLabel(.done)
+                        .onSubmit(create)
+                } footer: {
+                    Text("Ein Layout bündelt die Kategorien eines Marktes und ihre Reihenfolge. Es startet mit den Standardkategorien.")
+                }
+            }
+            .navigationTitle("Neues Layout")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Hinzufügen", action: create)
+                        .disabled(trimmedName.isEmpty)
+                }
+            }
+            .onAppear { isNameFocused = true }
+        }
+    }
+
+    private func create() {
+        guard !trimmedName.isEmpty else { return }
+        onCreate(trimmedName)
+        dismiss()
+    }
 }

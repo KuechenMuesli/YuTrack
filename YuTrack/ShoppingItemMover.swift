@@ -88,11 +88,7 @@ nonisolated enum ShoppingItemMover {
         )) ?? []).filter { $0.layout?.id == layout.id }
 
         if categories.isEmpty {
-            for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
-                let category = ShoppingCategory(name: name, sortOrder: index, layout: layout)
-                context.insert(category)
-                categories.append(category)
-            }
+            categories = ShoppingLayout.seedDefaultCategories(into: layout, context: context)
         }
 
         var names = categories.map(\.name)

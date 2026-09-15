@@ -45,11 +45,8 @@ struct FinanceDuplicateCleanupView: View {
                 }
 
                 Section {
-                    Button(role: .destructive) {
+                    DestructiveRowButton(title: "\(removableCount) Duplikate entfernen", systemImage: "trash") {
                         showingRemovalConfirmation = true
-                    } label: {
-                        Label("\(removableCount) Duplikate entfernen", systemImage: "trash")
-                            .foregroundStyle(.red)
                     }
                 }
             }

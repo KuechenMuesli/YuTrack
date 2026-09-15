@@ -62,11 +62,7 @@ nonisolated enum ShoppingSiriTaskWriter {
         )) ?? []).filter { $0.layout?.id == layoutID }
 
         if categories.isEmpty, let layout = selectedList.layout {
-            for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
-                let category = ShoppingCategory(name: name, sortOrder: index, layout: layout)
-                context.insert(category)
-                categories.append(category)
-            }
+            categories = ShoppingLayout.seedDefaultCategories(into: layout, context: context)
         }
 
         let listID = selectedList.id

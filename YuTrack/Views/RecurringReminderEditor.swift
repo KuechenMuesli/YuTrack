@@ -24,13 +24,7 @@ struct RecurringReminderEditor: View {
 
                 Spacer(minLength: 0)
 
-                Button {
-                    remove(at: index)
-                } label: {
-                    Image(systemName: "minus.circle.fill")
-                        .foregroundStyle(.red)
-                }
-                .buttonStyle(.borderless)
+                RemoveRowButton { remove(at: index) }
                 .accessibilityLabel("Erinnerung entfernen")
             }
         }

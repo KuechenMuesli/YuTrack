@@ -388,7 +388,7 @@ private struct FinanceGroupNewSheet: View {
                     }
                 }
             }
-            .navigationTitle("Gruppe")
+            .navigationTitle(canCreate ? "Neue Gruppe" : "Gruppe beitreten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -396,7 +396,7 @@ private struct FinanceGroupNewSheet: View {
                 }
                 if canCreate {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Anlegen", action: createGroup)
+                        Button("Hinzufügen", action: createGroup)
                             .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }

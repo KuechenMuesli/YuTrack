@@ -48,6 +48,24 @@ class ShoppingLayout {
     }
 }
 
+extension ShoppingLayout {
+    static func makeWithDefaultCategories(name: String, in context: ModelContext) -> ShoppingLayout {
+        let layout = ShoppingLayout(name: name)
+        context.insert(layout)
+        seedDefaultCategories(into: layout, context: context)
+        return layout
+    }
+
+    @discardableResult
+    static func seedDefaultCategories(into layout: ShoppingLayout, context: ModelContext) -> [ShoppingCategory] {
+        ShoppingCategoryDefaults.names.enumerated().map { index, name in
+            let category = ShoppingCategory(name: name, sortOrder: index, layout: layout)
+            context.insert(category)
+            return category
+        }
+    }
+}
+
 @Model
 class ShoppingList {
     var id: UUID = UUID()
@@ -539,12 +557,7 @@ enum ShoppingDefaultsResolver {
         )) ?? []
 
         if layouts.isEmpty {
-            let defaultLayout = ShoppingLayout(name: "Standard-Layout")
-            context.insert(defaultLayout)
-            for (index, name) in ShoppingCategoryDefaults.names.enumerated() {
-                context.insert(ShoppingCategory(name: name, sortOrder: index, layout: defaultLayout))
-            }
-            layouts.append(defaultLayout)
+            layouts.append(ShoppingLayout.makeWithDefaultCategories(name: "Standard-Layout", in: context))
         }
 
         var lists = (try? context.fetch(

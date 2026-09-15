@@ -104,7 +104,7 @@ struct ShoppingListManagementView: View {
                     Section {
                         Text(errorMessage)
                             .font(.footnote)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(AppTheme.standard.destructiveColor)
                     }
                 }
             }

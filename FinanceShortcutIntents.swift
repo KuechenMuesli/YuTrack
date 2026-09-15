@@ -161,13 +161,25 @@ struct AddWalletTransactionIntent: AppIntent {
         let rules = try context.fetch(FetchDescriptor<ReceiptMerchantRule>()).map {
             WalletMerchantResolver.Rule(key: $0.normalizedMerchant, category: $0.categoryName, isConfirmed: $0.isConfirmed, updatedAt: $0.updatedAt)
         }
-        let category = WalletMerchantResolver.category(fromRules: rules, key: ReceiptParser.merchantKey(title), availableCategories: categoryNames)
-            ?? WalletMerchantResolver.category(
-                forMerchant: title,
-                previous: history.map { WalletMerchantResolver.Previous(title: $0.title, category: $0.category, date: $0.date) },
-                availableCategories: categoryNames,
-                fallback: WalletMerchantResolver.fallbackCategory(from: categoryNames)
-            ) ?? ""
+        // Erst, was der Nutzer gelehrt hat; dann, was er bei diesem Haendler schon einmal gebucht
+        // hat; dann die Vermutung aus Haendlerwissen, Modell und Aehnlichkeit. "Sonstiges" erst,
+        // wenn es sonst nichts gibt -- eine Vermutung kostet denselben Tipp, eine richtige spart ihn.
+        let fallback = WalletMerchantResolver.fallbackCategory(from: categoryNames)
+        let category: String
+        if let learned = WalletMerchantResolver.category(fromRules: rules, key: ReceiptParser.merchantKey(title), availableCategories: categoryNames) {
+            category = learned
+        } else if let seen = WalletMerchantResolver.category(
+            forMerchant: title,
+            previous: history.map { WalletMerchantResolver.Previous(title: $0.title, category: $0.category, date: $0.date) },
+            availableCategories: categoryNames,
+            fallback: nil
+        ) {
+            category = seen
+        } else if let guessed = await WalletMerchantClassifier.classify(merchant: title, categoryNames: categoryNames, fallback: fallback) {
+            category = guessed
+        } else {
+            category = fallback ?? ""
+        }
         guard !category.isEmpty else { throw IntentError.noCategories }
 
         let transaction = Transaction(title: title, amount: signedAmount, date: bookedAt, category: category)

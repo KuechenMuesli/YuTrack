@@ -723,9 +723,17 @@ keine API fuer Privatkonten -- Stand der Recherche vom 15.09.2026, siehe Chat/Ba
 
 - **Der Intent verlangt keine Kategorie.** Sie kommt in dieser Reihenfolge: gelernte
   Haendlerregel (`ReceiptMerchantRule`, dieselbe wie beim Bon-Scan, Schluessel ueber
-  `ReceiptParser.merchantKey`), sonst die juengste Buchung desselben Haendlers (ganzer Name, dann
-  erstes Wort ab vier Zeichen), sonst "Sonstiges". Alles Reine steht in
-  [WalletTransactionImport.swift](YuTrack/WalletTransactionImport.swift) und laeuft per `swift`.
+  `ReceiptParser.merchantKey`); die juengste Buchung desselben Haendlers (ganzer Name, dann
+  erstes Wort ab vier Zeichen); dann `WalletMerchantClassifier` in drei Stufen -- eingebautes
+  Haendlerwissen (`WalletMerchantKnowledge`: Ketten und Wortteile wie "kebab" je Art von
+  Geschaeft, mit Hinweisworten, die `WalletCategoryRanker` auf die **vorhandenen** Kategorien
+  abbildet), das On-Device-Modell mit sechs Sekunden Frist, zuletzt Wortvektoren zwischen
+  Haendlername und Kategorienamen. **"Sonstiges" nur, wenn es keine andere Kategorie gibt**:
+  eine Vermutung kostet denselben Tipp im "Zu prüfen"-Abschnitt wie der Rueckfall, eine richtige
+  spart ihn (Pauls Vorgabe). Alles Reine steht in
+  [WalletTransactionImport.swift](YuTrack/WalletTransactionImport.swift) und laeuft per `swift`;
+  neue Ketten gehoeren in `WalletMerchantKnowledge.kinds`, Gastronomie steht dort vorn, weil
+  "Bäckerei Müller" ein Baecker ist und keine Drogerie.
 - **Der Betrag ist Text** ("12,34 €", "€12.34", "1.234,56 €"): `WalletAmountParser` nimmt die
   letzte von Punkt/Komma als Dezimaltrenner, wenn danach hoechstens zwei Ziffern stehen. Ein
   negativer Betrag ist eine Erstattung und wird zur Einnahme.

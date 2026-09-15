@@ -389,7 +389,7 @@ struct ShoppingListView: View {
             Button {
                 showingInviteSheet = true
             } label: {
-                Label("Liste verwalten", systemImage: "slider.horizontal.3")
+                Label("Liste verwalten", systemImage: "person.2")
             }
 
             Divider()
@@ -3160,7 +3160,7 @@ private struct ShoppingLayoutDetailView: View {
 
     var body: some View {
         List {
-            Section("Layout Name") {
+            Section("Layoutname") {
                 TextField("Name", text: $layout.name)
             }
 
@@ -3217,15 +3217,9 @@ struct ShoppingListEditorView: View {
     @State private var selectedFinanceCategoryName: String?
     @State private var showingNewLayoutSheet = false
     @State private var showingDeleteConfirmation = false
-    // Nur Ziffern, hoechstens sechs. Die Luecke ist Anzeige und steht in `inviteFieldText`.
-    @State private var inviteInput = ""
     @State private var isJoining = false
     @State private var joinErrorMessage: String?
     @State private var leaveErrorMessage: String?
-    @State private var pasteFailed = false
-    // Ein Fehlversuch zaehlt beim Server gegen die Bremse. Derselbe Code wird deshalb nicht
-    // zweimal von selbst probiert -- nur auf ausdruecklichen Druck.
-    @State private var autoAttemptedCode: String?
 
     init(mode: ShoppingListEditorMode, onSave: @escaping (UUID) -> Void = { _ in }) {
         self.mode = mode
@@ -3407,73 +3401,14 @@ struct ShoppingListEditorView: View {
     }
 
     private var joinSection: some View {
-        Section {
-            HStack {
-                // Zifferntastatur: der Code besteht aus sechs Ziffern, und ein Link kommt ueber
-                // den Einfuegen-Knopf herein, nicht ueber die Tastatur.
-                TextField("Sechsstelliger Code", text: inviteFieldText)
-                    .keyboardType(.numberPad)
-                    .font(.system(.body, design: .rounded))
-                    .monospacedDigit()
-                    .onSubmit { join(silently: false) }
-
-                PasteButton(payloadType: String.self) { strings in
-                    paste(strings.first)
-                }
-                .labelStyle(.iconOnly)
-                .buttonBorderShape(.capsule)
-            }
-
-            // Ohne diesen Hinweis tut ein Einfuegen, das keinen Code enthaelt, sichtbar gar nichts.
-            // Beim Tippen steht er nicht da: eine halb eingegebene Zahl ist kein Fehler.
-            if pasteFailed {
-                Label("Das ergibt keinen Code. Sechs Ziffern oder ein Einladungslink.", systemImage: "exclamationmark.circle")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-
-            Button {
-                join(silently: false)
-            } label: {
-                if isJoining {
-                    ProgressView()
-                } else {
-                    Label("Liste beitreten", systemImage: "person.badge.plus")
-                }
-            }
-            .disabled(isJoining || InviteCode.extract(from: inviteInput) == nil)
-        } header: {
-            Text("Geteilte Liste")
-        } footer: {
-            Text("Wer dir eine Liste freigibt, schickt dir einen Link oder einen sechsstelligen Code. Beides gehört hier hinein.")
+        InviteCodeJoinSection(
+            header: "Einer Liste beitreten",
+            footer: "Wer dir eine Liste freigibt, schickt dir einen Link oder einen sechsstelligen Code. Beides gehört hier hinein.",
+            joinTitle: "Liste beitreten",
+            isJoining: isJoining
+        ) { code, silently in
+            join(code: code, silently: silently)
         }
-        // Sobald die sechste Ziffer steht, wird es versucht -- ohne dass jemand noch einen Knopf
-        // sucht. Geht es schief, bleibt die Maske stehen und sagt nichts: wer gerade tippt, hat
-        // sich vielleicht nur vertippt, und ein Fehler mitten in der Eingabe waere im Weg.
-        .onChange(of: inviteInput) { _, _ in
-            pasteFailed = false
-            guard let code = InviteCode.extract(from: inviteInput), code != autoAttemptedCode else { return }
-            autoAttemptedCode = code
-            join(silently: true)
-        }
-    }
-
-    // Ziffern hinein, Luecke heraus: gespeichert wird der Code ohne Luecke, im Feld steht er mit.
-    private var inviteFieldText: Binding<String> {
-        Binding(
-            get: { InviteCode.spaced(inviteInput) },
-            set: { inviteInput = InviteCode.digits(from: $0) }
-        )
-    }
-
-    // Eingefuegt wird meist ein Link, nicht eine Zahl -- deshalb erst herausloesen, dann ins Feld.
-    private func paste(_ text: String?) {
-        guard let text, let code = InviteCode.extract(from: text) else {
-            pasteFailed = true
-            return
-        }
-        pasteFailed = false
-        inviteInput = code
     }
 
     private var joinErrorBinding: Binding<Bool> {
@@ -3484,8 +3419,8 @@ struct ShoppingListEditorView: View {
         Binding(get: { leaveErrorMessage != nil }, set: { if !$0 { leaveErrorMessage = nil } })
     }
 
-    private func join(silently: Bool) {
-        guard let code = InviteCode.extract(from: inviteInput), !isJoining else { return }
+    private func join(code: String, silently: Bool) {
+        guard !isJoining else { return }
 
         isJoining = true
         Task {

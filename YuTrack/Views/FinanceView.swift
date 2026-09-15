@@ -583,20 +583,9 @@ struct FinanceView: View {
     // sagt deshalb ein Punkt daneben -- ueber Farbe ginge es nicht, die Leiste traegt ohnehin
     // schon den Akzent der App.
     private var filterToolbarItem: some View {
-        Button {
+        FinanceFilterToolbarButton(isActive: filterState.isActive, accent: theme.primaryAccent) {
             showingAdvancedFilters = true
-        } label: {
-            Image(systemName: "line.3.horizontal.decrease")
-                .overlay(alignment: .topTrailing) {
-                    if filterState.isActive {
-                        Circle()
-                            .fill(theme.primaryAccent)
-                            .frame(width: 6, height: 6)
-                            .offset(x: 5, y: -4)
-                    }
-                }
         }
-        .accessibilityLabel("Filter")
     }
 
     // Was gerade eingegrenzt ist, steht ueber der Liste und laesst sich dort einzeln wieder
@@ -2519,6 +2508,30 @@ struct FinanceActiveFilters: View {
             .padding(.vertical, 2)
         }
         .scrollIndicators(.hidden)
+    }
+}
+
+// Der Filter-Knopf in der Leiste, mit dem Punkt, der sagt, dass gerade eingegrenzt wird -- ueber
+// Farbe ginge es nicht, die Leiste traegt ohnehin schon den Akzent der App. Eigene Finanzen und
+// Gruppen benutzen denselben.
+struct FinanceFilterToolbarButton: View {
+    let isActive: Bool
+    let accent: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "line.3.horizontal.decrease")
+                .overlay(alignment: .topTrailing) {
+                    if isActive {
+                        Circle()
+                            .fill(accent)
+                            .frame(width: 6, height: 6)
+                            .offset(x: 5, y: -4)
+                    }
+                }
+        }
+        .accessibilityLabel("Filter")
     }
 }
 

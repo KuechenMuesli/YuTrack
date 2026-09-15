@@ -52,13 +52,30 @@ struct FinanceGroupManagementView: View {
     var body: some View {
         NavigationStack {
             Form {
+                // Emoji und Name stehen mittig ueber allem, wie beim Blatt der Listen: sie sind
+                // die Gruppe, alles andere sind Angaben zu ihr.
                 Section {
-                    HStack(spacing: 16) {
-                        EmojiKeyboardButton(emoji: $emoji, diameter: 56)
-                            .disabled(!canManage)
-                        TextField("Name", text: $name)
-                            .disabled(!canManage)
+                    VStack(spacing: 6) {
+                        if canManage {
+                            EmojiKeyboardButton(emoji: $emoji, diameter: 96)
+                        } else {
+                            Text(emoji)
+                                .font(.system(size: 56))
+                        }
+
+                        if canManage {
+                            TextField("Name der Gruppe", text: $name)
+                                .font(.title2.weight(.semibold))
+                                .multilineTextAlignment(.center)
+                        } else {
+                            Text(verbatim: name)
+                                .font(.title2.weight(.semibold))
+                        }
                     }
+                    .frame(maxWidth: .infinity)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 } footer: {
                     if !canManage {
                         Text("Name und Symbol ändern Eigentümer und Admins.")

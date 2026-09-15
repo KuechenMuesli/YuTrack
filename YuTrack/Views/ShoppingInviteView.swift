@@ -85,7 +85,7 @@ struct ShoppingListManagementView: View {
                         NavigationLink {
                             ShoppingInviteDetailView(list: list)
                         } label: {
-                            Label("Einladungen", systemImage: "person.badge.plus")
+                            Label("Einladen", systemImage: "person.badge.plus")
                         }
                     }
                 }

@@ -151,77 +151,12 @@ nonisolated enum WalletMerchantTitle {
     }
 }
 
-// Was die App ueber Haendler weiss, bevor der Nutzer etwas gelernt hat: Ketten und Wortteile,
-// die eine Art von Geschaeft verraten, und je Art die Woerter, unter denen Nutzer so etwas in
-// ihren Kategorien fuehren. Die Liste ist bewusst deutsch und bewusst grosszuegig -- eine
-// Wallet-Buchung steht ohnehin "zu prüfen", ein guter Treffer spart den Griff, ein schlechter
-// kostet denselben Tipp wie "Sonstiges".
-nonisolated enum WalletMerchantKnowledge {
-    struct Kind: Sendable {
-        let id: String
-        let patterns: [String]
-        let categoryHints: [String]
-    }
-
-    static let kinds: [Kind] = [
-        Kind(id: "gastronomie",
-             patterns: ["kebab", "kebap", "döner", "doener", "pizza", "pizzeria", "restaurant", "burger", "mcdonald", "mc donald", "kfc", "subway", "sushi", "imbiss", "grill", "bistro", "trattoria", "ristorante", "osteria", "gastro", "gasthaus", "gasthof", "wirtshaus", "brauhaus", "steakhouse", "vapiano", "hans im glück", "hans im glueck", "dean&david", "dean & david", "five guys", "domino", "lieferando", "wolt", "uber eats", "curry", "thai", "asia", "wok", "falafel", "bäcker", "baecker", "backwerk", "kamps", "ditsch", "le crobag", "café", "cafe", "coffee", "starbucks", "espresso", "eisdiele", "eiscafe", "eiscafé", "bar ", "kneipe", "biergarten", "kantine", "mensa", "cafeteria", "nordsee", "block house", "peter pane", "burgerme", "l'osteria"],
-             categoryHints: ["Restaurant", "Essen gehen", "Ausgehen", "Gastronomie", "Restaurants", "Essen", "Verpflegung", "Freizeit", "Lebensmittel"]),
-        Kind(id: "supermarkt",
-             patterns: ["netto", "lidl", "aldi", "rewe", "edeka", "penny", "kaufland", "norma", "tegut", "alnatura", "denns", "globus", "marktkauf", "famila", "combi", "nahkauf", "spar", "billa", "hofer", "biomarkt", "bio company", "supermarkt", "getraenke", "getränke", "trinkgut", "hol ab", "wochenmarkt", "metzgerei", "fleischerei", "obst", "gemüse", "gemuese"],
-             categoryHints: ["Lebensmittel", "Einkauf", "Supermarkt", "Einkaufen", "Essen", "Haushalt", "Alltag"]),
-        Kind(id: "drogerie",
-             patterns: ["dm-drogerie", "dm drogerie", "rossmann", "mueller", "müller", "budni", "budnikowsky", "douglas", "drogerie"],
-             categoryHints: ["Drogerie", "Haushalt", "Körperpflege", "Kosmetik", "Lebensmittel", "Alltag"]),
-        Kind(id: "elektronik",
-             patterns: ["mediamarkt", "media markt", "saturn", "apple store", "apple.com", "cyberport", "conrad", "gravis", "expert", "euronics", "notebooksbilliger", "alternate", "coolblue", "medimax"],
-             categoryHints: ["Elektronik", "Technik", "Shopping", "Einkäufe", "Einkauf", "Anschaffungen", "Hobby"]),
-        Kind(id: "tanken",
-             patterns: ["shell", "aral", "esso", "totalenergies", "total ", "jet tankstelle", "jet ", "agip", "eni ", "orlen", "star tankstelle", "hem ", "tankstelle", "avia", "westfalen", "omv", "bft", "tankstation", "ionity", "enbw mobility", "ladesäule", "ladesaeule", "charge", "ewe go", "allego"],
-             categoryHints: ["Tanken", "Auto", "Transport", "Mobilität", "Benzin", "Sprit", "Fahrzeug", "Fahrtkosten"]),
-        Kind(id: "verkehr",
-             patterns: ["deutsche bahn", "db vertrieb", "db fernverkehr", "db regio", "db bahn", "bahn", "hvv", "bvg", "mvg", "mvv", "vbb", "vrr", "vrs", "rmv", "kvb", "ssb", "rnv", "vgn", "vvs", "flixbus", "flixtrain", "bolt", "uber", "free now", "freenow", "tier mobility", "lime", "nextbike", "voi", "sixt", "share now", "miles mobility", "parken", "parkhaus", "parkplatz", "apcoa", "contipark", "easypark", "parkster", "lufthansa", "eurowings", "ryanair", "easyjet", "condor", "taxi"],
-             categoryHints: ["Transport", "Mobilität", "Verkehr", "Reisen", "Fahrtkosten", "ÖPNV", "Bahn", "Auto", "Unterwegs"]),
-        Kind(id: "kleidung",
-             patterns: ["h&m", "h & m", "zara", "c&a", "c & a", "primark", "zalando", "about you", "uniqlo", "peek & cloppenburg", "peek&cloppenburg", "s.oliver", "tk maxx", "deichmann", "snipes", "foot locker", "jack wolfskin", "adidas", "nike", "esprit", "tom tailor", "new yorker", "bershka", "pull&bear", "mango", "vero moda", "jack & jones", "kik ", "takko", "ernsting", "engelhorn", "breuninger", "galeria", "karstadt", "kaufhof", "textil", "mode", "schuh"],
-             categoryHints: ["Kleidung", "Mode", "Bekleidung", "Shopping", "Einkäufe", "Einkauf", "Anschaffungen"]),
-        Kind(id: "gesundheit",
-             patterns: ["apotheke", "pharmacy", "docmorris", "shop apotheke", "shop-apotheke", "sanitätshaus", "sanitaetshaus", "optiker", "fielmann", "apollo", "zahnarzt", "praxis", "physio"],
-             categoryHints: ["Gesundheit", "Apotheke", "Medizin", "Arzt", "Körper", "Alltag"]),
-        Kind(id: "wohnen",
-             patterns: ["obi", "hornbach", "bauhaus", "toom", "hagebau", "hellweg", "ikea", "xxxlutz", "poco", "roller", "höffner", "hoeffner", "möbel", "moebel", "bettenlager", "jysk", "depot", "butlers", "tedi", "action", "woolworth", "nanu nana", "nanu-nana", "baumarkt", "blumen", "gärtnerei", "gaertnerei", "dehner"],
-             categoryHints: ["Haushalt", "Wohnen", "Möbel", "Einrichtung", "Baumarkt", "Zuhause", "Garten", "Anschaffungen"]),
-        Kind(id: "freizeit",
-             patterns: ["kino", "cinemaxx", "cinestar", "uci", "theater", "museum", "zoo", "tierpark", "schwimmbad", "therme", "sauna", "fitness", "mcfit", "fitx", "clever fit", "urban sports", "john reed", "kletter", "boulder", "spotify", "netflix", "disney", "prime video", "dazn", "sky ", "steam", "playstation", "nintendo", "xbox", "itunes", "google play", "youtube", "thalia", "hugendubel", "buchhandlung", "decathlon", "sportscheck", "intersport", "eventim", "ticketmaster", "konzert", "festival", "bowling", "minigolf", "freizeitpark"],
-             categoryHints: ["Freizeit", "Unterhaltung", "Hobby", "Sport", "Abos", "Abonnements", "Kultur", "Spaß", "Ausgehen"]),
-        Kind(id: "fixkosten",
-             patterns: ["stadtwerke", "vattenfall", "e.on", "eon ", "enbw", "rwe", "telekom", "vodafone", "o2 ", "telefónica", "telefonica", "1&1", "congstar", "rundfunk", "beitragsservice", "versicherung", "allianz", "huk", "ergo", "hausverwaltung", "vermieter"],
-             categoryHints: ["Miete", "Wohnen", "Nebenkosten", "Fixkosten", "Verträge", "Versicherung", "Strom", "Internet"]),
-        Kind(id: "online",
-             patterns: ["amazon", "amzn", "ebay", "otto", "temu", "shein", "aliexpress", "etsy", "kaufland.de", "paypal"],
-             categoryHints: ["Shopping", "Einkäufe", "Einkauf", "Online", "Anschaffungen", "Bestellungen"]),
-    ]
-
-    // Der erste Treffer zaehlt: Gastronomie steht vorn, weil "Bäckerei Müller" ein Baecker ist
-    // und keine Drogerie. Verglichen wird mit einem Leerzeichen vorn und hinten, damit "dm " und "bar "
-    // nur als Wort treffen und nicht mitten in "Admin" oder "Barbara".
-    static func kind(forMerchant merchant: String) -> Kind? {
-        let haystack = " " + WalletMerchantResolver.normalized(merchant) + " "
-        return kinds.first { kind in
-            kind.patterns.contains { pattern in
-                let needle = WalletMerchantResolver.normalized(pattern)
-                guard !needle.isEmpty else { return false }
-                return pattern.hasSuffix(" ") ? haystack.contains(" " + needle + " ") : haystack.contains(needle)
-            }
-        }
-    }
-}
-
-// Welche der **vorhandenen** Kategorien am besten zu einer Art von Geschaeft passt. Verglichen
-// werden die Hinweisworte der Art mit den Kategorienamen -- erst wortgleich, dann enthalten,
-// dann ueber die Aehnlichkeit, die der Aufrufer mitbringt (Wortvektoren; im Test ein Stub).
-// Genommen wird die beste Kategorie ausser dem Rueckfall, auch wenn sie nur wenig passt: eine
-// falsche Vermutung kostet denselben Tipp wie "Sonstiges", eine richtige spart ihn.
+// Welche der **vorhandenen** Kategorien einem Haendlernamen am naechsten kommt. Verglichen wird
+// erst wortgleich, dann enthalten, dann ueber die Aehnlichkeit, die der Aufrufer mitbringt
+// (Wortvektoren; im Test ein Stub). Genommen wird die beste Kategorie ausser dem Rueckfall, auch
+// wenn sie nur wenig passt: eine falsche Vermutung kostet denselben Tipp wie "Sonstiges", eine
+// richtige spart ihn. Kein eingebautes Haendlerwissen -- was die App ueber Haendler weiss, lernt
+// sie vom Nutzer (`ReceiptMerchantRule`) oder aus seiner Historie.
 nonisolated enum WalletCategoryRanker {
     typealias Similarity = (_ hint: String, _ category: String) -> Double
 
@@ -236,8 +171,6 @@ nonisolated enum WalletCategoryRanker {
 
         var best: (name: String, score: Double)?
         for category in candidates {
-            // Die Hinweise stehen nach Naehe geordnet: ein enthaltener frueher Hinweis ("Essen
-            // gehen" in "Essen gehen & Bars") schlaegt einen wortgleichen spaeten ("Freizeit").
             let score = hints.enumerated().map { index, hint in
                 Self.score(hint: hint, category: category, similarity: similarity) - Double(index) * 0.05
             }.max() ?? 0

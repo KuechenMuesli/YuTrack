@@ -4,15 +4,14 @@ import NaturalLanguage
 import FoundationModels
 #endif
 
-// Die Kategorie fuer einen Haendler, den weder eine Regel noch die Historie kennt. Drei Stufen,
-// jede nur, wenn die davor nichts ergab:
-//   1. Das eingebaute Haendlerwissen (`WalletMerchantKnowledge`), abgebildet auf die vorhandenen
-//      Kategorien -- sofort und ohne Modell.
-//   2. Das On-Device-Modell, wie beim Einkauf -- mit kurzer Frist, denn die Automation laeuft im
+// Die Kategorie fuer einen Haendler, den weder eine Regel noch die Historie kennt. Zwei Stufen,
+// die zweite nur, wenn die erste nichts ergab:
+//   1. Das On-Device-Modell, wie beim Einkauf -- mit kurzer Frist, denn die Automation laeuft im
 //      Hintergrund mit knappem Zeitbudget.
-//   3. Die Aehnlichkeit zwischen Haendlername und Kategorienamen ueber Wortvektoren.
+//   2. Die Aehnlichkeit zwischen Haendlername und Kategorienamen ueber Wortvektoren.
 // Zurueck kommt immer die beste vorhandene Kategorie ausser "Sonstiges" -- eine Wallet-Buchung
-// steht ohnehin "zu prüfen", und eine Vermutung ist dort billiger als ein Rueckfall.
+// steht ohnehin "zu prüfen", und eine Vermutung ist dort billiger als ein Rueckfall. Bewusst
+// kein eingebautes Haendlerwissen: was die App ueber Haendler weiss, lernt sie vom Nutzer.
 enum WalletMerchantClassifier {
     static func classify(merchant: String, categoryNames: [String], fallback: String?) async -> String? {
         let embedding = ShoppingCategoryEmbedding.best()
@@ -20,15 +19,6 @@ enum WalletMerchantClassifier {
             guard let embedding else { return 0 }
             let distance = embedding.distance(between: hint, and: category)
             return distance.isFinite ? 1 - distance : 0
-        }
-
-        if let kind = WalletMerchantKnowledge.kind(forMerchant: merchant) {
-            return WalletCategoryRanker.bestCategory(
-                hints: kind.categoryHints,
-                categories: categoryNames,
-                fallback: fallback,
-                similarity: similarity
-            )
         }
 
         if let modelCategory = await classifyWithModel(merchant: merchant, categoryNames: categoryNames, fallback: fallback),

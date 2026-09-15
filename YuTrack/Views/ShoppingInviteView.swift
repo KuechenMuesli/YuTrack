@@ -99,14 +99,6 @@ struct ShoppingListManagementView: View {
                 } footer: {
                     Text(leaveFooter)
                 }
-
-                if let errorMessage {
-                    Section {
-                        Text(errorMessage)
-                            .font(.footnote)
-                            .foregroundStyle(AppTheme.standard.destructiveColor)
-                    }
-                }
             }
             // Die Emoji-Tastatur laesst sich damit nach unten wegwischen -- sie hat keine eigene
             // Taste dafuer.
@@ -120,6 +112,13 @@ struct ShoppingListManagementView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") { dismiss() }
                 }
+            }
+            // Fehler als Hinweis, wie im Blatt der Gruppe -- nicht als rote Zeile am Ende des
+            // Formulars, die man erst beim Scrollen findet.
+            .alert("Das hat nicht geklappt", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(errorMessage ?? "")
             }
             .alert(
                 isLastMember ? "Liste löschen?" : "Liste verlassen?",

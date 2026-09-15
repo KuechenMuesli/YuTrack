@@ -477,15 +477,16 @@ struct AddTransactionView: View {
     // Kategorie fruher dauerhaft zur Regel.
     private func rememberMerchant(categoryName: String) {
         guard let receiptMerchant, !receiptMerchant.isEmpty else { return }
+        remember(merchant: receiptMerchant, categoryName: categoryName, confirmed: categoryName != receiptCategoryName)
+    }
 
-        let key = ReceiptParser.merchantKey(receiptMerchant)
+    private func remember(merchant: String, categoryName: String, confirmed: Bool) {
+        let key = ReceiptParser.merchantKey(merchant)
         guard !key.isEmpty else { return }
-
-        let confirmed = categoryName != receiptCategoryName
 
         if let existing = merchantRules.first(where: { $0.normalizedMerchant == key }) {
             existing.categoryName = categoryName
-            existing.displayName = receiptMerchant
+            existing.displayName = merchant
             existing.usageCount += 1
             existing.updatedAt = Date()
             existing.isConfirmed = existing.isConfirmed || confirmed
@@ -493,7 +494,7 @@ struct AddTransactionView: View {
             modelContext.insert(
                 ReceiptMerchantRule(
                     normalizedMerchant: key,
-                    displayName: receiptMerchant,
+                    displayName: merchant,
                     categoryName: categoryName,
                     usageCount: 1,
                     isConfirmed: confirmed
@@ -549,6 +550,12 @@ struct AddTransactionView: View {
         let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if let transaction {
+            // Eine geprüfte Wallet-Buchung lehrt die Haendlerregel -- dieselbe wie beim Bon-Scan.
+            // So landet die naechste Zahlung bei diesem Haendler ohne Nachsehen richtig.
+            if transaction.needsReview {
+                remember(merchant: trimmedTitle, categoryName: categoryName, confirmed: true)
+                transaction.needsReview = false
+            }
             transaction.title = trimmedTitle
             transaction.amount = amount
             transaction.date = date

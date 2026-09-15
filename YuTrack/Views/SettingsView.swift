@@ -494,6 +494,12 @@ struct SettingsView: View {
                         Text(selectedFinanceImportSource.supportedFileDescription)
                             .font(.caption)
                             .foregroundStyle(.secondary)
+
+                        NavigationLink {
+                            WalletAutomationSettingsView()
+                        } label: {
+                            Label("Zahlungen aus Wallet", systemImage: "wallet.pass")
+                        }
                     }
 
                     Section("Verwaltung") {

@@ -2080,6 +2080,7 @@ private struct FinanceAggregateRefreshKey: Hashable {
 private struct FinanceTransactionRows<Header: View>: View {
     @Query private var transactions: [Transaction]
     @Environment(\.dateDisplayFormat) private var dateDisplayFormat
+    @Environment(\.appTheme) private var theme: AppTheme
 
     let filter: FinanceTransactionFilter
     let limit: Int
@@ -2183,6 +2184,16 @@ private struct FinanceTransactionRows<Header: View>: View {
                 )
             }
             .buttonStyle(.plain)
+            .swipeActions(edge: .leading) {
+                if transaction.needsReview {
+                    Button {
+                        transaction.needsReview = false
+                    } label: {
+                        Label("Geprüft", systemImage: "checkmark")
+                    }
+                    .tint(theme.primaryAccent)
+                }
+            }
             .onAppear {
                 if transaction.persistentModelID == lastVisible?.persistentModelID {
                     onReachEnd(transactions.count)
@@ -2311,8 +2322,18 @@ struct FinanceTransactionRow: View {
                 .background(Color.secondary.opacity(0.1), in: Circle())
             
             VStack(alignment: .leading, spacing: 2) {
-                Text(transaction.title)
-                    .font(.headline)
+                HStack(spacing: 6) {
+                    Text(transaction.title)
+                        .font(.headline)
+                    if transaction.needsReview {
+                        Text("Prüfen")
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(theme.primaryAccent.opacity(0.14), in: Capsule())
+                            .foregroundStyle(theme.primaryAccent)
+                    }
+                }
                 Text(transaction.date.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat)))
                     .font(.caption)
                     .foregroundStyle(.secondary)

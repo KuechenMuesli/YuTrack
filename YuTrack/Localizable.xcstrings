@@ -12128,6 +12128,270 @@
           }
         }
       }
+    },
+    "Zahlung aus Wallet buchen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Book payment from Wallet"
+          }
+        }
+      }
+    },
+    "Legt aus einer Apple-Pay-Zahlung eine Buchung an. Für die Automation „Transaktion“ in Kurzbefehle: Händler und Betrag aus der Transaktion übergeben, die Kategorie merkt sich YuTrack je Händler." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creates a transaction from an Apple Pay payment. For the “Transaction” automation in Shortcuts: pass merchant and amount from the transaction; YuTrack remembers the category per merchant."
+          }
+        }
+      }
+    },
+    "Händler" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merchant"
+          }
+        }
+      }
+    },
+    "Bei welchem Händler wurde gezahlt?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which merchant was paid?"
+          }
+        }
+      }
+    },
+    "Welcher Betrag wurde gezahlt?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What amount was paid?"
+          }
+        }
+      }
+    },
+    "Karte" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card"
+          }
+        }
+      }
+    },
+    "%@ bei %@ buchen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Book %1$@ at %2$@"
+          }
+        }
+      }
+    },
+    "%@ ist schon gebucht." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is already booked."
+          }
+        }
+      }
+    },
+    "%@ bei %@ in %@ gebucht." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Booked %1$@ at %2$@ in %3$@."
+          }
+        }
+      }
+    },
+    "Der Händler darf nicht leer sein." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The merchant must not be empty."
+          }
+        }
+      }
+    },
+    "„%@“ ist kein Betrag." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is not an amount."
+          }
+        }
+      }
+    },
+    "Es gibt keine Finanzkategorie, in die die Buchung passen könnte." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is no finance category this transaction could go into."
+          }
+        }
+      }
+    },
+    "Geprüft" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reviewed"
+          }
+        }
+      }
+    },
+    "Prüfen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review"
+          }
+        }
+      }
+    },
+    "Zahlungen aus Wallet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payments from Wallet"
+          }
+        }
+      }
+    },
+    "Jede Zahlung mit Apple Pay am Terminal wird von selbst zur Buchung – ohne die App zu öffnen. Die Kategorie merkt sich YuTrack je Händler; die erste Buchung eines Händlers landet in „Sonstiges“ und steht als „Prüfen“ in den Finanzen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every Apple Pay payment at a terminal becomes a transaction on its own – without opening the app. YuTrack remembers the category per merchant; a merchant's first transaction goes to “Other” and is marked “Review” in Finances."
+          }
+        }
+      }
+    },
+    "Kurzbefehle öffnen, unten „Automation“, dann „Neue Automation“." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Shortcuts, tap “Automation” at the bottom, then “New Automation”."
+          }
+        }
+      }
+    },
+    "„Transaktion“ wählen, deine Karte(n) ankreuzen, „Sofort ausführen“ einschalten." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose “Transaction”, tick your card(s), enable “Run Immediately”."
+          }
+        }
+      }
+    },
+    "Als Aktion „Zahlung aus Wallet buchen“ aus YuTrack wählen und aus „Kurzbefehl-Eingabe“ den Händler in „Händler“ und den Betrag in „Betrag“ ziehen. Karte und Zeitpunkt sind optional." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick the action “Book payment from Wallet” from YuTrack and drag the merchant from “Shortcut Input” into “Merchant” and the amount into “Amount”. Card and time are optional."
+          }
+        }
+      }
+    },
+    "Einrichten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up"
+          }
+        }
+      }
+    },
+    "Die Automation läuft nur bei Zahlungen am Terminal (NFC), nicht bei Käufen im Web oder in Apps. Erstattungen kommen als negativer Betrag an und werden zur Einnahme." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The automation only runs for payments at a terminal (NFC), not for purchases on the web or in apps. Refunds arrive as a negative amount and become income."
+          }
+        }
+      }
+    },
+    "Kurzbefehle öffnen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Shortcuts"
+          }
+        }
+      }
+    },
+    "Zu prüfende Buchungen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions to review"
+          }
+        }
+      }
+    },
+    "Buchungen aus Wallet tragen das Schlagwort „Wallet“. Nach rechts wischen markiert eine als geprüft; wer sie öffnet und speichert, lehrt die Kategorie für diesen Händler." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions from Wallet carry the tag “Wallet”. Swiping right marks one as reviewed; opening and saving it teaches the category for that merchant."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

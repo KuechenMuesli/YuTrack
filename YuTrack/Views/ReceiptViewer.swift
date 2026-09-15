@@ -31,11 +31,54 @@ struct ReceiptDocument: Identifiable {
     }
 }
 
+// Ein Beleg verlaesst die App als Datei mit richtigem Namen und richtiger Endung -- egal ob
+// Foto, PDF oder etwas anderes. Das Teilen-Blatt bekommt eine Datei-URL, nicht rohe Daten:
+// nur so heisst der Beleg beim Empfaenger "Bon.jpg" statt "Dokument" und laesst sich in Dateien
+// sichern, drucken oder in Fotos ablegen.
+nonisolated enum ReceiptExport {
+    static func fileName(for document: ReceiptDocument) -> String {
+        fileName(base: document.fileName, typeIdentifier: document.typeIdentifier)
+    }
+
+    static func fileName(base: String, typeIdentifier: String) -> String {
+        var name = base
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
+        if name.isEmpty { name = String(localized: "Beleg") }
+        guard let preferred = UTType(typeIdentifier)?.preferredFilenameExtension, !preferred.isEmpty else { return name }
+        let existing = (name as NSString).pathExtension.lowercased()
+        if existing == preferred.lowercased() || UTType(filenameExtension: existing)?.conforms(to: UTType(typeIdentifier) ?? .data) == true {
+            return name
+        }
+        return name + "." + preferred
+    }
+
+    private static var directory: URL {
+        FileManager.default.temporaryDirectory.appending(path: "Belege", directoryHint: .isDirectory)
+    }
+
+    static func temporaryFile(for document: ReceiptDocument) throws -> URL {
+        let folder = directory.appending(path: document.id.uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appending(path: fileName(for: document))
+        if !FileManager.default.fileExists(atPath: url.path) {
+            try document.data.write(to: url, options: .atomic)
+        }
+        return url
+    }
+
+    static func removeTemporaryFiles() {
+        try? FileManager.default.removeItem(at: directory)
+    }
+}
+
 struct ReceiptViewer: View {
     @Environment(\.dismiss) private var dismiss
 
     let documents: [ReceiptDocument]
     @State private var selection: UUID?
+    @State private var exportURL: URL?
 
     init(documents: [ReceiptDocument], initialSelection: UUID? = nil) {
         self.documents = documents
@@ -75,6 +118,14 @@ struct ReceiptViewer: View {
             .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if let exportURL {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        ShareLink(item: exportURL) {
+                            Image(systemName: "square.and.arrow.up")
+                        }
+                        .accessibilityLabel("Beleg teilen")
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") { dismiss() }
                 }
@@ -90,6 +141,15 @@ struct ReceiptViewer: View {
                         }
                     }
                 }
+            }
+            // Die Datei entsteht, sobald ein Beleg zu sehen ist, nicht erst beim Tippen -- das
+            // Teilen-Blatt will sein Element sofort. Beim Blaettern wechselt sie mit.
+            .task(id: selection) {
+                guard let currentIndex else { exportURL = nil; return }
+                exportURL = try? ReceiptExport.temporaryFile(for: documents[currentIndex])
+            }
+            .onDisappear {
+                ReceiptExport.removeTemporaryFiles()
             }
         }
     }

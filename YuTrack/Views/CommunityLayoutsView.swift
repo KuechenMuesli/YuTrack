@@ -264,6 +264,13 @@ struct CommunityLayoutDetailView: View {
     let onSaved: () -> Void
 
     @State private var isSaved = false
+    @State private var showingReportReasons = false
+    @State private var showingBlockConfirmation = false
+    @State private var isWorking = false
+    @State private var errorMessage: String?
+
+    private var backend: BackendEnvironment { .shared }
+    private var isOwn: Bool { layout.authorID == ShoppingMemberDirectory.shared.currentUserID }
 
     var body: some View {
         List {
@@ -307,8 +314,77 @@ struct CommunityLayoutDetailView: View {
                     action: onToggleLike
                 )
             }
+            // Fremde Inhalte brauchen einen Weg, sie zu melden und ihren Urheber auszublenden --
+            // beides wirkt sofort, der Server filtert danach.
+            if !isOwn {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button {
+                            showingReportReasons = true
+                        } label: {
+                            Label("Layout melden", systemImage: "exclamationmark.bubble")
+                        }
+                        Button(role: .destructive) {
+                            showingBlockConfirmation = true
+                        } label: {
+                            Label("Autor blockieren", systemImage: "hand.raised")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .disabled(isWorking)
+                }
+            }
+        }
+        .confirmationDialog("Warum meldest du dieses Layout?", isPresented: $showingReportReasons, titleVisibility: .visible) {
+            ForEach(CommunityReportReason.allCases) { reason in
+                Button(reason.title) {
+                    Task { await report(reason) }
+                }
+            }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Das Layout verschwindet sofort aus deiner Ansicht. Gemeldete Layouts werden geprüft; ab drei Meldungen sind sie für alle ausgeblendet.")
+        }
+        .confirmationDialog("Diese Person blockieren?", isPresented: $showingBlockConfirmation, titleVisibility: .visible) {
+            Button("Blockieren", role: .destructive) {
+                Task { await block() }
+            }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Du siehst keine Layouts dieser Person mehr. Deine gespeicherten Kopien bleiben.")
+        }
+        .alert("Das hat nicht geklappt", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage ?? "")
         }
     }
+
+    private func report(_ reason: CommunityReportReason) async {
+        await moderate { try await backend.communityLayouts.report(layoutID: layout.id, reason: reason.rawValue) }
+    }
+
+    private func block() async {
+        await moderate { try await backend.communityLayouts.block(authorID: layout.authorID) }
+    }
+
+    // Danach ist das Layout auf dem Server fuer diesen Nutzer weg; die Liste laedt neu
+    // (`onSaved` stoesst dasselbe an wie das Speichern) und dieses Blatt geht zu.
+    private func moderate(_ action: () async throws -> Void) async {
+        guard !isWorking else { return }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await action()
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            onSaved()
+            dismiss()
+        } catch {
+            errorMessage = (error as? BackendError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
 
     // Die Kopie ist ein gewoehnliches eigenes Layout: eigene Kennung, eigene Kategorien. Nichts
     // verbindet sie danach noch mit dem Original -- genau das ist der Sinn des Speicherns.
@@ -322,6 +398,26 @@ struct CommunityLayoutDetailView: View {
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
         onSaved()
         dismiss()
+    }
+}
+
+// Die Gruende stehen als feste Kennungen auf dem Server, damit sich Meldungen zaehlen und
+// vergleichen lassen; angezeigt wird die Uebersetzung.
+nonisolated enum CommunityReportReason: String, CaseIterable, Identifiable, Sendable {
+    case inappropriate
+    case spam
+    case misleading
+    case other
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .inappropriate: "Anstößig oder beleidigend"
+        case .spam: "Spam oder Werbung"
+        case .misleading: "Irreführend oder unbrauchbar"
+        case .other: "Etwas anderes"
+        }
     }
 }
 

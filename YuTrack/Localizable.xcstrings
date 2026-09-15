@@ -12461,6 +12461,127 @@
           }
         }
       }
+    },
+    "Layout melden" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report layout"
+          }
+        }
+      }
+    },
+    "Autor blockieren" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block author"
+          }
+        }
+      }
+    },
+    "Warum meldest du dieses Layout?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why are you reporting this layout?"
+          }
+        }
+      }
+    },
+    "Das Layout verschwindet sofort aus deiner Ansicht. Gemeldete Layouts werden geprüft; ab drei Meldungen sind sie für alle ausgeblendet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The layout disappears from your view immediately. Reported layouts are reviewed; after three reports they are hidden for everyone."
+          }
+        }
+      }
+    },
+    "Blockieren" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block"
+          }
+        }
+      }
+    },
+    "Du siehst keine Layouts dieser Person mehr. Deine gespeicherten Kopien bleiben." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You won't see layouts from this person anymore. Your saved copies remain."
+          }
+        }
+      }
+    },
+    "Anstößig oder beleidigend" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offensive or abusive"
+          }
+        }
+      }
+    },
+    "Spam oder Werbung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spam or advertising"
+          }
+        }
+      }
+    },
+    "Irreführend oder unbrauchbar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misleading or unusable"
+          }
+        }
+      }
+    },
+    "Etwas anderes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Something else"
+          }
+        }
+      }
+    },
+    "Diese Person blockieren?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block this person?"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -1,1 +1,18 @@
+# macOS
+.DS_Store
+
+# Xcode
 *.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+*.xcuserstate
+DerivedData/
+.build/
+*.ipa
+*.dSYM
+*.dSYM.zip
+
+# Website: Quellen liegen auf dem Branch claude/yutrack/homepage, hier duerfen nur
+# Bauartefakte auftauchen -- npm install / npm run build stellt sie wieder her.
+web/node_modules/
+web/dist/
+web/.astro/

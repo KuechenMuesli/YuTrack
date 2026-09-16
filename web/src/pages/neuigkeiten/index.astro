@@ -1,0 +1,103 @@
+---
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+
+// Entwuerfe bleiben liegen, bis das Feld weg ist -- so laesst sich ein Beitrag im Repo
+// vorbereiten, ohne dass er beim naechsten Push oeffentlich wird.
+const posts = (await getCollection("news", ({ data }) => !data.draft)).sort(
+    (a, b) => b.data.date.getTime() - a.data.date.getTime(),
+);
+
+const formatter = new Intl.DateTimeFormat("de-DE", { dateStyle: "long" });
+---
+
+<Base
+    title="Neuigkeiten – YuTrack"
+    description="Was zuletzt in YuTrack dazugekommen ist: neue Funktionen, Verbesserungen und was als Nächstes ansteht."
+>
+    <div class="page">
+        <div class="head">
+        <p class="eyebrow">Neuigkeiten</p>
+        <h1>Was dazugekommen ist</h1>
+            <p class="lead">Neue Funktionen und Änderungen, in der Reihenfolge, in der sie fertig wurden.</p>
+        </div>
+
+        <div class="list">
+        {
+            posts.length === 0 ? (
+                <p class="empty">Hier steht bald der erste Beitrag.</p>
+            ) : (
+                posts.map((post) => (
+                    <article>
+                        <time datetime={post.data.date.toISOString()}>
+                            {formatter.format(post.data.date)}
+                        </time>
+                        <h2><a href={`/neuigkeiten/${post.id}/`}>{post.data.title}</a></h2>
+                        <p>{post.data.summary}</p>
+                    </article>
+                ))
+            )
+            }
+        </div>
+    </div>
+</Base>
+
+<style>
+    /* Die schmale Spalte steht **in** der Seite, nicht als Seite: `.page` zentriert sich selbst,
+       und eine zusaetzliche `max-width` auf derselben Box schoebe die Textspalte in die Mitte. */
+    .head {
+        padding-block: clamp(3rem, 8vw, 5rem) 0;
+        max-width: var(--measure);
+    }
+
+    .head .lead {
+        margin-top: 1.25rem;
+    }
+
+    .list {
+        margin-top: 3.5rem;
+        display: grid;
+        gap: 2.75rem;
+        max-width: var(--measure);
+    }
+
+    article {
+        padding-top: 2.25rem;
+        border-top: 1px solid var(--line);
+    }
+
+    article:first-child {
+        padding-top: 0;
+        border-top: 0;
+    }
+
+    time {
+        font-size: 0.8125rem;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+    }
+
+    article h2 {
+        font-size: clamp(1.35rem, 3vw, 1.75rem);
+        margin-top: 0.5rem;
+    }
+
+    article h2 a {
+        text-decoration: none;
+    }
+
+    article h2 a:hover {
+        text-decoration: underline;
+        text-decoration-color: var(--accent);
+    }
+
+    article p {
+        margin-top: 0.75rem;
+        color: var(--ink-soft);
+    }
+
+    .empty {
+        color: var(--ink-soft);
+    }
+</style>

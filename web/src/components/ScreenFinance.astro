@@ -1,0 +1,47 @@
+<div class="wrap">
+    <p class="cap">September</p>
+    <p class="balance">+248,10 €</p>
+
+    <div class="budget">
+        <div class="head"><span>Lebensmittel</span><span>312 / 400 €</span></div>
+        <div class="track"><div class="fill"></div></div>
+    </div>
+
+    <p class="cat">Letzte Buchungen</p>
+    <div class="row"><span class="dot"></span><span>Wocheneinkauf</span><span class="amount out">−54,80</span></div>
+    <div class="row"><span class="dot b"></span><span>Miete</span><span class="amount out">−820,00</span></div>
+    <div class="row"><span class="dot c"></span><span>Gehalt</span><span class="amount in">+2.400,00</span></div>
+
+    <div class="chart">
+        <div class="bars">
+            <span style="height:38%"></span><span style="height:61%"></span><span style="height:47%"></span>
+            <span style="height:72%"></span><span style="height:55%"></span><span style="height:83%"></span>
+        </div>
+        <p class="legend">Ausgaben je Monat</p>
+    </div>
+</div>
+
+<style>
+    .wrap { display: flex; flex-direction: column; flex: 1; }
+    .cap { font-size: 0.7rem; color: var(--ink-soft); }
+    .balance { font-size: 1.6rem; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 1rem; }
+    .budget { margin-bottom: 1.1rem; }
+    .head { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--ink-soft); margin-bottom: 0.3rem; }
+    .track { height: 0.42rem; border-radius: 99px; background: var(--line); overflow: hidden; }
+    .fill { width: 78%; height: 100%; background: var(--accent); }
+    .cat {
+        font-size: 0.65rem; font-weight: 600; letter-spacing: 0.07em;
+        text-transform: uppercase; color: var(--ink-soft); margin-bottom: 0.35rem;
+    }
+    .row { display: flex; align-items: center; gap: 0.5rem; padding: 0.32rem 0; }
+    .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--accent); flex: none; }
+    .dot.b { background: #7a6a5c; }
+    .dot.c { background: #4c8b5a; }
+    .amount { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 0.72rem; }
+    .amount.in { color: #3f7f50; }
+    .chart { margin-top: auto; padding-top: 1rem; }
+    .bars { display: flex; align-items: flex-end; gap: 0.4rem; height: 3.4rem; }
+    .bars span { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; opacity: 0.75; }
+    .bars span:last-child { opacity: 1; }
+    .legend { margin-top: 0.4rem; font-size: 0.62rem; color: var(--ink-soft); }
+</style>

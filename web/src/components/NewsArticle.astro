@@ -38,28 +38,21 @@ const back = { de: "← Alle Neuigkeiten", en: "← All news" }[lang];
         max-width: var(--measure);
     }
 
+    /* Der Zurueck-Knopf einer Navigationsleiste: Akzentfarbe, keine Linie. */
     .back {
-        font-size: 0.9rem;
-        color: var(--ink-soft);
-        text-decoration: none;
-    }
-
-    .back:hover {
-        color: var(--ink);
+        font-size: 1rem;
     }
 
     time {
         display: block;
         margin-top: 2rem;
         font-size: 0.8125rem;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-        color: var(--ink-soft);
+        color: var(--label-2);
     }
 
     h1 {
-        font-size: clamp(2rem, 5vw, 3rem);
-        margin-top: 0.6rem;
+        font-size: clamp(1.9rem, 4.5vw, 2.75rem);
+        margin-top: 0.5rem;
     }
 
     .prose {

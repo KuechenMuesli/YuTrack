@@ -10,31 +10,96 @@ const { label } = Astro.props;
 
 <div class="phone" role="img" aria-label={label}>
     <div class="screen">
+        <span class="island" aria-hidden="true"></span>
         <slot />
     </div>
 </div>
 
 <style>
+    /* Schwarzer Rahmen in beiden Modi, wie das Geraet selbst; innen der gruppierte Grund der App. */
     .phone {
         width: min(100%, 17.5rem);
-        aspect-ratio: 9 / 18.5;
-        padding: 0.55rem;
-        border: 1px solid var(--line);
-        border-radius: 2.6rem;
-        background: var(--paper-raised);
+        aspect-ratio: 9 / 19;
+        padding: 0.5rem;
+        border-radius: 3rem;
+        background: #0b0b0c;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 24px 50px -24px rgba(0, 0, 0, 0.5);
     }
 
     .screen {
+        position: relative;
         height: 100%;
         overflow: hidden;
-        border-radius: 2.1rem;
-        background: var(--paper);
-        padding: 1.4rem 1rem 1rem;
+        border-radius: 2.55rem;
+        background: var(--bg);
+        padding: 2.6rem 0.85rem 1rem;
         font-size: 0.8rem;
         line-height: 1.35;
+        color: var(--label);
         /* Der Rahmen hat feste Proportionen, der Inhalt nicht. Ohne diese Spalte steht der
            Bildschirm zu drei Vierteln leer und sieht aus wie ein Fehler. */
         display: flex;
         flex-direction: column;
+    }
+
+    .island {
+        position: absolute;
+        top: 0.7rem;
+        left: 50%;
+        width: 5.2rem;
+        height: 1.35rem;
+        transform: translateX(-50%);
+        border-radius: 999px;
+        background: #0b0b0c;
+    }
+
+    /* Was alle Bildschirme teilen: grosser Titel, Gruppenueberschrift, Karte mit Zeilen. */
+    .screen :global(.nav) {
+        font-size: 1.25rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.15;
+    }
+
+    .screen :global(.sub) {
+        color: var(--label-2);
+        font-size: 0.68rem;
+        margin-top: 0.1rem;
+    }
+
+    .screen :global(.cat) {
+        margin: 0.9rem 0.85rem 0.3rem;
+        font-size: 0.62rem;
+        font-weight: 400;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        color: var(--label-2);
+    }
+
+    .screen :global(.group) {
+        background: var(--card);
+        border-radius: 10px;
+        overflow: hidden;
+    }
+
+    .screen :global(.row) {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.78rem;
+    }
+
+    .screen :global(.row + .row) {
+        border-top: 0.5px solid var(--separator);
+        margin-left: 0.75rem;
+        padding-left: 0;
+    }
+
+    .screen :global(.trail) {
+        margin-left: auto;
+        color: var(--label-2);
+        font-size: 0.72rem;
+        font-variant-numeric: tabular-nums;
     }
 </style>

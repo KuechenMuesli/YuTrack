@@ -69,53 +69,49 @@ const copy = {
     }
 
     .head .lead {
-        margin-top: 1.25rem;
+        margin-top: 1rem;
     }
 
+    /* Jeder Beitrag eine Karte, wie eine eingerueckte Gruppe in der App. */
     .list {
-        margin-top: 3.5rem;
+        margin-top: 2.5rem;
         display: grid;
-        gap: 2.75rem;
+        gap: 1rem;
         max-width: var(--measure);
     }
 
     article {
-        padding-top: 2.25rem;
-        border-top: 1px solid var(--line);
-    }
-
-    article:first-child {
-        padding-top: 0;
-        border-top: 0;
+        background: var(--card);
+        border-radius: var(--radius);
+        padding: 1.25rem 1.25rem 1.35rem;
     }
 
     time {
         font-size: 0.8125rem;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-        color: var(--ink-soft);
+        color: var(--label-2);
     }
 
     article h2 {
-        font-size: clamp(1.35rem, 3vw, 1.75rem);
-        margin-top: 0.5rem;
+        font-size: clamp(1.25rem, 2.6vw, 1.5rem);
+        margin-top: 0.35rem;
     }
 
     article h2 a {
-        text-decoration: none;
+        color: var(--label);
     }
 
     article h2 a:hover {
-        text-decoration: underline;
-        text-decoration-color: var(--accent);
+        color: var(--accent);
+        text-decoration: none;
     }
 
     article p {
-        margin-top: 0.75rem;
-        color: var(--ink-soft);
+        margin-top: 0.6rem;
+        color: var(--label-2);
+        font-size: 1rem;
     }
 
     .empty {
-        color: var(--ink-soft);
+        color: var(--label-2);
     }
 </style>

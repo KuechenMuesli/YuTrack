@@ -1967,7 +1967,12 @@ umfassen nur `YuTrack*`, alles andere im Wurzelverzeichnis bleibt fuer den App-B
 - **Beitraege sind Markdown-Dateien** (`web/src/content/news/de/` und `en/`), keine Datenbank -- ein Beitrag
   ist damit ein Commit und braucht keinen zweiten Dienst, der laufen und bezahlt werden muss.
   `draft: true` haelt ihn zurueck; `translation:` verknuepft die beiden Sprachfassungen.
-- **Keine Schrift von einem fremden Server.** Fraunces wird mitgeliefert (`@fontsource-variable`);
+- **Die Seite sieht aus wie die App:** iOS-Systemfarben in hell und dunkel, Systemschrift,
+  eingerueckte Gruppen mit runden Ecken, durchscheinende Navigationsleiste. Die Farben sind
+  Variablen in `web/src/styles/global.css` (`--bg`, `--card`, `--label`, `--label-2`,
+  `--separator`, `--fill`, `--orange/--green/--pink/--blue`) -- neue Bausteine nehmen die, keine
+  eigenen. Das App-Icon liegt als `web/public/app-icon.png` und ist zugleich Favicon.
+- **Keine Schrift von einem fremden Server.** Systemschrift, kein Webfont;
   Google Fonts per CDN uebertruege die IP-Adresse jedes Besuchers an Google. Ebenso: keine Cookies,
   keine Analyse, keine Einbettungen -- deshalb braucht die Seite kein Einwilligungsbanner.
 - **`.page` zentriert sich selbst** (`margin-inline: auto`). Eine schmale Textspalte gehoert

@@ -99,13 +99,23 @@ Jeder Push auf `main` baut neu.
       die sind Markup, kein Foto, und sollen vor dem Release ersetzt werden
 - [ ] **App-Store-Knopf** verlinken, sobald es die App gibt (`src/components/StoreButton.astro`)
 
+## Aussehen
+
+Die Seite sieht aus wie die App: iOS-Systemfarben (`systemGroupedBackground`, `secondaryLabel`,
+`separator`, `systemOrange` …) in hell und dunkel nach `prefers-color-scheme`, Systemschrift,
+eingerückte Gruppen mit runden Ecken, eine durchscheinende Navigationsleiste. Die Werte stehen
+als Variablen in `src/styles/global.css` (`--bg`, `--card`, `--label`, `--label-2`, `--separator`,
+`--fill`, `--orange/--green/--pink/--blue`, `--accent`). Neue Bausteine nehmen diese Variablen,
+keine eigenen Farben. Das App-Icon liegt als `public/app-icon.png` (aus `Assets.xcassets`) und
+dient auch als Favicon und Touch-Icon – ändert sich das Icon, hier neu exportieren.
+
 ## Datenschutz im Aufbau der Seite
 
 Zwei Entscheidungen hängen daran und sollten nicht beiläufig zurückgedreht werden:
 
-- **Keine Schrift von einem fremden Server.** Fraunces wird über `@fontsource-variable` mit der
-  Seite ausgeliefert. Google Fonts per CDN einzubinden würde die IP-Adresse jedes Besuchers an
-  Google übertragen – dazu gibt es deutsche Rechtsprechung, und es stünde quer zu dem, was die
-  Seite über die App behauptet.
+- **Keine Schrift von einem fremden Server.** Die Seite nutzt die Systemschrift (auf Apple-Geräten
+  SF Pro – dieselbe wie die App). Google Fonts per CDN einzubinden würde die IP-Adresse jedes
+  Besuchers an Google übertragen – dazu gibt es deutsche Rechtsprechung, und es stünde quer zu
+  dem, was die Seite über die App behauptet.
 - **Keine Cookies, keine Analyse, keine Einbettungen.** Deshalb braucht die Seite auch kein
   Einwilligungsbanner.

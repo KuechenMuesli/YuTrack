@@ -33,12 +33,12 @@ const t = {
 }[lang];
 ---
 
-<div class="wrap">
-    <p class="cap">{t.cap}</p>
+<p class="nav">{t.cap}</p>
 
+<div class="group ringcard">
     <div class="ring">
         <svg viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="42" fill="none" stroke="var(--line)" stroke-width="9" />
+            <circle cx="50" cy="50" r="42" fill="none" stroke="var(--fill)" stroke-width="9" />
             <circle
                 cx="50" cy="50" r="42" fill="none"
                 stroke="var(--accent)" stroke-width="9" stroke-linecap="round"
@@ -51,37 +51,30 @@ const t = {
         </div>
     </div>
 
-    <div class="macro"><span>{t.protein}</span><div class="track"><div class="fill" style="width:72%"></div></div><span class="v">108 g</span></div>
-    <div class="macro"><span>{t.fat}</span><div class="track"><div class="fill f" style="width:54%"></div></div><span class="v">61 g</span></div>
-    <div class="macro"><span>{t.carbs}</span><div class="track"><div class="fill k" style="width:66%"></div></div><span class="v">190 g</span></div>
+    <div class="macro"><span>{t.protein}</span><div class="track"><div class="fill" style="width:72%; background: var(--blue)"></div></div><span class="v">108 g</span></div>
+    <div class="macro"><span>{t.fat}</span><div class="track"><div class="fill" style="width:54%; background: var(--pink)"></div></div><span class="v">61 g</span></div>
+    <div class="macro"><span>{t.carbs}</span><div class="track"><div class="fill" style="width:66%; background: var(--green)"></div></div><span class="v">190 g</span></div>
+</div>
 
-    <div class="meals">
-        <p class="cat">{t.meals}</p>
-        <div class="meal"><span>{t.meal1}</span><span class="kcal">412</span></div>
-        <div class="meal"><span>{t.meal2}</span><span class="kcal">538</span></div>
-        <div class="meal"><span>{t.meal3}</span><span class="kcal">92</span></div>
-    </div>
+<p class="cat">{t.meals}</p>
+<div class="group">
+    <div class="row"><span>{t.meal1}</span><span class="trail">412 kcal</span></div>
+    <div class="row"><span>{t.meal2}</span><span class="trail">538 kcal</span></div>
+    <div class="row"><span>{t.meal3}</span><span class="trail">92 kcal</span></div>
 </div>
 
 <style>
-    .wrap { display: flex; flex-direction: column; gap: 0.55rem; flex: 1; }
-    .cap { font-size: 0.7rem; color: var(--ink-soft); }
-    .ring { position: relative; width: 9.5rem; margin: 0.3rem auto 1rem; }
+    .ringcard { margin-top: 0.7rem; padding: 0.75rem 0.75rem 0.6rem; display: grid; gap: 0.5rem; }
+    .ring { position: relative; width: 7.5rem; margin: 0 auto 0.5rem; }
     .ring svg { display: block; width: 100%; }
     .center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
-    .center strong { font-size: 1.25rem; letter-spacing: -0.02em; }
-    .center span { font-size: 0.62rem; color: var(--ink-soft); }
-    .macro { display: grid; grid-template-columns: 4.6rem 1fr 2.4rem; align-items: center; gap: 0.5rem; font-size: 0.68rem; }
-    .track { height: 0.36rem; border-radius: 99px; background: var(--line); overflow: hidden; }
-    .fill { height: 100%; background: #4a6fa5; }
-    .fill.f { background: #b0607f; }
-    .fill.k { background: #4c8b5a; }
-    .meals { margin-top: auto; padding-top: 0.9rem; }
-    .cat {
-        font-size: 0.65rem; font-weight: 600; letter-spacing: 0.07em;
-        text-transform: uppercase; color: var(--ink-soft); margin-bottom: 0.3rem;
+    .center strong { font-size: 1.15rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .center span { font-size: 0.58rem; color: var(--label-2); }
+    .macro {
+        display: grid; grid-template-columns: 3.6rem 1fr 2.4rem; align-items: center; gap: 0.5rem;
+        font-size: 0.66rem;
     }
-    .meal { display: flex; justify-content: space-between; padding: 0.28rem 0; font-size: 0.72rem; }
-    .kcal { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
-    .v { text-align: right; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+    .track { height: 0.36rem; border-radius: 99px; background: var(--fill); overflow: hidden; }
+    .fill { height: 100%; border-radius: 99px; }
+    .v { text-align: right; color: var(--label-2); font-variant-numeric: tabular-nums; }
 </style>

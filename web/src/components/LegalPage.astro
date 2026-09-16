@@ -33,13 +33,20 @@ const { title, description, heading, lang, alternate } = Astro.props;
         max-width: var(--measure);
     }
 
+    /* "Datenschutzerklaerung" passt auf ein schmales Geraet nur getrennt. */
+    h1 {
+        hyphens: auto;
+        overflow-wrap: anywhere;
+    }
+
+    /* Der Hinweis auf offene Stellen: eine getoente Karte in der Akzentfarbe. */
     .prose :global(.todo) {
         margin-top: 2rem;
         padding: 1rem 1.15rem;
-        border: 1px solid var(--accent);
-        border-radius: 10px;
+        border-radius: var(--radius);
         background: var(--accent-soft);
-        font-size: 0.925rem;
+        color: var(--label);
+        font-size: 0.9375rem;
     }
 
     .prose :global(h2:first-of-type) {

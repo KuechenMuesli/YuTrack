@@ -16,12 +16,32 @@ interface Props {
 
 const { lang } = Astro.props;
 const copy = landing[lang];
-const screens = [ScreenVoice, ScreenFinance, ScreenCalories];
+
+// Bildschirm, Farbe und Sinnbild je Bereich -- die Farben sind die vier des App-Icons, die
+// Sinnbilder die der Tableiste (Wagen, Schein, Flamme), als Pfade nachgezeichnet.
+const looks = [
+    {
+        screen: ScreenVoice,
+        color: "var(--orange)",
+        icon: "M3 4h2l2.4 10.5a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 7H6.2M9.5 20a1 1 0 1 0 0-.01M17 20a1 1 0 1 0 0-.01",
+    },
+    {
+        screen: ScreenFinance,
+        color: "var(--green)",
+        icon: "M3 7.5A1.5 1.5 0 0 1 4.5 6h15A1.5 1.5 0 0 1 21 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5zM12 9.25a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 1 0 0-5.5M6.5 12h.01M17.5 12h.01",
+    },
+    {
+        screen: ScreenCalories,
+        color: "var(--pink)",
+        icon: "M12 3c.6 3.2 3.5 4.4 4.6 7.2.9 2.4.2 5.5-2 7.2A5.6 5.6 0 0 1 6.5 13c0-2.2 1.3-3.4 2.1-4.3.3 1.6 1 2.5 2.1 2.9C10.4 8.6 10.6 5.2 12 3z",
+    },
+];
 ---
 
 <Base title={copy.title} description={copy.description} lang={lang} alternate={routes.home[lang === "de" ? "en" : "de"]}>
     <section class="hero page">
         <div class="words">
+            <img class="appicon" src="/app-icon.png" alt="" width="96" height="96" />
             <h1>{copy.hero.title}</h1>
             <p class="lead">{copy.hero.lead}</p>
             <div class="cta">
@@ -39,14 +59,18 @@ const screens = [ScreenVoice, ScreenFinance, ScreenCalories];
 
     {
         copy.features.map((feature, index) => {
-            const Screen = screens[index];
+            const look = looks[index];
+            const Screen = look.screen;
             return (
                 <section id={feature.id} class:list={["feature", "page", { reverse: index % 2 === 1 }]}>
                     <div class="text">
-                        <p class="eyebrow">{feature.eyebrow}</p>
+                        <p class="eyebrow badge" style={`--tint: ${look.color}`}>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={look.icon} /></svg>
+                            {feature.eyebrow}
+                        </p>
                         <h2>{feature.title}</h2>
                         <p>{feature.text}</p>
-                        <ul>
+                        <ul class="card" style={`--tint: ${look.color}`}>
                             {feature.bullets.map((bullet) => <li>{bullet}</li>)}
                         </ul>
                     </div>
@@ -68,7 +92,7 @@ const screens = [ScreenVoice, ScreenFinance, ScreenCalories];
         <div class="grid">
             {
                 copy.values.items.map((item) => (
-                    <div>
+                    <div class="card">
                         <h3>{item.title}</h3>
                         <p>{item.text}</p>
                     </div>
@@ -90,16 +114,24 @@ const screens = [ScreenVoice, ScreenFinance, ScreenCalories];
     .hero {
         display: grid;
         gap: clamp(2.5rem, 6vw, 4rem);
-        padding-block: clamp(3.5rem, 9vw, 6.5rem) var(--gap);
+        padding-block: clamp(3rem, 8vw, 6rem) var(--gap);
         align-items: center;
     }
 
+    .appicon {
+        width: 6rem;
+        height: 6rem;
+        border-radius: 22.5%;
+        box-shadow: 0 0 0 0.5px var(--separator), 0 10px 30px -12px rgba(0, 0, 0, 0.35);
+        margin-bottom: 1.75rem;
+    }
+
     .hero .lead {
-        margin-top: 1.5rem;
+        margin-top: 1.25rem;
     }
 
     .cta {
-        margin-top: 2.25rem;
+        margin-top: 2rem;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -107,8 +139,8 @@ const screens = [ScreenVoice, ScreenFinance, ScreenCalories];
     }
 
     .note {
-        font-size: 0.875rem;
-        color: var(--ink-soft);
+        font-size: 0.9375rem;
+        color: var(--label-2);
         max-width: 15rem;
     }
 
@@ -131,35 +163,63 @@ const screens = [ScreenVoice, ScreenFinance, ScreenCalories];
         max-width: var(--measure);
     }
 
-    .feature p {
-        margin-top: 1.1rem;
-        color: var(--ink-soft);
+    /* Das Sinnbild der Tableiste, getoent in der Farbe des Bereichs. */
+    .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: var(--tint);
     }
 
+    .badge svg {
+        width: 1.75rem;
+        height: 1.75rem;
+        padding: 0.3rem;
+        border-radius: 8px;
+        background: var(--tint);
+        color: #fff;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .feature .text > p:not(.eyebrow) {
+        margin-top: 1rem;
+        color: var(--label-2);
+    }
+
+    /* Die Punkte als eingerueckte Gruppe: Zeilen mit Haarlinie dazwischen, wie eine Liste in
+       der App, davor ein Haken in der Farbe des Bereichs. */
     .feature ul {
         margin: 1.5rem 0 0;
-        padding: 0;
+        padding: 0 1rem;
         list-style: none;
-        display: grid;
-        gap: 0.7rem;
     }
 
     .feature li {
         position: relative;
-        padding-left: 1.4rem;
-        color: var(--ink-soft);
-        font-size: 0.97rem;
+        padding: 0.8rem 0 0.8rem 1.9rem;
+        font-size: 1rem;
+        line-height: 1.4;
+    }
+
+    .feature li + li {
+        border-top: 1px solid var(--separator);
     }
 
     .feature li::before {
         content: "";
         position: absolute;
         left: 0;
-        top: 0.62em;
-        width: 0.45rem;
-        height: 0.45rem;
-        border-radius: 50%;
-        background: var(--accent);
+        top: 1.05rem;
+        width: 0.5rem;
+        height: 0.85rem;
+        border: solid var(--tint);
+        border-width: 0 2.2px 2.2px 0;
+        transform: rotate(45deg) translate(0.15rem, -0.1rem);
+        border-radius: 1px;
     }
 
     .values {
@@ -167,18 +227,22 @@ const screens = [ScreenVoice, ScreenFinance, ScreenCalories];
     }
 
     .values .grid {
-        margin-top: 2.5rem;
+        margin-top: 1.75rem;
         display: grid;
-        gap: 2rem;
+        gap: 1rem;
+    }
+
+    .values .card {
+        padding: 1.25rem 1.25rem 1.4rem;
     }
 
     .values h3 {
-        margin-bottom: 0.5rem;
+        margin-bottom: 0.45rem;
     }
 
     .values p {
-        color: var(--ink-soft);
-        max-width: 26rem;
+        color: var(--label-2);
+        font-size: 1rem;
     }
 
     .closing {
@@ -210,7 +274,6 @@ const screens = [ScreenVoice, ScreenFinance, ScreenCalories];
 
         .values .grid {
             grid-template-columns: repeat(3, 1fr);
-            gap: 2.5rem;
         }
     }
 </style>

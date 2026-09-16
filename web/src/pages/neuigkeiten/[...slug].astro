@@ -1,61 +1,13 @@
 ---
-import { getCollection, render } from "astro:content";
-import Base from "../../layouts/Base.astro";
+import NewsArticle from "../../components/NewsArticle.astro";
+import { publishedPosts, slugOf } from "../../i18n/news";
 
 export async function getStaticPaths() {
-    const posts = await getCollection("news", ({ data }) => !data.draft);
-    return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
+    const posts = await publishedPosts("de");
+    return posts.map((post) => ({ params: { slug: slugOf(post) }, props: { post } }));
 }
 
 const { post } = Astro.props;
-const { Content } = await render(post);
-const formatter = new Intl.DateTimeFormat("de-DE", { dateStyle: "long" });
 ---
 
-<Base title={`${post.data.title} – YuTrack`} description={post.data.summary}>
-    <div class="page">
-        <article>
-        <a class="back" href="/neuigkeiten/">← Alle Neuigkeiten</a>
-        <time datetime={post.data.date.toISOString()}>{formatter.format(post.data.date)}</time>
-        <h1>{post.data.title}</h1>
-        <div class="prose">
-            <Content />
-            </div>
-        </article>
-    </div>
-</Base>
-
-<style>
-    article {
-        padding-block: clamp(2.5rem, 7vw, 4rem) 0;
-        max-width: var(--measure);
-    }
-
-    .back {
-        font-size: 0.9rem;
-        color: var(--ink-soft);
-        text-decoration: none;
-    }
-
-    .back:hover {
-        color: var(--ink);
-    }
-
-    time {
-        display: block;
-        margin-top: 2rem;
-        font-size: 0.8125rem;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-        color: var(--ink-soft);
-    }
-
-    h1 {
-        font-size: clamp(2rem, 5vw, 3rem);
-        margin-top: 0.6rem;
-    }
-
-    .prose {
-        margin-top: 2rem;
-    }
-</style>
+<NewsArticle post={post} />

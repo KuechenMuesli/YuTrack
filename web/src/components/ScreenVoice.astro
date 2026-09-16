@@ -1,48 +1,67 @@
-<div class="wrap">
-    <p class="cap">Diktiert</p>
-    <p class="said">„zwei Kilo Hackfleisch, Gurken und Kaffee“</p>
+---
+import type { Lang } from "../i18n/ui";
 
-    <p class="cat">Erkannt als</p>
-    <div class="item"><span class="n">Hackfleisch</span><span class="q">2 kg</span></div>
-    <div class="item"><span class="n">Gurken</span><span class="q">1 Stück</span></div>
-    <div class="item"><span class="n">Kaffee</span><span class="q">1 Stück</span></div>
+interface Props {
+    lang: Lang;
+}
+const { lang } = Astro.props;
+const t = {
+    de: {
+        cap: "Diktiert",
+        said: "„zwei Kilo Hackfleisch, Gurken und Kaffee“",
+        recognized: "Erkannt als",
+        beef: "Hackfleisch",
+        beefQty: "2 kg",
+        cucumbers: "Gurken",
+        coffee: "Kaffee",
+        piece: "1 Stück",
+        discard: "Verwerfen",
+        add: "Hinzufügen",
+    },
+    en: {
+        cap: "Dictated",
+        said: "“two kilos of ground beef, cucumbers and coffee”",
+        recognized: "Recognized as",
+        beef: "Ground beef",
+        beefQty: "2 kg",
+        cucumbers: "Cucumbers",
+        coffee: "Coffee",
+        piece: "1 pc",
+        discard: "Discard",
+        add: "Add",
+    },
+}[lang];
+---
 
-    <div class="confirm">
-        <span class="ghost">Verwerfen</span>
-        <span class="primary">Hinzufügen</span>
-    </div>
+<p class="nav">{t.cap}</p>
+<p class="said">{t.said}</p>
+
+<p class="cat">{t.recognized}</p>
+<div class="group">
+    <div class="row"><span>{t.beef}</span><span class="trail">{t.beefQty}</span></div>
+    <div class="row"><span>{t.cucumbers}</span><span class="trail">{t.piece}</span></div>
+    <div class="row"><span>{t.coffee}</span><span class="trail">{t.piece}</span></div>
+</div>
+
+<div class="confirm">
+    <span class="ghost">{t.discard}</span>
+    <span class="primary">{t.add}</span>
 </div>
 
 <style>
-    .wrap { display: flex; flex-direction: column; flex: 1; }
-    .cap { font-size: 0.7rem; color: var(--ink-soft); }
     .said {
-        margin-top: 0.3rem;
-        font-size: 0.9rem;
+        margin-top: 0.6rem;
+        padding: 0.7rem 0.8rem;
+        border-radius: 10px;
+        background: var(--card);
+        font-size: 0.85rem;
         line-height: 1.35;
     }
-    .cat {
-        margin: 1.2rem 0 0.4rem;
-        font-size: 0.65rem; font-weight: 600; letter-spacing: 0.07em;
-        text-transform: uppercase; color: var(--ink-soft);
+    .confirm { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+    .confirm span {
+        padding: 0.55rem; text-align: center; border-radius: 10px;
+        font-size: 0.78rem; font-weight: 600;
     }
-    .item {
-        display: flex; align-items: center; justify-content: space-between;
-        padding: 0.45rem 0.6rem;
-        margin-bottom: 0.35rem;
-        border: 1px solid var(--line);
-        border-radius: 9px;
-        background: var(--paper-raised);
-        font-size: 0.78rem;
-    }
-    .q { color: var(--ink-soft); font-size: 0.7rem; }
-    .confirm { margin-top: auto; display: flex; gap: 0.45rem; font-size: 0.72rem; }
-    .ghost, .primary {
-        flex: 1;
-        text-align: center;
-        padding: 0.5rem 0;
-        border-radius: 9px;
-    }
-    .ghost { border: 1px solid var(--line); color: var(--ink-soft); }
-    .primary { background: var(--accent); color: #fff; font-weight: 500; }
+    .ghost { background: var(--fill); color: var(--label); }
+    .primary { background: var(--accent); color: #fff; }
 </style>

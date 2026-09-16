@@ -1,0 +1,61 @@
+---
+import { render } from "astro:content";
+import Base from "../layouts/Base.astro";
+import { langOf, type Post } from "../i18n/news";
+import { dateFormatter, newsPath, routes } from "../i18n/ui";
+
+interface Props {
+    post: Post;
+}
+
+const { post } = Astro.props;
+const lang = langOf(post);
+const other = lang === "de" ? "en" : "de";
+const { Content } = await render(post);
+const formatter = dateFormatter(lang);
+// Gibt es den Beitrag auch in der anderen Sprache, fuehrt der Sprachwechsel dorthin; sonst in
+// deren Uebersicht.
+const alternate = post.data.translation ? newsPath(other, post.data.translation) : routes.news[other];
+const back = { de: "← Alle Neuigkeiten", en: "← All news" }[lang];
+---
+
+<Base title={`${post.data.title} – YuTrack`} description={post.data.summary} lang={lang} alternate={alternate}>
+    <div class="page">
+        <article>
+            <a class="back" href={routes.news[lang]}>{back}</a>
+            <time datetime={post.data.date.toISOString()}>{formatter.format(post.data.date)}</time>
+            <h1>{post.data.title}</h1>
+            <div class="prose">
+                <Content />
+            </div>
+        </article>
+    </div>
+</Base>
+
+<style>
+    article {
+        padding-block: clamp(2.5rem, 7vw, 4rem) 0;
+        max-width: var(--measure);
+    }
+
+    /* Der Zurueck-Knopf einer Navigationsleiste: Akzentfarbe, keine Linie. */
+    .back {
+        font-size: 1rem;
+    }
+
+    time {
+        display: block;
+        margin-top: 2rem;
+        font-size: 0.8125rem;
+        color: var(--label-2);
+    }
+
+    h1 {
+        font-size: clamp(1.9rem, 4.5vw, 2.75rem);
+        margin-top: 0.5rem;
+    }
+
+    .prose {
+        margin-top: 2rem;
+    }
+</style>

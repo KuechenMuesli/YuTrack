@@ -1958,10 +1958,21 @@ umfassen nur `YuTrack*`, alles andere im Wurzelverzeichnis bleibt fuer den App-B
 
 - **Zusammen mit der App im Repo, weil die Datenschutzerklaerung an der App haengt.** Aendert
   sich, welche Daten die App verarbeitet, steht die Aenderung im selben Commit.
-- **Beitraege sind Markdown-Dateien** (`web/src/content/news/`), keine Datenbank -- ein Beitrag
+- **Zwei Sprachen, Deutsch an der Wurzel, Englisch unter `/en/`.** Das Geruest und die Pfade
+  stehen in `web/src/i18n/ui.ts` (`routes` sagt, wo jede Seite in welcher Sprache liegt -- daraus
+  kommen Sprachwechsel und `hreflang`), der Text der Startseite in `web/src/i18n/landing.ts`, ihr
+  Aufbau einmal in `components/Landing.astro`. Impressum/Datenschutz sind je Sprache eigene
+  Seiten ueber `LegalPage.astro`: **Wer die deutsche Datenschutzerklaerung aendert, aendert
+  `pages/en/privacy.astro` mit.** Keine automatische Umleitung nach Browsersprache.
+- **Beitraege sind Markdown-Dateien** (`web/src/content/news/de/` und `en/`), keine Datenbank -- ein Beitrag
   ist damit ein Commit und braucht keinen zweiten Dienst, der laufen und bezahlt werden muss.
-  `draft: true` haelt ihn zurueck.
-- **Keine Schrift von einem fremden Server.** Fraunces wird mitgeliefert (`@fontsource-variable`);
+  `draft: true` haelt ihn zurueck; `translation:` verknuepft die beiden Sprachfassungen.
+- **Die Seite sieht aus wie die App:** iOS-Systemfarben in hell und dunkel, Systemschrift,
+  eingerueckte Gruppen mit runden Ecken, durchscheinende Navigationsleiste. Die Farben sind
+  Variablen in `web/src/styles/global.css` (`--bg`, `--card`, `--label`, `--label-2`,
+  `--separator`, `--fill`, `--orange/--green/--pink/--blue`) -- neue Bausteine nehmen die, keine
+  eigenen. Das App-Icon liegt als `web/public/app-icon.png` und ist zugleich Favicon.
+- **Keine Schrift von einem fremden Server.** Systemschrift, kein Webfont;
   Google Fonts per CDN uebertruege die IP-Adresse jedes Besuchers an Google. Ebenso: keine Cookies,
   keine Analyse, keine Einbettungen -- deshalb braucht die Seite kein Einwilligungsbanner.
 - **`.page` zentriert sich selbst** (`margin-inline: auto`). Eine schmale Textspalte gehoert

@@ -1,0 +1,117 @@
+---
+import Base from "../layouts/Base.astro";
+import { publishedPosts, slugOf } from "../i18n/news";
+import { dateFormatter, newsPath, routes, type Lang } from "../i18n/ui";
+
+interface Props {
+    lang: Lang;
+}
+
+const { lang } = Astro.props;
+const posts = await publishedPosts(lang);
+const formatter = dateFormatter(lang);
+const other = lang === "de" ? "en" : "de";
+
+const copy = {
+    de: {
+        title: "Neuigkeiten – YuTrack",
+        description: "Was zuletzt in YuTrack dazugekommen ist: neue Funktionen, Verbesserungen und was als Nächstes ansteht.",
+        eyebrow: "Neuigkeiten",
+        heading: "Was dazugekommen ist",
+        lead: "Neue Funktionen und Änderungen, in der Reihenfolge, in der sie fertig wurden.",
+        empty: "Hier steht bald der erste Beitrag.",
+    },
+    en: {
+        title: "News – YuTrack",
+        description: "What has landed in YuTrack recently: new features, improvements and what comes next.",
+        eyebrow: "News",
+        heading: "What's new",
+        lead: "New features and changes, in the order they were finished.",
+        empty: "The first post will appear here soon.",
+    },
+}[lang];
+---
+
+<Base title={copy.title} description={copy.description} lang={lang} alternate={routes.news[other]}>
+    <div class="page">
+        <div class="head">
+            <p class="eyebrow">{copy.eyebrow}</p>
+            <h1>{copy.heading}</h1>
+            <p class="lead">{copy.lead}</p>
+        </div>
+
+        <div class="list">
+            {
+                posts.length === 0 ? (
+                    <p class="empty">{copy.empty}</p>
+                ) : (
+                    posts.map((post) => (
+                        <article>
+                            <time datetime={post.data.date.toISOString()}>
+                                {formatter.format(post.data.date)}
+                            </time>
+                            <h2><a href={newsPath(lang, slugOf(post))}>{post.data.title}</a></h2>
+                            <p>{post.data.summary}</p>
+                        </article>
+                    ))
+                )
+            }
+        </div>
+    </div>
+</Base>
+
+<style>
+    /* Die schmale Spalte steht **in** der Seite, nicht als Seite: `.page` zentriert sich selbst,
+       und eine zusaetzliche `max-width` auf derselben Box schoebe die Textspalte in die Mitte. */
+    .head {
+        padding-block: clamp(3rem, 8vw, 5rem) 0;
+        max-width: var(--measure);
+    }
+
+    .head .lead {
+        margin-top: 1rem;
+    }
+
+    /* Jeder Beitrag eine Karte, wie eine eingerueckte Gruppe in der App. */
+    .list {
+        margin-top: 2.5rem;
+        display: grid;
+        gap: 1rem;
+        max-width: var(--measure);
+    }
+
+    article {
+        background: var(--card);
+        border-radius: var(--radius);
+        padding: 1.25rem 1.25rem 1.35rem;
+    }
+
+    time {
+        font-size: 0.8125rem;
+        color: var(--label-2);
+    }
+
+    article h2 {
+        font-size: clamp(1.25rem, 2.6vw, 1.5rem);
+        margin-top: 0.35rem;
+    }
+
+    article h2 a {
+        color: var(--label);
+    }
+
+    article h2 a:hover {
+        color: var(--accent);
+        text-decoration: none;
+    }
+
+    article p {
+        margin-top: 0.6rem;
+        color: var(--label-2);
+        font-size: 1rem;
+    }
+
+    .empty {
+        color: var(--label-2);
+    }
+</style>

@@ -1,0 +1,13 @@
+---
+import NewsArticle from "../../../components/NewsArticle.astro";
+import { publishedPosts, slugOf } from "../../../i18n/news";
+
+export async function getStaticPaths() {
+    const posts = await publishedPosts("en");
+    return posts.map((post) => ({ params: { slug: slugOf(post) }, props: { post } }));
+}
+
+const { post } = Astro.props;
+---
+
+<NewsArticle post={post} />

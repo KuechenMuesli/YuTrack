@@ -1,0 +1,57 @@
+---
+import LegalPage from "../../components/LegalPage.astro";
+import { routes } from "../../i18n/ui";
+
+// Das Impressum ist deutsches Recht (§ 5 DDG) und gilt auch fuer die englische Fassung; die
+// Angaben sind dieselben wie in `impressum.astro` und werden dort gepflegt.
+---
+
+<LegalPage
+    title="Legal notice – YuTrack"
+    description="Provider identification as required by § 5 DDG (German Digital Services Act)."
+    heading="Legal notice"
+    lang="en"
+    alternate={routes.imprint.de}
+>
+    <div class="todo">
+        <strong>Fill in before publishing.</strong> The square brackets are placeholders and mirror the German legal notice – whatever goes
+        in there goes in here as well.
+    </div>
+
+    <h2>Information pursuant to § 5 DDG</h2>
+    <p>
+        [First and last name]<br />
+        [Street and number]<br />
+        [Postal code and city]<br />
+        Germany
+    </p>
+
+    <h2>Contact</h2>
+    <p>
+        E-mail: [e-mail address]
+    </p>
+
+    <h2>Responsible for content pursuant to § 18 (2) MStV</h2>
+    <p>
+        [First and last name]<br />
+        [Address as above]
+    </p>
+
+    <h2>VAT</h2>
+    <p>
+        [VAT identification number pursuant to § 27 a UStG – or, under the small business
+        exemption of § 19 UStG, remove this paragraph.]
+    </p>
+
+    <h2>Dispute resolution</h2>
+    <p>
+        We are neither obliged nor willing to take part in dispute resolution proceedings before a
+        consumer arbitration board.
+    </p>
+
+    <h2>Language</h2>
+    <p>
+        This is a courtesy translation. In case of doubt, the <a href={routes.imprint.de}>German
+        version</a> prevails.
+    </p>
+</LegalPage>

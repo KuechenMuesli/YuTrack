@@ -1,70 +1,48 @@
 ---
-import Base from "../layouts/Base.astro";
+import LegalPage from "../components/LegalPage.astro";
+import { routes } from "../i18n/ui";
 ---
 
-<Base title="Impressum – YuTrack" description="Anbieterkennzeichnung nach § 5 DDG.">
-    <div class="page">
-        <div class="wrap">
-        <h1>Impressum</h1>
-
-        <div class="prose">
-            <div class="todo">
-                <strong>Vor dem Veröffentlichen ausfüllen.</strong>
-                Die eckigen Klammern sind Platzhalter – ein Impressum mit falschen oder fehlenden
-                Angaben ist abmahnfähig. Bewusst nicht vorausgefüllt.
-            </div>
-
-            <h2>Angaben gemäß § 5 DDG</h2>
-            <p>
-                [Vor- und Nachname]<br />
-                [Straße und Hausnummer]<br />
-                [PLZ und Ort]<br />
-                Deutschland
-            </p>
-
-            <h2>Kontakt</h2>
-            <p>
-                E-Mail: [E-Mail-Adresse]
-            </p>
-
-            <h2>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2>
-            <p>
-                [Vor- und Nachname]<br />
-                [Anschrift wie oben]
-            </p>
-
-            <h2>Umsatzsteuer</h2>
-            <p>
-                [Umsatzsteuer-Identifikationsnummer gemäß § 27 a UStG – oder, bei
-                Kleinunternehmerregelung nach § 19 UStG, diesen Absatz streichen.]
-            </p>
-
-            <h2>Streitbeilegung</h2>
-            <p>
-                Zur Teilnahme an einem Streitbeilegungsverfahren vor einer
-                Verbraucherschlichtungsstelle sind wir nicht verpflichtet und nicht bereit.
-            </p>
-            </div>
-        </div>
+<LegalPage
+    title="Impressum – YuTrack"
+    description="Anbieterkennzeichnung nach § 5 DDG."
+    heading="Impressum"
+    lang="de"
+    alternate={routes.imprint.en}
+>
+    <div class="todo">
+        <strong>Vor dem Veröffentlichen ausfüllen.</strong> Die eckigen Klammern sind Platzhalter – ein Impressum mit falschen oder fehlenden
+        Angaben ist abmahnfähig. Bewusst nicht vorausgefüllt.
     </div>
-</Base>
 
-<style>
-    .wrap {
-        padding-block: clamp(2.5rem, 7vw, 4rem) 0;
-        max-width: var(--measure);
-    }
+    <h2>Angaben gemäß § 5 DDG</h2>
+    <p>
+        [Vor- und Nachname]<br />
+        [Straße und Hausnummer]<br />
+        [PLZ und Ort]<br />
+        Deutschland
+    </p>
 
-    .todo {
-        margin-top: 2rem;
-        padding: 1rem 1.15rem;
-        border: 1px solid var(--accent);
-        border-radius: 10px;
-        background: var(--accent-soft);
-        font-size: 0.925rem;
-    }
+    <h2>Kontakt</h2>
+    <p>
+        E-Mail: [E-Mail-Adresse]
+    </p>
 
-    .prose h2:first-of-type {
-        margin-top: 2.5rem;
-    }
-</style>
+    <h2>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2>
+    <p>
+        [Vor- und Nachname]<br />
+        [Anschrift wie oben]
+    </p>
+
+    <h2>Umsatzsteuer</h2>
+    <p>
+        [Umsatzsteuer-Identifikationsnummer gemäß § 27 a UStG – oder, bei
+        Kleinunternehmerregelung nach § 19 UStG, diesen Absatz streichen.]
+    </p>
+
+    <h2>Streitbeilegung</h2>
+    <p>
+        Zur Teilnahme an einem Streitbeilegungsverfahren vor einer
+        Verbraucherschlichtungsstelle sind wir nicht verpflichtet und nicht bereit.
+    </p>
+</LegalPage>

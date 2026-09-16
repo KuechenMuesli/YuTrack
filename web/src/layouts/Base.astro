@@ -1,57 +1,74 @@
 ---
-import "@fontsource-variable/fraunces";
 import "../styles/global.css";
+import { ogLocale, otherLang, routes, ui, type Lang } from "../i18n/ui";
 
 interface Props {
     title: string;
     description: string;
+    lang: Lang;
+    // Wo dieselbe Seite in der anderen Sprache liegt. Fehlt sie dort, zeigt der Wechsel auf
+    // deren Startseite -- besser als ein Link ins Leere.
+    alternate?: string;
 }
 
-const { title, description } = Astro.props;
+const { title, description, lang, alternate } = Astro.props;
+const t = ui[lang];
+const other = otherLang(lang);
+const alternatePath = alternate ?? routes.home[other];
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const alternateHref = new URL(alternatePath, Astro.site).href;
 const year = new Date().getFullYear();
 ---
 
 <!doctype html>
-<html lang="de">
+<html lang={lang}>
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{title}</title>
         <meta name="description" content={description} />
         <link rel="canonical" href={canonical} />
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <meta property="og:type" content="website" />
         <meta property="og:title" content={title} />
         <meta property="og:description" content={description} />
         <meta property="og:url" content={canonical} />
-        <meta property="og:locale" content="de_DE" />
-        <meta name="theme-color" content="#faf7f2" media="(prefers-color-scheme: light)" />
-        <meta name="theme-color" content="#14110f" media="(prefers-color-scheme: dark)" />
+        <meta property="og:locale" content={ogLocale[lang]} />
+        <link rel="alternate" hreflang={lang} href={canonical} />
+        <link rel="alternate" hreflang={other} href={alternateHref} />
+        <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     </head>
     <body>
-        <a class="skip" href="#inhalt">Zum Inhalt springen</a>
+        <a class="skip" href="#content">{t.skip}</a>
 
         <header class="site">
             <div class="page bar">
-                <a class="wordmark" href="/">YuTrack</a>
-                <nav aria-label="Hauptnavigation">
-                    <a href="/#funktionen">Funktionen</a>
-                    <a href="/neuigkeiten/">Neuigkeiten</a>
+                <a class="wordmark" href={routes.home[lang]}>
+                    <img src="/app-icon.png" alt="" width="28" height="28" />
+                    YuTrack
+                </a>
+                <nav aria-label={t.mainNav}>
+                    <a href={routes.features[lang]}>{t.features}</a>
+                    <a href={routes.news[lang]}>{t.news}</a>
+                    <a class="lang" href={alternatePath} hreflang={other} lang={other} aria-label={t.switchLabel}>
+                        {t.switchShort}
+                    </a>
                 </nav>
             </div>
         </header>
 
-        <main id="inhalt">
+        <main id="content">
             <slot />
         </main>
 
         <footer class="site">
             <div class="page foot">
-                <p class="claim">Einkaufsliste, Finanzen und Kalorien in einer App.</p>
-                <nav aria-label="Rechtliches">
-                    <a href="/impressum/">Impressum</a>
-                    <a href="/datenschutz/">Datenschutz</a>
+                <p class="claim">{t.claim}</p>
+                <nav aria-label={t.legalNav}>
+                    <a href={routes.imprint[lang]}>{t.imprint}</a>
+                    <a href={routes.privacy[lang]}>{t.privacy}</a>
                 </nav>
                 <p class="copy">© {year} YuTrack</p>
             </div>
@@ -67,51 +84,78 @@ const year = new Date().getFullYear();
                 left: 1rem;
                 top: 1rem;
                 z-index: 10;
-                background: var(--paper-raised);
+                background: var(--card);
                 padding: 0.6rem 1rem;
-                border-radius: 8px;
-                border: 1px solid var(--line);
+                border-radius: var(--radius);
             }
 
+            /* Die Navigationsleiste der App: bleibt oben, durchscheinend, mit Haarlinie. */
             header.site {
-                border-bottom: 1px solid var(--line);
+                position: sticky;
+                top: 0;
+                z-index: 5;
+                background: var(--bar);
+                -webkit-backdrop-filter: saturate(180%) blur(20px);
+                backdrop-filter: saturate(180%) blur(20px);
+                border-bottom: 1px solid var(--separator);
             }
 
             .bar {
                 display: flex;
-                align-items: baseline;
+                align-items: center;
                 justify-content: space-between;
                 gap: 1.5rem;
-                padding-block: 1.15rem;
+                min-height: 3.25rem;
             }
 
             .wordmark {
-                font-family: var(--display);
-                font-variation-settings: "SOFT" 0, "WONK" 1, "opsz" 20;
-                font-size: 1.35rem;
-                font-weight: 600;
+                display: inline-flex;
+                align-items: center;
+                gap: 0.6rem;
+                font-size: 1.0625rem;
+                font-weight: 700;
                 letter-spacing: -0.01em;
+                color: var(--label);
+            }
+
+            .wordmark:hover {
                 text-decoration: none;
+            }
+
+            .wordmark img {
+                width: 1.75rem;
+                height: 1.75rem;
+                border-radius: 22.5%;
+                box-shadow: 0 0 0 0.5px var(--separator);
             }
 
             .bar nav {
                 display: flex;
-                gap: 1.4rem;
-                font-size: 0.95rem;
+                align-items: center;
+                gap: 1.25rem;
+                font-size: 1rem;
             }
 
             .bar nav a {
-                text-decoration: none;
-                color: var(--ink-soft);
+                color: var(--accent);
             }
 
-            .bar nav a:hover {
-                color: var(--ink);
+            .bar nav .lang {
+                font-size: 0.8125rem;
+                font-weight: 600;
+                padding: 0.25rem 0.65rem;
+                border-radius: 999px;
+                background: var(--fill-2);
+                color: var(--label);
+            }
+
+            .bar nav .lang:hover {
+                text-decoration: none;
+                background: var(--fill);
             }
 
             footer.site {
                 margin-top: var(--gap);
-                border-top: 1px solid var(--line);
             }
 
             .foot {
@@ -119,9 +163,10 @@ const year = new Date().getFullYear();
                 flex-wrap: wrap;
                 align-items: baseline;
                 gap: 0.75rem 2rem;
-                padding-block: 2.25rem 3rem;
-                font-size: 0.9rem;
-                color: var(--ink-soft);
+                padding-block: 2rem 3rem;
+                border-top: 1px solid var(--separator);
+                font-size: 0.875rem;
+                color: var(--label-2);
             }
 
             .claim {
@@ -133,11 +178,24 @@ const year = new Date().getFullYear();
                 gap: 1.25rem;
             }
 
+            .foot nav a {
+                color: var(--label-2);
+            }
+
             .copy {
                 margin-left: auto;
             }
 
             @media (max-width: 34rem) {
+                .bar {
+                    gap: 0.75rem;
+                }
+
+                .bar nav {
+                    gap: 0.8rem;
+                    font-size: 0.9375rem;
+                }
+
                 .copy {
                     margin-left: 0;
                     width: 100%;

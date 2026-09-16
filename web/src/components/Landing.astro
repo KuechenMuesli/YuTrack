@@ -1,0 +1,279 @@
+---
+import Base from "../layouts/Base.astro";
+import Phone from "./Phone.astro";
+import ScreenShopping from "./ScreenShopping.astro";
+import ScreenVoice from "./ScreenVoice.astro";
+import ScreenFinance from "./ScreenFinance.astro";
+import ScreenCalories from "./ScreenCalories.astro";
+import StoreButton from "./StoreButton.astro";
+import { landing } from "../i18n/landing";
+import { routes, type Lang } from "../i18n/ui";
+
+// Die Startseite in beiden Sprachen: ein Aufbau, der Text kommt aus `i18n/landing.ts`.
+interface Props {
+    lang: Lang;
+}
+
+const { lang } = Astro.props;
+const copy = landing[lang];
+
+// Bildschirm, Farbe und Sinnbild je Bereich -- die Farben sind die vier des App-Icons, die
+// Sinnbilder die der Tableiste (Wagen, Schein, Flamme), als Pfade nachgezeichnet.
+const looks = [
+    {
+        screen: ScreenVoice,
+        color: "var(--orange)",
+        icon: "M3 4h2l2.4 10.5a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 7H6.2M9.5 20a1 1 0 1 0 0-.01M17 20a1 1 0 1 0 0-.01",
+    },
+    {
+        screen: ScreenFinance,
+        color: "var(--green)",
+        icon: "M3 7.5A1.5 1.5 0 0 1 4.5 6h15A1.5 1.5 0 0 1 21 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5zM12 9.25a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 1 0 0-5.5M6.5 12h.01M17.5 12h.01",
+    },
+    {
+        screen: ScreenCalories,
+        color: "var(--pink)",
+        icon: "M12 3c.6 3.2 3.5 4.4 4.6 7.2.9 2.4.2 5.5-2 7.2A5.6 5.6 0 0 1 6.5 13c0-2.2 1.3-3.4 2.1-4.3.3 1.6 1 2.5 2.1 2.9C10.4 8.6 10.6 5.2 12 3z",
+    },
+];
+---
+
+<Base title={copy.title} description={copy.description} lang={lang} alternate={routes.home[lang === "de" ? "en" : "de"]}>
+    <section class="hero page">
+        <div class="words">
+            <img class="appicon" src="/app-icon.png" alt="" width="96" height="96" />
+            <h1>{copy.hero.title}</h1>
+            <p class="lead">{copy.hero.lead}</p>
+            <div class="cta">
+                <StoreButton lang={lang} />
+                <p class="note">{copy.hero.note}</p>
+            </div>
+        </div>
+
+        <div class="art">
+            <Phone label={copy.hero.screenLabel}>
+                <ScreenShopping lang={lang} />
+            </Phone>
+        </div>
+    </section>
+
+    {
+        copy.features.map((feature, index) => {
+            const look = looks[index];
+            const Screen = look.screen;
+            return (
+                <section id={feature.id} class:list={["feature", "page", { reverse: index % 2 === 1 }]}>
+                    <div class="text">
+                        <p class="eyebrow badge" style={`--tint: ${look.color}`}>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={look.icon} /></svg>
+                            {feature.eyebrow}
+                        </p>
+                        <h2>{feature.title}</h2>
+                        <p>{feature.text}</p>
+                        <ul class="card" style={`--tint: ${look.color}`}>
+                            {feature.bullets.map((bullet) => <li>{bullet}</li>)}
+                        </ul>
+                    </div>
+                    <div class="art">
+                        <Phone label={feature.screenLabel}>
+                            <Screen lang={lang} />
+                        </Phone>
+                    </div>
+                </section>
+            );
+        })
+    }
+
+    <section class="values page">
+        <div class="text">
+            <p class="eyebrow">{copy.values.eyebrow}</p>
+            <h2>{copy.values.title}</h2>
+        </div>
+        <div class="grid">
+            {
+                copy.values.items.map((item) => (
+                    <div class="card">
+                        <h3>{item.title}</h3>
+                        <p>{item.text}</p>
+                    </div>
+                ))
+            }
+        </div>
+    </section>
+
+    <section class="closing page">
+        <h2>{copy.closing.title}</h2>
+        <p class="lead">
+            {copy.closing.leadBefore}<a href={routes.news[lang]}>{copy.closing.leadLink}</a>{copy.closing.leadAfter}
+        </p>
+        <StoreButton lang={lang} />
+    </section>
+</Base>
+
+<style>
+    .hero {
+        display: grid;
+        gap: clamp(2.5rem, 6vw, 4rem);
+        padding-block: clamp(3rem, 8vw, 6rem) var(--gap);
+        align-items: center;
+    }
+
+    .appicon {
+        width: 6rem;
+        height: 6rem;
+        border-radius: 22.5%;
+        box-shadow: 0 0 0 0.5px var(--separator), 0 10px 30px -12px rgba(0, 0, 0, 0.35);
+        margin-bottom: 1.75rem;
+    }
+
+    .hero .lead {
+        margin-top: 1.25rem;
+    }
+
+    .cta {
+        margin-top: 2rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 1rem 1.25rem;
+    }
+
+    .note {
+        font-size: 0.9375rem;
+        color: var(--label-2);
+        max-width: 15rem;
+    }
+
+    .art {
+        display: flex;
+        justify-content: center;
+    }
+
+    /* Im Fliesstext steht nur ein Bildschirm; die Wiederholung im Hero ist Absicht, aber auf
+       schmalen Geraeten waere sie doppelt sichtbar und damit Ballast. */
+    .feature .art {
+        display: none;
+    }
+
+    .feature {
+        padding-block: var(--gap) 0;
+    }
+
+    .feature .text {
+        max-width: var(--measure);
+    }
+
+    /* Das Sinnbild der Tableiste, getoent in der Farbe des Bereichs. */
+    .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: var(--tint);
+    }
+
+    .badge svg {
+        width: 1.75rem;
+        height: 1.75rem;
+        padding: 0.3rem;
+        border-radius: 8px;
+        background: var(--tint);
+        color: #fff;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .feature .text > p:not(.eyebrow) {
+        margin-top: 1rem;
+        color: var(--label-2);
+    }
+
+    /* Die Punkte als eingerueckte Gruppe: Zeilen mit Haarlinie dazwischen, wie eine Liste in
+       der App, davor ein Haken in der Farbe des Bereichs. */
+    .feature ul {
+        margin: 1.5rem 0 0;
+        padding: 0 1rem;
+        list-style: none;
+    }
+
+    .feature li {
+        position: relative;
+        padding: 0.8rem 0 0.8rem 1.9rem;
+        font-size: 1rem;
+        line-height: 1.4;
+    }
+
+    .feature li + li {
+        border-top: 1px solid var(--separator);
+    }
+
+    .feature li::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 1.05rem;
+        width: 0.5rem;
+        height: 0.85rem;
+        border: solid var(--tint);
+        border-width: 0 2.2px 2.2px 0;
+        transform: rotate(45deg) translate(0.15rem, -0.1rem);
+        border-radius: 1px;
+    }
+
+    .values {
+        padding-top: var(--gap);
+    }
+
+    .values .grid {
+        margin-top: 1.75rem;
+        display: grid;
+        gap: 1rem;
+    }
+
+    .values .card {
+        padding: 1.25rem 1.25rem 1.4rem;
+    }
+
+    .values h3 {
+        margin-bottom: 0.45rem;
+    }
+
+    .values p {
+        color: var(--label-2);
+        font-size: 1rem;
+    }
+
+    .closing {
+        padding-top: var(--gap);
+        display: grid;
+        gap: 1.25rem;
+        justify-items: start;
+    }
+
+    @media (min-width: 52rem) {
+        .hero {
+            grid-template-columns: 1.15fr 0.85fr;
+        }
+
+        .feature {
+            display: grid;
+            grid-template-columns: 1fr 0.8fr;
+            gap: clamp(2rem, 6vw, 5rem);
+            align-items: center;
+        }
+
+        .feature .art {
+            display: flex;
+        }
+
+        .feature.reverse .text {
+            order: 2;
+        }
+
+        .values .grid {
+            grid-template-columns: repeat(3, 1fr);
+        }
+    }
+</style>

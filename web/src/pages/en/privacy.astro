@@ -1,0 +1,128 @@
+---
+import LegalPage from "../../components/LegalPage.astro";
+import { routes } from "../../i18n/ui";
+
+// Uebersetzung von `datenschutz.astro`. Wer dort etwas aendert, aendert es auch hier -- die
+// Erklaerung beschreibt in beiden Sprachen dieselben Datenfluesse.
+---
+
+<LegalPage
+    title="Privacy – YuTrack"
+    description="Which data the website and the app process, why, and how to get rid of it again."
+    heading="Privacy policy"
+    lang="en"
+    alternate={routes.privacy.de}
+>
+    <div class="todo">
+        <strong>Draft – have it reviewed before publishing.</strong> The text describes the actual data flows of the website and the app. Items in square
+        brackets are still open, and this is not a substitute for legal review.
+    </div>
+
+    <h2>Controller</h2>
+    <p>
+        [First and last name, address, e-mail – as in the <a href={routes.imprint.en}>legal notice</a>.]
+    </p>
+
+    <h2>This website</h2>
+    <p>
+        The website is static: there are no user accounts, no comments and no forms. It is hosted
+        by Cloudflare (Cloudflare Germany GmbH, Rosental 7, 80331 Munich, Germany). When you
+        access it, Cloudflare processes the connection data that is technically necessary – IP
+        address, time, requested page, amount of data transferred, browser and operating system
+        identifiers. The legal basis is Art. 6 (1) (f) GDPR: without this processing a website
+        can neither be delivered nor protected against attacks. [Conclude a data processing
+        agreement with Cloudflare and note it here.]
+    </p>
+    <p>
+        <strong>No cookies, no analytics, no third-party embeds.</strong> The site sets no
+        cookies and embeds no external fonts, maps, videos or analytics tools. The typeface is
+        delivered with the site itself – no connection to a third party is made.
+    </p>
+
+    <h2>The app</h2>
+
+    <h3>What stays on your device</h3>
+    <p>
+        Everything you enter is saved locally first. The app keeps working without an account
+        and without a network connection. Speech recognition, sorting items into categories and
+        reading receipts all happen on the device.
+    </p>
+
+    <h3>Account and sync</h3>
+    <p>
+        To sync between your devices and to share shopping lists you need an account. For this
+        we process: your e-mail address, a display name of your choice, optionally a profile
+        picture, and the content you create – shopping lists and their items, transactions,
+        categories, budgets, receipts, meals, weight and recipes. The legal basis is Art. 6 (1)
+        (b) GDPR, as this processing is necessary to provide the service.
+    </p>
+    <p>
+        The data is stored with Supabase [add provider details and server location – for a
+        location outside the EU also state the basis for the transfer].
+    </p>
+
+    <h3>Sign in with Apple</h3>
+    <p>
+        When you sign in with Apple we receive an identifier assigned by Apple and – if you agree
+        – your name and an e-mail address. If you choose Apple's relay address, we never learn
+        your actual address.
+    </p>
+
+    <h3>Shared shopping lists</h3>
+    <p>
+        If you share a list, its other members see your display name and profile picture and who
+        added which item. Profiles are visible only to people you share a list with. Finances and
+        calories are never shared.
+    </p>
+
+    <h3>Notifications</h3>
+    <p>
+        For notifications about new items on shared lists a device identifier ("device token")
+        is stored and handed to Apple's push service (APNs). Notifications are sent only if you
+        have allowed them; you can switch them off at any time in the app or in the system
+        settings. When you sign out, the device token is deleted.
+    </p>
+
+    <h3>Apple Health</h3>
+    <p>
+        The exchange with Apple Health takes place exclusively on your device and only if you
+        allow it. Health data is not transferred to our servers.
+    </p>
+
+    <h3>Nutrition data from OpenFoodFacts</h3>
+    <p>
+        When you scan a barcode or search for a product, the request is sent to OpenFoodFacts to
+        retrieve nutrition facts. This transmits the search term or product number and, for
+        technical reasons, your IP address. The legal basis is Art. 6 (1) (b) GDPR.
+    </p>
+
+    <h3>Retention</h3>
+    <p>
+        Your content is kept as long as your account exists. Deleted entries are briefly kept as
+        deletion markers so that your devices can sync, and are then removed.
+    </p>
+
+    <h2>Your rights</h2>
+    <p>
+        You have the right of access (Art. 15 GDPR), rectification (Art. 16), erasure (Art. 17),
+        restriction of processing (Art. 18), data portability (Art. 20) and objection (Art. 21).
+        You may also lodge a complaint with a supervisory authority.
+    </p>
+    <p>
+        <strong>You can delete it yourself:</strong> in the app under "Profile &amp; Account" you
+        can delete your account entirely – with all content, profile pictures and receipts. The
+        app can also export your transactions as CSV.
+    </p>
+
+    <h2>Changes</h2>
+    <p>
+        This policy is updated when the app changes. The version published here is the one that
+        applies.
+    </p>
+
+    <h2>Language</h2>
+    <p>
+        This is a courtesy translation. In case of doubt, the <a href={routes.privacy.de}>German
+        version</a> prevails.
+    </p>
+</LegalPage>

@@ -1,36 +1,56 @@
-/* Ein knapper Satz Marken-Werte statt eines Frameworks. Die Seite hat fuenf Ansichten; ein
-   Utility-Framework waere hier mehr Abhaengigkeit als Ersparnis. */
+/* Die Seite sieht aus wie die App: iOS-Systemfarben, Systemschrift, eingerueckte Gruppen mit
+   runden Ecken. Die Werte sind die von UIKit (`systemGroupedBackground`, `secondaryLabel`,
+   `separator`, `systemOrange` ...) in hell und dunkel -- wer die App kennt, erkennt die Seite. */
 
 :root {
     color-scheme: light dark;
 
-    /* Warmes Papier statt Reinweiss, Tinte statt Schwarz -- der Kontrast bleibt hoch, der
-       Eindruck ruhiger. Der Akzent ist derselbe Orangeton, den die App traegt. */
-    --paper: #faf7f2;
-    --paper-raised: #ffffff;
-    --ink: #1a1512;
-    --ink-soft: #5d534c;
-    --line: #e2dbd1;
-    --accent: #d2620a;
-    --accent-soft: #f6ede2;
+    --bg: #f2f2f7;               /* systemGroupedBackground */
+    --card: #ffffff;             /* secondarySystemGroupedBackground */
+    --card-2: #f2f2f7;           /* tertiarySystemGroupedBackground */
+    --label: #000000;
+    --label-2: rgba(60, 60, 67, 0.6);   /* secondaryLabel */
+    --label-3: rgba(60, 60, 67, 0.3);   /* tertiaryLabel */
+    --separator: rgba(60, 60, 67, 0.29);
+    --fill: rgba(120, 120, 128, 0.2);   /* systemFill */
+    --fill-2: rgba(120, 120, 128, 0.12);
+    --bar: rgba(249, 249, 249, 0.82);   /* Navigationsleiste, durchscheinend */
 
-    --measure: 34rem;
-    --page: 70rem;
-    --gap: clamp(3.5rem, 9vw, 7rem);
+    --orange: #ff9500;
+    --green: #34c759;
+    --pink: #ff2d55;
+    --blue: #007aff;
+    --accent: var(--orange);
+    --accent-soft: rgba(255, 149, 0, 0.14);
 
-    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --display: "Fraunces Variable", Georgia, "Times New Roman", serif;
+    --radius: 12px;      /* eingerueckte Gruppen */
+    --radius-lg: 20px;   /* Karten, Geraet */
+    --measure: 36rem;
+    --page: 68rem;
+    --gap: clamp(3.5rem, 8vw, 6rem);
+
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue",
+        "Segoe UI", Roboto, Inter, Arial, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --paper: #14110f;
-        --paper-raised: #1d1917;
-        --ink: #f3ece4;
-        --ink-soft: #a89c92;
-        --line: #302a26;
-        --accent: #f08a2e;
-        --accent-soft: #241c14;
+        --bg: #000000;
+        --card: #1c1c1e;
+        --card-2: #2c2c2e;
+        --label: #ffffff;
+        --label-2: rgba(235, 235, 245, 0.6);
+        --label-3: rgba(235, 235, 245, 0.3);
+        --separator: rgba(84, 84, 88, 0.65);
+        --fill: rgba(120, 120, 128, 0.36);
+        --fill-2: rgba(120, 120, 128, 0.24);
+        --bar: rgba(29, 29, 31, 0.78);
+
+        --orange: #ff9f0a;
+        --green: #30d158;
+        --pink: #ff375f;
+        --blue: #0a84ff;
+        --accent-soft: rgba(255, 159, 10, 0.18);
     }
 }
 
@@ -58,11 +78,11 @@ html {
 
 body {
     margin: 0;
-    background: var(--paper);
-    color: var(--ink);
+    background: var(--bg);
+    color: var(--label);
     font-family: var(--sans);
     font-size: 1.0625rem;
-    line-height: 1.6;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
 }
@@ -70,29 +90,26 @@ body {
 h1,
 h2,
 h3 {
-    font-family: var(--display);
-    font-weight: 600;
-    /* Fraunces ist eine variable Schrift: die optische Groesse macht die Ueberschrift bei
-       grossem Grad schmaler und im Fliesstext offener. Ohne das wirkt sie in beiden Groessen
-       falsch. */
-    font-variation-settings: "SOFT" 0, "WONK" 0, "opsz" 40;
-    line-height: 1.08;
-    letter-spacing: -0.02em;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.022em;
     text-wrap: balance;
     margin: 0;
 }
 
+/* Wie der grosse Titel einer Navigationsleiste: fett, eng, ohne Schmuck. */
 h1 {
-    font-size: clamp(2.25rem, 6vw, 3.9rem);
+    font-size: clamp(2.25rem, 5.5vw, 3.5rem);
+    letter-spacing: -0.03em;
 }
 
 h2 {
-    font-size: clamp(1.9rem, 4.5vw, 2.9rem);
+    font-size: clamp(1.75rem, 3.8vw, 2.5rem);
 }
 
 h3 {
-    font-size: clamp(1.15rem, 2.2vw, 1.4rem);
-    font-variation-settings: "SOFT" 0, "WONK" 0, "opsz" 20;
+    font-size: clamp(1.1rem, 2vw, 1.25rem);
+    letter-spacing: -0.01em;
 }
 
 p {
@@ -100,15 +117,15 @@ p {
     text-wrap: pretty;
 }
 
+/* Links tragen die Akzentfarbe und keine Linie -- wie ein Knopf in der App. */
 a {
-    color: inherit;
-    text-decoration-color: var(--line);
-    text-underline-offset: 0.2em;
-    text-decoration-thickness: 1px;
+    color: var(--accent);
+    text-decoration: none;
 }
 
 a:hover {
-    text-decoration-color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
 }
 
 img {
@@ -119,7 +136,7 @@ img {
 :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 3px;
-    border-radius: 3px;
+    border-radius: 4px;
 }
 
 .page {
@@ -127,19 +144,27 @@ img {
     margin-inline: auto;
 }
 
+/* Die Ueberschrift ueber einer Gruppe, wie in einer eingerueckten Liste. */
 .eyebrow {
     font-size: 0.8125rem;
     font-weight: 600;
-    letter-spacing: 0.09em;
+    letter-spacing: 0.02em;
     text-transform: uppercase;
-    color: var(--accent);
-    margin: 0 0 0.9rem;
+    color: var(--label-2);
+    margin: 0 0 0.75rem;
 }
 
 .lead {
-    font-size: clamp(1.125rem, 2.2vw, 1.3rem);
-    color: var(--ink-soft);
+    font-size: clamp(1.125rem, 2vw, 1.3125rem);
+    line-height: 1.45;
+    color: var(--label-2);
     max-width: var(--measure);
+}
+
+/* Eine eingerueckte Gruppe: weisse Karte auf grauem Grund, runde Ecken, keine Linie. */
+.card {
+    background: var(--card);
+    border-radius: var(--radius);
 }
 
 .prose {
@@ -147,7 +172,7 @@ img {
 }
 
 .prose h2 {
-    font-size: clamp(1.4rem, 3vw, 1.8rem);
+    font-size: clamp(1.4rem, 2.8vw, 1.75rem);
     margin-top: 2.75rem;
 }
 
@@ -159,39 +184,35 @@ img {
 .prose ul,
 .prose ol {
     margin-top: 1rem;
-    color: var(--ink-soft);
+    color: var(--label-2);
 }
 
 .prose strong {
-    color: var(--ink);
+    color: var(--label);
+    font-weight: 600;
 }
 
 .prose li + li {
     margin-top: 0.35rem;
 }
 
-.prose a {
-    text-decoration-color: var(--accent);
-}
-
-/* Der Platzhalter, bis es die App im Store gibt. Bewusst als Knopf, der aussieht wie einer, der
-   nicht geht -- ein aktiv wirkender Knopf ins Leere ist schlimmer als gar keiner. */
+/* Der Platzhalter, bis es die App im Store gibt: ein getoenter Knopf wie `.bordered` in der App,
+   nicht der gefuellte -- der bleibt dem echten Store-Link vorbehalten. */
 .storebutton {
     display: inline-flex;
     align-items: center;
-    gap: 0.6rem;
-    padding: 0.85rem 1.35rem;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: var(--paper-raised);
-    color: var(--ink-soft);
-    font-size: 0.95rem;
-    font-weight: 500;
+    gap: 0.55rem;
+    padding: 0.8rem 1.25rem;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 1.0625rem;
+    font-weight: 600;
     cursor: default;
 }
 
 .storebutton svg {
-    width: 1.35rem;
-    height: 1.35rem;
+    width: 1.25rem;
+    height: 1.25rem;
     flex: none;
 }

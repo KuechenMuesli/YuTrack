@@ -1964,6 +1964,10 @@ umfassen nur `YuTrack*`, alles andere im Wurzelverzeichnis bleibt fuer den App-B
   Aufbau einmal in `components/Landing.astro`. Impressum/Datenschutz sind je Sprache eigene
   Seiten ueber `LegalPage.astro`: **Wer die deutsche Datenschutzerklaerung aendert, aendert
   `pages/en/privacy.astro` mit.** Keine automatische Umleitung nach Browsersprache.
+- **Die App verlinkt die Seite nur ueber `LegalLinks`** (`YuTrack/LegalLinks.swift`):
+  Datenschutzerklaerung und Impressum je App-Sprache, Apples Standard-EULA. Neue Verweise auf
+  `yutrack.app` kommen dort dazu, nicht als Literal im View -- aendert sich ein Pfad in
+  `web/src/i18n/ui.ts`, aendert er sich an einer Stelle mit.
 - **Beitraege sind Markdown-Dateien** (`web/src/content/news/de/` und `en/`), keine Datenbank -- ein Beitrag
   ist damit ein Commit und braucht keinen zweiten Dienst, der laufen und bezahlt werden muss.
   `draft: true` haelt ihn zurueck; `translation:` verknuepft die beiden Sprachfassungen.

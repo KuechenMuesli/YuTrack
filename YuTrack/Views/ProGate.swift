@@ -74,7 +74,12 @@ struct ProPaywallView: View {
                 VStack(spacing: 8) {
                     Text("Einkaufslisten und Finanzgruppen bleiben kostenlos, wenn du eingeladen wirst: Je Mitglied mit Pro haben dort drei Personen ohne Pro Platz.")
                     Text("Das Abo verlängert sich automatisch, bis du es in den Einstellungen deiner Apple-ID kündigst.")
-                    Link("Nutzungsbedingungen", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
+                    // Beide Links verlangt Apple im Kaufblatt (Richtlinie 3.1.2): Apples
+                    // Standard-EULA und die eigene Datenschutzerklaerung.
+                    HStack(spacing: 16) {
+                        Link("Nutzungsbedingungen", destination: LegalLinks.termsOfUse)
+                        Link("Datenschutzerklärung", destination: LegalLinks.privacyPolicy())
+                    }
                 }
                 .font(.footnote)
                 .foregroundStyle(.secondary)

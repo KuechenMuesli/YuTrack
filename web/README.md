@@ -32,9 +32,26 @@ Der Build landet in `dist/`.
 > Sammel-Änderungen an mehreren Komponenten liefert er gelegentlich noch das alte CSS aus,
 > während das Markup schon neu ist.
 
+## Zwei Sprachen
+
+Deutsch liegt an der Wurzel (`/`, `/neuigkeiten/`, `/impressum/`, `/datenschutz/`), Englisch
+unter `/en/` (`/en/news/`, `/en/legal-notice/`, `/en/privacy/`). Eine automatische Umleitung nach
+Browsersprache gibt es nicht; der Wechsel ist der Knopf `EN`/`DE` im Kopf der Seite.
+
+- **Geruest** (Navigation, Fusszeile, Datumsformat, Pfade): `src/i18n/ui.ts`. Dort steht in
+  `routes`, wo jede Seite in welcher Sprache liegt – der Sprachwechsel und die `hreflang`-Links
+  kommen daraus.
+- **Startseite**: Text in `src/i18n/landing.ts`, Aufbau einmal in `components/Landing.astro`.
+  Die nachgebauten Bildschirme (`Screen*.astro`) tragen ihre Beschriftung in beiden Sprachen.
+- **Impressum und Datenschutz** sind eigene Seiten je Sprache (`src/pages/*.astro` und
+  `src/pages/en/*.astro`) über dem gemeinsamen `components/LegalPage.astro`. Wer die deutsche
+  Erklärung ändert, ändert die englische mit – sie beschreiben dieselben Datenflüsse, und die
+  englische verweist im Zweifel auf die deutsche.
+
 ## Einen Beitrag schreiben
 
-Eine Datei in `src/content/news/` anlegen, zum Beispiel `2026-10-04-budgets.md`:
+Beiträge liegen je Sprache in `src/content/news/de/` und `src/content/news/en/`. Ein Beitrag muss
+nicht in beiden Sprachen existieren. Eine Datei anlegen, zum Beispiel `de/2026-10-04-budgets.md`:
 
 ```markdown
 ---
@@ -47,9 +64,14 @@ draft: false
 Fließtext in Markdown. Überschriften ab `##`.
 ```
 
-Der Dateiname wird zur Adresse (`/neuigkeiten/2026-10-04-budgets/`). `draft: true` hält den
-Beitrag zurück, bis das Feld weg ist – so lässt er sich im Repo vorbereiten, ohne dass er beim
-nächsten Push öffentlich wird. Sortiert wird nach `date`, nicht nach Dateiname.
+Der Dateiname wird zur Adresse (`/neuigkeiten/2026-10-04-budgets/` bzw. `/en/news/…/`).
+`draft: true` hält den Beitrag zurück, bis das Feld weg ist – so lässt er sich im Repo
+vorbereiten, ohne dass er beim nächsten Push öffentlich wird. Sortiert wird nach `date`, nicht
+nach Dateiname.
+
+Gibt es den Beitrag in beiden Sprachen, nennt `translation: 2026-10-04-budgets-en` in jeder Datei
+den Dateinamen (ohne `.md`) der anderen Fassung – dann führt der Sprachwechsel auf dem Beitrag
+dorthin statt in die Übersicht.
 
 ## Auf Cloudflare veröffentlichen
 

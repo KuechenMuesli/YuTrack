@@ -1,5 +1,40 @@
+---
+import type { Lang } from "../i18n/ui";
+
+interface Props {
+    lang: Lang;
+}
+const { lang } = Astro.props;
+const t = {
+    de: {
+        cap: "Heute",
+        eaten: "1.842",
+        of: "von 2.450 kcal",
+        protein: "Protein",
+        fat: "Fett",
+        carbs: "Kohlenhydrate",
+        meals: "Mahlzeiten",
+        meal1: "Haferbrei mit Beeren",
+        meal2: "Linsensalat",
+        meal3: "Skyr, 150 g",
+    },
+    en: {
+        cap: "Today",
+        eaten: "1,842",
+        of: "of 2,450 kcal",
+        protein: "Protein",
+        fat: "Fat",
+        carbs: "Carbs",
+        meals: "Meals",
+        meal1: "Oatmeal with berries",
+        meal2: "Lentil salad",
+        meal3: "Skyr, 150 g",
+    },
+}[lang];
+---
+
 <div class="wrap">
-    <p class="cap">Heute</p>
+    <p class="cap">{t.cap}</p>
 
     <div class="ring">
         <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -11,20 +46,20 @@
                 transform="rotate(-90 50 50)" />
         </svg>
         <div class="center">
-            <strong>1.842</strong>
-            <span>von 2.450 kcal</span>
+            <strong>{t.eaten}</strong>
+            <span>{t.of}</span>
         </div>
     </div>
 
-    <div class="macro"><span>Protein</span><div class="track"><div class="fill" style="width:72%"></div></div><span class="v">108 g</span></div>
-    <div class="macro"><span>Fett</span><div class="track"><div class="fill f" style="width:54%"></div></div><span class="v">61 g</span></div>
-    <div class="macro"><span>Kohlenhydrate</span><div class="track"><div class="fill k" style="width:66%"></div></div><span class="v">190 g</span></div>
+    <div class="macro"><span>{t.protein}</span><div class="track"><div class="fill" style="width:72%"></div></div><span class="v">108 g</span></div>
+    <div class="macro"><span>{t.fat}</span><div class="track"><div class="fill f" style="width:54%"></div></div><span class="v">61 g</span></div>
+    <div class="macro"><span>{t.carbs}</span><div class="track"><div class="fill k" style="width:66%"></div></div><span class="v">190 g</span></div>
 
     <div class="meals">
-        <p class="cat">Mahlzeiten</p>
-        <div class="meal"><span>Haferbrei mit Beeren</span><span class="kcal">412</span></div>
-        <div class="meal"><span>Linsensalat</span><span class="kcal">538</span></div>
-        <div class="meal"><span>Skyr, 150 g</span><span class="kcal">92</span></div>
+        <p class="cat">{t.meals}</p>
+        <div class="meal"><span>{t.meal1}</span><span class="kcal">412</span></div>
+        <div class="meal"><span>{t.meal2}</span><span class="kcal">538</span></div>
+        <div class="meal"><span>{t.meal3}</span><span class="kcal">92</span></div>
     </div>
 </div>
 

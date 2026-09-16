@@ -2,6 +2,7 @@
 title: "Mitteilungen, wenn jemand etwas auf die Liste setzt"
 date: 2026-09-11
 summary: "Geteilte Listen melden sich jetzt von selbst – gebündelt statt einzeln. Dazu ein eigener Bereich für alle Mitteilungen und ihre Uhrzeiten."
+translation: 2026-09-11-notifications
 ---
 
 Wer eine Einkaufsliste zu zweit führt, kennt das: Der eine schreibt etwas auf, der andere steht

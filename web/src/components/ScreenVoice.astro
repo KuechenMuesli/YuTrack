@@ -1,15 +1,50 @@
-<div class="wrap">
-    <p class="cap">Diktiert</p>
-    <p class="said">„zwei Kilo Hackfleisch, Gurken und Kaffee“</p>
+---
+import type { Lang } from "../i18n/ui";
 
-    <p class="cat">Erkannt als</p>
-    <div class="item"><span class="n">Hackfleisch</span><span class="q">2 kg</span></div>
-    <div class="item"><span class="n">Gurken</span><span class="q">1 Stück</span></div>
-    <div class="item"><span class="n">Kaffee</span><span class="q">1 Stück</span></div>
+interface Props {
+    lang: Lang;
+}
+const { lang } = Astro.props;
+const t = {
+    de: {
+        cap: "Diktiert",
+        said: "„zwei Kilo Hackfleisch, Gurken und Kaffee“",
+        recognized: "Erkannt als",
+        beef: "Hackfleisch",
+        beefQty: "2 kg",
+        cucumbers: "Gurken",
+        coffee: "Kaffee",
+        piece: "1 Stück",
+        discard: "Verwerfen",
+        add: "Hinzufügen",
+    },
+    en: {
+        cap: "Dictated",
+        said: "“two kilos of ground beef, cucumbers and coffee”",
+        recognized: "Recognized as",
+        beef: "Ground beef",
+        beefQty: "2 kg",
+        cucumbers: "Cucumbers",
+        coffee: "Coffee",
+        piece: "1 pc",
+        discard: "Discard",
+        add: "Add",
+    },
+}[lang];
+---
+
+<div class="wrap">
+    <p class="cap">{t.cap}</p>
+    <p class="said">{t.said}</p>
+
+    <p class="cat">{t.recognized}</p>
+    <div class="item"><span class="n">{t.beef}</span><span class="q">{t.beefQty}</span></div>
+    <div class="item"><span class="n">{t.cucumbers}</span><span class="q">{t.piece}</span></div>
+    <div class="item"><span class="n">{t.coffee}</span><span class="q">{t.piece}</span></div>
 
     <div class="confirm">
-        <span class="ghost">Verwerfen</span>
-        <span class="primary">Hinzufügen</span>
+        <span class="ghost">{t.discard}</span>
+        <span class="primary">{t.add}</span>
     </div>
 </div>
 

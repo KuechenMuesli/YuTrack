@@ -1,0 +1,216 @@
+---
+import Base from "../layouts/Base.astro";
+import Phone from "./Phone.astro";
+import ScreenShopping from "./ScreenShopping.astro";
+import ScreenVoice from "./ScreenVoice.astro";
+import ScreenFinance from "./ScreenFinance.astro";
+import ScreenCalories from "./ScreenCalories.astro";
+import StoreButton from "./StoreButton.astro";
+import { landing } from "../i18n/landing";
+import { routes, type Lang } from "../i18n/ui";
+
+// Die Startseite in beiden Sprachen: ein Aufbau, der Text kommt aus `i18n/landing.ts`.
+interface Props {
+    lang: Lang;
+}
+
+const { lang } = Astro.props;
+const copy = landing[lang];
+const screens = [ScreenVoice, ScreenFinance, ScreenCalories];
+---
+
+<Base title={copy.title} description={copy.description} lang={lang} alternate={routes.home[lang === "de" ? "en" : "de"]}>
+    <section class="hero page">
+        <div class="words">
+            <h1>{copy.hero.title}</h1>
+            <p class="lead">{copy.hero.lead}</p>
+            <div class="cta">
+                <StoreButton lang={lang} />
+                <p class="note">{copy.hero.note}</p>
+            </div>
+        </div>
+
+        <div class="art">
+            <Phone label={copy.hero.screenLabel}>
+                <ScreenShopping lang={lang} />
+            </Phone>
+        </div>
+    </section>
+
+    {
+        copy.features.map((feature, index) => {
+            const Screen = screens[index];
+            return (
+                <section id={feature.id} class:list={["feature", "page", { reverse: index % 2 === 1 }]}>
+                    <div class="text">
+                        <p class="eyebrow">{feature.eyebrow}</p>
+                        <h2>{feature.title}</h2>
+                        <p>{feature.text}</p>
+                        <ul>
+                            {feature.bullets.map((bullet) => <li>{bullet}</li>)}
+                        </ul>
+                    </div>
+                    <div class="art">
+                        <Phone label={feature.screenLabel}>
+                            <Screen lang={lang} />
+                        </Phone>
+                    </div>
+                </section>
+            );
+        })
+    }
+
+    <section class="values page">
+        <div class="text">
+            <p class="eyebrow">{copy.values.eyebrow}</p>
+            <h2>{copy.values.title}</h2>
+        </div>
+        <div class="grid">
+            {
+                copy.values.items.map((item) => (
+                    <div>
+                        <h3>{item.title}</h3>
+                        <p>{item.text}</p>
+                    </div>
+                ))
+            }
+        </div>
+    </section>
+
+    <section class="closing page">
+        <h2>{copy.closing.title}</h2>
+        <p class="lead">
+            {copy.closing.leadBefore}<a href={routes.news[lang]}>{copy.closing.leadLink}</a>{copy.closing.leadAfter}
+        </p>
+        <StoreButton lang={lang} />
+    </section>
+</Base>
+
+<style>
+    .hero {
+        display: grid;
+        gap: clamp(2.5rem, 6vw, 4rem);
+        padding-block: clamp(3.5rem, 9vw, 6.5rem) var(--gap);
+        align-items: center;
+    }
+
+    .hero .lead {
+        margin-top: 1.5rem;
+    }
+
+    .cta {
+        margin-top: 2.25rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 1rem 1.25rem;
+    }
+
+    .note {
+        font-size: 0.875rem;
+        color: var(--ink-soft);
+        max-width: 15rem;
+    }
+
+    .art {
+        display: flex;
+        justify-content: center;
+    }
+
+    /* Im Fliesstext steht nur ein Bildschirm; die Wiederholung im Hero ist Absicht, aber auf
+       schmalen Geraeten waere sie doppelt sichtbar und damit Ballast. */
+    .feature .art {
+        display: none;
+    }
+
+    .feature {
+        padding-block: var(--gap) 0;
+    }
+
+    .feature .text {
+        max-width: var(--measure);
+    }
+
+    .feature p {
+        margin-top: 1.1rem;
+        color: var(--ink-soft);
+    }
+
+    .feature ul {
+        margin: 1.5rem 0 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 0.7rem;
+    }
+
+    .feature li {
+        position: relative;
+        padding-left: 1.4rem;
+        color: var(--ink-soft);
+        font-size: 0.97rem;
+    }
+
+    .feature li::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0.62em;
+        width: 0.45rem;
+        height: 0.45rem;
+        border-radius: 50%;
+        background: var(--accent);
+    }
+
+    .values {
+        padding-top: var(--gap);
+    }
+
+    .values .grid {
+        margin-top: 2.5rem;
+        display: grid;
+        gap: 2rem;
+    }
+
+    .values h3 {
+        margin-bottom: 0.5rem;
+    }
+
+    .values p {
+        color: var(--ink-soft);
+        max-width: 26rem;
+    }
+
+    .closing {
+        padding-top: var(--gap);
+        display: grid;
+        gap: 1.25rem;
+        justify-items: start;
+    }
+
+    @media (min-width: 52rem) {
+        .hero {
+            grid-template-columns: 1.15fr 0.85fr;
+        }
+
+        .feature {
+            display: grid;
+            grid-template-columns: 1fr 0.8fr;
+            gap: clamp(2rem, 6vw, 5rem);
+            align-items: center;
+        }
+
+        .feature .art {
+            display: flex;
+        }
+
+        .feature.reverse .text {
+            order: 2;
+        }
+
+        .values .grid {
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2.5rem;
+        }
+    }
+</style>

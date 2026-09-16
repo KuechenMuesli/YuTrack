@@ -1,20 +1,57 @@
+---
+import type { Lang } from "../i18n/ui";
+
+interface Props {
+    lang: Lang;
+}
+const { lang } = Astro.props;
+const t = {
+    de: {
+        title: "🛒 Wocheneinkauf",
+        sub: "Geteilt mit 1 Person",
+        produce: "Obst & Gemüse",
+        tomatoes: "Tomaten",
+        cucumber: "Gurke",
+        bakery: "Backwaren",
+        bread: "Brot",
+        drinks: "Getränke",
+        milk: "Milch",
+        coffee: "Kaffee",
+        add: "Artikel hinzufügen",
+    },
+    en: {
+        title: "🛒 Weekly groceries",
+        sub: "Shared with 1 person",
+        produce: "Fruit & vegetables",
+        tomatoes: "Tomatoes",
+        cucumber: "Cucumber",
+        bakery: "Bakery",
+        bread: "Bread",
+        drinks: "Drinks",
+        milk: "Milk",
+        coffee: "Coffee",
+        add: "Add item",
+    },
+}[lang];
+---
+
 <div class="wrap">
-    <p class="title">🛒 Wocheneinkauf</p>
-    <p class="sub">Geteilt mit 1 Person</p>
+    <p class="title">{t.title}</p>
+    <p class="sub">{t.sub}</p>
 
-    <p class="cat">Obst &amp; Gemüse</p>
-    <div class="row"><span class="box"></span><span>Tomaten</span><span class="qty">500 g</span></div>
-    <div class="row new"><span class="box"></span><span>Gurke</span><span class="who">A</span></div>
+    <p class="cat">{t.produce}</p>
+    <div class="row"><span class="box"></span><span>{t.tomatoes}</span><span class="qty">500 g</span></div>
+    <div class="row new"><span class="box"></span><span>{t.cucumber}</span><span class="who">A</span></div>
 
-    <p class="cat">Backwaren</p>
-    <div class="row done"><span class="box on">✓</span><span>Brot</span></div>
+    <p class="cat">{t.bakery}</p>
+    <div class="row done"><span class="box on">✓</span><span>{t.bread}</span></div>
 
-    <p class="cat">Getränke</p>
-    <div class="row"><span class="box"></span><span>Milch</span><span class="qty">2 l</span></div>
-    <div class="row"><span class="box"></span><span>Kaffee</span></div>
+    <p class="cat">{t.drinks}</p>
+    <div class="row"><span class="box"></span><span>{t.milk}</span><span class="qty">2 l</span></div>
+    <div class="row"><span class="box"></span><span>{t.coffee}</span></div>
 
     <div class="bar">
-        <span class="field">Artikel hinzufügen</span>
+        <span class="field">{t.add}</span>
         <span class="mic">●</span>
     </div>
 </div>

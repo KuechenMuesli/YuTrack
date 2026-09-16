@@ -1,23 +1,62 @@
+---
+import type { Lang } from "../i18n/ui";
+
+interface Props {
+    lang: Lang;
+}
+const { lang } = Astro.props;
+const t = {
+    de: {
+        month: "September",
+        balance: "+248,10 €",
+        groceries: "Lebensmittel",
+        budget: "312 / 400 €",
+        recent: "Letzte Buchungen",
+        shop: "Wocheneinkauf",
+        shopAmount: "−54,80",
+        rent: "Miete",
+        rentAmount: "−820,00",
+        salary: "Gehalt",
+        salaryAmount: "+2.400,00",
+        legend: "Ausgaben je Monat",
+    },
+    en: {
+        month: "September",
+        balance: "+€248.10",
+        groceries: "Groceries",
+        budget: "€312 / 400",
+        recent: "Recent transactions",
+        shop: "Weekly groceries",
+        shopAmount: "−54.80",
+        rent: "Rent",
+        rentAmount: "−820.00",
+        salary: "Salary",
+        salaryAmount: "+2,400.00",
+        legend: "Spending per month",
+    },
+}[lang];
+---
+
 <div class="wrap">
-    <p class="cap">September</p>
-    <p class="balance">+248,10 €</p>
+    <p class="cap">{t.month}</p>
+    <p class="balance">{t.balance}</p>
 
     <div class="budget">
-        <div class="head"><span>Lebensmittel</span><span>312 / 400 €</span></div>
+        <div class="head"><span>{t.groceries}</span><span>{t.budget}</span></div>
         <div class="track"><div class="fill"></div></div>
     </div>
 
-    <p class="cat">Letzte Buchungen</p>
-    <div class="row"><span class="dot"></span><span>Wocheneinkauf</span><span class="amount out">−54,80</span></div>
-    <div class="row"><span class="dot b"></span><span>Miete</span><span class="amount out">−820,00</span></div>
-    <div class="row"><span class="dot c"></span><span>Gehalt</span><span class="amount in">+2.400,00</span></div>
+    <p class="cat">{t.recent}</p>
+    <div class="row"><span class="dot"></span><span>{t.shop}</span><span class="amount out">{t.shopAmount}</span></div>
+    <div class="row"><span class="dot b"></span><span>{t.rent}</span><span class="amount out">{t.rentAmount}</span></div>
+    <div class="row"><span class="dot c"></span><span>{t.salary}</span><span class="amount in">{t.salaryAmount}</span></div>
 
     <div class="chart">
         <div class="bars">
             <span style="height:38%"></span><span style="height:61%"></span><span style="height:47%"></span>
             <span style="height:72%"></span><span style="height:55%"></span><span style="height:83%"></span>
         </div>
-        <p class="legend">Ausgaben je Monat</p>
+        <p class="legend">{t.legend}</p>
     </div>
 </div>
 

@@ -1,0 +1,48 @@
+---
+import Base from "../layouts/Base.astro";
+import type { Lang } from "../i18n/ui";
+
+// Impressum und Datenschutz in beiden Sprachen teilen sich Spalte, Abstand und den Hinweiskasten
+// fuer offene Stellen; der Text selbst steht in der jeweiligen Seite.
+interface Props {
+    title: string;
+    description: string;
+    heading: string;
+    lang: Lang;
+    alternate: string;
+}
+
+const { title, description, heading, lang, alternate } = Astro.props;
+---
+
+<Base title={title} description={description} lang={lang} alternate={alternate}>
+    <div class="page">
+        <div class="wrap">
+            <h1>{heading}</h1>
+
+            <div class="prose">
+                <slot />
+            </div>
+        </div>
+    </div>
+</Base>
+
+<style>
+    .wrap {
+        padding-block: clamp(2.5rem, 7vw, 4rem) 0;
+        max-width: var(--measure);
+    }
+
+    .prose :global(.todo) {
+        margin-top: 2rem;
+        padding: 1rem 1.15rem;
+        border: 1px solid var(--accent);
+        border-radius: 10px;
+        background: var(--accent-soft);
+        font-size: 0.925rem;
+    }
+
+    .prose :global(h2:first-of-type) {
+        margin-top: 2.5rem;
+    }
+</style>

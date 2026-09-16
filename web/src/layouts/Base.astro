@@ -1,19 +1,28 @@
 ---
 import "@fontsource-variable/fraunces";
 import "../styles/global.css";
+import { ogLocale, otherLang, routes, ui, type Lang } from "../i18n/ui";
 
 interface Props {
     title: string;
     description: string;
+    lang: Lang;
+    // Wo dieselbe Seite in der anderen Sprache liegt. Fehlt sie dort, zeigt der Wechsel auf
+    // deren Startseite -- besser als ein Link ins Leere.
+    alternate?: string;
 }
 
-const { title, description } = Astro.props;
+const { title, description, lang, alternate } = Astro.props;
+const t = ui[lang];
+const other = otherLang(lang);
+const alternatePath = alternate ?? routes.home[other];
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const alternateHref = new URL(alternatePath, Astro.site).href;
 const year = new Date().getFullYear();
 ---
 
 <!doctype html>
-<html lang="de">
+<html lang={lang}>
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -25,33 +34,38 @@ const year = new Date().getFullYear();
         <meta property="og:title" content={title} />
         <meta property="og:description" content={description} />
         <meta property="og:url" content={canonical} />
-        <meta property="og:locale" content="de_DE" />
+        <meta property="og:locale" content={ogLocale[lang]} />
+        <link rel="alternate" hreflang={lang} href={canonical} />
+        <link rel="alternate" hreflang={other} href={alternateHref} />
         <meta name="theme-color" content="#faf7f2" media="(prefers-color-scheme: light)" />
         <meta name="theme-color" content="#14110f" media="(prefers-color-scheme: dark)" />
     </head>
     <body>
-        <a class="skip" href="#inhalt">Zum Inhalt springen</a>
+        <a class="skip" href="#content">{t.skip}</a>
 
         <header class="site">
             <div class="page bar">
-                <a class="wordmark" href="/">YuTrack</a>
-                <nav aria-label="Hauptnavigation">
-                    <a href="/#funktionen">Funktionen</a>
-                    <a href="/neuigkeiten/">Neuigkeiten</a>
+                <a class="wordmark" href={routes.home[lang]}>YuTrack</a>
+                <nav aria-label={t.mainNav}>
+                    <a href={routes.features[lang]}>{t.features}</a>
+                    <a href={routes.news[lang]}>{t.news}</a>
+                    <a class="lang" href={alternatePath} hreflang={other} lang={other} aria-label={t.switchLabel}>
+                        {t.switchShort}
+                    </a>
                 </nav>
             </div>
         </header>
 
-        <main id="inhalt">
+        <main id="content">
             <slot />
         </main>
 
         <footer class="site">
             <div class="page foot">
-                <p class="claim">Einkaufsliste, Finanzen und Kalorien in einer App.</p>
-                <nav aria-label="Rechtliches">
-                    <a href="/impressum/">Impressum</a>
-                    <a href="/datenschutz/">Datenschutz</a>
+                <p class="claim">{t.claim}</p>
+                <nav aria-label={t.legalNav}>
+                    <a href={routes.imprint[lang]}>{t.imprint}</a>
+                    <a href={routes.privacy[lang]}>{t.privacy}</a>
                 </nav>
                 <p class="copy">© {year} YuTrack</p>
             </div>
@@ -107,6 +121,15 @@ const year = new Date().getFullYear();
 
             .bar nav a:hover {
                 color: var(--ink);
+            }
+
+            .bar nav .lang {
+                font-size: 0.8rem;
+                letter-spacing: 0.06em;
+                padding: 0.1rem 0.5rem;
+                border: 1px solid var(--line);
+                border-radius: 999px;
+                align-self: center;
             }
 
             footer.site {

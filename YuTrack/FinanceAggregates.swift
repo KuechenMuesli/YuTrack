@@ -604,6 +604,9 @@ final class FinanceAggregateStore {
     private(set) var matchingTransactionCount = 0
     private(set) var totalTransactionsSum: Double = 0
     private(set) var savingsPotTransactionSums: [UUID: Double] = [:]
+    private(set) var savingsPotTransferSums: [UUID: Double] = [:]
+    private(set) var investmentNetOutflow: Double = 0
+    private(set) var investmentEntriesByID: [UUID: [FinanceInvestmentCalculator.Entry]] = [:]
     private(set) var bookedRecurringOccurrenceKeys: Set<String> = []
 
     private var loadedFilter: FinanceTransactionFilter?
@@ -649,6 +652,9 @@ final class FinanceAggregateStore {
 
         var totalSum = 0.0
         var potSums: [UUID: Double] = [:]
+        var potTransfers: [UUID: Double] = [:]
+        var invOutflow = 0.0
+        var invEntries: [UUID: [FinanceInvestmentCalculator.Entry]] = [:]
         var bookedKeys: Set<String> = []
         let calendar = Calendar.current
         let startOfToday = calendar.startOfDay(for: Date())
@@ -670,8 +676,45 @@ final class FinanceAggregateStore {
             }
         }
 
+        let transferDescriptor = FetchDescriptor<FinanceSavingsPotTransfer>()
+        for transfer in (try? context.fetch(transferDescriptor)) ?? [] {
+            potTransfers[transfer.potID, default: 0] += transfer.amount
+            if let planID = transfer.planID, transfer.date > startOfToday {
+                bookedKeys.insert(
+                    FinanceFixedCostsCalculator.occurrenceKey(
+                        recurrenceID: planID,
+                        date: transfer.date,
+                        calendar: calendar
+                    )
+                )
+            }
+        }
+
+        let investmentEntryDescriptor = FetchDescriptor<FinanceInvestmentEntry>()
+        for entry in (try? context.fetch(investmentEntryDescriptor)) ?? [] {
+            invOutflow += entry.amount
+            invEntries[entry.investmentID, default: []].append(
+                FinanceInvestmentCalculator.Entry(
+                    investmentID: entry.investmentID,
+                    amount: entry.amount
+                )
+            )
+            if let planID = entry.planID, entry.date > startOfToday {
+                bookedKeys.insert(
+                    FinanceFixedCostsCalculator.occurrenceKey(
+                        recurrenceID: planID,
+                        date: entry.date,
+                        calendar: calendar
+                    )
+                )
+            }
+        }
+
         totalTransactionsSum = totalSum
         savingsPotTransactionSums = potSums
+        savingsPotTransferSums = potTransfers
+        investmentNetOutflow = invOutflow
+        investmentEntriesByID = invEntries
         bookedRecurringOccurrenceKeys = bookedKeys
     }
 

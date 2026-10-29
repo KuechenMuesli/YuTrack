@@ -108,6 +108,10 @@ struct FinanceSavingsPotOverviewView: View {
     @Environment(\.appTheme) private var theme: AppTheme
 
     @Query(sort: \FinanceSavingsPot.sortOrder) private var pots: [FinanceSavingsPot]
+    @Query private var potTransfers: [FinanceSavingsPotTransfer]
+    @Query(sort: \FinanceInvestment.sortOrder) private var investments: [FinanceInvestment]
+    @Query private var investmentEntries: [FinanceInvestmentEntry]
+    @Query(sort: \FinanceRecurringPlan.createdAt, order: .reverse) private var recurringPlans: [FinanceRecurringPlan]
     @Query private var accountStates: [FinanceAccountState]
     @Query(filter: #Predicate<Transaction> { !$0.needsReview }) private var transactions: [Transaction]
     @Query(sort: \RecurringTransaction.createdAt, order: .reverse) private var recurringTransactions: [RecurringTransaction]
@@ -126,26 +130,47 @@ struct FinanceSavingsPotOverviewView: View {
         accountStates.first?.fixedCostsConfiguration ?? .init()
     }
 
+    private var activePlanCountsByPotID: [UUID: Int] {
+        var counts: [UUID: Int] = [:]
+        for plan in recurringPlans where plan.isActive && plan.targetKind == .savingsPot {
+            counts[plan.targetID, default: 0] += 1
+        }
+        return counts
+    }
+
     private var recomputeKey: String {
         let potPart = pots.map { "\($0.id)\($0.name)\($0.emoji)\($0.baseAmount)\($0.sortOrder)" }.joined()
+        let transferPart = "\(potTransfers.count)|\(potTransfers.reduce(0) { $0 + $1.amount })"
+        let invPart = "\(investmentEntries.count)|\(investmentEntries.reduce(0) { $0 + $1.amount })"
         let config = fixedCostsConfiguration
         let configPart = "\(config.isEnabled)|\(config.horizonMode.rawValue)|\(config.cutoffDay)|\(config.rollingDays)|\(config.prorateLongIntervals)|\(config.incomeSelection.rawValue)"
         let recurringPart = recurringTransactions.map {
             "\($0.id)\($0.title)\($0.amount)\($0.category)\($0.startDate.timeIntervalSince1970)\($0.intervalValue)\($0.intervalUnitRawValue)\($0.isActive)\($0.savingsPotID?.uuidString ?? "")\($0.excludedFromFixedCosts)"
         }.joined()
-        return "\(balanceOffset)|\(transactions.count)|\(potPart)|\(configPart)|\(recurringPart)"
+        let planPart = recurringPlans.map {
+            "\($0.id)\($0.targetKindRaw)\($0.targetID)\($0.title)\($0.amount)\($0.startDate.timeIntervalSince1970)\($0.intervalValue)\($0.intervalUnitRawValue)\($0.isActive)\($0.excludedFromFixedCosts)"
+        }.joined()
+        return "\(balanceOffset)|\(transactions.count)|\(potPart)|\(transferPart)|\(invPart)|\(configPart)|\(recurringPart)|\(planPart)"
     }
 
     private func computeFixedCosts() -> FinanceFixedCostsCalculator.Result {
-        FinanceFixedCostsCalculator.calculate(
-            templates: recurringTransactions.map(\.fixedCostsTemplate),
+        let planTemplates = recurringPlans.compactMap {
+            $0.fixedCostsTemplate(savingsPots: pots, investments: investments)
+        }
+        var bookedKeys = transactions.futureBookedRecurringOccurrenceKeys()
+        bookedKeys.formUnion(potTransfers.futureBookedPlanOccurrenceKeys())
+        bookedKeys.formUnion(investmentEntries.futureBookedPlanOccurrenceKeys())
+
+        return FinanceFixedCostsCalculator.calculate(
+            templates: recurringTransactions.map(\.fixedCostsTemplate) + planTemplates,
             configuration: fixedCostsConfiguration,
-            bookedOccurrenceKeys: transactions.futureBookedRecurringOccurrenceKeys()
+            bookedOccurrenceKeys: bookedKeys
         )
     }
 
     private func computeSummary(fixedCostsReserved: Double) -> FinanceAccountBalanceCalculator.Summary {
-        FinanceAccountBalanceCalculator.summary(
+        let invOutflow = investmentEntries.reduce(0) { $0 + $1.amount }
+        return FinanceAccountBalanceCalculator.summary(
             balanceOffset: balanceOffset,
             pots: pots.map {
                 FinanceAccountBalanceCalculator.Pot(
@@ -162,7 +187,14 @@ struct FinanceSavingsPotOverviewView: View {
                     savingsPotID: $0.savingsPotID
                 )
             },
-            fixedCostsReserved: fixedCostsReserved
+            potTransfers: potTransfers.map {
+                FinanceAccountBalanceCalculator.PotTransfer(
+                    potID: $0.potID,
+                    amount: $0.amount
+                )
+            },
+            fixedCostsReserved: fixedCostsReserved,
+            investmentNetOutflow: invOutflow
         )
     }
 
@@ -202,12 +234,14 @@ struct FinanceSavingsPotOverviewView: View {
                     )
                 }
             } else {
+                let planCounts = activePlanCountsByPotID
                 Section("Spartöpfe") {
                     ForEach(pots) { pot in
                         let potBalance = summary.balance(forPotID: pot.id)
                         FinanceSavingsPotOverviewRow(
                             pot: pot,
                             currentBalance: potBalance,
+                            activePlansCount: planCounts[pot.id, default: 0],
                             theme: theme,
                             onDeposit: {
                                 transferRequest = FinanceSavingsPotTransferRequest(pot: pot, mode: .deposit)
@@ -259,6 +293,9 @@ struct FinanceSavingsPotOverviewView: View {
             refreshCalculations()
         }
         .onAppear {
+            if FinanceRecurringPlanService().materializeDuePlans(in: modelContext) {
+                try? modelContext.save()
+            }
             refreshCalculations()
         }
     }
@@ -347,6 +384,7 @@ private struct FinanceSavingsPotBalanceHeaderCard: View {
 private struct FinanceSavingsPotOverviewRow: View {
     let pot: FinanceSavingsPot
     let currentBalance: Double
+    let activePlansCount: Int
     let theme: AppTheme
     let onDeposit: () -> Void
     let onWithdraw: () -> Void
@@ -363,10 +401,18 @@ private struct FinanceSavingsPotOverviewRow: View {
                     Text(pot.name)
                         .font(.headline)
 
-                    Text(currentBalance, format: .currency(code: "EUR"))
-                        .font(.subheadline.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(currentBalance < 0 ? theme.expenseColor : .secondary)
+                    HStack(spacing: 4) {
+                        Text(currentBalance, format: .currency(code: "EUR"))
+                            .font(.subheadline.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(currentBalance < 0 ? theme.expenseColor : .secondary)
+
+                        if activePlansCount > 0 {
+                            Text("· Sparplan")
+                                .font(.caption)
+                                .foregroundStyle(theme.primaryAccent)
+                        }
+                    }
                 }
 
                 Spacer(minLength: 8)
@@ -409,17 +455,24 @@ struct FinanceSavingsPotDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appTheme) private var theme: AppTheme
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
 
     @Bindable var pot: FinanceSavingsPot
 
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
     @Query(sort: \FinanceSavingsPot.sortOrder) private var allPots: [FinanceSavingsPot]
+    @Query(sort: \FinanceSavingsPotTransfer.date, order: .reverse) private var allPotTransfers: [FinanceSavingsPotTransfer]
+    @Query(sort: \FinanceInvestment.sortOrder) private var allInvestments: [FinanceInvestment]
+    @Query private var allInvestmentEntries: [FinanceInvestmentEntry]
+    @Query(sort: \FinanceRecurringPlan.createdAt, order: .reverse) private var allPlans: [FinanceRecurringPlan]
     @Query private var accountStates: [FinanceAccountState]
     @Query(filter: #Predicate<Transaction> { !$0.needsReview }) private var allTransactions: [Transaction]
     @Query(sort: \RecurringTransaction.createdAt, order: .reverse) private var recurringTransactions: [RecurringTransaction]
 
     @State private var showingEditor = false
     @State private var showingAddBooking = false
+    @State private var showingNewPlan = false
+    @State private var editingPlan: FinanceRecurringPlan?
     @State private var transferMode: FinanceSavingsPotTransferMode?
     @State private var editingTransaction: Transaction?
     @State private var shownReceipts: PotReceiptRequest?
@@ -443,11 +496,20 @@ struct FinanceSavingsPotDetailView: View {
     }
 
     private var summary: FinanceAccountBalanceCalculator.Summary {
+        let planTemplates = allPlans.compactMap {
+            $0.fixedCostsTemplate(savingsPots: allPots, investments: allInvestments)
+        }
+        var bookedKeys = allTransactions.futureBookedRecurringOccurrenceKeys()
+        bookedKeys.formUnion(allPotTransfers.futureBookedPlanOccurrenceKeys())
+        bookedKeys.formUnion(allInvestmentEntries.futureBookedPlanOccurrenceKeys())
+
         let fixedCostsReserved = FinanceFixedCostsCalculator.calculate(
-            templates: recurringTransactions.map(\.fixedCostsTemplate),
+            templates: recurringTransactions.map(\.fixedCostsTemplate) + planTemplates,
             configuration: accountStates.first?.fixedCostsConfiguration ?? .init(),
-            bookedOccurrenceKeys: allTransactions.futureBookedRecurringOccurrenceKeys()
+            bookedOccurrenceKeys: bookedKeys
         ).totalReserved
+
+        let invOutflow = allInvestmentEntries.reduce(0) { $0 + $1.amount }
 
         return FinanceAccountBalanceCalculator.summary(
             balanceOffset: accountStates.first?.balanceOffset ?? 0,
@@ -466,8 +528,23 @@ struct FinanceSavingsPotDetailView: View {
                     savingsPotID: $0.savingsPotID
                 )
             },
-            fixedCostsReserved: fixedCostsReserved
+            potTransfers: allPotTransfers.map {
+                FinanceAccountBalanceCalculator.PotTransfer(
+                    potID: $0.potID,
+                    amount: $0.amount
+                )
+            },
+            fixedCostsReserved: fixedCostsReserved,
+            investmentNetOutflow: invOutflow
         )
+    }
+
+    private var matchingPlans: [FinanceRecurringPlan] {
+        allPlans.filter { $0.targetKind == .savingsPot && $0.targetID == pot.id }
+    }
+
+    private var matchingTransfers: [FinanceSavingsPotTransfer] {
+        allPotTransfers.filter { $0.potID == pot.id }
     }
 
     private var potTransactions: [Transaction] {
@@ -479,20 +556,75 @@ struct FinanceSavingsPotDetailView: View {
         let currentSummary = summary
         let currentBalance = currentSummary.balance(forPotID: pot.id)
         let bookingsSum = currentSummary.bookingsSum(forPotID: pot.id)
+        let transfersSum = currentSummary.transfersSum(forPotID: pot.id)
         let matching = potTransactions
+        let plansForPot = matchingPlans
+        let transfersForPot = matchingTransfers
+        let potLabel = "\(pot.emoji.isEmpty ? "🐷" : pot.emoji) \(pot.name)"
 
         List {
             Section {
                 FinanceSavingsPotDetailHeader(
                     pot: pot,
                     currentBalance: currentBalance,
-                    bookingsSum: bookingsSum,
+                    bookingsSum: bookingsSum + transfersSum,
                     realBalance: currentSummary.realBalance,
                     theme: theme,
                     onDeposit: { transferMode = .deposit },
                     onWithdraw: { transferMode = .withdraw },
                     onBookTransaction: { showingAddBooking = true }
                 )
+            }
+
+            Section("Wiederkehrende Einzahlungen") {
+                ForEach(plansForPot) { plan in
+                    FinanceRecurringPlanRow(
+                        plan: plan,
+                        fallbackName: pot.name,
+                        theme: theme,
+                        onEdit: { editingPlan = plan },
+                        onActiveChanged: {
+                            _ = FinanceRecurringPlanService().materializeDuePlans(in: modelContext)
+                            try? modelContext.save()
+                        }
+                    )
+                }
+                .onDelete { offsets in
+                    for index in offsets where plansForPot.indices.contains(index) {
+                        modelContext.delete(plansForPot[index])
+                    }
+                    try? modelContext.save()
+                }
+
+                Button {
+                    showingNewPlan = true
+                } label: {
+                    Label("Wiederkehrende Einzahlung hinzufügen", systemImage: "repeat")
+                }
+            }
+
+            if !transfersForPot.isEmpty {
+                Section {
+                    ForEach(transfersForPot) { transfer in
+                        FinanceSavingsPotTransferHistoryRow(
+                            transfer: transfer,
+                            dateDisplayFormat: dateDisplayFormat,
+                            theme: theme
+                        )
+                    }
+                    .onDelete { offsets in
+                        for index in offsets where transfersForPot.indices.contains(index) {
+                            modelContext.delete(transfersForPot[index])
+                        }
+                        try? modelContext.save()
+                    }
+                } header: {
+                    HStack {
+                        Text("Ein- & Auszahlungen")
+                        Text("\(transfersForPot.count)")
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
 
             if !matching.isEmpty {
@@ -553,7 +685,23 @@ struct FinanceSavingsPotDetailView: View {
             FinanceSavingsPotEditorView(
                 pot: pot,
                 currentBookingsSum: bookingsSum,
+                currentTransfersSum: transfersSum,
                 currentSummary: currentSummary
+            )
+        }
+        .sheet(isPresented: $showingNewPlan) {
+            FinanceRecurringPlanEditorSheet(
+                targetKind: .savingsPot,
+                targetID: pot.id,
+                targetLabel: potLabel
+            )
+        }
+        .sheet(item: $editingPlan) { plan in
+            FinanceRecurringPlanEditorSheet(
+                targetKind: .savingsPot,
+                targetID: pot.id,
+                targetLabel: potLabel,
+                plan: plan
             )
         }
         .sheet(item: $transferMode) { mode in
@@ -721,16 +869,78 @@ private struct FinanceSavingsPotTransferRequest: Identifiable {
     let mode: FinanceSavingsPotTransferMode
 }
 
+private struct FinanceSavingsPotTransferHistoryRow: View {
+    let transfer: FinanceSavingsPotTransfer
+    let dateDisplayFormat: DateDisplayFormat
+    let theme: AppTheme
+
+    private var isDeposit: Bool {
+        transfer.amount >= 0
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: isDeposit ? "arrow.down.circle.fill" : "arrow.up.circle.fill")
+                .font(.title3)
+                .foregroundStyle(isDeposit ? theme.primaryAccent : .secondary)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(
+                        transfer.title.isEmpty
+                            ? (isDeposit ? String(localized: "Einzahlung") : String(localized: "Abhebung"))
+                            : transfer.title
+                    )
+                    .font(.subheadline.weight(.medium))
+
+                    if transfer.planID != nil {
+                        Image(systemName: "repeat")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Text(
+                    transfer.date.formatted(
+                        DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat)
+                    )
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 8)
+
+            Text(
+                transfer.amount,
+                format: .currency(code: "EUR").sign(strategy: .always())
+            )
+            .font(.subheadline.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(isDeposit ? theme.incomeColor : .secondary)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
 struct FinanceSavingsPotTransferSheet: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appTheme) private var theme: AppTheme
+    @Environment(\.dateDisplayFormat) private var dateDisplayFormat
 
     let pot: FinanceSavingsPot
     let summary: FinanceAccountBalanceCalculator.Summary
 
     @State private var mode: FinanceSavingsPotTransferMode
     @State private var cents: Int = 0
+    @State private var title: String = ""
+    @State private var date: Date = Date()
+    @State private var isRecurring: Bool = false
+    @State private var preset: FinancePlanRecurrencePreset = .monthly
+    @State private var customValue: Int = 1
+    @State private var customUnit: RecurringTransactionIntervalUnit = .month
+    @State private var includeInFixedCosts: Bool = true
 
     init(
         pot: FinanceSavingsPot,
@@ -746,8 +956,17 @@ struct FinanceSavingsPotTransferSheet: View {
         Double(cents) / 100.0
     }
 
+    private var executesImmediately: Bool {
+        if mode == .withdraw || !isRecurring {
+            return true
+        }
+        let calendar = Calendar.current
+        return calendar.startOfDay(for: date) <= calendar.startOfDay(for: Date())
+    }
+
     private var signedDelta: Double {
-        mode == .deposit ? transferAmount : -transferAmount
+        guard executesImmediately else { return 0 }
+        return mode == .deposit ? transferAmount : -transferAmount
     }
 
     private var currentPotBalance: Double {
@@ -785,6 +1004,32 @@ struct FinanceSavingsPotTransferSheet: View {
 
                 Form {
                     Section {
+                        TextField("Beschreibung (optional)", text: $title)
+
+                        DatePicker(
+                            mode == .deposit && isRecurring ? "Startdatum" : "Datum",
+                            selection: $date,
+                            displayedComponents: .date
+                        )
+                    }
+
+                    if mode == .deposit {
+                        Section {
+                            Toggle("Wiederkehrende Einzahlung", isOn: $isRecurring.animation())
+
+                            if isRecurring {
+                                FinancePlanIntervalControls(
+                                    preset: $preset,
+                                    customValue: $customValue,
+                                    customUnit: $customUnit
+                                )
+
+                                Toggle("In Fixkosten reservieren", isOn: $includeInFixedCosts)
+                            }
+                        }
+                    }
+
+                    Section {
                         HStack {
                             Text("\(pot.emoji) \(pot.name)")
                             Spacer()
@@ -814,11 +1059,17 @@ struct FinanceSavingsPotTransferSheet: View {
                     } header: {
                         Text("Vorschau")
                     } footer: {
-                        Text(
-                            mode == .deposit
-                                ? "Beim Einzahlen wandert der Betrag aus „Verfügbar“ in diesen Spartopf. Dein Kontostand bleibt gleich."
-                                : "Beim Abheben wandert der Betrag aus diesem Spartopf zurück nach „Verfügbar“. Dein Kontostand bleibt gleich."
-                        )
+                        if !executesImmediately {
+                            Text(
+                                "Die erste Einzahlung wird am \(date.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat))) ausgeführt. Dein Kontostand bleibt gleich."
+                            )
+                        } else {
+                            Text(
+                                mode == .deposit
+                                    ? "Beim Einzahlen wandert der Betrag aus „Verfügbar“ in diesen Spartopf. Dein Kontostand bleibt gleich."
+                                    : "Beim Abheben wandert der Betrag aus diesem Spartopf zurück nach „Verfügbar“. Dein Kontostand bleibt gleich."
+                            )
+                        }
                     }
                 }
             }
@@ -837,7 +1088,38 @@ struct FinanceSavingsPotTransferSheet: View {
     }
 
     private func save() {
-        pot.baseAmount += signedDelta
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if mode == .deposit && isRecurring {
+            let resolvedTitle = trimmedTitle.isEmpty ? String(localized: "Sparrate") : trimmedTitle
+            let interval = preset.resolved(customValue: customValue, customUnit: customUnit)
+            let plan = FinanceRecurringPlan(
+                targetKind: .savingsPot,
+                targetID: pot.id,
+                title: resolvedTitle,
+                amount: transferAmount,
+                startDate: date,
+                intervalValue: interval.value,
+                intervalUnit: interval.unit,
+                isActive: true,
+                excludedFromFixedCosts: !includeInFixedCosts
+            )
+            modelContext.insert(plan)
+            FinanceRecurringPlanService().materializeDuePlans(in: modelContext)
+        } else {
+            let resolvedTitle = trimmedTitle.isEmpty
+                ? (mode == .deposit ? String(localized: "Einzahlung") : String(localized: "Abhebung"))
+                : trimmedTitle
+            let signedAmount = mode == .deposit ? transferAmount : -transferAmount
+            let transfer = FinanceSavingsPotTransfer(
+                potID: pot.id,
+                title: resolvedTitle,
+                amount: signedAmount,
+                date: date
+            )
+            modelContext.insert(transfer)
+        }
+
         try? modelContext.save()
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 0.8)
         dismiss()
@@ -853,6 +1135,7 @@ struct FinanceSavingsPotEditorView: View {
 
     private let pot: FinanceSavingsPot?
     private let currentBookingsSum: Double
+    private let currentTransfersSum: Double
     private let currentSummary: FinanceAccountBalanceCalculator.Summary
 
     @State private var name: String
@@ -870,13 +1153,15 @@ struct FinanceSavingsPotEditorView: View {
     init(
         pot: FinanceSavingsPot?,
         currentBookingsSum: Double,
+        currentTransfersSum: Double = 0,
         currentSummary: FinanceAccountBalanceCalculator.Summary
     ) {
         self.pot = pot
         self.currentBookingsSum = currentBookingsSum
+        self.currentTransfersSum = currentTransfersSum
         self.currentSummary = currentSummary
 
-        let currentAmount = pot.map { $0.baseAmount + currentBookingsSum } ?? 0
+        let currentAmount = pot.map { $0.baseAmount + currentBookingsSum + currentTransfersSum } ?? 0
         _name = State(initialValue: pot?.name ?? "")
         _emoji = State(initialValue: pot?.emoji ?? "🐷")
         _cents = State(initialValue: max(0, Int((currentAmount * 100).rounded())))
@@ -1009,7 +1294,8 @@ struct FinanceSavingsPotEditorView: View {
     private func save() {
         let newBaseAmount = FinanceAccountBalanceCalculator.baseAmount(
             forTargetPotBalance: enteredAmount,
-            bookingsSum: currentBookingsSum
+            bookingsSum: currentBookingsSum,
+            transfersSum: currentTransfersSum
         )
 
         if let pot {
@@ -1166,7 +1452,8 @@ struct FinanceBalanceCorrectionSheet: View {
     private func save() {
         let newOffset = FinanceAccountBalanceCalculator.balanceOffset(
             forTargetActualBalance: enteredActualBalance,
-            totalTransactionsSum: summary.totalTransactionsSum
+            totalTransactionsSum: summary.totalTransactionsSum,
+            investmentNetOutflow: summary.investmentNetOutflow
         )
 
         if let existing = accountStates.first {
@@ -1199,6 +1486,24 @@ enum FinanceSavingsPotCleaner {
         )
         for recurring in (try? modelContext.fetch(recurringDescriptor)) ?? [] {
             recurring.savingsPotID = nil
+        }
+
+        let targetID = pot.id
+        let transferDescriptor = FetchDescriptor<FinanceSavingsPotTransfer>(
+            predicate: #Predicate<FinanceSavingsPotTransfer> { $0.potID == targetID }
+        )
+        for transfer in (try? modelContext.fetch(transferDescriptor)) ?? [] {
+            modelContext.delete(transfer)
+        }
+
+        let savingsPotKind = FinanceRecurringPlanTargetKind.savingsPot.rawValue
+        let planDescriptor = FetchDescriptor<FinanceRecurringPlan>(
+            predicate: #Predicate<FinanceRecurringPlan> {
+                $0.targetKindRaw == savingsPotKind && $0.targetID == targetID
+            }
+        )
+        for plan in (try? modelContext.fetch(planDescriptor)) ?? [] {
+            modelContext.delete(plan)
         }
 
         modelContext.delete(pot)

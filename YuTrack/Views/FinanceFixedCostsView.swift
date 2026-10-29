@@ -77,9 +77,13 @@ struct FinanceFixedCostsDetailView: View {
 
     @Query private var accountStates: [FinanceAccountState]
     @Query(sort: \RecurringTransaction.createdAt, order: .reverse) private var recurringTransactions: [RecurringTransaction]
+    @Query(sort: \FinanceRecurringPlan.createdAt, order: .reverse) private var recurringPlans: [FinanceRecurringPlan]
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
     @Query(sort: \FinanceSavingsPot.sortOrder) private var savingsPots: [FinanceSavingsPot]
+    @Query(sort: \FinanceInvestment.sortOrder) private var investments: [FinanceInvestment]
     @Query(filter: #Predicate<Transaction> { !$0.needsReview && $0.recurrenceID != nil }) private var recurringBookings: [Transaction]
+    @Query(filter: #Predicate<FinanceSavingsPotTransfer> { $0.planID != nil }) private var planPotTransfers: [FinanceSavingsPotTransfer]
+    @Query(filter: #Predicate<FinanceInvestmentEntry> { $0.planID != nil }) private var planInvestmentEntries: [FinanceInvestmentEntry]
 
     private var configuration: FinanceFixedCostsCalculator.Configuration {
         accountStates.first?.fixedCostsConfiguration ?? .init()
@@ -114,17 +118,66 @@ struct FinanceFixedCostsDetailView: View {
 
     private var potLabels: [UUID: String] {
         Dictionary(
-            savingsPots.map { ($0.id, "\($0.emoji) \($0.name)") },
+            savingsPots.map { ($0.id, "\($0.emoji.isEmpty ? "🐷" : $0.emoji) \($0.name)") },
             uniquingKeysWith: { first, _ in first }
         )
     }
 
-    private var calculationResult: FinanceFixedCostsCalculator.Result {
-        FinanceFixedCostsCalculator.calculate(
-            templates: recurringTransactions.map(\.fixedCostsTemplate),
-            configuration: configuration,
-            bookedOccurrenceKeys: recurringBookings.futureBookedRecurringOccurrenceKeys()
+    private var investmentLabels: [UUID: String] {
+        Dictionary(
+            investments.map { ($0.id, "\($0.emoji.isEmpty ? "📈" : $0.emoji) \($0.name)") },
+            uniquingKeysWith: { first, _ in first }
         )
+    }
+
+    private var activePlansWithTargets: [(plan: FinanceRecurringPlan, targetLabel: String, emoji: String)] {
+        recurringPlans
+            .filter { $0.isActive && $0.amount > 0 && $0.intervalValue > 0 }
+            .compactMap { plan in
+                switch plan.targetKind {
+                case .savingsPot:
+                    guard let pot = savingsPots.first(where: { $0.id == plan.targetID }) else { return nil }
+                    let emoji = pot.emoji.isEmpty ? "🐷" : pot.emoji
+                    return (plan, "\(emoji) \(pot.name)", emoji)
+                case .investment:
+                    guard let inv = investments.first(where: { $0.id == plan.targetID }) else { return nil }
+                    let emoji = inv.emoji.isEmpty ? "📈" : inv.emoji
+                    return (plan, "\(emoji) \(inv.name)", emoji)
+                }
+            }
+            .sorted { lhs, rhs in
+                if lhs.plan.amount != rhs.plan.amount { return lhs.plan.amount > rhs.plan.amount }
+                return lhs.targetLabel.localizedStandardCompare(rhs.targetLabel) == .orderedAscending
+            }
+    }
+
+    private var calculationResult: FinanceFixedCostsCalculator.Result {
+        let planTemplates = recurringPlans.compactMap {
+            $0.fixedCostsTemplate(savingsPots: savingsPots, investments: investments)
+        }
+        var bookedKeys = recurringBookings.futureBookedRecurringOccurrenceKeys()
+        bookedKeys.formUnion(planPotTransfers.futureBookedPlanOccurrenceKeys())
+        bookedKeys.formUnion(planInvestmentEntries.futureBookedPlanOccurrenceKeys())
+
+        return FinanceFixedCostsCalculator.calculate(
+            templates: recurringTransactions.map(\.fixedCostsTemplate) + planTemplates,
+            configuration: configuration,
+            bookedOccurrenceKeys: bookedKeys
+        )
+    }
+
+    private func resolvedEmoji(
+        for item: FinanceFixedCostsCalculator.ReservedItem,
+        categoryEmojis: [String: String]
+    ) -> String {
+        switch item.sourceKind {
+        case .recurringTransaction:
+            return categoryEmojis[item.category] ?? "💸"
+        case .savingsPotPlan(_, let potEmoji):
+            return potEmoji
+        case .investmentPlan(_, let investmentEmoji):
+            return investmentEmoji
+        }
     }
 
     var body: some View {
@@ -132,6 +185,7 @@ struct FinanceFixedCostsDetailView: View {
         let result = calculationResult
         let emojis = categoryEmojis
         let pots = potLabels
+        let planItems = activePlansWithTargets
 
         List {
             Section {
@@ -158,7 +212,7 @@ struct FinanceFixedCostsDetailView: View {
                         ForEach(result.items) { item in
                             FinanceFixedCostsReservedItemRow(
                                 item: item,
-                                emoji: emojis[item.category] ?? "💸",
+                                emoji: resolvedEmoji(for: item, categoryEmojis: emojis),
                                 dateDisplayFormat: dateDisplayFormat
                             )
                         }
@@ -197,6 +251,24 @@ struct FinanceFixedCostsDetailView: View {
                     Text("Einzelne wiederkehrende Ausgaben lassen sich hier von den Fixkosten ausschließen. Vorlagen mit eigenem Spartopf werden automatisch nicht doppelt gezählt.")
                 }
             }
+
+            if !planItems.isEmpty {
+                Section {
+                    ForEach(planItems, id: \.plan.id) { entry in
+                        FinanceFixedCostsPlanRow(
+                            plan: entry.plan,
+                            targetLabel: entry.targetLabel,
+                            emoji: entry.emoji,
+                            theme: theme,
+                            onToggleInclusion: { togglePlanExclusion(entry.plan) }
+                        )
+                    }
+                } header: {
+                    Text("Sparpläne")
+                } footer: {
+                    Text("Wiederkehrende Einzahlungen in Spartöpfe und Investments können hier einzeln für die Fixkosten-Reservierung an- oder abgewählt werden.")
+                }
+            }
         }
         .navigationTitle("Fixkosten")
         .navigationBarTitleDisplayMode(.inline)
@@ -222,6 +294,12 @@ struct FinanceFixedCostsDetailView: View {
 
     private func toggleTemplateExclusion(_ template: RecurringTransaction) {
         template.excludedFromFixedCosts.toggle()
+        try? modelContext.save()
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
+    }
+
+    private func togglePlanExclusion(_ plan: FinanceRecurringPlan) {
+        plan.excludedFromFixedCosts.toggle()
         try? modelContext.save()
         UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
     }
@@ -445,19 +523,33 @@ private struct FinanceFixedCostsReservedItemRow: View {
     let emoji: String
     let dateDisplayFormat: DateDisplayFormat
 
+    private var sourceSuffix: String {
+        switch item.sourceKind {
+        case .recurringTransaction:
+            return ""
+        case .savingsPotPlan(let potName, _):
+            return " · \(potName)"
+        case .investmentPlan(let investmentName, _):
+            return " · \(investmentName)"
+        }
+    }
+
     private var subtitle: String {
         let formattedDate = item.dueDate.formatted(
             DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat)
         )
-        guard item.isProrated else {
-            return String(localized: "Fällig am \(formattedDate)")
+        let base: String
+        if item.isProrated {
+            let formattedFull = item.fullAmount.formatted(.currency(code: "EUR"))
+            if let accrued = item.accruedSteps, let total = item.totalSteps {
+                base = String(localized: "Fällig am \(formattedDate) · Anteilig \(accrued)/\(total) von \(formattedFull)")
+            } else {
+                base = String(localized: "Fällig am \(formattedDate) · Anteilig von \(formattedFull)")
+            }
+        } else {
+            base = String(localized: "Fällig am \(formattedDate)")
         }
-
-        let formattedFull = item.fullAmount.formatted(.currency(code: "EUR"))
-        if let accrued = item.accruedSteps, let total = item.totalSteps {
-            return String(localized: "Fällig am \(formattedDate) · Anteilig \(accrued)/\(total) von \(formattedFull)")
-        }
-        return String(localized: "Fällig am \(formattedDate) · Anteilig von \(formattedFull)")
+        return base + sourceSuffix
     }
 
     var body: some View {
@@ -553,5 +645,48 @@ private struct FinanceFixedCostsTemplateRow: View {
             }
             .buttonStyle(.plain)
         }
+    }
+}
+
+private struct FinanceFixedCostsPlanRow: View {
+    let plan: FinanceRecurringPlan
+    let targetLabel: String
+    let emoji: String
+    let theme: AppTheme
+    let onToggleInclusion: () -> Void
+
+    private var isIncluded: Bool {
+        !plan.excludedFromFixedCosts
+    }
+
+    var body: some View {
+        Button(action: onToggleInclusion) {
+            HStack(spacing: 12) {
+                Image(systemName: isIncluded ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(isIncluded ? theme.primaryAccent : .secondary)
+                    .frame(width: 24)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(emoji) \(plan.displayTitle(fallbackTargetName: targetLabel))")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(isIncluded ? .primary : .secondary)
+
+                    Text("\(plan.recurrenceDescription) · \(targetLabel)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 8)
+
+                Text(plan.amount, format: .currency(code: "EUR"))
+                    .font(.subheadline.weight(.medium))
+                    .monospacedDigit()
+                    .foregroundStyle(isIncluded ? .primary : .secondary)
+            }
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }

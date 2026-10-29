@@ -77,6 +77,12 @@ nonisolated enum FinanceFixedCostsCalculator {
         }
     }
 
+    enum SourceKind: Equatable, Sendable {
+        case recurringTransaction
+        case savingsPotPlan(potName: String, potEmoji: String)
+        case investmentPlan(investmentName: String, investmentEmoji: String)
+    }
+
     struct Template: Equatable, Identifiable, Sendable {
         let id: UUID
         let title: String
@@ -88,6 +94,33 @@ nonisolated enum FinanceFixedCostsCalculator {
         let isActive: Bool
         let savingsPotID: UUID?
         let isExcluded: Bool
+        let sourceKind: SourceKind
+
+        init(
+            id: UUID,
+            title: String,
+            amount: Double,
+            category: String,
+            startDate: Date,
+            intervalValue: Int,
+            intervalUnit: IntervalUnit,
+            isActive: Bool,
+            savingsPotID: UUID?,
+            isExcluded: Bool,
+            sourceKind: SourceKind = .recurringTransaction
+        ) {
+            self.id = id
+            self.title = title
+            self.amount = amount
+            self.category = category
+            self.startDate = startDate
+            self.intervalValue = intervalValue
+            self.intervalUnit = intervalUnit
+            self.isActive = isActive
+            self.savingsPotID = savingsPotID
+            self.isExcluded = isExcluded
+            self.sourceKind = sourceKind
+        }
     }
 
     struct Configuration: Equatable, Sendable {
@@ -132,6 +165,33 @@ nonisolated enum FinanceFixedCostsCalculator {
         let isProrated: Bool
         let accruedSteps: Int?
         let totalSteps: Int?
+        let sourceKind: SourceKind
+
+        init(
+            id: String,
+            templateID: UUID,
+            title: String,
+            category: String,
+            dueDate: Date,
+            fullAmount: Double,
+            reservedAmount: Double,
+            isProrated: Bool,
+            accruedSteps: Int?,
+            totalSteps: Int?,
+            sourceKind: SourceKind = .recurringTransaction
+        ) {
+            self.id = id
+            self.templateID = templateID
+            self.title = title
+            self.category = category
+            self.dueDate = dueDate
+            self.fullAmount = fullAmount
+            self.reservedAmount = reservedAmount
+            self.isProrated = isProrated
+            self.accruedSteps = accruedSteps
+            self.totalSteps = totalSteps
+            self.sourceKind = sourceKind
+        }
     }
 
     struct Result: Equatable, Sendable {
@@ -237,7 +297,8 @@ nonisolated enum FinanceFixedCostsCalculator {
                             reservedAmount: fullExpenseAmount,
                             isProrated: false,
                             accruedSteps: nil,
-                            totalSteps: nil
+                            totalSteps: nil,
+                            sourceKind: expense.sourceKind
                         )
                     )
                 }
@@ -527,7 +588,8 @@ nonisolated enum FinanceFixedCostsCalculator {
                 reservedAmount: reserved,
                 isProrated: true,
                 accruedSteps: accruedMonths,
-                totalSteps: totalMonths
+                totalSteps: totalMonths,
+                sourceKind: template.sourceKind
             )
 
         case .week, .day:
@@ -558,7 +620,8 @@ nonisolated enum FinanceFixedCostsCalculator {
                 reservedAmount: reserved,
                 isProrated: true,
                 accruedSteps: nil,
-                totalSteps: nil
+                totalSteps: nil,
+                sourceKind: template.sourceKind
             )
         }
     }

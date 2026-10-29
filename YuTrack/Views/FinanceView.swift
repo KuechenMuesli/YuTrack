@@ -30,6 +30,8 @@ struct FinanceView: View {
 
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
     @Query(sort: \FinanceSavingsPot.sortOrder) private var savingsPots: [FinanceSavingsPot]
+    @Query(sort: \FinanceInvestment.sortOrder) private var investments: [FinanceInvestment]
+    @Query(sort: \FinanceRecurringPlan.createdAt, order: .reverse) private var recurringPlans: [FinanceRecurringPlan]
     @Query private var accountStates: [FinanceAccountState]
     // Angeboten wird im Filter, was schon vergeben ist -- ein Filter auf ein Schlagwort, das
     // keine Buchung traegt, zeigte nie etwas.
@@ -213,8 +215,11 @@ struct FinanceView: View {
     }
 
     private var fixedCostsResult: FinanceFixedCostsCalculator.Result {
-        FinanceFixedCostsCalculator.calculate(
-            templates: recurringTransactions.map(\.fixedCostsTemplate),
+        let planTemplates = recurringPlans.compactMap {
+            $0.fixedCostsTemplate(savingsPots: savingsPots, investments: investments)
+        }
+        return FinanceFixedCostsCalculator.calculate(
+            templates: recurringTransactions.map(\.fixedCostsTemplate) + planTemplates,
             configuration: accountStates.first?.fixedCostsConfiguration ?? .init(),
             bookedOccurrenceKeys: aggregateStore.bookedRecurringOccurrenceKeys
         )
@@ -234,7 +239,24 @@ struct FinanceView: View {
             },
             totalTransactionsSum: aggregateStore.totalTransactionsSum,
             potTransactionSums: aggregateStore.savingsPotTransactionSums,
-            fixedCostsReserved: fixedCostsResult.totalReserved
+            potTransferSums: aggregateStore.savingsPotTransferSums,
+            fixedCostsReserved: fixedCostsResult.totalReserved,
+            investmentNetOutflow: aggregateStore.investmentNetOutflow
+        )
+    }
+
+    private var investmentSummary: FinanceInvestmentCalculator.Summary {
+        FinanceInvestmentCalculator.summary(
+            investments: investments.map {
+                FinanceInvestmentCalculator.Investment(
+                    id: $0.id,
+                    name: $0.name,
+                    emoji: $0.emoji,
+                    initialInvestedAmount: $0.initialInvestedAmount,
+                    sortOrder: $0.sortOrder
+                )
+            },
+            entries: aggregateStore.investmentEntriesByID.values.flatMap { $0 }
         )
     }
 
@@ -380,6 +402,9 @@ struct FinanceView: View {
             }
             .navigationDestination(for: FinanceSavingsPotDestination.self) { _ in
                 FinanceSavingsPotOverviewView()
+            }
+            .navigationDestination(for: FinanceInvestmentDestination.self) { _ in
+                FinanceInvestmentOverviewView()
             }
             .navigationDestination(for: FinanceGroupDestination.self) { destination in
                 FinanceGroupDestinationView(destination: destination)
@@ -743,6 +768,10 @@ struct FinanceView: View {
                 potsCount: activeSavingsPotsCount,
                 potsTotal: balanceSummary.totalPotsBalance
             )
+            FinanceInvestmentLink(
+                investmentsCount: investments.count,
+                totalInvested: investmentSummary.totalNetInvested
+            )
             FinanceBudgetLink()
             FinanceGroupLink()
             FinanceGroupPinnedRows()
@@ -917,6 +946,7 @@ struct FinanceView: View {
             existingTransactions: (try? modelContext.fetch(descriptor)) ?? [],
             in: modelContext
         )
+        _ = FinanceRecurringPlanService().materializeDuePlans(in: modelContext)
         guard modelContext.hasChanges else { return }
         persistChanges()
         rescheduleRecurringTransactionReminders()
@@ -2955,10 +2985,12 @@ final class FinanceForecastStore {
             ?? Date.distantPast
 
         let all = (try? context.fetch(FetchDescriptor<Transaction>())) ?? []
+        let investmentEntries = (try? context.fetch(FetchDescriptor<FinanceInvestmentEntry>())) ?? []
+        let investmentNetOutflow = investmentEntries.reduce(0) { $0 + $1.amount }
         let balanceOffset = ((try? context.fetch(FetchDescriptor<FinanceAccountState>())) ?? []).first?.balanceOffset ?? 0
         // Der Startwert ist der **ganze** Bestand, nicht der des gewaehlten Zeitraums: prognostiziert
         // wird der Kontostand, und der kennt keinen Filter.
-        let startingBalance = balanceOffset + all.reduce(0) { $0 + $1.amount }
+        let startingBalance = balanceOffset + all.reduce(0) { $0 + $1.amount } - investmentNetOutflow
 
         let history = all
             .filter { $0.date >= windowStart }
@@ -2974,7 +3006,7 @@ final class FinanceForecastStore {
         let horizonEnd = Calendar.current.date(byAdding: .day, value: horizon.days, to: today) ?? today
         let service = RecurringTransactionService()
         let templates = (try? context.fetch(FetchDescriptor<RecurringTransaction>())) ?? []
-        let scheduled = templates
+        let scheduledTransactions = templates
             .filter(\.isActive)
             .flatMap { template in
                 service.upcomingDates(for: template, after: today, through: horizonEnd).map {
@@ -2984,6 +3016,27 @@ final class FinanceForecastStore {
                     )
                 }
             }
+
+        let existingInvestmentIDs = Set(((try? context.fetch(FetchDescriptor<FinanceInvestment>())) ?? []).map(\.id))
+        let planService = FinanceRecurringPlanService()
+        let plans = (try? context.fetch(FetchDescriptor<FinanceRecurringPlan>())) ?? []
+        let scheduledInvestmentPlans = plans
+            .filter {
+                $0.isActive
+                    && $0.targetKind == .investment
+                    && $0.amount > 0
+                    && existingInvestmentIDs.contains($0.targetID)
+            }
+            .flatMap { plan in
+                planService.upcomingDates(for: plan, after: today, through: horizonEnd).map {
+                    FinanceForecast.ScheduledPayment(
+                        dayIndex: FinanceDayIndex.index(for: $0, timeZone: .current),
+                        amount: -abs(plan.amount)
+                    )
+                }
+            }
+
+        let scheduled = scheduledTransactions + scheduledInvestmentPlans
 
         result = FinanceForecast.make(
             startingBalance: startingBalance,

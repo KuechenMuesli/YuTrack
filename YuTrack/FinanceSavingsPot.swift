@@ -26,6 +26,36 @@ final class FinanceSavingsPot {
 }
 
 @Model
+final class FinanceSavingsPotTransfer {
+    var id: UUID = UUID()
+    var potID: UUID = UUID()
+    var title: String = ""
+    var amount: Double = 0
+    var date: Date = Date()
+    var notes: String = ""
+    var planID: UUID?
+    var createdAt: Date = Date()
+
+    init(
+        potID: UUID,
+        title: String,
+        amount: Double,
+        date: Date = Date(),
+        notes: String = "",
+        planID: UUID? = nil,
+        createdAt: Date = Date()
+    ) {
+        self.potID = potID
+        self.title = title
+        self.amount = amount
+        self.date = date
+        self.notes = notes
+        self.planID = planID
+        self.createdAt = createdAt
+    }
+}
+
+@Model
 final class FinanceAccountState {
     var id: String = "singleton"
     var balanceOffset: Double = 0
@@ -120,6 +150,50 @@ extension Collection where Element == Transaction {
     }
 }
 
+extension Collection where Element == FinanceSavingsPotTransfer {
+    func futureBookedPlanOccurrenceKeys(
+        after referenceDate: Date = Date(),
+        calendar: Calendar = .current
+    ) -> Set<String> {
+        let startOfToday = calendar.startOfDay(for: referenceDate)
+        var keys = Set<String>()
+        for transfer in self {
+            if let planID = transfer.planID, transfer.date > startOfToday {
+                keys.insert(
+                    FinanceFixedCostsCalculator.occurrenceKey(
+                        recurrenceID: planID,
+                        date: transfer.date,
+                        calendar: calendar
+                    )
+                )
+            }
+        }
+        return keys
+    }
+}
+
+extension Collection where Element == FinanceInvestmentEntry {
+    func futureBookedPlanOccurrenceKeys(
+        after referenceDate: Date = Date(),
+        calendar: Calendar = .current
+    ) -> Set<String> {
+        let startOfToday = calendar.startOfDay(for: referenceDate)
+        var keys = Set<String>()
+        for entry in self {
+            if let planID = entry.planID, entry.date > startOfToday {
+                keys.insert(
+                    FinanceFixedCostsCalculator.occurrenceKey(
+                        recurrenceID: planID,
+                        date: entry.date,
+                        calendar: calendar
+                    )
+                )
+            }
+        }
+        return keys
+    }
+}
+
 nonisolated enum FinanceAccountBalanceCalculator {
     struct Pot: Equatable, Identifiable, Sendable {
         let id: UUID
@@ -134,16 +208,22 @@ nonisolated enum FinanceAccountBalanceCalculator {
         let savingsPotID: UUID?
     }
 
+    struct PotTransfer: Equatable, Sendable {
+        let potID: UUID
+        let amount: Double
+    }
+
     struct PotSummary: Equatable, Identifiable, Sendable {
         let id: UUID
         let name: String
         let emoji: String
         let baseAmount: Double
         let bookingsSum: Double
+        let transfersSum: Double
         let sortOrder: Int
 
         var currentBalance: Double {
-            baseAmount + bookingsSum
+            baseAmount + bookingsSum + transfersSum
         }
     }
 
@@ -154,6 +234,7 @@ nonisolated enum FinanceAccountBalanceCalculator {
         let manualPotsBalance: Double
         let fixedCostsBalance: Double
         let totalTransactionsSum: Double
+        let investmentNetOutflow: Double
         let pots: [PotSummary]
 
         static let empty = Summary(
@@ -163,6 +244,7 @@ nonisolated enum FinanceAccountBalanceCalculator {
             manualPotsBalance: 0,
             fixedCostsBalance: 0,
             totalTransactionsSum: 0,
+            investmentNetOutflow: 0,
             pots: []
         )
 
@@ -173,6 +255,10 @@ nonisolated enum FinanceAccountBalanceCalculator {
         func bookingsSum(forPotID id: UUID) -> Double {
             pots.first { $0.id == id }?.bookingsSum ?? 0
         }
+
+        func transfersSum(forPotID id: UUID) -> Double {
+            pots.first { $0.id == id }?.transfersSum ?? 0
+        }
     }
 
     static func summary(
@@ -180,7 +266,9 @@ nonisolated enum FinanceAccountBalanceCalculator {
         pots: [Pot],
         totalTransactionsSum: Double,
         potTransactionSums: [UUID: Double],
-        fixedCostsReserved: Double = 0
+        potTransferSums: [UUID: Double] = [:],
+        fixedCostsReserved: Double = 0,
+        investmentNetOutflow: Double = 0
     ) -> Summary {
         let orderedPots = pots.sorted { lhs, rhs in
             if lhs.sortOrder != rhs.sortOrder { return lhs.sortOrder < rhs.sortOrder }
@@ -194,6 +282,7 @@ nonisolated enum FinanceAccountBalanceCalculator {
                 emoji: pot.emoji,
                 baseAmount: pot.baseAmount,
                 bookingsSum: potTransactionSums[pot.id] ?? 0,
+                transfersSum: potTransferSums[pot.id] ?? 0,
                 sortOrder: pot.sortOrder
             )
         }
@@ -201,7 +290,7 @@ nonisolated enum FinanceAccountBalanceCalculator {
         let manualPotsBalance = potSummaries.reduce(0) { $0 + $1.currentBalance }
         let fixedCostsBalance = max(0, fixedCostsReserved)
         let totalPotsBalance = manualPotsBalance + fixedCostsBalance
-        let actualBalance = balanceOffset + totalTransactionsSum
+        let actualBalance = balanceOffset + totalTransactionsSum - investmentNetOutflow
         let realBalance = actualBalance - totalPotsBalance
 
         return Summary(
@@ -211,6 +300,7 @@ nonisolated enum FinanceAccountBalanceCalculator {
             manualPotsBalance: manualPotsBalance,
             fixedCostsBalance: fixedCostsBalance,
             totalTransactionsSum: totalTransactionsSum,
+            investmentNetOutflow: investmentNetOutflow,
             pots: potSummaries
         )
     }
@@ -219,10 +309,13 @@ nonisolated enum FinanceAccountBalanceCalculator {
         balanceOffset: Double,
         pots: [Pot],
         bookings: [Booking],
-        fixedCostsReserved: Double = 0
+        potTransfers: [PotTransfer] = [],
+        fixedCostsReserved: Double = 0,
+        investmentNetOutflow: Double = 0
     ) -> Summary {
         var totalTransactionsSum = 0.0
         var potTransactionSums: [UUID: Double] = [:]
+        var potTransferSums: [UUID: Double] = [:]
 
         for booking in bookings {
             totalTransactionsSum += booking.amount
@@ -231,26 +324,34 @@ nonisolated enum FinanceAccountBalanceCalculator {
             }
         }
 
+        for transfer in potTransfers {
+            potTransferSums[transfer.potID, default: 0] += transfer.amount
+        }
+
         return summary(
             balanceOffset: balanceOffset,
             pots: pots,
             totalTransactionsSum: totalTransactionsSum,
             potTransactionSums: potTransactionSums,
-            fixedCostsReserved: fixedCostsReserved
+            potTransferSums: potTransferSums,
+            fixedCostsReserved: fixedCostsReserved,
+            investmentNetOutflow: investmentNetOutflow
         )
     }
 
     static func balanceOffset(
         forTargetActualBalance targetActualBalance: Double,
-        totalTransactionsSum: Double
+        totalTransactionsSum: Double,
+        investmentNetOutflow: Double = 0
     ) -> Double {
-        targetActualBalance - totalTransactionsSum
+        targetActualBalance - totalTransactionsSum + investmentNetOutflow
     }
 
     static func baseAmount(
         forTargetPotBalance targetPotBalance: Double,
-        bookingsSum: Double
+        bookingsSum: Double,
+        transfersSum: Double = 0
     ) -> Double {
-        targetPotBalance - bookingsSum
+        targetPotBalance - bookingsSum - transfersSum
     }
 }

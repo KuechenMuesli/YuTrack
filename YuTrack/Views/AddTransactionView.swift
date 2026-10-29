@@ -9,6 +9,9 @@ struct AddTransactionView: View {
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
     @Query(sort: \FinanceSavingsPot.sortOrder) private var savingsPots: [FinanceSavingsPot]
+    @Query private var potTransfers: [FinanceSavingsPotTransfer]
+    @Query(sort: \FinanceInvestment.sortOrder) private var investments: [FinanceInvestment]
+    @Query private var investmentEntries: [FinanceInvestmentEntry]
     @Query private var transactions: [Transaction]
     @Query private var recurringTransactions: [RecurringTransaction]
     @Environment(\.appTheme) private var theme: AppTheme
@@ -19,6 +22,12 @@ struct AddTransactionView: View {
     @State private var date: Date
     @State private var selectedCategory: TransactionCategory?
     @State private var selectedSavingsPotID: UUID?
+    @State private var selectedInvestmentID: UUID?
+    @State private var investmentMode: FinanceInvestmentTransferMode = .deposit
+    @State private var isInvestmentBooking = false
+    @State private var investmentPlanPreset: FinancePlanRecurrencePreset = .monthly
+    @State private var includePlanInFixedCosts = true
+    @State private var showingNewInvestmentSheet = false
     @State private var transactionType: TransactionType
     @State private var isRecurring: Bool
     @State private var recurrencePreset: RecurrencePreset = .monthly
@@ -211,103 +220,177 @@ struct AddTransactionView: View {
         }
     }
     
+    private var resolvedInvestmentID: UUID? {
+        if let selectedInvestmentID, investments.contains(where: { $0.id == selectedInvestmentID }) {
+            return selectedInvestmentID
+        }
+        return investments.first?.id
+    }
+
+    private var canSaveCurrentEntry: Bool {
+        if transaction == nil && isInvestmentBooking {
+            return cents > 0 && resolvedInvestmentID != nil
+        }
+        return cents > 0 && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var personalBookingSelection: Binding<PersonalBookingKind> {
+        Binding(
+            get: {
+                if isInvestmentBooking { return .investment }
+                return transactionType == .income ? .income : .expense
+            },
+            set: { newValue in
+                switch newValue {
+                case .expense:
+                    isInvestmentBooking = false
+                    transactionType = .expense
+                case .income:
+                    isInvestmentBooking = false
+                    transactionType = .income
+                case .investment:
+                    isInvestmentBooking = true
+                    if selectedInvestmentID == nil {
+                        selectedInvestmentID = investments.first?.id
+                    }
+                }
+            }
+        )
+    }
+
+    private var amountForegroundColor: Color {
+        if transaction == nil && isInvestmentBooking {
+            return investmentMode == .deposit ? theme.primaryAccent : theme.incomeColor
+        }
+        return transactionType == .income ? theme.incomeColor : .primary
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 VStack(spacing: 16) {
-                    TransactionTypePicker(selection: $transactionType)
+                    if transaction == nil {
+                        PersonalBookingKindPicker(selection: personalBookingSelection)
+                    } else {
+                        TransactionTypePicker(selection: $transactionType)
+                    }
                     
                     CentAmountInput(
                         cents: $cents,
                         autoFocus: initialCents == 0,
                         onNext: { isTitleFocused = true },
                         keyboardLeading: {
-                            ReceiptKeyboardButton(accent: accent, onSelect: handleSourceSelection)
+                            if !(transaction == nil && isInvestmentBooking) {
+                                ReceiptKeyboardButton(accent: accent, onSelect: handleSourceSelection)
+                            }
                         }
                     )
-                    .foregroundStyle(transactionType == .income ? .green : .primary)
+                    .foregroundStyle(amountForegroundColor)
                 }
                 .padding(.vertical, 32)
                 .padding(.horizontal)
                 .frame(maxWidth: .infinity)
                 .background(Color(uiColor: .systemGroupedBackground))
                 
-                Form {
-                    if let groupSwitch {
-                        TransactionGroupPickerRow(groupSwitch: groupSwitch, currentDraft: { currentDraft })
-                    }
-
-                    Section {
-                        SuggestionTextField(
-                            placeholder: "Beschreibung",
-                            text: $title,
-                            isFocused: $isTitleFocused,
-                            suggestions: matchedTitleSuggestions,
-                            accent: accent,
-                            onSelect: applySuggestion,
-                            onSubmit: {}
-                        )
-                    }
-
-                    Section("Kategorie") {
-                        CategoryChipPicker(choices: categoryChoices, selection: categorySelection) { choice in
-                            AddTransactionCategoryView(category: choice.flatMap { choice in categories.first { $0.name == choice.name } })
+                if transaction == nil && isInvestmentBooking {
+                    AddTransactionInvestmentForm(
+                        investments: investments,
+                        investmentEntries: investmentEntries,
+                        selectedInvestmentID: Binding(
+                            get: { resolvedInvestmentID },
+                            set: { selectedInvestmentID = $0 }
+                        ),
+                        mode: $investmentMode,
+                        title: $title,
+                        date: $date,
+                        notes: $notes,
+                        isRecurring: $isRecurring,
+                        preset: $investmentPlanPreset,
+                        customValue: $customRecurrenceValue,
+                        customUnit: $customRecurrenceUnit,
+                        includeInFixedCosts: $includePlanInFixedCosts,
+                        onCreateInvestment: { showingNewInvestmentSheet = true }
+                    )
+                    .scrollDismissesKeyboard(.interactively)
+                } else {
+                    Form {
+                        if let groupSwitch {
+                            TransactionGroupPickerRow(groupSwitch: groupSwitch, currentDraft: { currentDraft })
                         }
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                    }
 
-                    if !savingsPots.isEmpty {
-                        TransactionSavingsPotPickerSection(
-                            pots: savingsPots,
-                            transactions: transactions,
-                            transactionType: transactionType,
-                            selection: $selectedSavingsPotID
-                        )
-                    }
-
-                    ReceiptAttachmentsSection(
-                        existing: existingAttachments.map {
-                            StoredReceiptAttachment(id: $0.id, fileName: $0.fileName, typeIdentifier: $0.typeIdentifier, data: $0.data)
-                        },
-                        pending: $pendingAttachments,
-                        isReading: isReadingReceipt,
-                        onDeleteExisting: deleteExistingAttachments,
-                        onSelectSource: handleSourceSelection,
-                        onOpenDocument: { openedReceipt = $0 }
-                    )
-
-                    Section {
-                        DatePicker("Datum", selection: $date, displayedComponents: .date)
-
-                        TextField("Notizen", text: $notes, axis: .vertical)
-                            .lineLimit(1...4)
-                    }
-
-                    FinanceTagEditor(
-                        tags: $tags,
-                        input: $tagInput,
-                        suggestions: tagSuggestions,
-                        accent: accent
-                    )
-                    .task(id: title) { await refreshTagDistances() }
-
-                    if transaction == nil {
                         Section {
-                            Toggle("Wiederkehrende Buchung", isOn: $isRecurring.animation())
-                            
-                            if isRecurring {
-                                RecurrenceEditor(
-                                    preset: $recurrencePreset,
-                                    customValue: $customRecurrenceValue,
-                                    customUnit: $customRecurrenceUnit,
-                                    reminderLeadTimes: $reminderLeadTimes
-                                )
+                            SuggestionTextField(
+                                placeholder: "Beschreibung",
+                                text: $title,
+                                isFocused: $isTitleFocused,
+                                suggestions: matchedTitleSuggestions,
+                                accent: accent,
+                                onSelect: applySuggestion,
+                                onSubmit: {}
+                            )
+                        }
+
+                        Section("Kategorie") {
+                            CategoryChipPicker(choices: categoryChoices, selection: categorySelection) { choice in
+                                AddTransactionCategoryView(category: choice.flatMap { choice in categories.first { $0.name == choice.name } })
+                            }
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                        }
+
+                        if !savingsPots.isEmpty {
+                            TransactionSavingsPotPickerSection(
+                                pots: savingsPots,
+                                transactions: transactions,
+                                potTransfers: potTransfers,
+                                transactionType: transactionType,
+                                selection: $selectedSavingsPotID
+                            )
+                        }
+
+                        ReceiptAttachmentsSection(
+                            existing: existingAttachments.map {
+                                StoredReceiptAttachment(id: $0.id, fileName: $0.fileName, typeIdentifier: $0.typeIdentifier, data: $0.data)
+                            },
+                            pending: $pendingAttachments,
+                            isReading: isReadingReceipt,
+                            onDeleteExisting: deleteExistingAttachments,
+                            onSelectSource: handleSourceSelection,
+                            onOpenDocument: { openedReceipt = $0 }
+                        )
+
+                        Section {
+                            DatePicker("Datum", selection: $date, displayedComponents: .date)
+
+                            TextField("Notizen", text: $notes, axis: .vertical)
+                                .lineLimit(1...4)
+                        }
+
+                        FinanceTagEditor(
+                            tags: $tags,
+                            input: $tagInput,
+                            suggestions: tagSuggestions,
+                            accent: accent
+                        )
+                        .task(id: title) { await refreshTagDistances() }
+
+                        if transaction == nil {
+                            Section {
+                                Toggle("Wiederkehrende Buchung", isOn: $isRecurring.animation())
+                                
+                                if isRecurring {
+                                    RecurrenceEditor(
+                                        preset: $recurrencePreset,
+                                        customValue: $customRecurrenceValue,
+                                        customUnit: $customRecurrenceUnit,
+                                        reminderLeadTimes: $reminderLeadTimes
+                                    )
+                                }
                             }
                         }
                     }
+                    .scrollDismissesKeyboard(.interactively)
                 }
-                .scrollDismissesKeyboard(.interactively)
             }
             .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
@@ -319,7 +402,12 @@ struct AddTransactionView: View {
                     Button("Speichern") {
                         saveTransaction()
                     }
-                    .disabled(cents == 0 || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(!canSaveCurrentEntry)
+                }
+            }
+            .sheet(isPresented: $showingNewInvestmentSheet) {
+                FinanceInvestmentEditorView(investment: nil) { created in
+                    selectedInvestmentID = created.id
                 }
             }
             .sheet(isPresented: $showingScanner) {
@@ -558,9 +646,53 @@ struct AddTransactionView: View {
 
     private func saveTransaction() {
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if transaction == nil && isInvestmentBooking {
+            guard let targetID = resolvedInvestmentID else { return }
+            let val = Double(cents) / 100.0
+
+            if investmentMode == .deposit && isRecurring {
+                let resolvedTitle = trimmedTitle.isEmpty ? String(localized: "Sparplan") : trimmedTitle
+                let interval = investmentPlanPreset.resolved(
+                    customValue: customRecurrenceValue,
+                    customUnit: customRecurrenceUnit
+                )
+                let plan = FinanceRecurringPlan(
+                    targetKind: .investment,
+                    targetID: targetID,
+                    title: resolvedTitle,
+                    amount: val,
+                    startDate: date,
+                    intervalValue: interval.value,
+                    intervalUnit: interval.unit,
+                    isActive: true,
+                    excludedFromFixedCosts: !includePlanInFixedCosts
+                )
+                modelContext.insert(plan)
+                FinanceRecurringPlanService().materializeDuePlans(in: modelContext)
+            } else {
+                let resolvedTitle = trimmedTitle.isEmpty
+                    ? (investmentMode == .deposit ? String(localized: "Einzahlung") : String(localized: "Auszahlung"))
+                    : trimmedTitle
+                let signedVal = investmentMode == .deposit ? val : -val
+                let entry = FinanceInvestmentEntry(
+                    investmentID: targetID,
+                    title: resolvedTitle,
+                    amount: signedVal,
+                    date: date,
+                    notes: trimmedNotes
+                )
+                modelContext.insert(entry)
+            }
+
+            try? modelContext.save()
+            UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 1.0)
+            dismiss()
+            return
+        }
         
         let categoryName = selectedCategory?.name ?? "Sonstiges"
-        let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if let transaction {
             // Eine geprüfte Wallet-Buchung lehrt die Haendlerregel -- dieselbe wie beim Bon-Scan.
@@ -1213,6 +1345,7 @@ private struct ReceiptAttachmentRow: View {
 private struct TransactionSavingsPotPickerSection: View {
     let pots: [FinanceSavingsPot]
     let transactions: [Transaction]
+    let potTransfers: [FinanceSavingsPotTransfer]
     let transactionType: TransactionType
     @Binding var selection: UUID?
 
@@ -1220,7 +1353,10 @@ private struct TransactionSavingsPotPickerSection: View {
         let bookingsSum = transactions
             .filter { !$0.needsReview && $0.savingsPotID == pot.id }
             .reduce(0) { $0 + $1.amount }
-        return pot.baseAmount + bookingsSum
+        let transfersSum = potTransfers
+            .filter { $0.potID == pot.id }
+            .reduce(0) { $0 + $1.amount }
+        return pot.baseAmount + bookingsSum + transfersSum
     }
 
     var body: some View {
@@ -1245,6 +1381,129 @@ private struct TransactionSavingsPotPickerSection: View {
                         ? "Diese Ausgabe wird vom gewählten Spartopf abgezogen. Dein verfügbarer Betrag bleibt unverändert."
                         : "Diese Einnahme wird in den gewählten Spartopf eingezahlt. Dein verfügbarer Betrag bleibt unverändert."
                 )
+            }
+        }
+    }
+}
+
+private enum PersonalBookingKind: String, CaseIterable, Identifiable {
+    case expense
+    case income
+    case investment
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .expense: String(localized: "Ausgabe")
+        case .income: String(localized: "Einnahme")
+        case .investment: String(localized: "Investment")
+        }
+    }
+}
+
+private struct PersonalBookingKindPicker: View {
+    @Binding var selection: PersonalBookingKind
+
+    var body: some View {
+        Picker("Buchungsart", selection: $selection) {
+            ForEach(PersonalBookingKind.allCases) { kind in
+                Text(kind.title).tag(kind)
+            }
+        }
+        .pickerStyle(.segmented)
+        .frame(maxWidth: 360)
+    }
+}
+
+private struct AddTransactionInvestmentForm: View {
+    let investments: [FinanceInvestment]
+    let investmentEntries: [FinanceInvestmentEntry]
+    @Binding var selectedInvestmentID: UUID?
+    @Binding var mode: FinanceInvestmentTransferMode
+    @Binding var title: String
+    @Binding var date: Date
+    @Binding var notes: String
+    @Binding var isRecurring: Bool
+    @Binding var preset: FinancePlanRecurrencePreset
+    @Binding var customValue: Int
+    @Binding var customUnit: RecurringTransactionIntervalUnit
+    @Binding var includeInFixedCosts: Bool
+    let onCreateInvestment: () -> Void
+
+    private func netInvested(for investment: FinanceInvestment) -> Double {
+        let delta = investmentEntries
+            .filter { $0.investmentID == investment.id }
+            .reduce(0) { $0 + $1.amount }
+        return max(0, investment.initialInvestedAmount + delta)
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                if investments.isEmpty {
+                    Button(action: onCreateInvestment) {
+                        Label("Erstes Investment anlegen…", systemImage: "plus.circle")
+                    }
+                } else {
+                    Picker("Investment", selection: $selectedInvestmentID) {
+                        ForEach(investments) { inv in
+                            Text(
+                                verbatim: "\(inv.emoji.isEmpty ? "📈" : inv.emoji) \(inv.name) (\(netInvested(for: inv).formatted(.currency(code: "EUR"))))"
+                            )
+                            .tag(Optional(inv.id))
+                        }
+                    }
+                    .pickerStyle(.menu)
+
+                    Button(action: onCreateInvestment) {
+                        Label("Neues Investment anlegen…", systemImage: "plus.circle")
+                    }
+                }
+
+                Picker("Aktion", selection: $mode) {
+                    ForEach(FinanceInvestmentTransferMode.allCases) { option in
+                        Text(option.title).tag(option)
+                    }
+                }
+            } footer: {
+                Text(
+                    mode == .deposit
+                        ? "Wird nicht als Ausgabe gezählt: Kontostand und „Verfügbar“ sinken, während der eingezahlte Betrag im Investment steigt."
+                        : "Fließt zurück auf dein Konto: Kontostand und „Verfügbar“ steigen."
+                )
+            }
+
+            Section {
+                TextField(
+                    mode == .deposit ? "Beschreibung (z. B. MSCI World, optional)" : "Beschreibung (optional)",
+                    text: $title
+                )
+
+                DatePicker(
+                    mode == .deposit && isRecurring ? "Startdatum" : "Datum",
+                    selection: $date,
+                    displayedComponents: .date
+                )
+
+                TextField("Notizen", text: $notes, axis: .vertical)
+                    .lineLimit(1...3)
+            }
+
+            if mode == .deposit {
+                Section {
+                    Toggle("Wiederkehrend (Sparplan)", isOn: $isRecurring.animation())
+
+                    if isRecurring {
+                        FinancePlanIntervalControls(
+                            preset: $preset,
+                            customValue: $customValue,
+                            customUnit: $customUnit
+                        )
+
+                        Toggle("In Fixkosten reservieren", isOn: $includeInFixedCosts)
+                    }
+                }
             }
         }
     }

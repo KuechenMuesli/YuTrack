@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import SwiftData
 
@@ -186,6 +187,7 @@ struct FinanceRecurringPlanService {
                         date: occurrenceDate,
                         planID: plan.id
                     )
+                    transfer.id = Self.occurrenceUUID(forKey: key)
                     modelContext.insert(transfer)
                     insertedKeys.insert(key)
                     didInsert = true
@@ -208,6 +210,7 @@ struct FinanceRecurringPlanService {
                         date: occurrenceDate,
                         planID: plan.id
                     )
+                    entry.id = Self.occurrenceUUID(forKey: key)
                     modelContext.insert(entry)
                     insertedKeys.insert(key)
                     didInsert = true
@@ -216,6 +219,19 @@ struct FinanceRecurringPlanService {
         }
 
         return didInsert
+    }
+
+    nonisolated static func occurrenceUUID(forKey key: String) -> UUID {
+        let digest = Array(SHA256.hash(data: Data("FinanceRecurringPlan|\(key)".utf8)))
+        var bytes: uuid_t = (
+            digest[0], digest[1], digest[2], digest[3],
+            digest[4], digest[5], digest[6], digest[7],
+            digest[8], digest[9], digest[10], digest[11],
+            digest[12], digest[13], digest[14], digest[15]
+        )
+        bytes.6 = (bytes.6 & 0x0F) | 0x50
+        bytes.8 = (bytes.8 & 0x3F) | 0x80
+        return UUID(uuid: bytes)
     }
 
     func nextOccurrence(for plan: FinanceRecurringPlan, after referenceDate: Date = Date()) -> Date? {

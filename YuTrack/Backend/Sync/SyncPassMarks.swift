@@ -134,3 +134,8 @@ nonisolated extension RemoteFinanceGroupShare: RemoteRecord {}
 nonisolated extension RemoteFinanceGroupCategoryRule: RemoteRecord {}
 nonisolated extension RemoteFinanceGroupCategory: RemoteRecord {}
 nonisolated extension RemoteFinanceGroupAttachment: RemoteRecord {}
+nonisolated extension RemoteFinanceSavingsPot: RemoteRecord {}
+nonisolated extension RemoteFinanceSavingsPotTransfer: RemoteRecord {}
+nonisolated extension RemoteFinanceInvestment: RemoteRecord {}
+nonisolated extension RemoteFinanceInvestmentEntry: RemoteRecord {}
+nonisolated extension RemoteFinanceRecurringPlan: RemoteRecord {}

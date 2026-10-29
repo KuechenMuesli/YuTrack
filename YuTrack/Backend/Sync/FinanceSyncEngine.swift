@@ -27,6 +27,11 @@ final class FinanceSyncEngine {
     private let remoteRecurring = RemoteReplica<RemoteRecurringTransaction>()
     private let remoteBudgets = RemoteReplica<RemoteFinanceBudget>()
     private let remoteAttachments = RemoteReplica<RemoteTransactionAttachment>()
+    private let remoteSavingsPots = RemoteReplica<RemoteFinanceSavingsPot>()
+    private let remoteSavingsPotTransfers = RemoteReplica<RemoteFinanceSavingsPotTransfer>()
+    private let remoteInvestments = RemoteReplica<RemoteFinanceInvestment>()
+    private let remoteInvestmentEntries = RemoteReplica<RemoteFinanceInvestmentEntry>()
+    private let remoteRecurringPlans = RemoteReplica<RemoteFinanceRecurringPlan>()
     private let attachmentDigests = BlobDigestCache()
 
     init(backend: BackendEnvironment = .shared) {
@@ -53,10 +58,16 @@ final class FinanceSyncEngine {
         lastFailure = nil
 
         await syncCategories(userID: userID, state: &state, in: modelContext)
+        await syncSavingsPots(userID: userID, state: &state, in: modelContext)
+        await syncInvestments(userID: userID, state: &state, in: modelContext)
         await syncTransactions(userID: userID, state: &state, in: modelContext)
         await syncRecurring(userID: userID, state: &state, in: modelContext)
+        await syncSavingsPotTransfers(userID: userID, state: &state, in: modelContext)
+        await syncInvestmentEntries(userID: userID, state: &state, in: modelContext)
+        await syncRecurringPlans(userID: userID, state: &state, in: modelContext)
         await syncBudgets(userID: userID, state: &state, in: modelContext)
         await syncAttachments(userID: userID, state: &state, in: modelContext)
+        await syncAccountState(userID: userID, state: &state, in: modelContext)
 
         // Blieb das Speichern aus, ist der geeinigte Stand nicht geschrieben -- dann darf sich
         // auch kein Durchgang als erledigt merken.
@@ -98,6 +109,24 @@ final class FinanceSyncEngine {
             pushMarks.settle(TransactionCategory.self, mark, succeeded: failureCount == failures)
         }
 
+        if let mark = pushMarks.pending(FinanceSavingsPot.self) {
+            let failures = failureCount
+            let pots = keyed(FinanceSavingsPot.self, \.id, in: modelContext)
+            await pushPending(local: pots.mapValues(Self.fingerprint(of:)), state: &state.savingsPots, kind: .savingsPots) { ids in
+                try await self.backend.finance.upsert(savingsPots: ids.compactMap { pots[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+            }
+            pushMarks.settle(FinanceSavingsPot.self, mark, succeeded: failureCount == failures)
+        }
+
+        if let mark = pushMarks.pending(FinanceInvestment.self) {
+            let failures = failureCount
+            let investments = keyed(FinanceInvestment.self, \.id, in: modelContext)
+            await pushPending(local: investments.mapValues(Self.fingerprint(of:)), state: &state.investments, kind: .investments) { ids in
+                try await self.backend.finance.upsert(investments: ids.compactMap { investments[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+            }
+            pushMarks.settle(FinanceInvestment.self, mark, succeeded: failureCount == failures)
+        }
+
         if let mark = pushMarks.pending(Transaction.self) {
             let failures = failureCount
             let transactions = keyed(Transaction.self, \.id, in: modelContext)
@@ -114,6 +143,33 @@ final class FinanceSyncEngine {
                 try await self.backend.finance.upsert(recurring: ids.compactMap { recurring[$0] }.map { Self.payload(of: $0, ownerID: userID) })
             }
             pushMarks.settle(RecurringTransaction.self, mark, succeeded: failureCount == failures)
+        }
+
+        if let mark = pushMarks.pending(FinanceSavingsPotTransfer.self) {
+            let failures = failureCount
+            let transfers = keyed(FinanceSavingsPotTransfer.self, \.id, in: modelContext)
+            await pushPending(local: transfers.mapValues(Self.fingerprint(of:)), state: &state.savingsPotTransfers, kind: .savingsPotTransfers) { ids in
+                try await self.backend.finance.upsert(savingsPotTransfers: ids.compactMap { transfers[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+            }
+            pushMarks.settle(FinanceSavingsPotTransfer.self, mark, succeeded: failureCount == failures)
+        }
+
+        if let mark = pushMarks.pending(FinanceInvestmentEntry.self) {
+            let failures = failureCount
+            let entries = keyed(FinanceInvestmentEntry.self, \.id, in: modelContext)
+            await pushPending(local: entries.mapValues(Self.fingerprint(of:)), state: &state.investmentEntries, kind: .investmentEntries) { ids in
+                try await self.backend.finance.upsert(investmentEntries: ids.compactMap { entries[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+            }
+            pushMarks.settle(FinanceInvestmentEntry.self, mark, succeeded: failureCount == failures)
+        }
+
+        if let mark = pushMarks.pending(FinanceRecurringPlan.self) {
+            let failures = failureCount
+            let plans = keyed(FinanceRecurringPlan.self, \.id, in: modelContext)
+            await pushPending(local: plans.mapValues(Self.fingerprint(of:)), state: &state.recurringPlans, kind: .recurringPlans) { ids in
+                try await self.backend.finance.upsert(recurringPlans: ids.compactMap { plans[$0] }.map { Self.payload(of: $0, ownerID: userID) })
+            }
+            pushMarks.settle(FinanceRecurringPlan.self, mark, succeeded: failureCount == failures)
         }
 
         if let mark = pushMarks.pending(FinanceBudget.self) {
@@ -138,6 +194,23 @@ final class FinanceSyncEngine {
                 try await self.backend.finance.upsert(attachments: payloads)
             }
             pushMarks.settle(TransactionAttachment.self, mark, succeeded: failureCount == failures)
+        }
+
+        if let mark = pushMarks.pending(FinanceAccountState.self) {
+            let failures = failureCount
+            if let localState = localAccountState(in: modelContext) {
+                let payload = Self.payload(of: localState, ownerID: userID)
+                if payload.fingerprint != state.accountState {
+                    do {
+                        try await backend.finance.upsert(accountState: payload)
+                        state.accountState = payload.fingerprint
+                        tally.pushed += 1
+                    } catch {
+                        report(error)
+                    }
+                }
+            }
+            pushMarks.settle(FinanceAccountState.self, mark, succeeded: failureCount == failures)
         }
 
         state.save(for: userID)
@@ -338,6 +411,7 @@ final class FinanceSyncEngine {
             transaction.tagsRaw = payload.tagsRaw
             transaction.recurrenceID = payload.recurrenceID
             transaction.groupShareID = payload.groupShareID
+            transaction.savingsPotID = payload.savingsPotID
             state.transactions[id] = Self.fingerprint(of: payload)
         }
 
@@ -420,6 +494,8 @@ final class FinanceSyncEngine {
             recurring.isActive = payload.isActive
             recurring.reminderLeadTimesRaw = payload.reminderLeadTimes
             recurring.tagsRaw = payload.tags
+            recurring.savingsPotID = payload.savingsPotID
+            recurring.excludedFromFixedCosts = payload.excludedFromFixedCosts
             state.recurring[id] = Self.fingerprint(of: payload)
         }
 
@@ -518,6 +594,522 @@ final class FinanceSyncEngine {
         }
     }
 
+    private func syncSavingsPots(userID: UUID, state: inout FinanceSyncState, in modelContext: ModelContext) async {
+        guard let remote = await fetched({
+            try await self.remoteSavingsPots.rows(
+                probe: { try await self.backend.finance.stamps(of: .savingsPots, since: $0) },
+                fetch: { try await self.backend.finance.savingsPots(changedSince: nil) }
+            )
+        }, "Spartöpfe") else { return }
+        guard let mark = passMarks.pending(FinanceSavingsPot.self, remote: RemoteSignature.of(remote)) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(FinanceSavingsPot.self, mark, succeeded: failureCount == failures) }
+
+        let (byID, localPrints) = MainThreadCost.measure("Abgleich Finanzen (Spartöpfe)") {
+            let local = (try? modelContext.fetch(FetchDescriptor<FinanceSavingsPot>())) ?? []
+            let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            return (byID, byID.mapValues(Self.fingerprint(of:)))
+        }
+        let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let remotelyDeleted = Set(remote.filter(\.isDeleted).map(\.id))
+
+        let plan = ShoppingSyncPlanner.plan(
+            local: localPrints,
+            known: state.savingsPots,
+            remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
+            remotelyDeleted: remotelyDeleted
+        )
+
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: byID.count, remoteCount: remoteByID.count) else {
+            lastFailure = String(localized: "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten.")
+            print("[YuTrack] Abgleich Finanzen angehalten: haette alles geloescht")
+            return
+        }
+
+        for id in plan.apply {
+            guard let payload = remoteByID[id] else { continue }
+            let pot = byID[id] ?? {
+                let created = FinanceSavingsPot(
+                    name: payload.name,
+                    emoji: payload.emoji,
+                    baseAmount: payload.baseAmount,
+                    sortOrder: payload.sortOrder,
+                    createdAt: payload.createdAt
+                )
+                created.id = payload.id
+                modelContext.insert(created)
+                return created
+            }()
+            pot.name = payload.name
+            pot.emoji = payload.emoji
+            pot.baseAmount = payload.baseAmount
+            pot.sortOrder = payload.sortOrder
+            state.savingsPots[id] = Self.fingerprint(of: payload)
+        }
+
+        for id in plan.deleteLocally {
+            guard let pot = byID[id] else { continue }
+            FinanceSavingsPotCleaner.delete(pot, in: modelContext)
+            state.savingsPots[id] = nil
+        }
+
+        for id in remotelyDeleted where byID[id] == nil {
+            state.savingsPots[id] = nil
+        }
+
+        for id in plan.push {
+            guard let pot = byID[id] else { continue }
+            let payload = Self.payload(of: pot, ownerID: userID)
+            await push(state: &state.savingsPots, id: id, fingerprint: Self.fingerprint(of: payload)) {
+                try await self.backend.finance.upsert(savingsPots: [payload])
+            }
+        }
+
+        for id in plan.deleteOnServer {
+            guard var payload = remoteByID[id] else { continue }
+            payload.deletedAt = Date()
+            await push(state: &state.savingsPots, id: id, fingerprint: nil) {
+                try await self.backend.finance.upsert(savingsPots: [payload])
+            }
+        }
+    }
+
+    private func syncSavingsPotTransfers(userID: UUID, state: inout FinanceSyncState, in modelContext: ModelContext) async {
+        guard let remote = await fetched({
+            try await self.remoteSavingsPotTransfers.rows(
+                probe: { try await self.backend.finance.stamps(of: .savingsPotTransfers, since: $0) },
+                fetch: { try await self.backend.finance.savingsPotTransfers(changedSince: nil) }
+            )
+        }, "Spartopf-Umbuchungen") else { return }
+        guard let mark = passMarks.pending(FinanceSavingsPotTransfer.self, remote: RemoteSignature.of(remote)) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(FinanceSavingsPotTransfer.self, mark, succeeded: failureCount == failures) }
+
+        let (byID, localPrints) = MainThreadCost.measure("Abgleich Finanzen (Spartopf-Umbuchungen)") {
+            let local = (try? modelContext.fetch(FetchDescriptor<FinanceSavingsPotTransfer>())) ?? []
+            let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            return (byID, byID.mapValues(Self.fingerprint(of:)))
+        }
+        let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let remotelyDeleted = Set(remote.filter(\.isDeleted).map(\.id))
+
+        let plan = ShoppingSyncPlanner.plan(
+            local: localPrints,
+            known: state.savingsPotTransfers,
+            remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
+            remotelyDeleted: remotelyDeleted
+        )
+
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: byID.count, remoteCount: remoteByID.count) else {
+            lastFailure = String(localized: "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten.")
+            print("[YuTrack] Abgleich Finanzen angehalten: haette alles geloescht")
+            return
+        }
+
+        for id in plan.apply {
+            guard let payload = remoteByID[id] else { continue }
+            let transfer = byID[id] ?? {
+                let created = FinanceSavingsPotTransfer(
+                    potID: payload.potID,
+                    title: payload.title,
+                    amount: payload.amount,
+                    date: payload.date,
+                    notes: payload.notes,
+                    planID: payload.planID,
+                    createdAt: payload.createdAt
+                )
+                created.id = payload.id
+                modelContext.insert(created)
+                return created
+            }()
+            transfer.potID = payload.potID
+            transfer.title = payload.title
+            transfer.amount = payload.amount
+            transfer.date = payload.date
+            transfer.notes = payload.notes
+            transfer.planID = payload.planID
+            state.savingsPotTransfers[id] = Self.fingerprint(of: payload)
+        }
+
+        for id in plan.deleteLocally {
+            guard let transfer = byID[id] else { continue }
+            modelContext.delete(transfer)
+            state.savingsPotTransfers[id] = nil
+        }
+
+        for id in remotelyDeleted where byID[id] == nil {
+            state.savingsPotTransfers[id] = nil
+        }
+
+        for id in plan.push {
+            guard let transfer = byID[id] else { continue }
+            let payload = Self.payload(of: transfer, ownerID: userID)
+            await push(state: &state.savingsPotTransfers, id: id, fingerprint: Self.fingerprint(of: payload)) {
+                try await self.backend.finance.upsert(savingsPotTransfers: [payload])
+            }
+        }
+
+        for id in plan.deleteOnServer {
+            guard var payload = remoteByID[id] else { continue }
+            payload.deletedAt = Date()
+            await push(state: &state.savingsPotTransfers, id: id, fingerprint: nil) {
+                try await self.backend.finance.upsert(savingsPotTransfers: [payload])
+            }
+        }
+    }
+
+    private func syncInvestments(userID: UUID, state: inout FinanceSyncState, in modelContext: ModelContext) async {
+        guard let remote = await fetched({
+            try await self.remoteInvestments.rows(
+                probe: { try await self.backend.finance.stamps(of: .investments, since: $0) },
+                fetch: { try await self.backend.finance.investments(changedSince: nil) }
+            )
+        }, "Investments") else { return }
+        guard let mark = passMarks.pending(FinanceInvestment.self, remote: RemoteSignature.of(remote)) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(FinanceInvestment.self, mark, succeeded: failureCount == failures) }
+
+        let (byID, localPrints) = MainThreadCost.measure("Abgleich Finanzen (Investments)") {
+            let local = (try? modelContext.fetch(FetchDescriptor<FinanceInvestment>())) ?? []
+            let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            return (byID, byID.mapValues(Self.fingerprint(of:)))
+        }
+        let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let remotelyDeleted = Set(remote.filter(\.isDeleted).map(\.id))
+
+        let plan = ShoppingSyncPlanner.plan(
+            local: localPrints,
+            known: state.investments,
+            remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
+            remotelyDeleted: remotelyDeleted
+        )
+
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: byID.count, remoteCount: remoteByID.count) else {
+            lastFailure = String(localized: "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten.")
+            print("[YuTrack] Abgleich Finanzen angehalten: haette alles geloescht")
+            return
+        }
+
+        for id in plan.apply {
+            guard let payload = remoteByID[id] else { continue }
+            let investment = byID[id] ?? {
+                let created = FinanceInvestment(
+                    name: payload.name,
+                    emoji: payload.emoji,
+                    initialInvestedAmount: payload.initialInvestedAmount,
+                    sortOrder: payload.sortOrder,
+                    createdAt: payload.createdAt
+                )
+                created.id = payload.id
+                modelContext.insert(created)
+                return created
+            }()
+            investment.name = payload.name
+            investment.emoji = payload.emoji
+            investment.initialInvestedAmount = payload.initialInvestedAmount
+            investment.sortOrder = payload.sortOrder
+            state.investments[id] = Self.fingerprint(of: payload)
+        }
+
+        for id in plan.deleteLocally {
+            guard let investment = byID[id] else { continue }
+            FinanceInvestmentCleaner.delete(investment, in: modelContext)
+            state.investments[id] = nil
+        }
+
+        for id in remotelyDeleted where byID[id] == nil {
+            state.investments[id] = nil
+        }
+
+        for id in plan.push {
+            guard let investment = byID[id] else { continue }
+            let payload = Self.payload(of: investment, ownerID: userID)
+            await push(state: &state.investments, id: id, fingerprint: Self.fingerprint(of: payload)) {
+                try await self.backend.finance.upsert(investments: [payload])
+            }
+        }
+
+        for id in plan.deleteOnServer {
+            guard var payload = remoteByID[id] else { continue }
+            payload.deletedAt = Date()
+            await push(state: &state.investments, id: id, fingerprint: nil) {
+                try await self.backend.finance.upsert(investments: [payload])
+            }
+        }
+    }
+
+    private func syncInvestmentEntries(userID: UUID, state: inout FinanceSyncState, in modelContext: ModelContext) async {
+        guard let remote = await fetched({
+            try await self.remoteInvestmentEntries.rows(
+                probe: { try await self.backend.finance.stamps(of: .investmentEntries, since: $0) },
+                fetch: { try await self.backend.finance.investmentEntries(changedSince: nil) }
+            )
+        }, "Investment-Buchungen") else { return }
+        guard let mark = passMarks.pending(FinanceInvestmentEntry.self, remote: RemoteSignature.of(remote)) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(FinanceInvestmentEntry.self, mark, succeeded: failureCount == failures) }
+
+        let (byID, localPrints) = MainThreadCost.measure("Abgleich Finanzen (Investment-Buchungen)") {
+            let local = (try? modelContext.fetch(FetchDescriptor<FinanceInvestmentEntry>())) ?? []
+            let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            return (byID, byID.mapValues(Self.fingerprint(of:)))
+        }
+        let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let remotelyDeleted = Set(remote.filter(\.isDeleted).map(\.id))
+
+        let plan = ShoppingSyncPlanner.plan(
+            local: localPrints,
+            known: state.investmentEntries,
+            remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
+            remotelyDeleted: remotelyDeleted
+        )
+
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: byID.count, remoteCount: remoteByID.count) else {
+            lastFailure = String(localized: "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten.")
+            print("[YuTrack] Abgleich Finanzen angehalten: haette alles geloescht")
+            return
+        }
+
+        for id in plan.apply {
+            guard let payload = remoteByID[id] else { continue }
+            let entry = byID[id] ?? {
+                let created = FinanceInvestmentEntry(
+                    investmentID: payload.investmentID,
+                    title: payload.title,
+                    amount: payload.amount,
+                    date: payload.date,
+                    notes: payload.notes,
+                    planID: payload.planID,
+                    createdAt: payload.createdAt
+                )
+                created.id = payload.id
+                modelContext.insert(created)
+                return created
+            }()
+            entry.investmentID = payload.investmentID
+            entry.title = payload.title
+            entry.amount = payload.amount
+            entry.date = payload.date
+            entry.notes = payload.notes
+            entry.planID = payload.planID
+            state.investmentEntries[id] = Self.fingerprint(of: payload)
+        }
+
+        for id in plan.deleteLocally {
+            guard let entry = byID[id] else { continue }
+            modelContext.delete(entry)
+            state.investmentEntries[id] = nil
+        }
+
+        for id in remotelyDeleted where byID[id] == nil {
+            state.investmentEntries[id] = nil
+        }
+
+        for id in plan.push {
+            guard let entry = byID[id] else { continue }
+            let payload = Self.payload(of: entry, ownerID: userID)
+            await push(state: &state.investmentEntries, id: id, fingerprint: Self.fingerprint(of: payload)) {
+                try await self.backend.finance.upsert(investmentEntries: [payload])
+            }
+        }
+
+        for id in plan.deleteOnServer {
+            guard var payload = remoteByID[id] else { continue }
+            payload.deletedAt = Date()
+            await push(state: &state.investmentEntries, id: id, fingerprint: nil) {
+                try await self.backend.finance.upsert(investmentEntries: [payload])
+            }
+        }
+    }
+
+    private func syncRecurringPlans(userID: UUID, state: inout FinanceSyncState, in modelContext: ModelContext) async {
+        guard let remote = await fetched({
+            try await self.remoteRecurringPlans.rows(
+                probe: { try await self.backend.finance.stamps(of: .recurringPlans, since: $0) },
+                fetch: { try await self.backend.finance.recurringPlans(changedSince: nil) }
+            )
+        }, "Sparpläne") else { return }
+        guard let mark = passMarks.pending(FinanceRecurringPlan.self, remote: RemoteSignature.of(remote)) else { return }
+        let failures = failureCount
+        defer { passMarks.settle(FinanceRecurringPlan.self, mark, succeeded: failureCount == failures) }
+
+        let (byID, localPrints) = MainThreadCost.measure("Abgleich Finanzen (Sparpläne)") {
+            let local = (try? modelContext.fetch(FetchDescriptor<FinanceRecurringPlan>())) ?? []
+            let byID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            return (byID, byID.mapValues(Self.fingerprint(of:)))
+        }
+        let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let remotelyDeleted = Set(remote.filter(\.isDeleted).map(\.id))
+
+        let plan = ShoppingSyncPlanner.plan(
+            local: localPrints,
+            known: state.recurringPlans,
+            remote: remoteByID.filter { !$0.value.isDeleted }.mapValues(Self.fingerprint(of:)),
+            remotelyDeleted: remotelyDeleted
+        )
+
+        guard !ShoppingSyncPlanner.looksLikeDataLoss(plan, localCount: byID.count, remoteCount: remoteByID.count) else {
+            lastFailure = String(localized: "Der Abgleich haette alle Daten auf dem Server geloescht und wurde angehalten.")
+            print("[YuTrack] Abgleich Finanzen angehalten: haette alles geloescht")
+            return
+        }
+
+        for id in plan.apply {
+            guard let payload = remoteByID[id] else { continue }
+            let recurringPlan = byID[id] ?? {
+                let created = FinanceRecurringPlan(
+                    targetKind: FinanceRecurringPlanTargetKind(rawValue: payload.targetKind) ?? .savingsPot,
+                    targetID: payload.targetID,
+                    title: payload.title,
+                    amount: payload.amount,
+                    startDate: payload.startDate,
+                    intervalValue: max(payload.intervalValue, 1),
+                    intervalUnit: RecurringTransactionIntervalUnit(rawValue: payload.intervalUnit) ?? .month,
+                    isActive: payload.isActive,
+                    excludedFromFixedCosts: payload.excludedFromFixedCosts,
+                    createdAt: payload.createdAt
+                )
+                created.id = payload.id
+                modelContext.insert(created)
+                return created
+            }()
+            recurringPlan.targetKindRaw = payload.targetKind
+            recurringPlan.targetID = payload.targetID
+            recurringPlan.title = payload.title
+            recurringPlan.amount = payload.amount
+            recurringPlan.startDate = payload.startDate
+            recurringPlan.intervalValue = payload.intervalValue
+            recurringPlan.intervalUnitRawValue = payload.intervalUnit
+            recurringPlan.isActive = payload.isActive
+            recurringPlan.excludedFromFixedCosts = payload.excludedFromFixedCosts
+            state.recurringPlans[id] = Self.fingerprint(of: payload)
+        }
+
+        for id in plan.deleteLocally {
+            guard let recurringPlan = byID[id] else { continue }
+            modelContext.delete(recurringPlan)
+            state.recurringPlans[id] = nil
+        }
+
+        for id in remotelyDeleted where byID[id] == nil {
+            state.recurringPlans[id] = nil
+        }
+
+        for id in plan.push {
+            guard let recurringPlan = byID[id] else { continue }
+            let payload = Self.payload(of: recurringPlan, ownerID: userID)
+            await push(state: &state.recurringPlans, id: id, fingerprint: Self.fingerprint(of: payload)) {
+                try await self.backend.finance.upsert(recurringPlans: [payload])
+            }
+        }
+
+        for id in plan.deleteOnServer {
+            guard var payload = remoteByID[id] else { continue }
+            payload.deletedAt = Date()
+            await push(state: &state.recurringPlans, id: id, fingerprint: nil) {
+                try await self.backend.finance.upsert(recurringPlans: [payload])
+            }
+        }
+    }
+
+    private func syncAccountState(userID: UUID, state: inout FinanceSyncState, in modelContext: ModelContext) async {
+        let remote: RemoteFinanceAccountState?
+        do {
+            remote = try await backend.finance.accountState()
+        } catch {
+            let reason = (error as? BackendError)?.errorDescription ?? error.localizedDescription
+            lastFailure = reason
+            print("[YuTrack] Abgleich Finanzen (Kontostand): \(reason)")
+            return
+        }
+
+        let local = localAccountState(in: modelContext)
+        let localPayload = local.map { Self.payload(of: $0, ownerID: userID) }
+
+        let decision = FinanceAccountStateSync.decide(
+            local: localPayload?.fingerprint,
+            remote: remote?.fingerprint,
+            known: state.accountState
+        )
+
+        switch decision {
+        case .push:
+            guard let localPayload else { return }
+            do {
+                try await backend.finance.upsert(accountState: localPayload)
+                state.accountState = localPayload.fingerprint
+            } catch {
+                let reason = (error as? BackendError)?.errorDescription ?? error.localizedDescription
+                lastFailure = reason
+                print("[YuTrack] Abgleich Finanzen (Kontostand): \(reason)")
+            }
+
+        case .apply:
+            guard let remote else { return }
+            let target = local ?? {
+                let created = FinanceAccountState(
+                    id: "singleton",
+                    balanceOffset: remote.balanceOffset,
+                    fixedCostsEnabled: remote.fixedCostsEnabled,
+                    fixedCostsHorizonModeRaw: remote.fixedCostsHorizonMode,
+                    fixedCostsCutoffDay: remote.fixedCostsCutoffDay,
+                    fixedCostsRollingDays: remote.fixedCostsRollingDays,
+                    fixedCostsProrateLongIntervals: remote.fixedCostsProrateLongIntervals,
+                    fixedCostsIncomeSelectionRaw: remote.fixedCostsIncomeSelection,
+                    updatedAt: remote.updatedAt
+                )
+                modelContext.insert(created)
+                return created
+            }()
+            if target.balanceOffset != remote.balanceOffset {
+                target.balanceOffset = remote.balanceOffset
+            }
+            if target.fixedCostsEnabled != remote.fixedCostsEnabled {
+                target.fixedCostsEnabled = remote.fixedCostsEnabled
+            }
+            if target.fixedCostsHorizonModeRaw != remote.fixedCostsHorizonMode {
+                target.fixedCostsHorizonModeRaw = remote.fixedCostsHorizonMode
+            }
+            if target.fixedCostsCutoffDay != remote.fixedCostsCutoffDay {
+                target.fixedCostsCutoffDay = remote.fixedCostsCutoffDay
+            }
+            if target.fixedCostsRollingDays != remote.fixedCostsRollingDays {
+                target.fixedCostsRollingDays = remote.fixedCostsRollingDays
+            }
+            if target.fixedCostsProrateLongIntervals != remote.fixedCostsProrateLongIntervals {
+                target.fixedCostsProrateLongIntervals = remote.fixedCostsProrateLongIntervals
+            }
+            if target.fixedCostsIncomeSelectionRaw != remote.fixedCostsIncomeSelection {
+                target.fixedCostsIncomeSelectionRaw = remote.fixedCostsIncomeSelection
+            }
+            if target.updatedAt != remote.updatedAt {
+                target.updatedAt = remote.updatedAt
+            }
+            state.accountState = remote.fingerprint
+
+        case .nothing:
+            if let remote, state.accountState != remote.fingerprint, localPayload?.fingerprint == remote.fingerprint {
+                state.accountState = remote.fingerprint
+            }
+        }
+    }
+
+    private func localAccountState(in modelContext: ModelContext) -> FinanceAccountState? {
+        let states = (try? modelContext.fetch(FetchDescriptor<FinanceAccountState>())) ?? []
+        guard let primary = states.first(where: { $0.id == "singleton" }) ?? states.first else {
+            return nil
+        }
+        if primary.id != "singleton" {
+            primary.id = "singleton"
+        }
+        if states.count > 1 {
+            for duplicate in states where duplicate.persistentModelID != primary.persistentModelID {
+                modelContext.delete(duplicate)
+            }
+        }
+        return primary
+    }
+
     // Fingerabdruecke und Nutzlasten. Beide Seiten bilden sie aus denselben Werten -- sonst sieht
     // jeder Abgleich eine Aenderung, wo keine ist, und die Daten laufen im Kreis.
 
@@ -539,37 +1131,59 @@ final class FinanceSyncEngine {
     // Beide Seiten muessen dieselben Felder in derselben Reihenfolge nennen -- sonst gilt jede
     // Buchung als beidseitig geaendert, und das heisst: der Server gewinnt.
     private static func fingerprint(of transaction: Transaction) -> String {
-        digest([
+        var parts = [
             transaction.title, money(transaction.amount), moment(transaction.date),
             transaction.category, transaction.notes, transaction.tagsRaw,
             transaction.recurrenceID?.uuidString ?? "",
             transaction.groupShareID?.uuidString ?? ""
-        ])
+        ]
+        if let savingsPotID = transaction.savingsPotID {
+            parts.append(savingsPotID.uuidString.lowercased())
+        }
+        return digest(parts)
     }
 
     private static func fingerprint(of payload: RemoteTransaction) -> String {
-        digest([
+        var parts = [
             payload.title, money(payload.amount), moment(payload.date),
             payload.category, payload.notes, payload.tagsRaw,
             payload.recurrenceID?.uuidString ?? "",
             payload.groupShareID?.uuidString ?? ""
-        ])
+        ]
+        if let savingsPotID = payload.savingsPotID {
+            parts.append(savingsPotID.uuidString.lowercased())
+        }
+        return digest(parts)
     }
 
     private static func fingerprint(of recurring: RecurringTransaction) -> String {
-        digest([
+        var parts = [
             recurring.title, money(recurring.amount), recurring.category, moment(recurring.startDate),
             String(recurring.intervalValue), recurring.intervalUnitRawValue,
             recurring.isActive ? "1" : "0", recurring.reminderLeadTimesRaw, recurring.tagsRaw
-        ])
+        ]
+        if let savingsPotID = recurring.savingsPotID {
+            parts.append("pot:\(savingsPotID.uuidString.lowercased())")
+        }
+        if recurring.excludedFromFixedCosts {
+            parts.append("excl:1")
+        }
+        return digest(parts)
     }
 
     private static func fingerprint(of payload: RemoteRecurringTransaction) -> String {
-        digest([
+        var parts = [
             payload.title, money(payload.amount), payload.category, moment(payload.startDate),
             String(payload.intervalValue), payload.intervalUnit,
             payload.isActive ? "1" : "0", payload.reminderLeadTimes, payload.tags
-        ])
+        ]
+        if let savingsPotID = payload.savingsPotID {
+            parts.append("pot:\(savingsPotID.uuidString.lowercased())")
+        }
+        if payload.excludedFromFixedCosts {
+            parts.append("excl:1")
+        }
+        return digest(parts)
     }
 
     private static func fingerprint(of budget: FinanceBudget) -> String {
@@ -586,6 +1200,108 @@ final class FinanceSyncEngine {
         ])
     }
 
+    private static func fingerprint(of pot: FinanceSavingsPot) -> String {
+        digest([
+            pot.name, pot.emoji, money(pot.baseAmount), String(pot.sortOrder)
+        ])
+    }
+
+    private static func fingerprint(of payload: RemoteFinanceSavingsPot) -> String {
+        digest([
+            payload.name, payload.emoji, money(payload.baseAmount), String(payload.sortOrder)
+        ])
+    }
+
+    private static func fingerprint(of transfer: FinanceSavingsPotTransfer) -> String {
+        digest([
+            transfer.potID.uuidString.lowercased(),
+            transfer.title,
+            money(transfer.amount),
+            moment(transfer.date),
+            transfer.notes,
+            transfer.planID?.uuidString.lowercased() ?? ""
+        ])
+    }
+
+    private static func fingerprint(of payload: RemoteFinanceSavingsPotTransfer) -> String {
+        digest([
+            payload.potID.uuidString.lowercased(),
+            payload.title,
+            money(payload.amount),
+            moment(payload.date),
+            payload.notes,
+            payload.planID?.uuidString.lowercased() ?? ""
+        ])
+    }
+
+    private static func fingerprint(of investment: FinanceInvestment) -> String {
+        digest([
+            investment.name,
+            investment.emoji,
+            money(investment.initialInvestedAmount),
+            String(investment.sortOrder)
+        ])
+    }
+
+    private static func fingerprint(of payload: RemoteFinanceInvestment) -> String {
+        digest([
+            payload.name,
+            payload.emoji,
+            money(payload.initialInvestedAmount),
+            String(payload.sortOrder)
+        ])
+    }
+
+    private static func fingerprint(of entry: FinanceInvestmentEntry) -> String {
+        digest([
+            entry.investmentID.uuidString.lowercased(),
+            entry.title,
+            money(entry.amount),
+            moment(entry.date),
+            entry.notes,
+            entry.planID?.uuidString.lowercased() ?? ""
+        ])
+    }
+
+    private static func fingerprint(of payload: RemoteFinanceInvestmentEntry) -> String {
+        digest([
+            payload.investmentID.uuidString.lowercased(),
+            payload.title,
+            money(payload.amount),
+            moment(payload.date),
+            payload.notes,
+            payload.planID?.uuidString.lowercased() ?? ""
+        ])
+    }
+
+    private static func fingerprint(of plan: FinanceRecurringPlan) -> String {
+        digest([
+            plan.targetKindRaw,
+            plan.targetID.uuidString.lowercased(),
+            plan.title,
+            money(plan.amount),
+            moment(plan.startDate),
+            String(plan.intervalValue),
+            plan.intervalUnitRawValue,
+            plan.isActive ? "1" : "0",
+            plan.excludedFromFixedCosts ? "1" : "0"
+        ])
+    }
+
+    private static func fingerprint(of payload: RemoteFinanceRecurringPlan) -> String {
+        digest([
+            payload.targetKind,
+            payload.targetID.uuidString.lowercased(),
+            payload.title,
+            money(payload.amount),
+            moment(payload.startDate),
+            String(payload.intervalValue),
+            payload.intervalUnit,
+            payload.isActive ? "1" : "0",
+            payload.excludedFromFixedCosts ? "1" : "0"
+        ])
+    }
+
     private static func payload(of category: TransactionCategory, ownerID: UUID) -> RemoteTransactionCategory {
         RemoteTransactionCategory(
             id: category.id, ownerID: ownerID, name: category.name, emoji: category.emoji,
@@ -599,7 +1315,7 @@ final class FinanceSyncEngine {
             id: transaction.id, ownerID: ownerID, title: transaction.title, amount: transaction.amount,
             date: transaction.date, category: transaction.category, notes: transaction.notes,
             tagsRaw: transaction.tagsRaw, recurrenceID: transaction.recurrenceID,
-            groupShareID: transaction.groupShareID,
+            groupShareID: transaction.groupShareID, savingsPotID: transaction.savingsPotID,
             updatedAt: Date(), deletedAt: nil
         )
     }
@@ -610,7 +1326,8 @@ final class FinanceSyncEngine {
             category: recurring.category, startDate: recurring.startDate,
             intervalValue: recurring.intervalValue, intervalUnit: recurring.intervalUnitRawValue,
             isActive: recurring.isActive, reminderLeadTimes: recurring.reminderLeadTimesRaw,
-            tags: recurring.tagsRaw,
+            tags: recurring.tagsRaw, savingsPotID: recurring.savingsPotID,
+            excludedFromFixedCosts: recurring.excludedFromFixedCosts,
             createdAt: recurring.createdAt, updatedAt: Date(), deletedAt: nil
         )
     }
@@ -622,6 +1339,99 @@ final class FinanceSyncEngine {
             tagFilters: budget.tagFiltersRaw,
             limits: budget.limitsRaw, selectedPeriod: budget.selectedPeriodRaw,
             createdAt: budget.createdAt, updatedAt: Date(), deletedAt: nil
+        )
+    }
+
+    private static func payload(of pot: FinanceSavingsPot, ownerID: UUID) -> RemoteFinanceSavingsPot {
+        RemoteFinanceSavingsPot(
+            id: pot.id,
+            ownerID: ownerID,
+            name: pot.name,
+            emoji: pot.emoji,
+            baseAmount: pot.baseAmount,
+            sortOrder: pot.sortOrder,
+            createdAt: pot.createdAt,
+            updatedAt: Date(),
+            deletedAt: nil
+        )
+    }
+
+    private static func payload(of transfer: FinanceSavingsPotTransfer, ownerID: UUID) -> RemoteFinanceSavingsPotTransfer {
+        RemoteFinanceSavingsPotTransfer(
+            id: transfer.id,
+            ownerID: ownerID,
+            potID: transfer.potID,
+            title: transfer.title,
+            amount: transfer.amount,
+            date: transfer.date,
+            notes: transfer.notes,
+            planID: transfer.planID,
+            createdAt: transfer.createdAt,
+            updatedAt: Date(),
+            deletedAt: nil
+        )
+    }
+
+    private static func payload(of investment: FinanceInvestment, ownerID: UUID) -> RemoteFinanceInvestment {
+        RemoteFinanceInvestment(
+            id: investment.id,
+            ownerID: ownerID,
+            name: investment.name,
+            emoji: investment.emoji,
+            initialInvestedAmount: investment.initialInvestedAmount,
+            sortOrder: investment.sortOrder,
+            createdAt: investment.createdAt,
+            updatedAt: Date(),
+            deletedAt: nil
+        )
+    }
+
+    private static func payload(of entry: FinanceInvestmentEntry, ownerID: UUID) -> RemoteFinanceInvestmentEntry {
+        RemoteFinanceInvestmentEntry(
+            id: entry.id,
+            ownerID: ownerID,
+            investmentID: entry.investmentID,
+            title: entry.title,
+            amount: entry.amount,
+            date: entry.date,
+            notes: entry.notes,
+            planID: entry.planID,
+            createdAt: entry.createdAt,
+            updatedAt: Date(),
+            deletedAt: nil
+        )
+    }
+
+    private static func payload(of plan: FinanceRecurringPlan, ownerID: UUID) -> RemoteFinanceRecurringPlan {
+        RemoteFinanceRecurringPlan(
+            id: plan.id,
+            ownerID: ownerID,
+            targetKind: plan.targetKindRaw,
+            targetID: plan.targetID,
+            title: plan.title,
+            amount: plan.amount,
+            startDate: plan.startDate,
+            intervalValue: plan.intervalValue,
+            intervalUnit: plan.intervalUnitRawValue,
+            isActive: plan.isActive,
+            excludedFromFixedCosts: plan.excludedFromFixedCosts,
+            createdAt: plan.createdAt,
+            updatedAt: Date(),
+            deletedAt: nil
+        )
+    }
+
+    private static func payload(of accountState: FinanceAccountState, ownerID: UUID) -> RemoteFinanceAccountState {
+        RemoteFinanceAccountState(
+            ownerID: ownerID,
+            balanceOffset: accountState.balanceOffset,
+            fixedCostsEnabled: accountState.fixedCostsEnabled,
+            fixedCostsHorizonMode: accountState.fixedCostsHorizonModeRaw,
+            fixedCostsCutoffDay: accountState.fixedCostsCutoffDay,
+            fixedCostsRollingDays: accountState.fixedCostsRollingDays,
+            fixedCostsProrateLongIntervals: accountState.fixedCostsProrateLongIntervals,
+            fixedCostsIncomeSelection: accountState.fixedCostsIncomeSelectionRaw,
+            updatedAt: Date()
         )
     }
 

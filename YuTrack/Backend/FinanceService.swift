@@ -8,6 +8,11 @@ nonisolated enum FinanceRecordKind: Sendable {
     case recurring
     case budgets
     case attachments
+    case savingsPots
+    case savingsPotTransfers
+    case investments
+    case investmentEntries
+    case recurringPlans
 }
 
 nonisolated protocol FinanceSyncService: Sendable {
@@ -16,12 +21,24 @@ nonisolated protocol FinanceSyncService: Sendable {
     func recurring(changedSince: Date?) async throws -> [RemoteRecurringTransaction]
     func budgets(changedSince: Date?) async throws -> [RemoteFinanceBudget]
     func attachments(changedSince: Date?) async throws -> [RemoteTransactionAttachment]
+    func savingsPots(changedSince: Date?) async throws -> [RemoteFinanceSavingsPot]
+    func savingsPotTransfers(changedSince: Date?) async throws -> [RemoteFinanceSavingsPotTransfer]
+    func investments(changedSince: Date?) async throws -> [RemoteFinanceInvestment]
+    func investmentEntries(changedSince: Date?) async throws -> [RemoteFinanceInvestmentEntry]
+    func recurringPlans(changedSince: Date?) async throws -> [RemoteFinanceRecurringPlan]
+    func accountState() async throws -> RemoteFinanceAccountState?
 
     func upsert(categories: [RemoteTransactionCategory]) async throws
     func upsert(transactions: [RemoteTransaction]) async throws
     func upsert(recurring: [RemoteRecurringTransaction]) async throws
     func upsert(budgets: [RemoteFinanceBudget]) async throws
     func upsert(attachments: [RemoteTransactionAttachment]) async throws
+    func upsert(savingsPots: [RemoteFinanceSavingsPot]) async throws
+    func upsert(savingsPotTransfers: [RemoteFinanceSavingsPotTransfer]) async throws
+    func upsert(investments: [RemoteFinanceInvestment]) async throws
+    func upsert(investmentEntries: [RemoteFinanceInvestmentEntry]) async throws
+    func upsert(recurringPlans: [RemoteFinanceRecurringPlan]) async throws
+    func upsert(accountState: RemoteFinanceAccountState) async throws
 
     func uploadAttachment(_ data: Data, ownerID: UUID, attachmentID: UUID) async throws -> String
     func downloadAttachment(path: String) async throws -> Data
@@ -40,12 +57,24 @@ nonisolated struct UnconfiguredFinanceSyncService: FinanceSyncService {
     func recurring(changedSince: Date?) async throws -> [RemoteRecurringTransaction] { throw BackendError.notConfigured }
     func budgets(changedSince: Date?) async throws -> [RemoteFinanceBudget] { throw BackendError.notConfigured }
     func attachments(changedSince: Date?) async throws -> [RemoteTransactionAttachment] { throw BackendError.notConfigured }
+    func savingsPots(changedSince: Date?) async throws -> [RemoteFinanceSavingsPot] { throw BackendError.notConfigured }
+    func savingsPotTransfers(changedSince: Date?) async throws -> [RemoteFinanceSavingsPotTransfer] { throw BackendError.notConfigured }
+    func investments(changedSince: Date?) async throws -> [RemoteFinanceInvestment] { throw BackendError.notConfigured }
+    func investmentEntries(changedSince: Date?) async throws -> [RemoteFinanceInvestmentEntry] { throw BackendError.notConfigured }
+    func recurringPlans(changedSince: Date?) async throws -> [RemoteFinanceRecurringPlan] { throw BackendError.notConfigured }
+    func accountState() async throws -> RemoteFinanceAccountState? { throw BackendError.notConfigured }
 
     func upsert(categories: [RemoteTransactionCategory]) async throws { throw BackendError.notConfigured }
     func upsert(transactions: [RemoteTransaction]) async throws { throw BackendError.notConfigured }
     func upsert(recurring: [RemoteRecurringTransaction]) async throws { throw BackendError.notConfigured }
     func upsert(budgets: [RemoteFinanceBudget]) async throws { throw BackendError.notConfigured }
     func upsert(attachments: [RemoteTransactionAttachment]) async throws { throw BackendError.notConfigured }
+    func upsert(savingsPots: [RemoteFinanceSavingsPot]) async throws { throw BackendError.notConfigured }
+    func upsert(savingsPotTransfers: [RemoteFinanceSavingsPotTransfer]) async throws { throw BackendError.notConfigured }
+    func upsert(investments: [RemoteFinanceInvestment]) async throws { throw BackendError.notConfigured }
+    func upsert(investmentEntries: [RemoteFinanceInvestmentEntry]) async throws { throw BackendError.notConfigured }
+    func upsert(recurringPlans: [RemoteFinanceRecurringPlan]) async throws { throw BackendError.notConfigured }
+    func upsert(accountState: RemoteFinanceAccountState) async throws { throw BackendError.notConfigured }
 
     func uploadAttachment(_ data: Data, ownerID: UUID, attachmentID: UUID) async throws -> String { throw BackendError.notConfigured }
     func downloadAttachment(path: String) async throws -> Data { throw BackendError.notConfigured }

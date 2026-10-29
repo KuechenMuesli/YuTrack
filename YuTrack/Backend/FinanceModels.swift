@@ -15,6 +15,7 @@ nonisolated struct RemoteTransaction: Codable, Equatable, Sendable, Identifiable
     var tagsRaw: String
     var recurrenceID: UUID?
     var groupShareID: UUID? = nil
+    var savingsPotID: UUID? = nil
     var updatedAt: Date
     var deletedAt: Date?
 
@@ -49,6 +50,8 @@ nonisolated struct RemoteRecurringTransaction: Codable, Equatable, Sendable, Ide
     var reminderLeadTimes: String
     // Wie bei den Erinnerungen: die Schlagworte reisen so, wie sie lokal liegen.
     var tags: String
+    var savingsPotID: UUID? = nil
+    var excludedFromFixedCosts: Bool = false
     var createdAt: Date
     var updatedAt: Date
     var deletedAt: Date?
@@ -88,4 +91,107 @@ nonisolated struct RemoteTransactionAttachment: Codable, Equatable, Sendable, Id
     var deletedAt: Date?
 
     var isDeleted: Bool { deletedAt != nil }
+}
+
+nonisolated struct RemoteFinanceSavingsPot: Codable, Equatable, Sendable, Identifiable {
+    var id: UUID
+    var ownerID: UUID
+    var name: String
+    var emoji: String
+    var baseAmount: Double
+    var sortOrder: Int
+    var createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+
+    var isDeleted: Bool { deletedAt != nil }
+}
+
+nonisolated struct RemoteFinanceSavingsPotTransfer: Codable, Equatable, Sendable, Identifiable {
+    var id: UUID
+    var ownerID: UUID
+    var potID: UUID
+    var title: String
+    var amount: Double
+    var date: Date
+    var notes: String
+    var planID: UUID?
+    var createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+
+    var isDeleted: Bool { deletedAt != nil }
+}
+
+nonisolated struct RemoteFinanceInvestment: Codable, Equatable, Sendable, Identifiable {
+    var id: UUID
+    var ownerID: UUID
+    var name: String
+    var emoji: String
+    var initialInvestedAmount: Double
+    var sortOrder: Int
+    var createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+
+    var isDeleted: Bool { deletedAt != nil }
+}
+
+nonisolated struct RemoteFinanceInvestmentEntry: Codable, Equatable, Sendable, Identifiable {
+    var id: UUID
+    var ownerID: UUID
+    var investmentID: UUID
+    var title: String
+    var amount: Double
+    var date: Date
+    var notes: String
+    var planID: UUID?
+    var createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+
+    var isDeleted: Bool { deletedAt != nil }
+}
+
+nonisolated struct RemoteFinanceRecurringPlan: Codable, Equatable, Sendable, Identifiable {
+    var id: UUID
+    var ownerID: UUID
+    var targetKind: String
+    var targetID: UUID
+    var title: String
+    var amount: Double
+    var startDate: Date
+    var intervalValue: Int
+    var intervalUnit: String
+    var isActive: Bool
+    var excludedFromFixedCosts: Bool
+    var createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+
+    var isDeleted: Bool { deletedAt != nil }
+}
+
+nonisolated struct RemoteFinanceAccountState: Codable, Equatable, Sendable {
+    var ownerID: UUID
+    var balanceOffset: Double
+    var fixedCostsEnabled: Bool
+    var fixedCostsHorizonMode: String
+    var fixedCostsCutoffDay: Int
+    var fixedCostsRollingDays: Int
+    var fixedCostsProrateLongIntervals: Bool
+    var fixedCostsIncomeSelection: String
+    var updatedAt: Date
+
+    var fingerprint: String {
+        ShoppingSyncFingerprint.digest([
+            String(format: "%.2f", balanceOffset),
+            fixedCostsEnabled ? "1" : "0",
+            fixedCostsHorizonMode,
+            String(fixedCostsCutoffDay),
+            String(fixedCostsRollingDays),
+            fixedCostsProrateLongIntervals ? "1" : "0",
+            fixedCostsIncomeSelection
+        ])
+    }
 }

@@ -115,13 +115,14 @@ nonisolated enum FinanceInvestmentCalculator {
         investments: [Investment],
         entries: [Entry]
     ) -> Summary {
+        let validIDs = Set(investments.map(\.id))
         var depositsByID: [UUID: Double] = [:]
         var withdrawalsByID: [UUID: Double] = [:]
         var totalDeposits = 0.0
         var totalWithdrawals = 0.0
         var bankNetOutflow = 0.0
 
-        for entry in entries {
+        for entry in entries where validIDs.contains(entry.investmentID) {
             bankNetOutflow += entry.amount
             if entry.amount > 0 {
                 depositsByID[entry.investmentID, default: 0] += entry.amount

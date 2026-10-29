@@ -187,6 +187,30 @@ nonisolated struct FinanceSyncState: Codable, Equatable, Sendable {
     // Der Inhaltsabdruck der Belegdateien -- getrennt von den Zeilen, aus demselben Grund wie bei
     // den Artikelbildern: ohne ihn ist "hier keine Datei" nicht von "hier geloescht" zu trennen.
     var attachmentFiles: [UUID: String] = [:]
+    var savingsPots: [UUID: String] = [:]
+    var savingsPotTransfers: [UUID: String] = [:]
+    var investments: [UUID: String] = [:]
+    var investmentEntries: [UUID: String] = [:]
+    var recurringPlans: [UUID: String] = [:]
+    var accountState: String?
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        categories = try container.decodeIfPresent([UUID: String].self, forKey: .categories) ?? [:]
+        transactions = try container.decodeIfPresent([UUID: String].self, forKey: .transactions) ?? [:]
+        recurring = try container.decodeIfPresent([UUID: String].self, forKey: .recurring) ?? [:]
+        budgets = try container.decodeIfPresent([UUID: String].self, forKey: .budgets) ?? [:]
+        attachments = try container.decodeIfPresent([UUID: String].self, forKey: .attachments) ?? [:]
+        attachmentFiles = try container.decodeIfPresent([UUID: String].self, forKey: .attachmentFiles) ?? [:]
+        savingsPots = try container.decodeIfPresent([UUID: String].self, forKey: .savingsPots) ?? [:]
+        savingsPotTransfers = try container.decodeIfPresent([UUID: String].self, forKey: .savingsPotTransfers) ?? [:]
+        investments = try container.decodeIfPresent([UUID: String].self, forKey: .investments) ?? [:]
+        investmentEntries = try container.decodeIfPresent([UUID: String].self, forKey: .investmentEntries) ?? [:]
+        recurringPlans = try container.decodeIfPresent([UUID: String].self, forKey: .recurringPlans) ?? [:]
+        accountState = try container.decodeIfPresent(String.self, forKey: .accountState)
+    }
 
     static func key(for userID: UUID) -> String {
         "financeSyncState-\(userID.uuidString)"
@@ -202,6 +226,35 @@ nonisolated struct FinanceSyncState: Codable, Equatable, Sendable {
     func save(for userID: UUID, defaults: UserDefaults = .standard) {
         guard let data = try? JSONEncoder().encode(self) else { return }
         defaults.set(data, forKey: Self.key(for: userID))
+    }
+}
+
+nonisolated enum FinanceAccountStateSync {
+    enum Decision: Equatable, Sendable {
+        case push
+        case apply
+        case nothing
+    }
+
+    static func decide(
+        local: String?,
+        remote: String?,
+        known: String?
+    ) -> Decision {
+        switch (local, remote) {
+        case (nil, nil):
+            return .nothing
+        case (.some, nil):
+            return .push
+        case (nil, .some):
+            return .apply
+        case let (.some(local), .some(remote)):
+            if local == remote { return .nothing }
+            guard let known else { return .apply }
+            if remote != known { return .apply }
+            if local != known { return .push }
+            return .nothing
+        }
     }
 }
 

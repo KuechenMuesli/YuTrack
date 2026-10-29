@@ -137,12 +137,32 @@
     "%@\n\nÄnderungen, die noch nicht auf dem Server stehen, gehen verloren, sobald sich jemand anderes anmeldet." : {
 
     },
+    "%@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "%@ · %lld von %lld erledigt" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ · %2$lld of %3$lld done"
+          }
+        }
+      }
+    },
+    "%@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@)"
           }
         }
       }
@@ -935,6 +955,16 @@
         }
       }
     },
+    "%lld Positionen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld items"
+          }
+        }
+      }
+    },
     "%lld Tage" : {
       "localizations" : {
         "en" : {
@@ -1008,6 +1038,16 @@
         }
       }
     },
+    "%lld. des Monats" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day %lld of Month"
+          }
+        }
+      }
+    },
     "%lld/%lld" : {
       "shouldTranslate" : false
     },
@@ -1067,6 +1107,9 @@
           }
         }
       }
+    },
+    "📅" : {
+
     },
     "${amountText} bei ${merchant} buchen" : {
 
@@ -1183,6 +1226,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 open booking"
+          }
+        }
+      }
+    },
+    "1 Position" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 item"
           }
         }
       }
@@ -2454,6 +2507,16 @@
         }
       }
     },
+    "Automatisch" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic"
+          }
+        }
+      }
+    },
     "Automatisch zugeordnet – bitte prüfen" : {
       "localizations" : {
         "en" : {
@@ -2882,6 +2945,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "To"
+          }
+        }
+      }
+    },
+    "Bis %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "Bis %@ · Keine offenen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until %@ · None due"
+          }
+        }
+      }
+    },
+    "Bis Tag im Monat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until Day of Month"
+          }
+        }
+      }
+    },
+    "Bis zur nächsten Einnahme" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until Next Income"
           }
         }
       }
@@ -3493,6 +3596,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Of which open"
+          }
+        }
+      }
+    },
+    "Deaktiviert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disabled"
+          }
+        }
+      }
+    },
+    "Deaktiviert – wiederkehrende Ausgaben werden aktuell nicht vom verfügbaren Betrag zurückgelegt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disabled – recurring expenses are currently not reserved from your available balance."
           }
         }
       }
@@ -5679,6 +5802,16 @@
         }
       }
     },
+    "Einzelne wiederkehrende Ausgaben lassen sich hier von den Fixkosten ausschließen. Vorlagen mit eigenem Spartopf werden automatisch nicht doppelt gezählt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Individual recurring expenses can be excluded from fixed costs here. Templates assigned to their own savings pot are automatically skipped to avoid double-counting."
+          }
+        }
+      }
+    },
     "Emoji auswählen" : {
       "localizations" : {
         "en" : {
@@ -5893,6 +6026,16 @@
         }
       }
     },
+    "Ersatz-Stichtag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fallback Cutoff Day"
+          }
+        }
+      }
+    },
     "Erscheinungsbild" : {
       "localizations" : {
         "en" : {
@@ -6095,6 +6238,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Require Face ID"
+          }
+        }
+      }
+    },
+    "Fällig am %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due on %@"
+          }
+        }
+      }
+    },
+    "Fällig am %@ · Anteilig %lld/%lld von %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due on %1$@ · Prorated %2$lld/%3$lld of %4$@"
+          }
+        }
+      }
+    },
+    "Fällig am %@ · Anteilig von %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due on %1$@ · Prorated of %2$@"
           }
         }
       }
@@ -6318,6 +6491,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fixed costs tie up %@ of your spending"
+          }
+        }
+      }
+    },
+    "Fixkosten zurücklegen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Aside Fixed Costs"
           }
         }
       }
@@ -7074,6 +7257,16 @@
         }
       }
     },
+    "Haupt-Einnahme (automatisch)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primary Income (Automatic)"
+          }
+        }
+      }
+    },
     "Health App" : {
       "localizations" : {
         "en" : {
@@ -7215,6 +7408,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Icon rules"
+          }
+        }
+      }
+    },
+    "Ideal bei unregelmäßigen Einnahmen: reserviert alle Fixkosten, die innerhalb der nächsten Tage fällig werden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideal for irregular income: reserves all fixed costs due within the next days."
+          }
+        }
+      }
+    },
+    "Im Zeitraum reserviert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reserved in Period"
           }
         }
       }
@@ -7459,6 +7672,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yearly"
+          }
+        }
+      }
+    },
+    "Jede Einnahme" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Any Income"
           }
         }
       }
@@ -7956,6 +8179,26 @@
         }
       }
     },
+    "Keine offenen Abbuchungen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No upcoming debits"
+          }
+        }
+      }
+    },
+    "Keine offenen Abbuchungen in diesem Zeitraum." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No upcoming debits in this period."
+          }
+        }
+      }
+    },
     "Keine Rezepte" : {
       "localizations" : {
         "en" : {
@@ -7982,6 +8225,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No matches in your history or in Open Food Facts."
+          }
+        }
+      }
+    },
+    "Keine wiederkehrende Einnahme gefunden · Stichtag %lld. (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No recurring income found · Cutoff day %1$lld (%2$@)"
           }
         }
       }
@@ -8422,6 +8675,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add a booking below."
+          }
+        }
+      }
+    },
+    "Lege wiederkehrende Ausgaben wie Miete, Abos oder Versicherungen an, damit sie hier automatisch berücksichtigt werden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add recurring expenses such as rent, subscriptions, or insurance so they are automatically included here."
           }
         }
       }
@@ -9258,12 +9521,42 @@
         }
       }
     },
+    "Nächste %lld Tage (bis %@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next %1$lld days (until %2$@)"
+          }
+        }
+      }
+    },
     "Nächste Buchung: %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Next transaction: %@"
+          }
+        }
+      }
+    },
+    "Nächste Einnahme" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next Income"
+          }
+        }
+      }
+    },
+    "Nächste Tage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next Days"
           }
         }
       }
@@ -10178,6 +10471,16 @@
         }
       }
     },
+    "Orientiert an" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aligned With"
+          }
+        }
+      }
+    },
     "P" : {
       "localizations" : {
         "en" : {
@@ -10503,6 +10806,16 @@
         }
       }
     },
+    "Quartals- & Jahreskosten anteilig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prorate Quarterly & Annual Costs"
+          }
+        }
+      }
+    },
     "Quelle" : {
       "localizations" : {
         "en" : {
@@ -10550,6 +10863,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Order"
+          }
+        }
+      }
+    },
+    "Reserviert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reserved"
+          }
+        }
+      }
+    },
+    "Reserviert alle anstehenden Fixkosten bis zum Tag vor deiner nächsten Einnahme. Am Fälligkeitstag sinken Kontostand und Fixkosten gleichzeitig – dein verfügbarer Betrag springt nicht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reserves all upcoming fixed costs up to the day before your next income. On the due date, your account balance and fixed costs drop simultaneously – your available balance stays steady."
+          }
+        }
+      }
+    },
+    "Reserviert alle anstehenden Fixkosten bis zum Tag vor dem gewählten Stichtag im Monat." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reserves all upcoming fixed costs up to the day before the selected day of the month."
+          }
+        }
+      }
+    },
+    "Reserviert bis vor „%@“ am %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reserved until before “%1$@” on %2$@"
+          }
+        }
+      }
+    },
+    "Reserviert bis vor dem %lld. (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reserved until before day %1$lld (%2$@)"
           }
         }
       }
@@ -10787,6 +11150,16 @@
         }
       }
     },
+    "Seltene Abbuchungen wie Jahresversicherungen oder Quartalsbeiträge werden monatlich anteilig angespart." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Infrequent charges such as annual insurance or quarterly fees are set aside proportionally each month."
+          }
+        }
+      }
+    },
     "Sicherheit" : {
       "localizations" : {
         "en" : {
@@ -10868,6 +11241,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "While the list is open to anyone with the link, individual people cannot be invited."
+          }
+        }
+      }
+    },
+    "Solange keine wiederkehrende Einnahme angelegt ist, gilt der Ersatz-Stichtag. Sobald eine Einnahme wie Gehalt existiert, richtet sich der Zeitraum automatisch danach." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As long as no recurring income is set up, the fallback cutoff day is used. Once a recurring income such as salary exists, the period aligns with it automatically."
           }
         }
       }
@@ -11112,6 +11495,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Start page"
+          }
+        }
+      }
+    },
+    "Stichtag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cutoff Day"
           }
         }
       }
@@ -12207,6 +12600,16 @@
         }
       }
     },
+    "Wenn aktiviert, werden anstehende Fixkosten automatisch von „Verfügbar“ abgezogen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When enabled, upcoming fixed costs are automatically deducted from “Available”."
+          }
+        }
+      }
+    },
     "Wenn ich markiert werde" : {
       "localizations" : {
         "en" : {
@@ -12368,6 +12771,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recurring"
+          }
+        }
+      }
+    },
+    "Wiederkehrende Ausgaben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recurring Expenses"
           }
         }
       }
@@ -12651,6 +13064,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shows only transactions that have a receipt or invoice attached."
+          }
+        }
+      }
+    },
+    "Zeitfenster" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time Window"
           }
         }
       }

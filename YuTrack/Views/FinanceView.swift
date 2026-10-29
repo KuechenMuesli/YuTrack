@@ -212,6 +212,14 @@ struct FinanceView: View {
         aggregateStore.aggregates
     }
 
+    private var fixedCostsResult: FinanceFixedCostsCalculator.Result {
+        FinanceFixedCostsCalculator.calculate(
+            templates: recurringTransactions.map(\.fixedCostsTemplate),
+            configuration: accountStates.first?.fixedCostsConfiguration ?? .init(),
+            bookedOccurrenceKeys: aggregateStore.bookedRecurringOccurrenceKeys
+        )
+    }
+
     private var balanceSummary: FinanceAccountBalanceCalculator.Summary {
         FinanceAccountBalanceCalculator.summary(
             balanceOffset: accountStates.first?.balanceOffset ?? 0,
@@ -225,8 +233,13 @@ struct FinanceView: View {
                 )
             },
             totalTransactionsSum: aggregateStore.totalTransactionsSum,
-            potTransactionSums: aggregateStore.savingsPotTransactionSums
+            potTransactionSums: aggregateStore.savingsPotTransactionSums,
+            fixedCostsReserved: fixedCostsResult.totalReserved
         )
+    }
+
+    private var activeSavingsPotsCount: Int {
+        savingsPots.count + (balanceSummary.fixedCostsBalance > 0 ? 1 : 0)
     }
 
     private var displayedTotals: FinanceCategoryTotals {
@@ -723,11 +736,11 @@ struct FinanceView: View {
                 realBalance: balanceSummary.realBalance,
                 actualBalance: balanceSummary.actualBalance,
                 potsTotal: balanceSummary.totalPotsBalance,
-                potsCount: savingsPots.count,
+                potsCount: activeSavingsPotsCount,
                 onCorrectBalance: { showingBalanceCorrection = true }
             )
             FinanceSavingsPotLink(
-                potsCount: savingsPots.count,
+                potsCount: activeSavingsPotsCount,
                 potsTotal: balanceSummary.totalPotsBalance
             )
             FinanceBudgetLink()

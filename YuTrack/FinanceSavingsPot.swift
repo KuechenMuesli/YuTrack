@@ -29,16 +29,94 @@ final class FinanceSavingsPot {
 final class FinanceAccountState {
     var id: String = "singleton"
     var balanceOffset: Double = 0
+    var fixedCostsEnabled: Bool = true
+    var fixedCostsHorizonModeRaw: String = "nextIncome"
+    var fixedCostsCutoffDay: Int = 1
+    var fixedCostsRollingDays: Int = 30
+    var fixedCostsProrateLongIntervals: Bool = false
+    var fixedCostsIncomeSelectionRaw: String = ""
     var updatedAt: Date = Date()
 
     init(
         id: String = "singleton",
         balanceOffset: Double = 0,
+        fixedCostsEnabled: Bool = true,
+        fixedCostsHorizonModeRaw: String = "nextIncome",
+        fixedCostsCutoffDay: Int = 1,
+        fixedCostsRollingDays: Int = 30,
+        fixedCostsProrateLongIntervals: Bool = false,
+        fixedCostsIncomeSelectionRaw: String = "",
         updatedAt: Date = Date()
     ) {
         self.id = id
         self.balanceOffset = balanceOffset
+        self.fixedCostsEnabled = fixedCostsEnabled
+        self.fixedCostsHorizonModeRaw = fixedCostsHorizonModeRaw
+        self.fixedCostsCutoffDay = fixedCostsCutoffDay
+        self.fixedCostsRollingDays = fixedCostsRollingDays
+        self.fixedCostsProrateLongIntervals = fixedCostsProrateLongIntervals
+        self.fixedCostsIncomeSelectionRaw = fixedCostsIncomeSelectionRaw
         self.updatedAt = updatedAt
+    }
+
+    var fixedCostsConfiguration: FinanceFixedCostsCalculator.Configuration {
+        get {
+            FinanceFixedCostsCalculator.Configuration(
+                isEnabled: fixedCostsEnabled,
+                horizonMode: FinanceFixedCostsHorizonMode(rawValue: fixedCostsHorizonModeRaw) ?? .nextIncome,
+                cutoffDay: fixedCostsCutoffDay,
+                rollingDays: fixedCostsRollingDays,
+                prorateLongIntervals: fixedCostsProrateLongIntervals,
+                incomeSelection: FinanceFixedCostsIncomeSelection(rawValue: fixedCostsIncomeSelectionRaw)
+            )
+        }
+        set {
+            fixedCostsEnabled = newValue.isEnabled
+            fixedCostsHorizonModeRaw = newValue.horizonMode.rawValue
+            fixedCostsCutoffDay = min(max(newValue.cutoffDay, 1), 31)
+            fixedCostsRollingDays = min(max(newValue.rollingDays, 1), 365)
+            fixedCostsProrateLongIntervals = newValue.prorateLongIntervals
+            fixedCostsIncomeSelectionRaw = newValue.incomeSelection.rawValue
+        }
+    }
+}
+
+extension RecurringTransaction {
+    var fixedCostsTemplate: FinanceFixedCostsCalculator.Template {
+        FinanceFixedCostsCalculator.Template(
+            id: id,
+            title: title,
+            amount: amount,
+            category: category,
+            startDate: startDate,
+            intervalValue: intervalValue,
+            intervalUnit: FinanceFixedCostsCalculator.IntervalUnit(rawValue: intervalUnitRawValue) ?? .month,
+            isActive: isActive,
+            savingsPotID: savingsPotID,
+            isExcluded: excludedFromFixedCosts
+        )
+    }
+}
+
+extension Collection where Element == Transaction {
+    func futureBookedRecurringOccurrenceKeys(
+        after referenceDate: Date = Date(),
+        calendar: Calendar = .current
+    ) -> Set<String> {
+        let startOfToday = calendar.startOfDay(for: referenceDate)
+        var keys = Set<String>()
+        for transaction in self {
+            if let recurrenceID = transaction.recurrenceID, transaction.date > startOfToday {
+                keys.insert(
+                    FinanceFixedCostsCalculator.occurrenceKey(
+                        recurrenceID: recurrenceID,
+                        date: transaction.date,
+                        calendar: calendar
+                    )
+                )
+            }
+        }
+        return keys
     }
 }
 
@@ -73,6 +151,8 @@ nonisolated enum FinanceAccountBalanceCalculator {
         let actualBalance: Double
         let realBalance: Double
         let totalPotsBalance: Double
+        let manualPotsBalance: Double
+        let fixedCostsBalance: Double
         let totalTransactionsSum: Double
         let pots: [PotSummary]
 
@@ -80,6 +160,8 @@ nonisolated enum FinanceAccountBalanceCalculator {
             actualBalance: 0,
             realBalance: 0,
             totalPotsBalance: 0,
+            manualPotsBalance: 0,
+            fixedCostsBalance: 0,
             totalTransactionsSum: 0,
             pots: []
         )
@@ -97,7 +179,8 @@ nonisolated enum FinanceAccountBalanceCalculator {
         balanceOffset: Double,
         pots: [Pot],
         totalTransactionsSum: Double,
-        potTransactionSums: [UUID: Double]
+        potTransactionSums: [UUID: Double],
+        fixedCostsReserved: Double = 0
     ) -> Summary {
         let orderedPots = pots.sorted { lhs, rhs in
             if lhs.sortOrder != rhs.sortOrder { return lhs.sortOrder < rhs.sortOrder }
@@ -115,7 +198,9 @@ nonisolated enum FinanceAccountBalanceCalculator {
             )
         }
 
-        let totalPotsBalance = potSummaries.reduce(0) { $0 + $1.currentBalance }
+        let manualPotsBalance = potSummaries.reduce(0) { $0 + $1.currentBalance }
+        let fixedCostsBalance = max(0, fixedCostsReserved)
+        let totalPotsBalance = manualPotsBalance + fixedCostsBalance
         let actualBalance = balanceOffset + totalTransactionsSum
         let realBalance = actualBalance - totalPotsBalance
 
@@ -123,6 +208,8 @@ nonisolated enum FinanceAccountBalanceCalculator {
             actualBalance: actualBalance,
             realBalance: realBalance,
             totalPotsBalance: totalPotsBalance,
+            manualPotsBalance: manualPotsBalance,
+            fixedCostsBalance: fixedCostsBalance,
             totalTransactionsSum: totalTransactionsSum,
             pots: potSummaries
         )
@@ -131,7 +218,8 @@ nonisolated enum FinanceAccountBalanceCalculator {
     static func summary(
         balanceOffset: Double,
         pots: [Pot],
-        bookings: [Booking]
+        bookings: [Booking],
+        fixedCostsReserved: Double = 0
     ) -> Summary {
         var totalTransactionsSum = 0.0
         var potTransactionSums: [UUID: Double] = [:]
@@ -147,7 +235,8 @@ nonisolated enum FinanceAccountBalanceCalculator {
             balanceOffset: balanceOffset,
             pots: pots,
             totalTransactionsSum: totalTransactionsSum,
-            potTransactionSums: potTransactionSums
+            potTransactionSums: potTransactionSums,
+            fixedCostsReserved: fixedCostsReserved
         )
     }
 

@@ -20,6 +20,7 @@ class RecurringTransaction {
     // Kategorie auch. Wie bei `Transaction.tagsRaw` als eine Zeichenkette.
     var tagsRaw: String = ""
     var savingsPotID: UUID?
+    var excludedFromFixedCosts: Bool = false
     var createdAt: Date = Date()
     
     init(

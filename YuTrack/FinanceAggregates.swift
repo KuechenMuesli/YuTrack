@@ -604,6 +604,7 @@ final class FinanceAggregateStore {
     private(set) var matchingTransactionCount = 0
     private(set) var totalTransactionsSum: Double = 0
     private(set) var savingsPotTransactionSums: [UUID: Double] = [:]
+    private(set) var bookedRecurringOccurrenceKeys: Set<String> = []
 
     private var loadedFilter: FinanceTransactionFilter?
     private var loadedRevision = -1
@@ -648,6 +649,9 @@ final class FinanceAggregateStore {
 
         var totalSum = 0.0
         var potSums: [UUID: Double] = [:]
+        var bookedKeys: Set<String> = []
+        let calendar = Calendar.current
+        let startOfToday = calendar.startOfDay(for: Date())
         let descriptor = FetchDescriptor<Transaction>(predicate: #Predicate { !$0.needsReview })
 
         try? context.enumerate(descriptor, batchSize: 2000) { transaction in
@@ -655,10 +659,20 @@ final class FinanceAggregateStore {
             if let potID = transaction.savingsPotID {
                 potSums[potID, default: 0] += transaction.amount
             }
+            if let recurrenceID = transaction.recurrenceID, transaction.date > startOfToday {
+                bookedKeys.insert(
+                    FinanceFixedCostsCalculator.occurrenceKey(
+                        recurrenceID: recurrenceID,
+                        date: transaction.date,
+                        calendar: calendar
+                    )
+                )
+            }
         }
 
         totalTransactionsSum = totalSum
         savingsPotTransactionSums = potSums
+        bookedRecurringOccurrenceKeys = bookedKeys
     }
 
     func refresh(filter: FinanceTransactionFilter, interval: DateInterval, revision: Int, context: ModelContext) {

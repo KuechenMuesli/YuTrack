@@ -110,22 +110,41 @@ struct FinanceSavingsPotOverviewView: View {
     @Query(sort: \FinanceSavingsPot.sortOrder) private var pots: [FinanceSavingsPot]
     @Query private var accountStates: [FinanceAccountState]
     @Query(filter: #Predicate<Transaction> { !$0.needsReview }) private var transactions: [Transaction]
+    @Query(sort: \RecurringTransaction.createdAt, order: .reverse) private var recurringTransactions: [RecurringTransaction]
 
     @State private var showingNewPot = false
     @State private var showingBalanceCorrection = false
     @State private var transferRequest: FinanceSavingsPotTransferRequest?
     @State private var summary = FinanceAccountBalanceCalculator.Summary.empty
+    @State private var fixedCostsResult = FinanceFixedCostsCalculator.Result.empty()
 
     private var balanceOffset: Double {
         accountStates.first?.balanceOffset ?? 0
     }
 
-    private var recomputeKey: String {
-        let potPart = pots.map { "\($0.id)\($0.name)\($0.emoji)\($0.baseAmount)\($0.sortOrder)" }.joined()
-        return "\(balanceOffset)|\(transactions.count)|\(potPart)"
+    private var fixedCostsConfiguration: FinanceFixedCostsCalculator.Configuration {
+        accountStates.first?.fixedCostsConfiguration ?? .init()
     }
 
-    private func computeSummary() -> FinanceAccountBalanceCalculator.Summary {
+    private var recomputeKey: String {
+        let potPart = pots.map { "\($0.id)\($0.name)\($0.emoji)\($0.baseAmount)\($0.sortOrder)" }.joined()
+        let config = fixedCostsConfiguration
+        let configPart = "\(config.isEnabled)|\(config.horizonMode.rawValue)|\(config.cutoffDay)|\(config.rollingDays)|\(config.prorateLongIntervals)|\(config.incomeSelection.rawValue)"
+        let recurringPart = recurringTransactions.map {
+            "\($0.id)\($0.title)\($0.amount)\($0.category)\($0.startDate.timeIntervalSince1970)\($0.intervalValue)\($0.intervalUnitRawValue)\($0.isActive)\($0.savingsPotID?.uuidString ?? "")\($0.excludedFromFixedCosts)"
+        }.joined()
+        return "\(balanceOffset)|\(transactions.count)|\(potPart)|\(configPart)|\(recurringPart)"
+    }
+
+    private func computeFixedCosts() -> FinanceFixedCostsCalculator.Result {
+        FinanceFixedCostsCalculator.calculate(
+            templates: recurringTransactions.map(\.fixedCostsTemplate),
+            configuration: fixedCostsConfiguration,
+            bookedOccurrenceKeys: transactions.futureBookedRecurringOccurrenceKeys()
+        )
+    }
+
+    private func computeSummary(fixedCostsReserved: Double) -> FinanceAccountBalanceCalculator.Summary {
         FinanceAccountBalanceCalculator.summary(
             balanceOffset: balanceOffset,
             pots: pots.map {
@@ -142,8 +161,15 @@ struct FinanceSavingsPotOverviewView: View {
                     amount: $0.amount,
                     savingsPotID: $0.savingsPotID
                 )
-            }
+            },
+            fixedCostsReserved: fixedCostsReserved
         )
+    }
+
+    private func refreshCalculations() {
+        let fixedCosts = computeFixedCosts()
+        fixedCostsResult = fixedCosts
+        summary = computeSummary(fixedCostsReserved: fixedCosts.totalReserved)
     }
 
     var body: some View {
@@ -158,6 +184,13 @@ struct FinanceSavingsPotOverviewView: View {
                 Text("Übersicht")
             } footer: {
                 Text("Der Kontostand ist die Summe aus deinem verfügbaren Betrag und allen Spartöpfen.")
+            }
+
+            Section("Automatisch") {
+                FinanceFixedCostsOverviewRow(
+                    result: fixedCostsResult,
+                    theme: theme
+                )
             }
 
             if pots.isEmpty {
@@ -202,6 +235,9 @@ struct FinanceSavingsPotOverviewView: View {
         .navigationDestination(for: FinanceSavingsPot.self) { pot in
             FinanceSavingsPotDetailView(pot: pot)
         }
+        .navigationDestination(for: FinanceFixedCostsDestination.self) { _ in
+            FinanceFixedCostsDetailView()
+        }
         .sheet(isPresented: $showingNewPot) {
             FinanceSavingsPotEditorView(
                 pot: nil,
@@ -220,10 +256,10 @@ struct FinanceSavingsPotOverviewView: View {
             )
         }
         .task(id: recomputeKey) {
-            summary = computeSummary()
+            refreshCalculations()
         }
         .onAppear {
-            summary = computeSummary()
+            refreshCalculations()
         }
     }
 
@@ -234,7 +270,7 @@ struct FinanceSavingsPotOverviewView: View {
             pot.sortOrder = index
         }
         try? modelContext.save()
-        summary = computeSummary()
+        refreshCalculations()
         UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 0.8)
     }
 
@@ -244,7 +280,7 @@ struct FinanceSavingsPotOverviewView: View {
             FinanceSavingsPotCleaner.delete(pot, in: modelContext)
         }
         try? modelContext.save()
-        summary = computeSummary()
+        refreshCalculations()
     }
 }
 
@@ -380,6 +416,7 @@ struct FinanceSavingsPotDetailView: View {
     @Query(sort: \FinanceSavingsPot.sortOrder) private var allPots: [FinanceSavingsPot]
     @Query private var accountStates: [FinanceAccountState]
     @Query(filter: #Predicate<Transaction> { !$0.needsReview }) private var allTransactions: [Transaction]
+    @Query(sort: \RecurringTransaction.createdAt, order: .reverse) private var recurringTransactions: [RecurringTransaction]
 
     @State private var showingEditor = false
     @State private var showingAddBooking = false
@@ -406,7 +443,13 @@ struct FinanceSavingsPotDetailView: View {
     }
 
     private var summary: FinanceAccountBalanceCalculator.Summary {
-        FinanceAccountBalanceCalculator.summary(
+        let fixedCostsReserved = FinanceFixedCostsCalculator.calculate(
+            templates: recurringTransactions.map(\.fixedCostsTemplate),
+            configuration: accountStates.first?.fixedCostsConfiguration ?? .init(),
+            bookedOccurrenceKeys: allTransactions.futureBookedRecurringOccurrenceKeys()
+        ).totalReserved
+
+        return FinanceAccountBalanceCalculator.summary(
             balanceOffset: accountStates.first?.balanceOffset ?? 0,
             pots: allPots.map {
                 FinanceAccountBalanceCalculator.Pot(
@@ -422,7 +465,8 @@ struct FinanceSavingsPotDetailView: View {
                     amount: $0.amount,
                     savingsPotID: $0.savingsPotID
                 )
-            }
+            },
+            fixedCostsReserved: fixedCostsReserved
         )
     }
 

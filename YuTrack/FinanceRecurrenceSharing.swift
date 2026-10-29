@@ -48,10 +48,19 @@ enum FinanceRecurrencePropagator {
         guard !siblings.isEmpty else { return }
 
         let tagsRaw = transaction.tagsRaw
-        for sibling in siblings where sibling.tagsRaw != tagsRaw {
-            sibling.tagsRaw = tagsRaw
+        let savingsPotID = transaction.savingsPotID
+        for sibling in siblings {
+            if sibling.tagsRaw != tagsRaw {
+                sibling.tagsRaw = tagsRaw
+            }
+            if sibling.savingsPotID != savingsPotID {
+                sibling.savingsPotID = savingsPotID
+            }
         }
-        template(of: recurrenceID, in: modelContext)?.tagsRaw = tagsRaw
+        if let template = template(of: recurrenceID, in: modelContext) {
+            template.tagsRaw = tagsRaw
+            template.savingsPotID = savingsPotID
+        }
 
         shareReceipts(among: siblings, in: modelContext)
     }
@@ -79,6 +88,7 @@ enum FinanceRecurrencePropagator {
         in modelContext: ModelContext
     ) {
         transaction.tagsRaw = template.tagsRaw
+        transaction.savingsPotID = template.savingsPotID
         shareReceipts(among: siblings + [transaction], in: modelContext)
     }
 

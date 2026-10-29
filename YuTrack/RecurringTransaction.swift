@@ -19,6 +19,7 @@ class RecurringTransaction {
     // wiederkehrt. Eine neu angelegte Instanz bekommt sie deshalb von hier -- wie Titel und
     // Kategorie auch. Wie bei `Transaction.tagsRaw` als eine Zeichenkette.
     var tagsRaw: String = ""
+    var savingsPotID: UUID?
     var createdAt: Date = Date()
     
     init(

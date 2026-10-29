@@ -8,6 +8,7 @@ struct TransactionDraft: Equatable {
     var date: Date = Date()
     var notes: String = ""
     var categoryName: String?
+    var savingsPotID: UUID?
     var attachments: [PendingReceiptAttachment] = []
 
     static func == (lhs: TransactionDraft, rhs: TransactionDraft) -> Bool {
@@ -17,6 +18,7 @@ struct TransactionDraft: Equatable {
             && lhs.date == rhs.date
             && lhs.notes == rhs.notes
             && lhs.categoryName == rhs.categoryName
+            && lhs.savingsPotID == rhs.savingsPotID
             && lhs.attachments.map(\.id) == rhs.attachments.map(\.id)
     }
 }
@@ -100,6 +102,7 @@ struct TransactionComposerView: View {
         } else if let prefill {
             draft.title = prefill.title
             draft.categoryName = prefill.categoryName
+            draft.savingsPotID = prefill.savingsPotID
         }
         return draft
     }

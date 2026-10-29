@@ -12,6 +12,7 @@ struct FinanceBudgetDetailView: View {
     @Bindable var budget: FinanceBudget
 
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
+    @Query(sort: \FinanceSavingsPot.sortOrder) private var savingsPots: [FinanceSavingsPot]
     @Query private var expenses: [Transaction]
     @Environment(\.appTheme) private var theme: AppTheme
     // Nur die aelteste Buchung, nicht der ganze Bestand: `fetchLimit` haelt das billig.
@@ -159,6 +160,7 @@ struct FinanceBudgetDetailView: View {
                                 FinanceTransactionRow(
                                     transaction: transaction,
                                     categories: categories,
+                                    savingsPots: savingsPots,
                                     onOpenReceipts: { openReceipts(for: transaction) }
                                 )
                             }

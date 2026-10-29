@@ -706,6 +706,17 @@
         }
       }
     },
+    "%lld Einträge" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld entries"
+          }
+        }
+      }
+    },
     "%lld Einträge gelöscht." : {
       "localizations" : {
         "en" : {
@@ -1014,6 +1025,16 @@
     "•" : {
       "shouldTranslate" : false
     },
+    "+ Guthaben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ Positive"
+          }
+        }
+      }
+    },
     "+ Neue Portion..." : {
       "localizations" : {
         "en" : {
@@ -1033,6 +1054,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "+%lld more"
+          }
+        }
+      }
+    },
+    "− Im Minus" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "− Negative"
           }
         }
       }
@@ -1070,6 +1101,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 transaction"
+          }
+        }
+      }
+    },
+    "1 Eintrag" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 entry"
           }
         }
       }
@@ -1358,6 +1400,16 @@
         }
       }
     },
+    "Abheben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdraw"
+          }
+        }
+      }
+    },
     "Abmelden" : {
       "localizations" : {
         "en" : {
@@ -1442,6 +1494,9 @@
         }
       }
     },
+    "Aktion" : {
+
+    },
     "Aktionen" : {
       "localizations" : {
         "en" : {
@@ -1468,6 +1523,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Activity"
+          }
+        }
+      }
+    },
+    "Aktueller Stand" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current Balance"
           }
         }
       }
@@ -1537,6 +1602,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Permanently delete all %lld transactions?"
+          }
+        }
+      }
+    },
+    "Alle %lld Einträge endgültig löschen?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanently delete all %lld entries?"
           }
         }
       }
@@ -1874,6 +1950,17 @@
         }
       }
     },
+    "Anstößig oder beleidigend" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offensive or abusive"
+          }
+        }
+      }
+    },
     "Anteil als Prozentsatz" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2194,6 +2281,16 @@
         }
       }
     },
+    "Aus Spartopf" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From Savings Pot"
+          }
+        }
+      }
+    },
     "Ausgabe" : {
       "localizations" : {
         "en" : {
@@ -2347,12 +2444,33 @@
         }
       }
     },
+    "Auto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Car"
+          }
+        }
+      }
+    },
     "Automatisch zugeordnet – bitte prüfen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mapped automatically – please check"
+          }
+        }
+      }
+    },
+    "Autor blockieren" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block author"
           }
         }
       }
@@ -2440,6 +2558,26 @@
         }
       }
     },
+    "Beim Abheben wandert der Betrag aus diesem Spartopf zurück nach „Verfügbar“. Dein Kontostand bleibt gleich." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdrawing moves this amount from this savings pot back to “Available”. Your account balance stays the same."
+          }
+        }
+      }
+    },
+    "Beim Einzahlen wandert der Betrag aus „Verfügbar“ in diesen Spartopf. Dein Kontostand bleibt gleich." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depositing moves this amount from “Available” into this savings pot. Your account balance stays the same."
+          }
+        }
+      }
+    },
     "Beiträge" : {
       "localizations" : {
         "en" : {
@@ -2507,6 +2645,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Receipt unreadable"
+          }
+        }
+      }
+    },
+    "Beleg teilen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share receipt"
           }
         }
       }
@@ -2595,6 +2744,16 @@
         }
       }
     },
+    "Berechnung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculation"
+          }
+        }
+      }
+    },
     "Berechtigung" : {
       "localizations" : {
         "en" : {
@@ -2652,6 +2811,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove amount"
+          }
+        }
+      }
+    },
+    "Betrag im Spartopf" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount in Savings Pot"
           }
         }
       }
@@ -2727,6 +2896,17 @@
         }
       }
     },
+    "Blockieren" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block"
+          }
+        }
+      }
+    },
     "Bon hinzufügen?" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2764,6 +2944,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edit transaction"
+          }
+        }
+      }
+    },
+    "Buchung für diesen Spartopf erfassen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Transaction for This Pot"
           }
         }
       }
@@ -2806,6 +2996,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transactions created"
+          }
+        }
+      }
+    },
+    "Buchungen aus Wallet tragen das Schlagwort „Wallet“ und stehen oben in den Finanzen unter „Zu prüfen“. Die Kapsel darunter übernimmt sie so; wer sie öffnet und speichert, lehrt die Kategorie für diesen Händler." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions from Wallet carry the tag “Wallet” and sit at the top of Finances under “To review”. The capsule below keeps one as is; opening and saving it teaches the category for that merchant."
           }
         }
       }
@@ -3184,6 +3385,17 @@
         }
       }
     },
+    "Das Layout verschwindet sofort aus deiner Ansicht. Gemeldete Layouts werden geprüft; ab drei Meldungen sind sie für alle ausgeblendet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The layout disappears from your view immediately. Reported layouts are reviewed; after three reports they are hidden for everyone."
+          }
+        }
+      }
+    },
     "Das Passwort braucht mindestens 6 Zeichen." : {
       "localizations" : {
         "en" : {
@@ -3230,6 +3442,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Data import"
+          }
+        }
+      }
+    },
+    "Datenschutzerklärung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy Policy"
           }
         }
       }
@@ -3440,6 +3663,16 @@
         }
       }
     },
+    "Der Betrag im Spartopf wird vom Kontostand abgezogen, damit unter „Verfügbar“ nur das frei nutzbare Geld steht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The amount in the savings pot is subtracted from your account balance so “Available” only shows what is free to spend."
+          }
+        }
+      }
+    },
     "Der Betrag kommt in die Kasse der Gruppe und wird in deinem Konto als Ausgabe gebucht." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3519,6 +3752,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The purchase is waiting for approval. Pro will be unlocked as soon as it's granted."
+          }
+        }
+      }
+    },
+    "Der Kontostand entspricht dem Geld auf der Bank (Verfügbar + Spartöpfe). Eine Korrektur passt standardmäßig deinen verfügbaren Betrag an." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account balance matches the money in your bank account (Available + Savings Pots). Adjusting it updates your available amount by default."
+          }
+        }
+      }
+    },
+    "Der Kontostand ist die Summe aus deinem verfügbaren Betrag und allen Spartöpfen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account balance is the sum of your available amount and all savings pots."
           }
         }
       }
@@ -4190,6 +4443,26 @@
         }
       }
     },
+    "Diese Ausgabe wird vom gewählten Spartopf abgezogen. Dein verfügbarer Betrag bleibt unverändert." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This expense is deducted from the selected savings pot. Your available amount remains unchanged."
+          }
+        }
+      }
+    },
+    "Diese Einnahme wird in den gewählten Spartopf eingezahlt. Dein verfügbarer Betrag bleibt unverändert." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This income is deposited into the selected savings pot. Your available amount remains unchanged."
+          }
+        }
+      }
+    },
     "Diese Gruppe wurde dir nur zum Lesen freigegeben." : {
       "localizations" : {
         "en" : {
@@ -4237,6 +4510,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This list was shared with you for reading only."
+          }
+        }
+      }
+    },
+    "Diese Person blockieren?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block this person?"
           }
         }
       }
@@ -4561,6 +4845,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You will no longer see the list. For everyone else it stays unchanged."
+          }
+        }
+      }
+    },
+    "Du siehst keine Layouts dieser Person mehr. Deine gespeicherten Kopien bleiben." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You won't see layouts from this person anymore. Your saved copies remain."
           }
         }
       }
@@ -5242,6 +5537,16 @@
         }
       }
     },
+    "Einlagen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deposits"
+          }
+        }
+      }
+    },
     "Einmal tippen zeigt nur diese Buchungen, nochmal tippen schließt sie aus." : {
       "localizations" : {
         "en" : {
@@ -5339,6 +5644,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entries"
+          }
+        }
+      }
+    },
+    "Einzahlen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deposit"
           }
         }
       }
@@ -5729,6 +6044,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "about %@ per week"
+          }
+        }
+      }
+    },
+    "Etwas anderes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Something else"
           }
         }
       }
@@ -6342,6 +6668,28 @@
         }
       }
     },
+    "Gelöschte Einträge bleiben hier 30 Tage und lassen sich zurückholen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted entries stay here for 30 days and can be brought back."
+          }
+        }
+      }
+    },
+    "Gelöschte Einträge bleiben hier 30 Tage und lassen sich zurückholen. Nach rechts wischen holt zurück, nach links entfernt endgültig." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted entries stay here for 30 days and can be brought back. Swipe right to restore, left to delete permanently."
+          }
+        }
+      }
+    },
     "Gemeinsam einkaufen" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6395,6 +6743,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Estimated expenditure: %lld kcal from fully logged days (%@) and weight history."
+          }
+        }
+      }
+    },
+    "Geschenke" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gifts"
           }
         }
       }
@@ -7033,6 +7391,27 @@
         }
       }
     },
+    "In Spartopf" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Into Savings Pot"
+          }
+        }
+      }
+    },
+    "Irreführend oder unbrauchbar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misleading or unusable"
+          }
+        }
+      }
+    },
     "Ist Einnahme" : {
       "localizations" : {
         "en" : {
@@ -7080,6 +7459,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yearly"
+          }
+        }
+      }
+    },
+    "Jede Zahlung mit Apple Pay am Terminal wird von selbst zur Buchung – ohne die App zu öffnen. Die Kategorie merkt sich YuTrack je Händler; die erste Buchung eines Händlers landet in „Sonstiges“ und steht oben in den Finanzen unter „Zu prüfen“." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every Apple Pay payment at a terminal becomes a transaction on its own – without opening the app. YuTrack remembers the category per merchant; a merchant's first transaction goes to “Other” and sits at the top of Finances under “To review”."
           }
         }
       }
@@ -7576,6 +7966,16 @@
         }
       }
     },
+    "Keine Spartöpfe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Savings Pots"
+          }
+        }
+      }
+    },
     "Keine Treffer im Verlauf oder in Open Food Facts." : {
       "localizations" : {
         "en" : {
@@ -7592,6 +7992,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No recurring transactions"
+          }
+        }
+      }
+    },
+    "Keiner" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
           }
         }
       }
@@ -7658,6 +8068,36 @@
         }
       }
     },
+    "Kontostand" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account Balance"
+          }
+        }
+      }
+    },
+    "Kontostand korrigieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adjust Balance"
+          }
+        }
+      }
+    },
+    "Kontostand:" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account Balance:"
+          }
+        }
+      }
+    },
     "Kopiert" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7685,6 +8125,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Physical work or training twice a day"
+          }
+        }
+      }
+    },
+    "Korrektur" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adjustment"
+          }
+        }
+      }
+    },
+    "Korrigieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adjust"
           }
         }
       }
@@ -7804,6 +8264,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Layout cannot be deleted"
+          }
+        }
+      }
+    },
+    "Layout melden" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report layout"
           }
         }
       }
@@ -7930,6 +8401,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add an expense or deposit into the pot."
+          }
+        }
+      }
+    },
+    "Lege Spartöpfe wie „Urlaub“ oder „Rücklagen“ an, um Geld vom verfügbaren Betrag zurückzulegen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create savings pots like “Vacation” or “Reserves” to set money aside from your available balance."
           }
         }
       }
@@ -8807,6 +9288,16 @@
         }
       }
     },
+    "Name (z. B. Urlaub, Rücklagen)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name (e.g. Vacation, Reserves)"
+          }
+        }
+      }
+    },
     "Name (z.B. Stück)" : {
       "localizations" : {
         "en" : {
@@ -8959,6 +9450,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Create a new code"
+          }
+        }
+      }
+    },
+    "Neuer Spartopf" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Savings Pot"
           }
         }
       }
@@ -10154,6 +10655,16 @@
         }
       }
     },
+    "Rücklagen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reserves"
+          }
+        }
+      }
+    },
     "Saldo" : {
       "localizations" : {
         "en" : {
@@ -10392,12 +10903,83 @@
         }
       }
     },
+    "Spam oder Werbung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spam or advertising"
+          }
+        }
+      }
+    },
     "Sparquote" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Savings rate"
+          }
+        }
+      }
+    },
+    "Spartopf" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Savings Pot"
+          }
+        }
+      }
+    },
+    "Spartopf bearbeiten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Savings Pot"
+          }
+        }
+      }
+    },
+    "Spartopf hinzufügen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Savings Pot"
+          }
+        }
+      }
+    },
+    "Spartopf löschen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Savings Pot"
+          }
+        }
+      }
+    },
+    "Spartöpfe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Savings Pots"
+          }
+        }
+      }
+    },
+    "Spartöpfe:" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Savings Pots:"
           }
         }
       }
@@ -10970,6 +11552,9 @@
         }
       }
     },
+    "Übersicht" : {
+
+    },
     "Übertragen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11098,6 +11683,16 @@
     "Untere Grenze" : {
 
     },
+    "Urlaub" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vacation"
+          }
+        }
+      }
+    },
     "US" : {
       "localizations" : {
         "en" : {
@@ -11144,6 +11739,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Consumed"
+          }
+        }
+      }
+    },
+    "Verfügbar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available"
+          }
+        }
+      }
+    },
+    "Verfügbar danach" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available After"
           }
         }
       }
@@ -11395,6 +12010,16 @@
         }
       }
     },
+    "Vorschau" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview"
+          }
+        }
+      }
+    },
     "Vorschläge" : {
       "localizations" : {
         "en" : {
@@ -11422,6 +12047,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pick a section on the left."
+          }
+        }
+      }
+    },
+    "Warum meldest du dieses Layout?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why are you reporting this layout?"
           }
         }
       }
@@ -12130,6 +12766,28 @@
         }
       }
     },
+    "Zu prüfen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To review"
+          }
+        }
+      }
+    },
+    "Zu prüfen: %@ – so übernehmen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To review: %@ – keep as is"
+          }
+        }
+      }
+    },
     "Zu prüfende Buchungen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12348,248 +13006,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingredients"
-          }
-        }
-      }
-    },
-    "Zu prüfen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "To review"
-          }
-        }
-      }
-    },
-    "Zu prüfen: %@ – so übernehmen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "To review: %@ – keep as is"
-          }
-        }
-      }
-    },
-    "Buchungen aus Wallet tragen das Schlagwort „Wallet“ und stehen oben in den Finanzen unter „Zu prüfen“. Die Kapsel darunter übernimmt sie so; wer sie öffnet und speichert, lehrt die Kategorie für diesen Händler." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transactions from Wallet carry the tag “Wallet” and sit at the top of Finances under “To review”. The capsule below keeps one as is; opening and saving it teaches the category for that merchant."
-          }
-        }
-      }
-    },
-    "Jede Zahlung mit Apple Pay am Terminal wird von selbst zur Buchung – ohne die App zu öffnen. Die Kategorie merkt sich YuTrack je Händler; die erste Buchung eines Händlers landet in „Sonstiges“ und steht oben in den Finanzen unter „Zu prüfen“." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Every Apple Pay payment at a terminal becomes a transaction on its own – without opening the app. YuTrack remembers the category per merchant; a merchant's first transaction goes to “Other” and sits at the top of Finances under “To review”."
-          }
-        }
-      }
-    },
-    "1 Eintrag" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 entry"
-          }
-        }
-      }
-    },
-    "%lld Einträge" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld entries"
-          }
-        }
-      }
-    },
-    "Gelöschte Einträge bleiben hier 30 Tage und lassen sich zurückholen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deleted entries stay here for 30 days and can be brought back."
-          }
-        }
-      }
-    },
-    "Gelöschte Einträge bleiben hier 30 Tage und lassen sich zurückholen. Nach rechts wischen holt zurück, nach links entfernt endgültig." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deleted entries stay here for 30 days and can be brought back. Swipe right to restore, left to delete permanently."
-          }
-        }
-      }
-    },
-    "Alle %lld Einträge endgültig löschen?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Permanently delete all %lld entries?"
-          }
-        }
-      }
-    },
-    "Beleg teilen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Share receipt"
-          }
-        }
-      }
-    },
-    "Layout melden" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Report layout"
-          }
-        }
-      }
-    },
-    "Autor blockieren" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Block author"
-          }
-        }
-      }
-    },
-    "Warum meldest du dieses Layout?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Why are you reporting this layout?"
-          }
-        }
-      }
-    },
-    "Das Layout verschwindet sofort aus deiner Ansicht. Gemeldete Layouts werden geprüft; ab drei Meldungen sind sie für alle ausgeblendet." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The layout disappears from your view immediately. Reported layouts are reviewed; after three reports they are hidden for everyone."
-          }
-        }
-      }
-    },
-    "Blockieren" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Block"
-          }
-        }
-      }
-    },
-    "Du siehst keine Layouts dieser Person mehr. Deine gespeicherten Kopien bleiben." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You won't see layouts from this person anymore. Your saved copies remain."
-          }
-        }
-      }
-    },
-    "Anstößig oder beleidigend" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Offensive or abusive"
-          }
-        }
-      }
-    },
-    "Spam oder Werbung" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spam or advertising"
-          }
-        }
-      }
-    },
-    "Irreführend oder unbrauchbar" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Misleading or unusable"
-          }
-        }
-      }
-    },
-    "Etwas anderes" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Something else"
-          }
-        }
-      }
-    },
-    "Diese Person blockieren?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Block this person?"
-          }
-        }
-      }
-    },
-    "Datenschutzerklärung" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Privacy Policy"
           }
         }
       }

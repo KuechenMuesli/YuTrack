@@ -55,6 +55,8 @@ enum YuTrackModelContainer {
         TransactionCategory.self,
         RecurringTransaction.self,
         FinanceBudget.self,
+        FinanceSavingsPot.self,
+        FinanceAccountState.self,
         FinanceGroup.self,
         FinanceGroupTransaction.self,
         FinanceGroupShare.self,

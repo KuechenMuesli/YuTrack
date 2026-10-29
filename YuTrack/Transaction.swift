@@ -15,6 +15,7 @@ class Transaction {
 	// Der Anteil an einer Gruppenausgabe, aus dem diese Buchung entstand -- siehe
 	// `FinanceGroupMirror`. Sie folgt ihm und verschwindet mit ihm.
 	var groupShareID: UUID?
+	var savingsPotID: UUID?
 	// Von aussen angelegt (Wallet-Automation) und noch nicht angesehen. Bewusst nur lokal: der
 	// Fingerabdruck des Abgleichs kennt das Feld nicht, und wer es dort aufnimmt, muss beide
 	// Seiten anfassen.

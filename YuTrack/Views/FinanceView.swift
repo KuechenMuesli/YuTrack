@@ -29,6 +29,8 @@ struct FinanceView: View {
     @State private var navigationPath = NavigationPath()
 
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
+    @Query(sort: \FinanceSavingsPot.sortOrder) private var savingsPots: [FinanceSavingsPot]
+    @Query private var accountStates: [FinanceAccountState]
     // Angeboten wird im Filter, was schon vergeben ist -- ein Filter auf ein Schlagwort, das
     // keine Buchung traegt, zeigte nie etwas.
     @Query(filter: #Predicate<Transaction> { $0.tagsRaw != "" }) private var taggedTransactions: [Transaction]
@@ -39,6 +41,7 @@ struct FinanceView: View {
     
     
     @State private var showingAddSheet = false
+    @State private var showingBalanceCorrection = false
     @State private var editingTransaction: Transaction?
     @State private var shownReceipts: ReceiptViewerRequest?
     @State private var selectedPeriod: FinancePeriod = .last30Days
@@ -209,6 +212,23 @@ struct FinanceView: View {
         aggregateStore.aggregates
     }
 
+    private var balanceSummary: FinanceAccountBalanceCalculator.Summary {
+        FinanceAccountBalanceCalculator.summary(
+            balanceOffset: accountStates.first?.balanceOffset ?? 0,
+            pots: savingsPots.map {
+                FinanceAccountBalanceCalculator.Pot(
+                    id: $0.id,
+                    name: $0.name,
+                    emoji: $0.emoji,
+                    baseAmount: $0.baseAmount,
+                    sortOrder: $0.sortOrder
+                )
+            },
+            totalTransactionsSum: aggregateStore.totalTransactionsSum,
+            potTransactionSums: aggregateStore.savingsPotTransactionSums
+        )
+    }
+
     private var displayedTotals: FinanceCategoryTotals {
         aggregates.totals(for: selectedCategory)
     }
@@ -345,6 +365,9 @@ struct FinanceView: View {
             .navigationDestination(for: FinanceBudgetDestination.self) { _ in
                 FinanceBudgetOverviewView()
             }
+            .navigationDestination(for: FinanceSavingsPotDestination.self) { _ in
+                FinanceSavingsPotOverviewView()
+            }
             .navigationDestination(for: FinanceGroupDestination.self) { destination in
                 FinanceGroupDestinationView(destination: destination)
             }
@@ -360,6 +383,9 @@ struct FinanceView: View {
             .safeAreaInset(edge: .bottom) { financeActionBar }
             .sheet(isPresented: $showingAddSheet, onDismiss: persistChanges) {
                 TransactionComposerView()
+            }
+            .sheet(isPresented: $showingBalanceCorrection, onDismiss: persistChanges) {
+                FinanceBalanceCorrectionSheet(summary: balanceSummary)
             }
             .receiptCapture(requestedSource: $requestedReceiptSource, onCompletion: persistChanges)
             .onChange(of: requestsAddTransaction, initial: true) { _, isRequested in
@@ -396,6 +422,7 @@ struct FinanceView: View {
             .task(id: refreshKey) {
                 MainThreadCost.measure("Finanz-Aggregate") {
                     aggregateStore.refreshEarliestTransactionDate(revision: dataRevision, context: modelContext)
+                    aggregateStore.refreshAccountBalances(revision: dataRevision, context: modelContext)
                     aggregateStore.refresh(
                         filter: chartFilter,
                         interval: activeInterval,
@@ -692,6 +719,17 @@ struct FinanceView: View {
     @ViewBuilder
     private var overviewSections: some View {
         Section {
+            FinanceAccountBalanceOverviewRow(
+                realBalance: balanceSummary.realBalance,
+                actualBalance: balanceSummary.actualBalance,
+                potsTotal: balanceSummary.totalPotsBalance,
+                potsCount: savingsPots.count,
+                onCorrectBalance: { showingBalanceCorrection = true }
+            )
+            FinanceSavingsPotLink(
+                potsCount: savingsPots.count,
+                potsTotal: balanceSummary.totalPotsBalance
+            )
             FinanceBudgetLink()
             FinanceGroupLink()
             FinanceGroupPinnedRows()
@@ -739,6 +777,7 @@ struct FinanceView: View {
                         FinanceTransactionRow(
                             transaction: transaction,
                             categories: categories,
+                            savingsPots: savingsPots,
                             onOpenReceipts: { showReceipts(for: transaction) },
                             onConfirmReview: { confirmReview(of: transaction) }
                         )
@@ -800,6 +839,7 @@ struct FinanceView: View {
                 limit: visibleLimit,
                 sort: transactionSort,
                 categories: categories,
+                savingsPots: savingsPots,
                 onSelect: { editingTransaction = $0 },
                 onOpenReceipts: showReceipts(for:),
                 onDelete: deleteTransactions,
@@ -2136,6 +2176,7 @@ private struct FinanceTransactionRows<Header: View>: View {
     let limit: Int
     let sort: FinanceTransactionSort
     let categories: [TransactionCategory]
+    let savingsPots: [FinanceSavingsPot]
     let onSelect: (Transaction) -> Void
     let onOpenReceipts: (Transaction) -> Void
     let onDelete: ([Transaction]) -> Void
@@ -2148,6 +2189,7 @@ private struct FinanceTransactionRows<Header: View>: View {
         limit: Int,
         sort: FinanceTransactionSort,
         categories: [TransactionCategory],
+        savingsPots: [FinanceSavingsPot],
         onSelect: @escaping (Transaction) -> Void,
         onOpenReceipts: @escaping (Transaction) -> Void,
         onDelete: @escaping ([Transaction]) -> Void,
@@ -2159,6 +2201,7 @@ private struct FinanceTransactionRows<Header: View>: View {
         self.limit = limit
         self.sort = sort
         self.categories = categories
+        self.savingsPots = savingsPots
         self.onSelect = onSelect
         self.onOpenReceipts = onOpenReceipts
         self.onDelete = onDelete
@@ -2233,6 +2276,7 @@ private struct FinanceTransactionRows<Header: View>: View {
                 FinanceTransactionRow(
                     transaction: transaction,
                     categories: categories,
+                    savingsPots: savingsPots,
                     onOpenReceipts: { onOpenReceipts(transaction) }
                 )
             }
@@ -2342,6 +2386,7 @@ struct FinanceTransactionRow: View {
     @Environment(\.appTheme) private var theme: AppTheme
     let transaction: Transaction
     let categories: [TransactionCategory]
+    var savingsPots: [FinanceSavingsPot] = []
     let onOpenReceipts: () -> Void
     // Gesetzt nur in der angepinnten "Zu prüfen"-Liste: dann steht unter der Buchung die Kapsel,
     // die sie mit einem Tipp bestaetigt -- dasselbe Bild wie "Offen" in der Gruppe.
@@ -2350,6 +2395,11 @@ struct FinanceTransactionRow: View {
     
     private var emoji: String {
         categories.first(where: { $0.name == transaction.category })?.emoji ?? "💰"
+    }
+
+    private var savingsPot: FinanceSavingsPot? {
+        guard let potID = transaction.savingsPotID else { return nil }
+        return savingsPots.first { $0.id == potID }
     }
 
     private var receiptCount: Int {
@@ -2401,9 +2451,18 @@ struct FinanceTransactionRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(transaction.title)
                     .font(.headline)
-                Text(transaction.date.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat)))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    Text(transaction.date.formatted(DateDisplay.styled(.dateTime.day().month().year(), format: dateDisplayFormat)))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    if let savingsPot {
+                        Text(verbatim: "· \(savingsPot.emoji.isEmpty ? "🐷" : savingsPot.emoji) \(savingsPot.name)")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(theme.primaryAccent)
+                            .lineLimit(1)
+                    }
+                }
 
                 if !trimmedNotes.isEmpty {
                     Text(trimmedNotes)
@@ -2883,9 +2942,10 @@ final class FinanceForecastStore {
             ?? Date.distantPast
 
         let all = (try? context.fetch(FetchDescriptor<Transaction>())) ?? []
+        let balanceOffset = ((try? context.fetch(FetchDescriptor<FinanceAccountState>())) ?? []).first?.balanceOffset ?? 0
         // Der Startwert ist der **ganze** Bestand, nicht der des gewaehlten Zeitraums: prognostiziert
         // wird der Kontostand, und der kennt keinen Filter.
-        let startingBalance = all.reduce(0) { $0 + $1.amount }
+        let startingBalance = balanceOffset + all.reduce(0) { $0 + $1.amount }
 
         let history = all
             .filter { $0.date >= windowStart }

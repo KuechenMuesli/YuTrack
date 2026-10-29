@@ -602,10 +602,13 @@ final class FinanceAggregateStore {
     private(set) var earliestTransactionDate: Date?
     private(set) var hasLoaded = false
     private(set) var matchingTransactionCount = 0
+    private(set) var totalTransactionsSum: Double = 0
+    private(set) var savingsPotTransactionSums: [UUID: Double] = [:]
 
     private var loadedFilter: FinanceTransactionFilter?
     private var loadedRevision = -1
     private var loadedEarliestRevision = -1
+    private var loadedBalanceRevision = -1
     private var countedFilter: FinanceTransactionFilter?
     private var countedRevision = -1
     private(set) var regularTitles: Set<String> = []
@@ -637,6 +640,25 @@ final class FinanceAggregateStore {
         var descriptor = FetchDescriptor<Transaction>(sortBy: [SortDescriptor(\Transaction.date, order: .forward)])
         descriptor.fetchLimit = 1
         earliestTransactionDate = (try? context.fetch(descriptor))?.first?.date
+    }
+
+    func refreshAccountBalances(revision: Int, context: ModelContext) {
+        guard loadedBalanceRevision != revision else { return }
+        loadedBalanceRevision = revision
+
+        var totalSum = 0.0
+        var potSums: [UUID: Double] = [:]
+        let descriptor = FetchDescriptor<Transaction>(predicate: #Predicate { !$0.needsReview })
+
+        try? context.enumerate(descriptor, batchSize: 2000) { transaction in
+            totalSum += transaction.amount
+            if let potID = transaction.savingsPotID {
+                potSums[potID, default: 0] += transaction.amount
+            }
+        }
+
+        totalTransactionsSum = totalSum
+        savingsPotTransactionSums = potSums
     }
 
     func refresh(filter: FinanceTransactionFilter, interval: DateInterval, revision: Int, context: ModelContext) {

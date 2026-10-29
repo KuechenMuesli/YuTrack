@@ -83,6 +83,7 @@ nonisolated struct FinanceTrashSnapshot: Codable, Sendable {
         var notes: String
         var tagsRaw: String
         var groupShareID: UUID?
+        var savingsPotID: UUID?
         var attachments: [Attachment]
     }
 
@@ -120,6 +121,7 @@ enum FinanceTrash {
             notes: transaction.notes,
             tagsRaw: transaction.tagsRaw,
             groupShareID: transaction.groupShareID,
+            savingsPotID: transaction.savingsPotID,
             attachments: transaction.attachments.map {
                 FinanceTrashSnapshot.Attachment(
                     id: $0.id, fileName: $0.fileName, typeIdentifier: $0.typeIdentifier,
@@ -199,6 +201,7 @@ enum FinanceTrash {
             transaction.id = own.id
             transaction.tagsRaw = own.tagsRaw
             transaction.groupShareID = own.groupShareID
+            transaction.savingsPotID = own.savingsPotID
             context.insert(transaction)
             for saved in own.attachments {
                 let attachment = TransactionAttachment(

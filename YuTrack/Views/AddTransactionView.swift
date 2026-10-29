@@ -8,6 +8,7 @@ struct AddTransactionView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \TransactionCategory.sortOrder) private var categories: [TransactionCategory]
+    @Query(sort: \FinanceSavingsPot.sortOrder) private var savingsPots: [FinanceSavingsPot]
     @Query private var transactions: [Transaction]
     @Query private var recurringTransactions: [RecurringTransaction]
     @Environment(\.appTheme) private var theme: AppTheme
@@ -17,6 +18,7 @@ struct AddTransactionView: View {
     @State private var title: String
     @State private var date: Date
     @State private var selectedCategory: TransactionCategory?
+    @State private var selectedSavingsPotID: UUID?
     @State private var transactionType: TransactionType
     @State private var isRecurring: Bool
     @State private var recurrencePreset: RecurrencePreset = .monthly
@@ -71,6 +73,7 @@ struct AddTransactionView: View {
         _isRecurring = State(initialValue: false)
         _notes = State(initialValue: draft?.notes ?? transaction?.notes ?? "")
         _tags = State(initialValue: transaction?.tags ?? [])
+        _selectedSavingsPotID = State(initialValue: draft?.savingsPotID ?? transaction?.savingsPotID ?? prefill?.savingsPotID)
         _pendingAttachments = State(
             initialValue: draft?.attachments ?? receipt.map {
                 [PendingReceiptAttachment(data: $0.data, fileName: $0.fileName, typeIdentifier: $0.typeIdentifier)]
@@ -86,6 +89,7 @@ struct AddTransactionView: View {
             date: date,
             notes: notes,
             categoryName: selectedCategory?.name,
+            savingsPotID: selectedSavingsPotID,
             attachments: pendingAttachments
         )
     }
@@ -251,6 +255,15 @@ struct AddTransactionView: View {
                         }
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
+                    }
+
+                    if !savingsPots.isEmpty {
+                        TransactionSavingsPotPickerSection(
+                            pots: savingsPots,
+                            transactions: transactions,
+                            transactionType: transactionType,
+                            selection: $selectedSavingsPotID
+                        )
                     }
 
                     ReceiptAttachmentsSection(
@@ -562,6 +575,7 @@ struct AddTransactionView: View {
             transaction.category = categoryName
             transaction.notes = trimmedNotes
             transaction.tags = pendingTags
+            transaction.savingsPotID = selectedSavingsPotID
             attachPending(to: transaction)
             rememberMerchant(categoryName: categoryName)
             FinanceRecurrencePropagator.propagate(from: transaction, in: modelContext)
@@ -576,6 +590,7 @@ struct AddTransactionView: View {
             )
             transaction.notes = trimmedNotes
             transaction.tags = pendingTags
+            transaction.savingsPotID = selectedSavingsPotID
             modelContext.insert(transaction)
             attachPending(to: transaction)
             rememberMerchant(categoryName: categoryName)
@@ -593,6 +608,7 @@ struct AddTransactionView: View {
                 )
                 recurringTransaction.id = recurrenceID
                 recurringTransaction.tagsRaw = transaction.tagsRaw
+                recurringTransaction.savingsPotID = selectedSavingsPotID
                 modelContext.insert(recurringTransaction)
                 if !reminderLeadTimes.isEmpty {
                     Task {
@@ -1191,5 +1207,45 @@ private struct ReceiptAttachmentRow: View {
         }
         .buttonStyle(.plain)
         .disabled(data == nil)
+    }
+}
+
+private struct TransactionSavingsPotPickerSection: View {
+    let pots: [FinanceSavingsPot]
+    let transactions: [Transaction]
+    let transactionType: TransactionType
+    @Binding var selection: UUID?
+
+    private func currentBalance(for pot: FinanceSavingsPot) -> Double {
+        let bookingsSum = transactions
+            .filter { !$0.needsReview && $0.savingsPotID == pot.id }
+            .reduce(0) { $0 + $1.amount }
+        return pot.baseAmount + bookingsSum
+    }
+
+    var body: some View {
+        Section {
+            Picker(
+                transactionType == .expense ? "Aus Spartopf" : "In Spartopf",
+                selection: $selection
+            ) {
+                Text("Keiner").tag(UUID?.none)
+                ForEach(pots) { pot in
+                    Text(
+                        verbatim: "\(pot.emoji.isEmpty ? "🐷" : pot.emoji) \(pot.name) (\(currentBalance(for: pot).formatted(.currency(code: "EUR"))))"
+                    )
+                    .tag(Optional(pot.id))
+                }
+            }
+            .pickerStyle(.menu)
+        } footer: {
+            if selection != nil {
+                Text(
+                    transactionType == .expense
+                        ? "Diese Ausgabe wird vom gewählten Spartopf abgezogen. Dein verfügbarer Betrag bleibt unverändert."
+                        : "Diese Einnahme wird in den gewählten Spartopf eingezahlt. Dein verfügbarer Betrag bleibt unverändert."
+                )
+            }
+        }
     }
 }

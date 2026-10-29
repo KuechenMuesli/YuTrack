@@ -403,9 +403,6 @@ struct FinanceView: View {
             .navigationDestination(for: FinanceSavingsPotDestination.self) { _ in
                 FinanceSavingsPotOverviewView()
             }
-            .navigationDestination(for: FinanceInvestmentDestination.self) { _ in
-                FinanceInvestmentOverviewView()
-            }
             .navigationDestination(for: FinanceGroupDestination.self) { destination in
                 FinanceGroupDestinationView(destination: destination)
             }
@@ -766,9 +763,7 @@ struct FinanceView: View {
             )
             FinanceSavingsPotLink(
                 potsCount: activeSavingsPotsCount,
-                potsTotal: balanceSummary.totalPotsBalance
-            )
-            FinanceInvestmentLink(
+                potsTotal: balanceSummary.totalPotsBalance,
                 investmentsCount: investments.count,
                 totalInvested: investmentSummary.totalNetInvested
             )

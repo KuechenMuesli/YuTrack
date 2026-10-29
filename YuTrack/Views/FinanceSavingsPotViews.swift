@@ -81,6 +81,8 @@ struct FinanceSavingsPotLink: View {
 
     let potsCount: Int
     let potsTotal: Double
+    var investmentsCount: Int = 0
+    var totalInvested: Double = 0
 
     var body: some View {
         NavigationLink(value: FinanceSavingsPotDestination.overview) {
@@ -92,11 +94,31 @@ struct FinanceSavingsPotLink: View {
 
                 Spacer(minLength: 8)
 
-                if potsCount > 0 {
+                if potsCount > 0 && investmentsCount > 0 {
+                    HStack(spacing: 5) {
+                        Text(potsTotal, format: .currency(code: "EUR"))
+                        Text("·")
+                        Image(systemName: "chart.line.uptrend.xyaxis")
+                            .font(.caption2)
+                        Text(totalInvested, format: .currency(code: "EUR"))
+                    }
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                } else if potsCount > 0 {
                     Text(potsTotal, format: .currency(code: "EUR"))
                         .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
+                } else if investmentsCount > 0 {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chart.line.uptrend.xyaxis")
+                            .font(.caption2)
+                        Text("\(totalInvested.formatted(.currency(code: "EUR"))) eingezahlt")
+                    }
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
                 }
             }
         }
@@ -117,9 +139,12 @@ struct FinanceSavingsPotOverviewView: View {
     @Query(sort: \RecurringTransaction.createdAt, order: .reverse) private var recurringTransactions: [RecurringTransaction]
 
     @State private var showingNewPot = false
+    @State private var showingNewInvestment = false
     @State private var showingBalanceCorrection = false
     @State private var transferRequest: FinanceSavingsPotTransferRequest?
+    @State private var investmentTransferRequest: FinanceInvestmentTransferRequest?
     @State private var summary = FinanceAccountBalanceCalculator.Summary.empty
+    @State private var investmentSummary = FinanceInvestmentCalculator.Summary.empty
     @State private var fixedCostsResult = FinanceFixedCostsCalculator.Result.empty()
 
     private var balanceOffset: Double {
@@ -138,9 +163,18 @@ struct FinanceSavingsPotOverviewView: View {
         return counts
     }
 
+    private var activePlanCountsByInvestmentID: [UUID: Int] {
+        var counts: [UUID: Int] = [:]
+        for plan in recurringPlans where plan.isActive && plan.targetKind == .investment {
+            counts[plan.targetID, default: 0] += 1
+        }
+        return counts
+    }
+
     private var recomputeKey: String {
         let potPart = pots.map { "\($0.id)\($0.name)\($0.emoji)\($0.baseAmount)\($0.sortOrder)" }.joined()
         let transferPart = "\(potTransfers.count)|\(potTransfers.reduce(0) { $0 + $1.amount })"
+        let investmentModelsPart = investments.map { "\($0.id)\($0.name)\($0.emoji)\($0.initialInvestedAmount)\($0.sortOrder)" }.joined()
         let invPart = "\(investmentEntries.count)|\(investmentEntries.reduce(0) { $0 + $1.amount })"
         let config = fixedCostsConfiguration
         let configPart = "\(config.isEnabled)|\(config.horizonMode.rawValue)|\(config.cutoffDay)|\(config.rollingDays)|\(config.prorateLongIntervals)|\(config.incomeSelection.rawValue)"
@@ -150,7 +184,7 @@ struct FinanceSavingsPotOverviewView: View {
         let planPart = recurringPlans.map {
             "\($0.id)\($0.targetKindRaw)\($0.targetID)\($0.title)\($0.amount)\($0.startDate.timeIntervalSince1970)\($0.intervalValue)\($0.intervalUnitRawValue)\($0.isActive)\($0.excludedFromFixedCosts)"
         }.joined()
-        return "\(balanceOffset)|\(transactions.count)|\(potPart)|\(transferPart)|\(invPart)|\(configPart)|\(recurringPart)|\(planPart)"
+        return "\(balanceOffset)|\(transactions.count)|\(potPart)|\(transferPart)|\(investmentModelsPart)|\(invPart)|\(configPart)|\(recurringPart)|\(planPart)"
     }
 
     private func computeFixedCosts() -> FinanceFixedCostsCalculator.Result {
@@ -168,9 +202,31 @@ struct FinanceSavingsPotOverviewView: View {
         )
     }
 
-    private func computeSummary(fixedCostsReserved: Double) -> FinanceAccountBalanceCalculator.Summary {
-        let invOutflow = investmentEntries.reduce(0) { $0 + $1.amount }
-        return FinanceAccountBalanceCalculator.summary(
+    private func computeInvestmentSummary() -> FinanceInvestmentCalculator.Summary {
+        FinanceInvestmentCalculator.summary(
+            investments: investments.map {
+                FinanceInvestmentCalculator.Investment(
+                    id: $0.id,
+                    name: $0.name,
+                    emoji: $0.emoji,
+                    initialInvestedAmount: $0.initialInvestedAmount,
+                    sortOrder: $0.sortOrder
+                )
+            },
+            entries: investmentEntries.map {
+                FinanceInvestmentCalculator.Entry(
+                    investmentID: $0.investmentID,
+                    amount: $0.amount
+                )
+            }
+        )
+    }
+
+    private func computeSummary(
+        fixedCostsReserved: Double,
+        investmentNetOutflow: Double
+    ) -> FinanceAccountBalanceCalculator.Summary {
+        FinanceAccountBalanceCalculator.summary(
             balanceOffset: balanceOffset,
             pots: pots.map {
                 FinanceAccountBalanceCalculator.Pot(
@@ -194,14 +250,19 @@ struct FinanceSavingsPotOverviewView: View {
                 )
             },
             fixedCostsReserved: fixedCostsReserved,
-            investmentNetOutflow: invOutflow
+            investmentNetOutflow: investmentNetOutflow
         )
     }
 
     private func refreshCalculations() {
         let fixedCosts = computeFixedCosts()
+        let invSummary = computeInvestmentSummary()
         fixedCostsResult = fixedCosts
-        summary = computeSummary(fixedCostsReserved: fixedCosts.totalReserved)
+        investmentSummary = invSummary
+        summary = computeSummary(
+            fixedCostsReserved: fixedCosts.totalReserved,
+            investmentNetOutflow: invSummary.bankNetOutflow
+        )
     }
 
     var body: some View {
@@ -209,6 +270,8 @@ struct FinanceSavingsPotOverviewView: View {
             Section {
                 FinanceSavingsPotBalanceHeaderCard(
                     summary: summary,
+                    investmentsCount: investments.count,
+                    totalInvested: investmentSummary.totalNetInvested,
                     theme: theme,
                     onCorrectBalance: { showingBalanceCorrection = true }
                 )
@@ -225,49 +288,42 @@ struct FinanceSavingsPotOverviewView: View {
                 )
             }
 
-            if pots.isEmpty {
-                Section {
-                    ContentUnavailableView(
-                        "Keine Spartöpfe",
-                        systemImage: "banknote",
-                        description: Text("Lege Spartöpfe wie „Urlaub“ oder „Rücklagen“ an, um Geld vom verfügbaren Betrag zurückzulegen.")
-                    )
-                }
-            } else {
-                let planCounts = activePlanCountsByPotID
-                Section("Spartöpfe") {
-                    ForEach(pots) { pot in
-                        let potBalance = summary.balance(forPotID: pot.id)
-                        FinanceSavingsPotOverviewRow(
-                            pot: pot,
-                            currentBalance: potBalance,
-                            activePlansCount: planCounts[pot.id, default: 0],
-                            theme: theme,
-                            onDeposit: {
-                                transferRequest = FinanceSavingsPotTransferRequest(pot: pot, mode: .deposit)
-                            },
-                            onWithdraw: {
-                                transferRequest = FinanceSavingsPotTransferRequest(pot: pot, mode: .withdraw)
-                            }
-                        )
-                    }
-                    .onMove(perform: movePots)
-                    .onDelete(perform: deletePots)
-                }
-            }
+            FinanceSavingsPotsListSection(
+                pots: pots,
+                summary: summary,
+                planCounts: activePlanCountsByPotID,
+                theme: theme,
+                onAddPot: { showingNewPot = true },
+                onTransfer: { pot, mode in
+                    transferRequest = FinanceSavingsPotTransferRequest(pot: pot, mode: mode)
+                },
+                onMove: movePots,
+                onDelete: deletePots
+            )
 
-            Section {
-                Button {
-                    showingNewPot = true
-                } label: {
-                    Label("Spartopf hinzufügen", systemImage: "plus.circle")
-                }
-            }
+            FinanceInvestmentsListSection(
+                investments: investments,
+                investmentSummary: investmentSummary,
+                planCounts: activePlanCountsByInvestmentID,
+                theme: theme,
+                onAddInvestment: { showingNewInvestment = true },
+                onTransfer: { investment, mode in
+                    investmentTransferRequest = FinanceInvestmentTransferRequest(
+                        investment: investment,
+                        mode: mode
+                    )
+                },
+                onMove: moveInvestments,
+                onDelete: deleteInvestments
+            )
         }
         .navigationTitle("Spartöpfe")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: FinanceSavingsPot.self) { pot in
             FinanceSavingsPotDetailView(pot: pot)
+        }
+        .navigationDestination(for: FinanceInvestment.self) { investment in
+            FinanceInvestmentDetailView(investment: investment)
         }
         .navigationDestination(for: FinanceFixedCostsDestination.self) { _ in
             FinanceFixedCostsDetailView()
@@ -279,6 +335,9 @@ struct FinanceSavingsPotOverviewView: View {
                 currentSummary: summary
             )
         }
+        .sheet(isPresented: $showingNewInvestment) {
+            FinanceInvestmentEditorView(investment: nil)
+        }
         .sheet(isPresented: $showingBalanceCorrection) {
             FinanceBalanceCorrectionSheet(summary: summary)
         }
@@ -287,6 +346,14 @@ struct FinanceSavingsPotOverviewView: View {
                 pot: request.pot,
                 initialMode: request.mode,
                 summary: summary
+            )
+        }
+        .sheet(item: $investmentTransferRequest) { request in
+            FinanceInvestmentTransferSheet(
+                investment: request.investment,
+                initialMode: request.mode,
+                currentInvested: investmentSummary.netInvested(forInvestmentID: request.investment.id),
+                balanceSummary: summary
             )
         }
         .task(id: recomputeKey) {
@@ -319,10 +386,114 @@ struct FinanceSavingsPotOverviewView: View {
         try? modelContext.save()
         refreshCalculations()
     }
+
+    private func moveInvestments(from source: IndexSet, to destination: Int) {
+        var ordered = investments
+        ordered.move(fromOffsets: source, toOffset: destination)
+        for (index, item) in ordered.enumerated() where item.sortOrder != index {
+            item.sortOrder = index
+        }
+        try? modelContext.save()
+        refreshCalculations()
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 0.8)
+    }
+
+    private func deleteInvestments(at offsets: IndexSet) {
+        for index in offsets where investments.indices.contains(index) {
+            FinanceInvestmentCleaner.delete(investments[index], in: modelContext)
+        }
+        try? modelContext.save()
+        refreshCalculations()
+    }
+}
+
+private struct FinanceSavingsPotsListSection: View {
+    let pots: [FinanceSavingsPot]
+    let summary: FinanceAccountBalanceCalculator.Summary
+    let planCounts: [UUID: Int]
+    let theme: AppTheme
+    let onAddPot: () -> Void
+    let onTransfer: (FinanceSavingsPot, FinanceSavingsPotTransferMode) -> Void
+    let onMove: (IndexSet, Int) -> Void
+    let onDelete: (IndexSet) -> Void
+
+    var body: some View {
+        Section {
+            ForEach(pots) { pot in
+                let potBalance = summary.balance(forPotID: pot.id)
+                FinanceSavingsPotOverviewRow(
+                    pot: pot,
+                    currentBalance: potBalance,
+                    activePlansCount: planCounts[pot.id, default: 0],
+                    theme: theme,
+                    onDeposit: { onTransfer(pot, .deposit) },
+                    onWithdraw: { onTransfer(pot, .withdraw) }
+                )
+            }
+            .onMove(perform: onMove)
+            .onDelete(perform: onDelete)
+
+            Button(action: onAddPot) {
+                Label("Spartopf hinzufügen", systemImage: "plus.circle")
+            }
+        } header: {
+            Text("Spartöpfe")
+        } footer: {
+            if pots.isEmpty {
+                Text("Lege Spartöpfe wie „Urlaub“ oder „Rücklagen“ an, um Geld vom verfügbaren Betrag zurückzulegen.")
+            }
+        }
+    }
+}
+
+private struct FinanceInvestmentsListSection: View {
+    let investments: [FinanceInvestment]
+    let investmentSummary: FinanceInvestmentCalculator.Summary
+    let planCounts: [UUID: Int]
+    let theme: AppTheme
+    let onAddInvestment: () -> Void
+    let onTransfer: (FinanceInvestment, FinanceInvestmentTransferMode) -> Void
+    let onMove: (IndexSet, Int) -> Void
+    let onDelete: (IndexSet) -> Void
+
+    var body: some View {
+        Section {
+            ForEach(investments) { investment in
+                FinanceInvestmentOverviewRow(
+                    investment: investment,
+                    netInvested: investmentSummary.netInvested(forInvestmentID: investment.id),
+                    activePlansCount: planCounts[investment.id, default: 0],
+                    theme: theme,
+                    onDeposit: { onTransfer(investment, .deposit) },
+                    onWithdraw: { onTransfer(investment, .withdraw) }
+                )
+            }
+            .onMove(perform: onMove)
+            .onDelete(perform: onDelete)
+
+            Button(action: onAddInvestment) {
+                Label("Investment hinzufügen", systemImage: "plus.circle")
+            }
+        } header: {
+            HStack {
+                Text("Investments")
+                Spacer()
+                if !investments.isEmpty {
+                    Text("\(investmentSummary.totalNetInvested.formatted(.currency(code: "EUR"))) eingezahlt")
+                        .monospacedDigit()
+                        .textCase(nil)
+                }
+            }
+        } footer: {
+            Text("Hier steht dein insgesamt eingezahltes Geld – unabhängig vom aktuellen Kurswert. Einzahlungen reduzieren Kontostand und „Verfügbar“, zählen aber nicht als Ausgabe.")
+        }
+    }
 }
 
 private struct FinanceSavingsPotBalanceHeaderCard: View {
     let summary: FinanceAccountBalanceCalculator.Summary
+    let investmentsCount: Int
+    let totalInvested: Double
     let theme: AppTheme
     let onCorrectBalance: () -> Void
 
@@ -364,6 +535,20 @@ private struct FinanceSavingsPotBalanceHeaderCard: View {
                     .monospacedDigit()
             }
             .font(.subheadline)
+
+            if investmentsCount > 0 {
+                Divider()
+
+                HStack {
+                    Text("Investments (eingezahlt)")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text(totalInvested, format: .currency(code: "EUR"))
+                        .fontWeight(.medium)
+                        .monospacedDigit()
+                }
+                .font(.subheadline)
+            }
 
             Button(action: onCorrectBalance) {
                 HStack(spacing: 6) {
